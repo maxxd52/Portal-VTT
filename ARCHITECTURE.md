@@ -9,13 +9,13 @@ Minimalist, 100% client-side Virtual Tabletop (VTT) built with **native ES Modul
 - **Test Runtime:** Node.js (`v22+`) built-in test runner (`node --test tests/*.test.mjs`).
 
 ## Architectural Pattern & Layering
-Strict unidirectional separation of concerns with **Facade Mixins** (`Object.assign` / spread) for `Service` and `View`:
+Strict unidirectional separation of concerns with **Facade Mixins** (`Object.assign` / spread) for `Service`, `View`, and `Selector`:
 
 1. **`js/core/model.js`** — Initial state factory (`createInitialState`), `SYSTEM_PRESETS.free` (`Sistema Genérico`), `GENERIC_STARTER_BLOCKS`, `DEFAULT_DICE_STYLE`, and ID/room code generators (`PORTAL-XXXX`).
-2. **`js/core/selector.js`** — **100% pure** read/compute functions (visibility polygons, grid snapping, seat-redacted serialization `extractWorldForSeat`, `extractSerializableWorld`). No side effects, no state mutations, no DOM access.
+2. **`js/core/selector.js` + pure selector helpers (`js/utils/*Selector.js`, `tokenPathGeometry.js`)** — **100% pure** read/compute functions (visibility polygons, grid snapping, formula evaluation, sheet schema normalization, token path/glide geometry, seat-redacted serialization `extractWorldForSeat`, `extractSerializableWorld`). No side effects, no state mutations, no DOM access.
 3. **`js/core/service.js` + `js/services/*`** — Single source of state mutation, persistence (`BrowserVault`), and sync (`RealtimeBridge`). External callers invoke `Service.*`.
 4. **`js/core/view.js` + `js/ui/*`** — DOM/Canvas rendering and event delegation back to `Service`. External callers invoke `View.*`.
-5. **`js/data/*` & `js/utils/*`** — Static system/compendium catalogs and pure helper utilities (`gridGeometry`, `lightingModel`, `fogShader`, `tokenComposer`, `worldRedaction`, `scenePartySync`, `webpConverter`, `driveUrlHelper`).
+5. **`js/data/*` & `js/utils/*`** — Static system/compendium catalogs and pure helper utilities (`gridGeometry`, `lightingModel`, `wallGeometry`, `mapZoneModel`, `zoneFxEngine`, `dragMeasureModel`, `weatherEngine`, `fogShader`, `tokenComposer`, `worldRedaction`, `scenePartySync`, `webpConverter`, `driveUrlHelper`).
 
 ### Strict Dependency Direction
 ```text
