@@ -2,25 +2,30 @@
    SERVICE: LÓGICA DE NEGOCIO, MUTACIONES Y SINCRONIZACIÓN
    ========================================================================== */
 
-import { buildPresetWallsForMap } from '../data/compendium.js?v=20261125a1';
-import { BrowserVault } from '../services/browserVault.js?v=20261125a1';
-import { ChatServiceMethods } from '../services/chatService.js?v=20261125a1';
-import { CombatServiceMethods } from '../services/combatService.js?v=20261125a1';
-import { CompendiumServiceMethods } from '../services/compendiumService.js?v=20261125a1';
-import { DiceServiceMethods } from '../services/diceService.js?v=20261125a1';
-import { GmScreenServiceMethods } from '../services/gmScreenService.js?v=20261125a1';
-import { JournalRevealServiceMethods } from '../services/journalRevealService.js?v=20261125a1';
-import { JournalServiceMethods } from '../services/journalService.js?v=20261125a1';
-import { MediaRegistryServiceMethods } from '../services/mediaRegistryService.js?v=20261125a1';
-import { RealtimeBridge } from '../services/realtimeBridge.js?v=20261125a1';
-import { SequenceServiceMethods } from '../services/sequenceService.js?v=20261125a1';
-import { SystemServiceMethods } from '../services/systemService.js?v=20261125a1';
-import { TokenServiceMethods } from '../services/tokenService.js?v=20261125a1';
+import { buildPresetWallsForMap } from '../data/compendium.js?v=20261126a3';
+import { BrowserVault } from '../services/browserVault.js?v=20261126a3';
+import { ChatServiceMethods } from '../services/chatService.js?v=20261126a3';
+import { CombatServiceMethods } from '../services/combatService.js?v=20261126a3';
+import { CompendiumServiceMethods } from '../services/compendiumService.js?v=20261126a3';
+import { DiceServiceMethods } from '../services/diceService.js?v=20261126a3';
+import { GmScreenServiceMethods } from '../services/gmScreenService.js?v=20261126a3';
+import { JournalRevealServiceMethods } from '../services/journalRevealService.js?v=20261126a3';
+import { JournalServiceMethods } from '../services/journalService.js?v=20261126a3';
+import { MediaRegistryServiceMethods } from '../services/mediaRegistryService.js?v=20261126a3';
+import { RealtimeBridge } from '../services/realtimeBridge.js?v=20261126a3';
+import { SceneServiceMethods } from '../services/sceneService.js?v=20261126a3';
+import { SceneryServiceMethods } from '../services/sceneryService.js?v=20261126a3';
+import { SequenceServiceMethods } from '../services/sequenceService.js?v=20261126a3';
+import { SystemServiceMethods } from '../services/systemService.js?v=20261126a3';
+import { TokenServiceMethods } from '../services/tokenService.js?v=20261126a3';
+import { TokenSheetServiceMethods } from '../services/tokenSheetService.js?v=20261126a3';
+import { WallServiceMethods } from '../services/wallService.js?v=20261126a3';
 import { DriveUrlHelper } from '../utils/driveUrlHelper.js';
-import { computeAdaptiveMaxZoom } from '../utils/tabletopMaterial.js?v=20261125a1';
-import { WebPConverter } from '../utils/webpConverter.js?v=20261125a1';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261125a1';
-import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261125a1';
+import { computeAdaptiveMaxZoom } from '../utils/tabletopMaterial.js?v=20261126a3';
+import { WebPConverter } from '../utils/webpConverter.js?v=20261126a3';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261126a3';
+import { normalizeMapZone } from '../utils/mapZoneModel.js?v=20261126a3';
+import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261126a3';
 import {
   DEFAULT_DARKVISION_METERS,
   normalizeAmbientLight,
@@ -28,31 +33,20 @@ import {
   normalizeSceneLighting,
   normalizeVisionConfig,
   resolveTokenLightMeters
-} from '../utils/lightingModel.js?v=20261125a1';
-import { mergeAssignedTokensForScene } from '../utils/scenePartySync.js?v=20261125a1';
+} from '../utils/lightingModel.js?v=20261126a3';
+import { mergeAssignedTokensForScene } from '../utils/scenePartySync.js?v=20261126a3';
 import {
   clampTokenSize,
   syncLinkedProtagonistsToActorsInState
-} from '../utils/tokenTemplateSync.js?v=20261125a1';
-import {
-  cloneWallsAtPoint,
-  computeDoorPlacementOnWall,
-  getWallDoorMode,
-  isWallDoor,
-  isWallSecretDoor,
-  normalizeDoorMode,
-  normalizeWall,
-  normalizeWallKind,
-  normalizeWalls,
-  splitWallForDoor
-} from '../utils/wallGeometry.js?v=20261125a1';
+} from '../utils/tokenTemplateSync.js?v=20261126a3';
+import { normalizeWalls } from '../utils/wallGeometry.js?v=20261126a3';
 import {
   getSeatAllowedTokenIds,
   mergeRedactedTokensPreservingGmPrivate,
   normalizeMediaAssets
-} from '../utils/worldRedaction.js?v=20261125a1';
-import { createInitialState, generateRoomCode, SYSTEM_PRESETS } from './model.js?v=20261125a1';
-import { Selector } from './selector.js?v=20261125a1';
+} from '../utils/worldRedaction.js?v=20261126a3';
+import { createInitialState, generateRoomCode, SYSTEM_PRESETS } from './model.js?v=20261126a3';
+import { Selector } from './selector.js?v=20261126a3';
 
 const PROFILE_STORAGE_KEY = 'portal_vtt_user_profile_v1';
 const UI_SCALE_STORAGE_KEY = 'portal_vtt_ui_scale_v1';
@@ -111,9 +105,13 @@ export const Service = {
   ...JournalServiceMethods,
   ...JournalRevealServiceMethods,
   ...MediaRegistryServiceMethods,
+  ...SceneServiceMethods,
+  ...SceneryServiceMethods,
   ...SequenceServiceMethods,
   ...SystemServiceMethods,
   ...TokenServiceMethods,
+  ...TokenSheetServiceMethods,
+  ...WallServiceMethods,
 
   clearSeatRollAutoHide(seatKey) {
     if (!seatKey || !(this._seatRollHideTimers instanceof Map)) return;
@@ -186,7 +184,8 @@ export const Service = {
       strokes: this.state.strokes || [],
       walls: this.state.walls || [],
       notes: this.state.notes || [],
-      mapLights: this.state.mapLights || []
+      mapLights: this.state.mapLights || [],
+      mapZones: this.state.mapZones || []
     });
   },
 
@@ -206,6 +205,9 @@ export const Service = {
     this.state.notes = snap.notes || [];
     if (Array.isArray(snap.mapLights)) {
       this.state.mapLights = snap.mapLights;
+    }
+    if (Array.isArray(snap.mapZones)) {
+      this.state.mapZones = snap.mapZones;
     }
     if (this.state.selectedTokenId && !this.state.tokens.some((t) => t.id === this.state.selectedTokenId)) {
       this.state.selectedTokenId = this.state.tokens[0] ? this.state.tokens[0].id : null;
@@ -876,6 +878,22 @@ export const Service = {
     } else if (!silent) {
       this.state.mapLights = [];
     }
+    if (Array.isArray(world.mapZones)) {
+      const activeKey = this.getActiveSceneKey();
+      const incoming = world.mapZones
+        .filter((z) => z && z.id)
+        .map((z) => normalizeMapZone(z, activeKey));
+      if (this.state.role === 'gm' && world._redactedWorld && Array.isArray(this.state.mapZones)) {
+        const preserved = this.state.mapZones.filter(
+          (z) => z && (z.sceneKey !== activeKey || z.hidden === true) && !incoming.some((iz) => iz.id === z.id)
+        );
+        this.state.mapZones = [...incoming, ...preserved];
+      } else {
+        this.state.mapZones = incoming;
+      }
+    } else if (!silent) {
+      this.state.mapZones = [];
+    }
     if (Array.isArray(world.notes)) {
       if (this.state.role === 'gm' && Array.isArray(this.state.notes)) {
         const gmOnlyExisting = this.state.notes.filter((n) => n?.gmOnly && !world.notes.some((wn) => wn?.id === n.id));
@@ -1001,596 +1019,6 @@ export const Service = {
     });
   },
 
-  loadExternalMapImage(url) {
-    const direct = DriveUrlHelper.toDirectImageUrl(url);
-    if (!direct || typeof Image === 'undefined') return;
-    const isInline = direct.startsWith('data:') || direct.startsWith('blob:');
-    const loadOnce = (useCors) => {
-      const img = new Image();
-      if (useCors) img.crossOrigin = 'anonymous';
-      img.onload = () => {
-        this.loadedMapImage = img;
-        this.notify({ redrawMap: true, skipVaultSave: true, skipPeerSync: true });
-      };
-      img.onerror = () => {
-        if (useCors) loadOnce(false);
-      };
-      img.src = direct;
-    };
-    loadOnce(!isInline);
-  },
-
-  async applyExternalMapUrl(rawUrl, { sceneKey = '', converter = WebPConverter } = {}) {
-    const direct = DriveUrlHelper.toDirectImageUrl(rawUrl);
-    if (!direct) return { cached: false, url: '', sourceUrl: '' };
-
-    const isInline = direct.startsWith('data:') || direct.startsWith('blob:');
-    if (isInline) {
-      this.state.customMapSourceUrl = '';
-      this.loadExternalMapImage(direct);
-      await this.changeMap('custom', direct, sceneKey);
-      return { cached: true, url: direct, sourceUrl: '' };
-    }
-
-    try {
-      const webpDataUrl = await converter.sourceToWebPDataUrl(direct, WebPConverter.MAP_MAX_DIM, WebPConverter.MAP_QUALITY);
-      this.state.customMapSourceUrl = direct;
-      this.loadExternalMapImage(webpDataUrl);
-      await this.changeMap('custom', webpDataUrl, sceneKey);
-      return { cached: true, url: webpDataUrl, sourceUrl: direct };
-    } catch (_) {
-      const hasExistingCache =
-        this.state.mapId === 'custom' &&
-        this.state.customMapSourceUrl === direct &&
-        typeof this.state.customMapUrl === 'string' &&
-        this.state.customMapUrl.startsWith('data:');
-      if (hasExistingCache) {
-        return { cached: true, preservedFallback: true, url: this.state.customMapUrl, sourceUrl: direct };
-      }
-      this.state.customMapSourceUrl = direct;
-      this.loadExternalMapImage(direct);
-      await this.changeMap('custom', direct, sceneKey);
-      return { cached: false, corsBlocked: true, url: direct, sourceUrl: direct };
-    }
-  },
-
-  async refreshExternalMapFromSource({ converter = WebPConverter } = {}) {
-    const sourceUrl = String(this.state?.customMapSourceUrl || '').trim();
-    if (this.state?.mapId !== 'custom' || !sourceUrl) {
-      return { updated: false, preservedCache: false };
-    }
-    const prevUrl = String(this.state.customMapUrl || '');
-    const hadCache = prevUrl.startsWith('data:');
-    try {
-      const freshWebp = await converter.sourceToWebPDataUrl(sourceUrl, WebPConverter.MAP_MAX_DIM, WebPConverter.MAP_QUALITY);
-      if (!freshWebp || freshWebp === prevUrl) {
-        return { updated: false, preservedCache: hadCache };
-      }
-      this.state.customMapUrl = freshWebp;
-      this.loadExternalMapImage(freshWebp);
-      this.notify({ redrawMap: true, flushVault: true, skipSceneTransition: true });
-      return { updated: true, preservedCache: false };
-    } catch (_) {
-      return { updated: false, preservedCache: hadCache };
-    }
-  },
-
-  getActiveSceneKey() {
-    if (this.state.activeMapKey) return this.state.activeMapKey;
-    if (this.state.mapId === 'custom' && this.state.customMapUrl) {
-      return `url:${this.state.customMapUrl}`;
-    }
-    return this.state.mapId || 'bastion';
-  },
-
-  saveActiveMapGrid() {
-    const key = this.getActiveSceneKey();
-    if (!this.state.mapGrids || typeof this.state.mapGrids !== 'object') {
-      this.state.mapGrids = {};
-    }
-    const snapshot = normalizeGridConfig(this.state.grid);
-    this.state.grid = { ...snapshot };
-    this.state.mapGrids[key] = snapshot;
-    const customMap = (this.state.customMaps || []).find((m) => m.key === key);
-    if (customMap) customMap.grid = { ...snapshot };
-  },
-
-  setExploredMaskCapture(fn) {
-    this.exploredMaskCaptureFn = typeof fn === 'function' ? fn : null;
-  },
-
-  flushExploredMask() {
-    if (typeof this.exploredMaskCaptureFn !== 'function') return '';
-    const mask = String(this.exploredMaskCaptureFn() || '');
-    if (this.state.rememberExplored === false) return this.state.exploredMask || '';
-    if (!mask && this.state.exploredMask) return this.state.exploredMask;
-    this.state.exploredMask = mask;
-    if (this.state.role === 'gm') {
-      const key = this.getActiveSceneKey();
-      if (!this.state.sceneLighting || typeof this.state.sceneLighting !== 'object') {
-        this.state.sceneLighting = {};
-      }
-      const prev = this.state.sceneLighting[key] || {};
-      this.state.sceneLighting[key] = normalizeSceneLighting({
-        ...prev,
-        dynamicLighting: this.state.dynamicLighting,
-        rememberExplored: this.state.rememberExplored,
-        exploredMask: mask,
-        exploredRev: this.state.exploredRev
-      });
-    }
-    return mask;
-  },
-
-  saveActiveExploredMask(dataUrl) {
-    if (!this.state) return;
-    const clean = String(dataUrl || '');
-    if (this.state.exploredMask === clean) return;
-    this.state.exploredMask = clean;
-    if (this.state.role === 'gm') {
-      const key = this.getActiveSceneKey();
-      if (!this.state.sceneLighting || typeof this.state.sceneLighting !== 'object') {
-        this.state.sceneLighting = {};
-      }
-      const prev = this.state.sceneLighting[key] || {};
-      this.state.sceneLighting[key] = normalizeSceneLighting({
-        ...prev,
-        dynamicLighting: this.state.dynamicLighting,
-        rememberExplored: this.state.rememberExplored,
-        exploredMask: clean,
-        exploredRev: this.state.exploredRev
-      });
-      BrowserVault.scheduleRoomSave(
-        this.state.room.code,
-        () => Selector.extractSerializableWorld(this.state, { includePrivateGm: true }),
-        { immediate: true }
-      );
-    }
-  },
-
-  getSceneLighting(sceneKey = this.getActiveSceneKey()) {
-    const key = String(sceneKey || '').trim() || this.getActiveSceneKey();
-    const isActive = key === this.getActiveSceneKey();
-    const visCfg = Selector.getSystemVisionConfig(this.state);
-    const customMap = (this.state.customMaps || []).find((m) => m.key === key);
-    const raw =
-      this.state.sceneLighting?.[key] ||
-      (isActive
-        ? {
-            dynamicLighting: this.state.dynamicLighting,
-            rememberExplored: this.state.rememberExplored,
-            exploredMask: this.state.exploredMask,
-            exploredRev: this.state.exploredRev,
-            ambient: this.state.sceneAmbientLight
-          }
-        : customMap?.lighting) ||
-      {};
-    return normalizeSceneLighting(raw, {
-      dynamicLighting: Boolean(this.state.dynamicLighting),
-      rememberExplored: visCfg.rememberExplored,
-      exploredMask: '',
-      exploredRev: 0,
-      ambient: isActive ? this.state.sceneAmbientLight : 'day'
-    });
-  },
-
-  updateSceneLighting(sceneKey, patch = {}, { broadcast = true } = {}) {
-    const key = String(sceneKey || '').trim() || this.getActiveSceneKey();
-    if (!this.state.sceneLighting || typeof this.state.sceneLighting !== 'object') {
-      this.state.sceneLighting = {};
-    }
-    const prev = this.getSceneLighting(key);
-    const next = normalizeSceneLighting({ ...prev, ...patch });
-    this.state.sceneLighting[key] = next;
-
-    const customMap = (this.state.customMaps || []).find((m) => m.key === key);
-    if (customMap) {
-      customMap.lighting = {
-        dynamicLighting: next.dynamicLighting,
-        rememberExplored: next.rememberExplored,
-        ambient: next.ambient
-      };
-    }
-
-    if (key === this.getActiveSceneKey()) {
-      this.state.dynamicLighting = next.dynamicLighting;
-      this.state.sceneAmbientLight = next.ambient;
-      this.state.rememberExplored = next.rememberExplored;
-      this.state.exploredMask = next.exploredMask;
-      this.state.exploredRev = next.exploredRev;
-      if (broadcast && this.state.role === 'gm') {
-        this.syncWorldToPeers();
-      }
-      this.notify({ syncExplored: true, redrawFog: true, redrawMap: Selector.isNarrativeScene(this.state) });
-    } else {
-      this.notify();
-    }
-    return next;
-  },
-
-  resetSceneExploredFog(sceneKey = this.getActiveSceneKey(), { broadcast = true } = {}) {
-    const key = String(sceneKey || '').trim() || this.getActiveSceneKey();
-    if (!this.state.sceneLighting || typeof this.state.sceneLighting !== 'object') {
-      this.state.sceneLighting = {};
-    }
-    const cur = this.getSceneLighting(key);
-    const next = normalizeSceneLighting({
-      ...cur,
-      exploredMask: '',
-      exploredRev: (cur.exploredRev || 0) + 1
-    });
-    this.state.sceneLighting[key] = next;
-    this.recordEvent('EXPLORACION', 'Área descubierta reseteada', { broadcast: false });
-
-    if (key === this.getActiveSceneKey()) {
-      this.state.exploredMask = '';
-      this.state.exploredRev = next.exploredRev;
-      if (broadcast && this.state.role === 'gm') {
-        this.syncWorldToPeers();
-      }
-      this.notify({ clearExplored: true, redrawFog: true });
-    } else {
-      this.notify();
-    }
-    return next;
-  },
-
-  updateGrid(patch, { broadcast = false } = {}) {
-    this.state.grid = normalizeGridConfig({ ...this.state.grid, ...patch });
-    this.saveActiveMapGrid();
-    if (broadcast && this.state.role === 'gm') {
-      this.syncWorldToPeers();
-    }
-    this.notify({ redrawGrid: true, redrawFog: true });
-  },
-
-  updateMapGridForScene(sceneKey, patch, { broadcast = true } = {}) {
-    const key = String(sceneKey || '').trim();
-    if (!key) return null;
-    if (!this.state.mapGrids || typeof this.state.mapGrids !== 'object') {
-      this.state.mapGrids = {};
-    }
-    const customMap = (this.state.customMaps || []).find((m) => m.key === key);
-    const prev = this.state.mapGrids[key] || customMap?.grid || {};
-    const normalized = normalizeGridConfig({ ...prev, ...patch });
-    this.state.mapGrids[key] = normalized;
-    if (customMap) customMap.grid = { ...normalized };
-    if (key === this.getActiveSceneKey()) {
-      this.state.grid = { ...normalized };
-      if (broadcast && this.state.role === 'gm') {
-        this.syncWorldToPeers();
-      }
-      this.notify({ redrawGrid: true, redrawFog: true });
-    } else {
-      this.notify();
-    }
-    return normalized;
-  },
-
-  saveActiveSceneLayers() {
-    this.flushExploredMask();
-    const key = this.getActiveSceneKey();
-    if (!this.state.sceneLayers || typeof this.state.sceneLayers !== 'object') {
-      this.state.sceneLayers = {};
-    }
-    this.state.sceneLayers[key] = {
-      tokens: Array.isArray(this.state.tokens) ? JSON.parse(JSON.stringify(this.state.tokens)) : [],
-      walls: Array.isArray(this.state.walls) ? this.state.walls.map((w) => ({ ...w })) : [],
-      strokes: Array.isArray(this.state.strokes)
-        ? this.state.strokes.map((s) => ({
-            ...s,
-            points: Array.isArray(s.points) ? s.points.map((p) => ({ ...p })) : []
-          }))
-        : []
-    };
-    if (!this.state.sceneLighting || typeof this.state.sceneLighting !== 'object') {
-      this.state.sceneLighting = {};
-    }
-    this.state.sceneLighting[key] = normalizeSceneLighting({
-      dynamicLighting: this.state.dynamicLighting,
-      rememberExplored: this.state.rememberExplored,
-      exploredMask: this.state.exploredMask,
-      exploredRev: this.state.exploredRev,
-      ambient: this.state.sceneAmbientLight
-    });
-  },
-
-  setSceneAmbientLight(ambient, sceneKey = '') {
-    if (this.state.role !== 'gm') return null;
-    const key = String(sceneKey || '').trim() || this.getActiveSceneKey();
-    const next = normalizeAmbientLight(ambient, 'day');
-    this.updateSceneLighting(key, { ambient: next }, { broadcast: true });
-    return next;
-  },
-
-  addMapLight(x, y, opts = {}) {
-    if (this.state.role !== 'gm') return null;
-    const key = String(opts.sceneKey || '').trim() || this.getActiveSceneKey();
-    if (!Array.isArray(this.state.mapLights)) this.state.mapLights = [];
-    const light = normalizeMapLight(
-      {
-        id: opts.id || `ml-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
-        sceneKey: key,
-        x,
-        y,
-        radiusMeters: opts.radiusMeters ?? 9,
-        tone: opts.tone || 'warm',
-        enabled: opts.enabled === true,
-        flicker: opts.flicker !== false
-      },
-      key
-    );
-    this.state.mapLights.push(light);
-    this.syncWorldToPeers();
-    this.notify({ redrawFog: true });
-    return light;
-  },
-
-  updateMapLight(lightId, patch = {}) {
-    if (this.state.role !== 'gm') return null;
-    const list = Array.isArray(this.state.mapLights) ? this.state.mapLights : [];
-    const idx = list.findIndex((l) => l && l.id === lightId);
-    if (idx < 0) return null;
-    const prev = list[idx];
-    const next = normalizeMapLight({ ...prev, ...patch, id: prev.id, sceneKey: prev.sceneKey }, prev.sceneKey);
-    list[idx] = next;
-    this.syncWorldToPeers();
-    this.notify({ redrawFog: true });
-    return next;
-  },
-
-  deleteMapLight(lightId) {
-    if (this.state.role !== 'gm') return false;
-    const list = Array.isArray(this.state.mapLights) ? this.state.mapLights : [];
-    const idx = list.findIndex((l) => l && l.id === lightId);
-    if (idx < 0) return false;
-    list.splice(idx, 1);
-    this.syncWorldToPeers();
-    this.notify({ redrawFog: true });
-    return true;
-  },
-
-  setStageLayer(layer) {
-    const next = layer === 'lights' ? 'lights' : layer === 'select' ? 'select' : 'walls';
-    this.state.stageLayer = next;
-    this.state.wallAnchor = null;
-    this.state.wallSelectBox = null;
-    if (next === 'select') {
-      this.state.wallMode = 'select';
-    } else {
-      this.state.selectedWallIds = [];
-      this.state.selectedMapLightIds = [];
-      if (next === 'walls' && this.state.wallMode === 'select') {
-        this.state.wallMode = 'draw';
-      }
-    }
-    this.notify({ redrawFog: true, skipVaultSave: true, skipPeerSync: true });
-    return next;
-  },
-
-  setStageSelectFilter(filter = 'all') {
-    const clean = filter === 'walls' ? 'walls' : filter === 'lights' ? 'lights' : 'all';
-    this.state.stageSelectFilter = clean;
-    if (clean === 'lights') {
-      this.state.selectedWallIds = [];
-    } else if (clean === 'walls') {
-      this.state.selectedMapLightIds = [];
-    }
-    this.notify({ skipVaultSave: true, skipPeerSync: true });
-    return clean;
-  },
-
-  setSelectedMapLightIds(ids = []) {
-    const validSet = new Set(Selector.getActiveMapLights(this.state, { includeDisabled: true }).map((l) => l.id));
-    this.state.selectedMapLightIds = [...new Set((Array.isArray(ids) ? ids : []).filter((id) => validSet.has(id)))];
-    this.notify({ skipVaultSave: true, skipPeerSync: true });
-  },
-
-  setSelectedMapLightsEnabled(enabled, ids = null) {
-    if (this.state.role !== 'gm') return 0;
-    const rawIds = Array.isArray(ids) ? ids : this.state.selectedMapLightIds;
-    const idSet = new Set(Array.isArray(rawIds) ? rawIds : []);
-    if (idSet.size === 0) return 0;
-    const list = Array.isArray(this.state.mapLights) ? this.state.mapLights : [];
-    const targets = list.filter((l) => l && idSet.has(l.id));
-    if (targets.length === 0) return 0;
-    this.pushUndoSnapshot();
-    const nextEnabled = Boolean(enabled);
-    for (const l of targets) {
-      l.enabled = nextEnabled;
-    }
-    this.syncWorldToPeers();
-    this.notify({ redrawFog: true });
-    return targets.length;
-  },
-
-  removeMapLightsByIds(ids = []) {
-    if (this.state.role !== 'gm') return 0;
-    const idSet = new Set(Array.isArray(ids) ? ids : []);
-    if (idSet.size === 0 || !Array.isArray(this.state.mapLights)) return 0;
-    const before = this.state.mapLights.length;
-    const remaining = this.state.mapLights.filter((l) => !l || !idSet.has(l.id));
-    const removed = before - remaining.length;
-    if (removed === 0) return 0;
-    this.pushUndoSnapshot();
-    this.state.mapLights = remaining;
-    if (Array.isArray(this.state.selectedMapLightIds)) {
-      this.state.selectedMapLightIds = this.state.selectedMapLightIds.filter((id) => !idSet.has(id));
-    }
-    this.syncWorldToPeers();
-    this.notify({ redrawFog: true });
-    return removed;
-  },
-
-  deleteSelectedScenery() {
-    const wallIds = Array.isArray(this.state.selectedWallIds) ? [...this.state.selectedWallIds] : [];
-    const lightIds = Array.isArray(this.state.selectedMapLightIds) ? [...this.state.selectedMapLightIds] : [];
-    if (wallIds.length === 0 && lightIds.length === 0) {
-      return { walls: 0, lights: 0, total: 0 };
-    }
-    this.pushUndoSnapshot();
-    let walls = 0;
-    if (wallIds.length > 0 && Array.isArray(this.state.walls)) {
-      const wSet = new Set(wallIds);
-      const beforeW = this.state.walls.length;
-      this.state.walls = this.state.walls.filter((w) => !w || !wSet.has(w.id));
-      walls = beforeW - this.state.walls.length;
-      this.state.selectedWallIds = [];
-    }
-    let lights = 0;
-    if (lightIds.length > 0 && Array.isArray(this.state.mapLights)) {
-      const lSet = new Set(lightIds);
-      const beforeL = this.state.mapLights.length;
-      this.state.mapLights = this.state.mapLights.filter((l) => !l || !lSet.has(l.id));
-      lights = beforeL - this.state.mapLights.length;
-      this.state.selectedMapLightIds = [];
-    }
-    const total = walls + lights;
-    if (total > 0) {
-      this.recordEvent('ESCENOGRAFIA', `${total} elemento${total > 1 ? 's' : ''} eliminado${total > 1 ? 's' : ''}`);
-      this.syncWorldToPeers();
-      this.notify({ redrawFog: true });
-    }
-    return { walls, lights, total };
-  },
-
-  setAllSceneMapLightsEnabled(enabled) {
-    if (this.state.role !== 'gm') return 0;
-    const key = this.getActiveSceneKey();
-    const list = Array.isArray(this.state.mapLights) ? this.state.mapLights : [];
-    const nextEnabled = Boolean(enabled);
-    let count = 0;
-    for (const l of list) {
-      if (!l || (l.sceneKey && l.sceneKey !== key)) continue;
-      l.enabled = nextEnabled;
-      count += 1;
-    }
-    if (count > 0) {
-      this.syncWorldToPeers();
-      this.notify({ redrawFog: true });
-    }
-    return count;
-  },
-
-  setSceneWeather(weather, sceneKey = '') {
-    const next = normalizeWeatherType(weather);
-    const key = sceneKey || this.getActiveSceneKey();
-    if (!this.state.sceneWeathers || typeof this.state.sceneWeathers !== 'object') {
-      this.state.sceneWeathers = {};
-    }
-    if (key) {
-      this.state.sceneWeathers[key] = next;
-      const custom = (this.state.customMaps || []).find((m) => m.key === key);
-      if (custom) custom.weather = next;
-    }
-    const isActive = !sceneKey || sceneKey === this.getActiveSceneKey();
-    if (isActive) {
-      this.state.sceneWeather = next;
-    }
-    this.notify({ redrawMap: isActive });
-    return next;
-  },
-
-  async changeMap(mapId, customUrl = '', sceneKey = '') {
-    this.cancelAllTokenGlides();
-    const nextKey = sceneKey || (mapId === 'custom' && customUrl ? `url:${customUrl}` : mapId);
-    const isSameScene =
-      nextKey === this.getActiveSceneKey() &&
-      mapId === this.state.mapId &&
-      String(customUrl || '') === String(this.state.customMapUrl || '');
-    const customMapPreview = (this.state.customMaps || []).find((m) => m.key === nextKey);
-    const nextModePreview = customMapPreview?.sceneMode === 'narrative' ? 'narrative' : 'tactical';
-    if (!isSameScene && typeof this.onBeforeSceneChange === 'function') {
-      await this.onBeforeSceneChange({
-        activeMapKey: nextKey,
-        mapId,
-        customMapUrl: mapId === 'custom' ? String(customUrl || '') : '',
-        sceneMode: nextModePreview,
-        customMaps: this.state.customMaps,
-        room: this.state.room
-      });
-    }
-    const prevTokens = Array.isArray(this.state.tokens) ? JSON.parse(JSON.stringify(this.state.tokens)) : [];
-    const prevSelectedId = this.state.selectedTokenId;
-    this.saveActiveMapGrid();
-    this.saveActiveSceneLayers();
-    this.state.mapId = mapId;
-    this.state.activeMapKey = nextKey;
-    const savedLayers = this.state.sceneLayers && this.state.sceneLayers[nextKey];
-    if (mapId === 'custom' && customUrl) {
-      this.state.customMapUrl = customUrl;
-      this.state.walls = savedLayers && Array.isArray(savedLayers.walls)
-        ? normalizeWalls(savedLayers.walls)
-        : [];
-      this.loadExternalMapImage(customUrl);
-    } else {
-      this.state.customMapUrl = '';
-      this.state.customMapSourceUrl = '';
-      this.loadedMapImage = null;
-      this.state.walls = savedLayers && Array.isArray(savedLayers.walls)
-        ? normalizeWalls(savedLayers.walls)
-        : [];
-    }
-    this.state.strokes = savedLayers && Array.isArray(savedLayers.strokes)
-      ? savedLayers.strokes.map((s) => ({
-          ...s,
-          points: Array.isArray(s.points) ? s.points.map((p) => ({ ...p })) : []
-        }))
-      : [];
-    const customMap = (this.state.customMaps || []).find((m) => m.key === nextKey);
-    const nextMode = customMap?.sceneMode === 'narrative' ? 'narrative' : 'tactical';
-    this.state.sceneMode = nextMode;
-    this.state.sceneWeather = normalizeWeatherType(this.state.sceneWeathers?.[nextKey] || customMap?.weather || 'none');
-    if (nextMode === 'narrative') {
-      this.state.tool = 'select';
-      this.state.ruler = null;
-      this.state.wallAnchor = null;
-    }
-    const savedGrid = (this.state.mapGrids && this.state.mapGrids[nextKey]) || customMap?.grid || null;
-    this.state.grid = normalizeGridConfig(savedGrid || {});
-
-    const visCfg = Selector.getSystemVisionConfig(this.state);
-    const savedLighting =
-      this.state.sceneLighting?.[nextKey] ||
-      customMap?.lighting ||
-      {
-        dynamicLighting: Boolean(this.state.dynamicLighting),
-        rememberExplored: visCfg.rememberExplored,
-        exploredMask: '',
-        exploredRev: 0,
-        ambient: 'day'
-      };
-    const nextLighting = normalizeSceneLighting(savedLighting, {
-      dynamicLighting: Boolean(this.state.dynamicLighting),
-      rememberExplored: visCfg.rememberExplored,
-      ambient: 'day'
-    });
-    this.state.dynamicLighting = nextLighting.dynamicLighting;
-    this.state.sceneAmbientLight = nextLighting.ambient;
-    this.state.rememberExplored = nextLighting.rememberExplored;
-    this.state.exploredMask = nextLighting.exploredMask;
-    this.state.exploredRev = nextLighting.exploredRev;
-    if (!this.state.sceneLighting || typeof this.state.sceneLighting !== 'object') {
-      this.state.sceneLighting = {};
-    }
-    this.state.sceneLighting[nextKey] = nextLighting;
-
-    const targetLayerTokens = savedLayers && Array.isArray(savedLayers.tokens) ? savedLayers.tokens : [];
-    this.state.tokens = mergeAssignedTokensForScene({
-      targetTokens: targetLayerTokens,
-      sourceTokens: prevTokens,
-      sceneLayers: this.state.sceneLayers,
-      playerInvites: Selector.getPlayerInvites(this.state),
-      grid: this.state.grid,
-      snapFn: (wx, wy, sz) => Selector.snapPosition(this.state, wx, wy, sz)
-    });
-    this.state.selectedTokenId = prevSelectedId && this.state.tokens.some((t) => t.id === prevSelectedId)
-      ? prevSelectedId
-      : (this.state.tokens[0] ? this.state.tokens[0].id : null);
-    this.recordEvent('MAPA', mapId);
-    this.notify({ syncExplored: true, redrawMap: true, redrawGrid: true, redrawDraw: true, redrawFog: true });
-  },
-
   setRole(role) {
     const nextRole = role === 'player' ? 'player' : 'gm';
     if (nextRole === 'gm' && !this.state.isHostGm) return false;
@@ -1704,7 +1132,7 @@ export const Service = {
       return true;
     }
 
-    const duration = Math.max(300, Math.min(1150, Math.round(230 + totalDist * 0.72)));
+    const duration = Selector.computeTokenGlideDuration(totalDist, this.state.grid?.cellSize);
     const affectsFog = Boolean(this.state.dynamicLighting) && (tok.isAlly !== false || resolveTokenLightMeters(tok) > 0);
     const distFactor = Math.min(1, Math.max(0.45, totalDist / 320));
     const nowFn = () => (typeof globalThis.performance?.now === 'function' ? globalThis.performance.now() : Date.now());
@@ -1756,201 +1184,10 @@ export const Service = {
     if (tool !== 'wall') {
       this.state.selectedWallIds = [];
       this.state.selectedMapLightIds = [];
+      this.state.selectedMapZoneIds = [];
       this.state.wallSelectBox = null;
     }
     this.notify({ redrawFog: prevTool === 'wall' || tool === 'wall' });
-  },
-
-  setWallMode(mode) {
-    const clean = mode === 'select' ? 'select' : mode === 'door' ? 'door' : 'draw';
-    this.state.wallMode = clean;
-    this.state.wallAnchor = null;
-    this.state.wallSelectBox = null;
-    if (clean === 'select') {
-      this.state.stageLayer = 'select';
-    } else {
-      this.state.selectedWallIds = [];
-      this.state.selectedMapLightIds = [];
-      if (this.state.stageLayer === 'select') {
-        this.state.stageLayer = 'walls';
-      }
-    }
-    this.notify({ skipVaultSave: true, skipPeerSync: true });
-  },
-
-  setWallDoorStampMode(door = 'normal') {
-    const clean = door === 'secret' ? 'secret' : 'normal';
-    this.state.wallDoorStampMode = clean;
-    this.notify({ skipVaultSave: true, skipPeerSync: true });
-    return clean;
-  },
-
-  insertDoorOnWall(wallId, anchorPt, currentPt = null, { doorMode = null, freehand = false } = {}) {
-    if (!this.isHostNetwork() || !Array.isArray(this.state.walls)) return null;
-    const idx = this.state.walls.findIndex((w) => w && w.id === wallId);
-    if (idx < 0) return null;
-    const wall = this.state.walls[idx];
-    const grid = normalizeGridConfig(this.state.grid);
-    const placement = computeDoorPlacementOnWall(wall, anchorPt, currentPt, {
-      cellSize: grid.cellSize,
-      snap: grid.snap && grid.type !== 'none',
-      freehand
-    });
-    if (!placement) return null;
-    const targetDoor = doorMode || this.state.wallDoorStampMode || 'normal';
-    const { segments, doorId } = splitWallForDoor(wall, placement, { doorMode: targetDoor });
-    if (segments.length === 0) return null;
-
-    this.pushUndoSnapshot();
-    this.state.walls.splice(idx, 1, ...segments);
-    const doorSeg = segments.find((s) => s.id === doorId) || null;
-    const isSecret = doorSeg && isWallSecretDoor(doorSeg);
-    this.recordEvent(isSecret ? 'PUERTA SECRETA' : 'PUERTA', isSecret ? 'Puerta secreta insertada' : 'Puerta insertada');
-    this.notify({ redrawFog: true });
-    return { door: doorSeg, segments };
-  },
-
-  setWallDrawKind(kind = 'wall') {
-    const cleanKind = normalizeWallKind(kind);
-    this.state.wallDrawKind = cleanKind;
-    this.notify({ skipVaultSave: true, skipPeerSync: true });
-    return cleanKind;
-  },
-
-  applyWallKind(kind = 'wall') {
-    const cleanKind = normalizeWallKind(kind);
-    this.state.wallDrawKind = cleanKind;
-    const selIds = Array.isArray(this.state.selectedWallIds) ? this.state.selectedWallIds : [];
-    if (this.state.wallMode === 'select' && selIds.length > 0) {
-      const count = this.setWallsKind(selIds, cleanKind);
-      return { mode: 'transform', kind: cleanKind, count };
-    }
-    this.notify({ skipVaultSave: true, skipPeerSync: true });
-    return { mode: 'draw', kind: cleanKind, count: 0 };
-  },
-
-  setWallDrawDoor(door = 'none') {
-    const cleanDoor = normalizeDoorMode(door);
-    this.state.wallDrawDoor = cleanDoor;
-    this.notify({ skipVaultSave: true, skipPeerSync: true });
-    return cleanDoor;
-  },
-
-  applyWallDoor(door = 'none') {
-    const cleanDoor = normalizeDoorMode(door);
-    this.state.wallDrawDoor = cleanDoor;
-    const selIds = Array.isArray(this.state.selectedWallIds) ? this.state.selectedWallIds : [];
-    if (this.state.wallMode === 'select' && selIds.length > 0) {
-      const count = this.setWallsDoor(selIds, cleanDoor);
-      return { mode: 'transform', door: cleanDoor, count };
-    }
-    this.notify({ skipVaultSave: true, skipPeerSync: true });
-    return { mode: 'draw', door: cleanDoor, count: 0 };
-  },
-
-  deleteSelectedWalls() {
-    const selIds = Array.isArray(this.state.selectedWallIds) ? [...this.state.selectedWallIds] : [];
-    if (selIds.length === 0) return 0;
-    return this.removeWallsByIds(selIds);
-  },
-
-  copySelectedWalls(wallIds = null) {
-    const rawIds = Array.isArray(wallIds) ? wallIds : this.state.selectedWallIds;
-    const idSet = new Set(Array.isArray(rawIds) ? rawIds : []);
-    const picked = (this.state.walls || []).filter((w) => w && idSet.has(w.id));
-    if (picked.length === 0) return 0;
-    this._wallClipboard = picked.map((w) => ({ ...w }));
-    return this._wallClipboard.length;
-  },
-
-  pasteWallsAt(wx, wy) {
-    if (!this.isHostNetwork()) return [];
-    const clip = Array.isArray(this._wallClipboard) ? this._wallClipboard : [];
-    if (clip.length === 0) return [];
-    const cloned = cloneWallsAtPoint(clip, wx, wy);
-    if (cloned.length === 0) return [];
-    this.pushUndoSnapshot();
-    if (!Array.isArray(this.state.walls)) this.state.walls = [];
-    this.state.walls.push(...cloned);
-    this.state.selectedWallIds = cloned.map((w) => w.id);
-    this.recordEvent('MURO', cloned.length > 1 ? `${cloned.length} muros pegados` : 'Muro pegado');
-    this.notify({ redrawFog: true });
-    return cloned;
-  },
-
-  duplicateWalls(wallIds = null, offset = 40) {
-    if (!this.isHostNetwork()) return [];
-    const rawIds = Array.isArray(wallIds) ? wallIds : this.state.selectedWallIds;
-    const idSet = new Set(Array.isArray(rawIds) ? rawIds : []);
-    const picked = (this.state.walls || []).filter((w) => w && idSet.has(w.id));
-    if (picked.length === 0) return [];
-    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-    for (const w of picked) {
-      minX = Math.min(minX, w.x1, w.x2);
-      maxX = Math.max(maxX, w.x1, w.x2);
-      minY = Math.min(minY, w.y1, w.y2);
-      maxY = Math.max(maxY, w.y1, w.y2);
-    }
-    const cx = (minX + maxX) / 2 + offset;
-    const cy = (minY + maxY) / 2 + offset;
-    this._wallClipboard = picked.map((w) => ({ ...w }));
-    return this.pasteWallsAt(cx, cy);
-  },
-
-  moveWallsByDelta(wallIds = [], dx = 0, dy = 0, { commit = true, skipUndo = false } = {}) {
-    if (!this.isHostNetwork() || !Array.isArray(this.state.walls)) return 0;
-    const idSet = new Set(Array.isArray(wallIds) ? wallIds : []);
-    const targets = this.state.walls.filter((w) => w && idSet.has(w.id));
-    if (targets.length === 0) return 0;
-    const rx = Math.round(Number(dx) || 0);
-    const ry = Math.round(Number(dy) || 0);
-    if (commit && !skipUndo) this.pushUndoSnapshot();
-    for (const w of targets) {
-      w.x1 = Math.max(0, Math.min(2400, Math.round((Number(w.x1) || 0) + rx)));
-      w.y1 = Math.max(0, Math.min(1600, Math.round((Number(w.y1) || 0) + ry)));
-      w.x2 = Math.max(0, Math.min(2400, Math.round((Number(w.x2) || 0) + rx)));
-      w.y2 = Math.max(0, Math.min(1600, Math.round((Number(w.y2) || 0) + ry)));
-    }
-    if (commit) {
-      this.recordEvent('MURO', targets.length > 1 ? `${targets.length} muros movidos` : 'Muro movido');
-      this.notify({ redrawFog: true });
-    }
-    return targets.length;
-  },
-
-  moveWallEndpoint(wallId, endKey, wx, wy, { commit = true, skipUndo = false, linkedEndpoints = null } = {}) {
-    if (!this.isHostNetwork() || !Array.isArray(this.state.walls)) return null;
-    const w = this.state.walls.find((x) => x && x.id === wallId);
-    if (!w) return null;
-    const nx = Math.max(0, Math.min(2400, Math.round(Number(wx) || 0)));
-    const ny = Math.max(0, Math.min(1600, Math.round(Number(wy) || 0)));
-    if (commit && !skipUndo) this.pushUndoSnapshot();
-    if (endKey === 'start') {
-      w.x1 = nx;
-      w.y1 = ny;
-    } else {
-      w.x2 = nx;
-      w.y2 = ny;
-    }
-    if (Array.isArray(linkedEndpoints) && linkedEndpoints.length > 0) {
-      for (const link of linkedEndpoints) {
-        if (!link || !link.wallId) continue;
-        const lw = this.state.walls.find((x) => x && x.id === link.wallId);
-        if (!lw) continue;
-        if (link.endKey === 'start') {
-          lw.x1 = nx;
-          lw.y1 = ny;
-        } else {
-          lw.x2 = nx;
-          lw.y2 = ny;
-        }
-      }
-    }
-    if (commit) {
-      this.recordEvent('MURO', 'Vértice ajustado');
-      this.notify({ redrawFog: true });
-    }
-    return w;
   },
 
   setDrawColor(color = '#ef4444') {
@@ -1970,194 +1207,10 @@ export const Service = {
     return count;
   },
 
-  setSelectedWallIds(ids = []) {
-    const validSet = new Set((this.state.walls || []).map((w) => w.id));
-    this.state.selectedWallIds = [...new Set((Array.isArray(ids) ? ids : []).filter((id) => validSet.has(id)))];
-    this.notify({ skipVaultSave: true, skipPeerSync: true });
-  },
-
-  setWallsKind(wallIds = [], kind = 'wall') {
-    if (!Array.isArray(this.state.walls) || !Array.isArray(wallIds) || wallIds.length === 0) return 0;
-    const cleanKind = normalizeWallKind(kind);
-    const idSet = new Set(wallIds);
-    const targets = this.state.walls.filter((w) => w && idSet.has(w.id));
-    if (targets.length === 0) return 0;
-    this.pushUndoSnapshot();
-    for (const w of targets) {
-      const norm = normalizeWall(w);
-      w.kind = cleanKind;
-      w.door = norm.door;
-      w.open = norm.open;
-      w.locked = norm.locked;
-    }
-    const labels = {
-      wall: 'Muro sólido',
-      terrain: 'Relieve',
-      invisible: 'Translúcido'
-    };
-    this.recordEvent('MURO', `${targets.length} → ${labels[cleanKind] || 'Muro'}`);
-    this.notify({ redrawFog: true });
-    return targets.length;
-  },
-
-  setWallsDoor(wallIds = [], door = 'none') {
-    if (!Array.isArray(this.state.walls) || !Array.isArray(wallIds) || wallIds.length === 0) return 0;
-    const cleanDoor = normalizeDoorMode(door);
-    const idSet = new Set(wallIds);
-    const targets = this.state.walls.filter((w) => w && idSet.has(w.id));
-    if (targets.length === 0) return 0;
-    this.pushUndoSnapshot();
-    const isDoor = cleanDoor !== 'none';
-    for (const w of targets) {
-      w.kind = normalizeWallKind(w.kind);
-      w.door = cleanDoor;
-      if (!isDoor) {
-        w.open = false;
-        w.locked = false;
-      } else {
-        w.open = Boolean(w.open);
-        w.locked = Boolean(w.locked);
-      }
-    }
-    const labels = {
-      none: 'Sin puerta',
-      normal: 'Puerta',
-      secret: 'Puerta secreta'
-    };
-    this.recordEvent('MURO', `${targets.length} → ${labels[cleanDoor] || 'Sin puerta'}`);
-    this.notify({ redrawFog: true });
-    return targets.length;
-  },
-
-  removeWallsByIds(wallIds = []) {
-    if (!Array.isArray(this.state.walls) || !Array.isArray(wallIds) || wallIds.length === 0) return 0;
-    const idSet = new Set(wallIds);
-    const before = this.state.walls.length;
-    const remaining = this.state.walls.filter((w) => !w || !idSet.has(w.id));
-    const removedCount = before - remaining.length;
-    if (removedCount === 0) return 0;
-    this.pushUndoSnapshot();
-    this.state.walls = remaining;
-    if (Array.isArray(this.state.selectedWallIds)) {
-      this.state.selectedWallIds = this.state.selectedWallIds.filter((id) => !idSet.has(id));
-    }
-    this.recordEvent('MURO', removedCount > 1 ? `${removedCount} muros eliminados` : 'Muro eliminado');
-    this.notify({ redrawFog: true });
-    return removedCount;
-  },
-
   toggleDynamicLighting() {
     const nextDyn = !this.state.dynamicLighting;
     this.recordEvent('LUZ_DINAMICA', nextDyn ? 'ON' : 'OFF', { broadcast: false });
     this.updateSceneLighting(this.getActiveSceneKey(), { dynamicLighting: nextDyn }, { broadcast: true });
-  },
-
-  addWallSegment(x1, y1, x2, y2, kind = null, door = null) {
-    if (Math.hypot(x2 - x1, y2 - y1) < 10) return;
-    const rawKind = kind || this.state.wallDrawKind || 'wall';
-    const cleanKind = normalizeWallKind(rawKind);
-    const inferredLegacyDoor = !door && (rawKind === 'door' ? 'normal' : rawKind === 'secret' ? 'secret' : null);
-    const rawDoor = door ?? inferredLegacyDoor ?? this.state.wallDrawDoor ?? 'none';
-    const cleanDoor = normalizeDoorMode(rawDoor);
-    this.pushUndoSnapshot();
-    this.state.walls.push({
-      id: `wall-${Date.now().toString().slice(-6)}-${Math.random().toString(36).slice(2, 5)}`,
-      x1,
-      y1,
-      x2,
-      y2,
-      kind: cleanKind,
-      door: cleanDoor,
-      open: false,
-      locked: false
-    });
-    const labels = {
-      wall: 'Muro sólido añadido',
-      terrain: 'Relieve añadido',
-      invisible: 'Translúcido añadido'
-    };
-    const doorSuffix = cleanDoor === 'secret' ? ' con puerta secreta' : cleanDoor === 'normal' ? ' con puerta' : '';
-    this.recordEvent('MURO', `${labels[cleanKind] || 'Muro añadido'}${doorSuffix}`);
-    this.notify({ redrawFog: true });
-  },
-
-  toggleDoor(wallId) {
-    const isGm = this.state.role === 'gm';
-    const door = (this.state.walls || []).find(
-      (w) => w && w.id === wallId && isWallDoor(w) && (isGm || getWallDoorMode(w) === 'normal')
-    );
-    if (!door) return null;
-    if (door.locked && !isGm) return null;
-    if (!isGm && !Selector.canPlayerReachDoor(this.state, door)) return null;
-    this.pushUndoSnapshot();
-    const norm = normalizeWall(door);
-    door.kind = norm.kind;
-    door.door = norm.door;
-    if (door.locked && isGm) {
-      door.locked = false;
-      door.open = true;
-    } else {
-      door.open = !door.open;
-    }
-    const prefix = isWallSecretDoor(door) ? 'PUERTA SECRETA' : 'PUERTA';
-    this.recordEvent(prefix, door.open ? 'Abierta' : 'Cerrada');
-    this.notify({ redrawFog: true });
-    return door;
-  },
-
-  toggleDoorLocked(wallId) {
-    if (this.state.role !== 'gm') return null;
-    const door = (this.state.walls || []).find((w) => w && w.id === wallId && isWallDoor(w));
-    if (!door) return null;
-    this.pushUndoSnapshot();
-    const norm = normalizeWall(door);
-    door.kind = norm.kind;
-    door.door = norm.door;
-    door.locked = !door.locked;
-    if (door.locked) door.open = false;
-    const prefix = isWallSecretDoor(door) ? 'PUERTA SECRETA' : 'PUERTA';
-    this.recordEvent(prefix, door.locked ? 'Bloqueada' : 'Desbloqueada');
-    this.notify({ redrawFog: true });
-    return door;
-  },
-
-  toggleSelectedDoorsLocked(wallIds = null) {
-    if (this.state.role !== 'gm') return 0;
-    const rawIds = Array.isArray(wallIds) ? wallIds : this.state.selectedWallIds;
-    const idSet = new Set(Array.isArray(rawIds) ? rawIds : []);
-    const doors = (this.state.walls || []).filter((w) => w && idSet.has(w.id) && isWallDoor(w));
-    if (doors.length === 0) return 0;
-    this.pushUndoSnapshot();
-    const allLocked = doors.every((d) => Boolean(d.locked));
-    const nextLocked = !allLocked;
-    for (const d of doors) {
-      const norm = normalizeWall(d);
-      d.kind = norm.kind;
-      d.door = norm.door;
-      d.locked = nextLocked;
-      if (nextLocked) d.open = false;
-    }
-    this.recordEvent('PUERTA', `${doors.length} ${nextLocked ? 'bloqueadas' : 'desbloqueadas'}`);
-    this.notify({ redrawFog: true });
-    return nextLocked ? doors.length : -doors.length;
-  },
-
-  removeWallById(wallId) {
-    if (!wallId || !Array.isArray(this.state.walls)) return null;
-    const idx = this.state.walls.findIndex((w) => w && w.id === wallId);
-    if (idx < 0) return null;
-    this.pushUndoSnapshot();
-    const [removed] = this.state.walls.splice(idx, 1);
-    this.recordEvent('MURO', 'Muro eliminado');
-    this.notify({ redrawFog: true });
-    return removed;
-  },
-
-  removeLastWall() {
-    if (!this.state.walls || this.state.walls.length === 0) return;
-    this.pushUndoSnapshot();
-    this.state.walls.pop();
-    this.notify({ redrawFog: true });
   },
 
   setTheme(themeId) {

@@ -21,9 +21,9 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261125a1');
-const { Service } = await import('../js/core/service.js?v=20261125a1');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261125a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261126a3');
+const { Service } = await import('../js/core/service.js?v=20261126a3');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261126a3');
 
 function setupGmState() {
   Service.listeners = [];

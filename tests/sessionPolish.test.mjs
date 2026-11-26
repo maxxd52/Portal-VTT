@@ -19,11 +19,11 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261125a1');
-const { Selector } = await import('../js/core/selector.js?v=20261125a1');
-const { Service } = await import('../js/core/service.js?v=20261125a1');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261125a1');
-const { Dice3DEngine } = await import('../js/services/dice3dEngine.js?v=20261125a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261126a3');
+const { Selector } = await import('../js/core/selector.js?v=20261126a3');
+const { Service } = await import('../js/core/service.js?v=20261126a3');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261126a3');
+const { Dice3DEngine } = await import('../js/services/dice3dEngine.js?v=20261126a3');
 
 function resetState(role = 'gm', isHostGm = role === 'gm') {
   Service.cancelAllTokenGlides();
@@ -302,7 +302,7 @@ test('moveToken emits simplified path in one TOKEN_MOVE and applyRemoteTokenMove
     assert.equal(scheduled.size, 1);
 
     const smoothL = Selector.smoothMovePath(lPath);
-    const expectedDur = Math.max(300, Math.min(1150, Math.round(230 + Selector.getPolylineLength(smoothL) * 0.72)));
+    const expectedDur = Selector.computeTokenGlideDuration(Selector.getPolylineLength(smoothL), state.grid?.cellSize);
 
     // Frame 1 at t=1000 anchors v-sync startTime=1000 and redraws fog once at start
     let f1Id = Array.from(scheduled.keys())[0];
@@ -398,6 +398,19 @@ test('Selector.easeTokenGlide is C2-smooth monotonic asymmetric ease-in-out with
     prev = val;
   }
   assert.ok(maxVel <= 1.6, `Expected peak velocity <= 1.6x for 60Hz crispness, got ${maxVel}`);
+});
+
+test('Selector.computeTokenGlideDuration scales by cellSize (~6 cells/sec Foundry standard) with floor and cap', () => {
+  assert.equal(Selector.computeTokenGlideDuration(0, 80), 280);
+  assert.equal(Selector.computeTokenGlideDuration(80, 80), 305);
+  assert.equal(Selector.computeTokenGlideDuration(480, 80), 1130);
+  assert.equal(Selector.computeTokenGlideDuration(960, 80), 2120);
+  assert.equal(Selector.computeTokenGlideDuration(2400, 80), 2400);
+  assert.equal(
+    Selector.computeTokenGlideDuration(240, 40),
+    Selector.computeTokenGlideDuration(960, 160),
+    'Same cell/body distance must glide at identical duration regardless of pixel cellSize'
+  );
 });
 
 test('Selector.smoothMovePath leaves straight lines intact and rounds multi-segment corners safely', () => {

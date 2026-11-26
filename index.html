@@ -19,7 +19,7 @@
     rel="stylesheet"
   />
 
-  <link rel="stylesheet" href="css/styles.css?v=20261125a1" />
+  <link rel="stylesheet" href="css/styles.css?v=20261126a3" />
 </head>
 <body>
   <!-- ========================================================================
@@ -34,6 +34,7 @@
       <canvas id="mapCanvas" width="2400" height="1600"></canvas>
       <img id="customMapImg" alt="" class="hidden" draggable="false" decoding="sync" />
       <canvas id="wallShadowCanvas" width="2400" height="1600"></canvas>
+      <canvas id="zoneCanvas" width="2400" height="1600"></canvas>
       <canvas id="gridCanvas" width="2400" height="1600"></canvas>
       <canvas id="drawCanvas" width="2400" height="1600"></canvas>
       <div id="tokensLayer"></div>
@@ -1411,10 +1412,11 @@
     id="wallModePill"
     class="portal-ui-scaled hidden portal-panel rounded-full px-1.5 py-1 items-center gap-1 fixed top-[72px] left-1/2 -translate-x-1/2 z-30 pointer-events-auto w-max max-w-[calc(100vw-24px)]"
   >
-    <div id="stageLayerSeg" class="portal-seg grid-cols-3 shrink-0" title="Modo de Escenografía">
+    <div id="stageLayerSeg" class="portal-seg grid-cols-4 shrink-0" title="Modo de Escenografía">
       <button type="button" data-stage-layer="walls" class="portal-seg-btn is-active" title="Trazar muros y colocar puertas">Muros</button>
       <button type="button" data-stage-layer="lights" class="portal-seg-btn" title="Colocar y editar luces de escenario">Luces</button>
-      <button type="button" data-stage-layer="select" class="portal-seg-btn" title="Seleccionar, mover o editar muros, puertas y luces">Seleccionar</button>
+      <button type="button" data-stage-layer="zones" class="portal-seg-btn" title="Dibujar zonas de escenario y efectos visuales">Zonas</button>
+      <button type="button" data-stage-layer="select" class="portal-seg-btn" title="Seleccionar, mover o editar muros, puertas, luces y zonas">Seleccionar</button>
     </div>
 
     <span id="stageLayerSep" class="portal-dock-sep"></span>
@@ -1456,9 +1458,24 @@
       </button>
     </div>
 
+    <div id="stageZonesControls" class="hidden items-center gap-1.5 px-1">
+      <div id="zoneDrawShapeSeg" class="portal-seg grid-cols-2 shrink-0" title="Forma de la zona">
+        <button type="button" data-zone-shape="rect" class="portal-seg-btn is-active" title="Arrastra para dibujar una zona rectangular">
+          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/></svg>
+          <span>Rectángulo</span>
+        </button>
+        <button type="button" data-zone-shape="poly" class="portal-seg-btn" title="Clic para añadir vértices; clic en el primero o doble clic para cerrar">
+          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 3 21 9 17 20 7 20 3 9"/></svg>
+          <span>Polígono</span>
+        </button>
+      </div>
+      <span class="portal-dock-sep"></span>
+      <span id="lblStageZonesCount" class="font-mono-tech text-[10px] opacity-65 tabular-nums whitespace-nowrap">0 zonas</span>
+    </div>
+
     <div id="stageSelectControls" class="hidden items-center gap-1">
-      <div id="stageSelectFilterSeg" class="portal-seg grid-cols-3 shrink-0" title="Filtrar qué elementos seleccionar">
-        <button type="button" data-select-filter="all" class="portal-seg-btn is-active" title="Seleccionar muros, puertas y luces">
+      <div id="stageSelectFilterSeg" class="portal-seg grid-cols-4 shrink-0" title="Filtrar qué elementos seleccionar">
+        <button type="button" data-select-filter="all" class="portal-seg-btn is-active" title="Seleccionar muros, puertas, luces y zonas">
           <span>Todo</span>
         </button>
         <button type="button" data-select-filter="walls" class="portal-seg-btn" title="Seleccionar solo muros y puertas">
@@ -1466,6 +1483,9 @@
         </button>
         <button type="button" data-select-filter="lights" class="portal-seg-btn" title="Seleccionar solo luces">
           <span>Luces</span>
+        </button>
+        <button type="button" data-select-filter="zones" class="portal-seg-btn" title="Seleccionar solo zonas">
+          <span>Zonas</span>
         </button>
       </div>
 
@@ -1966,7 +1986,7 @@
   <!-- ========================================================================
        10. MOTOR DE APLICACIÓN (ES MODULES)
        ======================================================================== -->
-  <script type="module" src="js/main.js?v=20261125a1"></script>
+  <script type="module" src="js/main.js?v=20261126a3"></script>
 
   <!-- Visor flotante de Handout compartido en mesa -->
   <div id="handoutModal" class="fixed inset-0 bg-black/75 z-50 flex portal-modal-backdrop items-center justify-center p-4" role="dialog" aria-modal="true">

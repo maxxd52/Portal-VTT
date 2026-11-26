@@ -7,12 +7,12 @@ if (!globalThis.window) {
   globalThis.window = { location: { search: '' }, innerWidth: 1280, innerHeight: 720 };
 }
 
-const { Service } = await import('../js/core/service.js?v=20261125a1');
+const { Service } = await import('../js/core/service.js?v=20261126a3');
 const {
   buildSceneTransitionSignature,
   resolveSceneTransitionMeta,
   computeTransitionTimings
-} = await import('../js/utils/sceneTransitionModel.js?v=20261125a1');
+} = await import('../js/utils/sceneTransitionModel.js?v=20261126a3');
 
 test('buildSceneTransitionSignature changes only on scene identity or mode changes', () => {
   const base = {
@@ -193,7 +193,7 @@ test('S1-FIX-RED: index.html starts curtain opaque and initial load keeps is-bac
   const canvasSrc = readFileSync(path.resolve('js/ui/canvasView.js'), 'utf8');
   const viewSrc = readFileSync(path.resolve('js/core/view.js'), 'utf8');
   const lobbySrc = readFileSync(path.resolve('js/ui/portalLobbyView.js'), 'utf8');
-  const serviceSrc = readFileSync(path.resolve('js/core/service.js'), 'utf8');
+  const serviceSrc = readFileSync(path.resolve('js/services/sceneService.js'), 'utf8');
 
   assert.match(
     htmlSrc,

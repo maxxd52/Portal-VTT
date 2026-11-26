@@ -2,10 +2,10 @@
    DICE VIEW: DOCK, HISTORIAL, OVERLAY 3D Y PERSONALIZACIÓN DE DADOS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261125a1';
-import { Service } from '../core/service.js?v=20261125a1';
-import { Dice3DEngine } from '../services/dice3dEngine.js?v=20261125a1';
-import { resolveDiceBarContextAction } from '../utils/contextMenuModel.js?v=20261125a1';
+import { Selector } from '../core/selector.js?v=20261126a3';
+import { Service } from '../core/service.js?v=20261126a3';
+import { Dice3DEngine } from '../services/dice3dEngine.js?v=20261126a3';
+import { resolveDiceBarContextAction } from '../utils/contextMenuModel.js?v=20261126a3';
 
 export const DiceViewMethods = {
   bindDiceEvents() {
@@ -124,7 +124,7 @@ export const DiceViewMethods = {
       if (!this.els.diceStylePopover) return;
       if (open) {
         dismissRollCard();
-        if (this.setDiceHistoryOpen) this.setDiceHistoryOpen(false);
+        this.closeFloatingOverlays?.({ except: 'diceStylePopover' });
       }
       this.els.diceStylePopover.classList.toggle('is-open', open);
       if (open) {
@@ -138,7 +138,7 @@ export const DiceViewMethods = {
       if (!this.els.diceHistoryPopover) return;
       if (open) {
         dismissRollCard();
-        if (this.setDicePopoverOpen) this.setDicePopoverOpen(false);
+        this.closeFloatingOverlays?.({ except: 'diceHistoryPopover' });
       }
       this.els.diceHistoryPopover.classList.toggle('is-open', open);
       if (this.els.btnDiceHistory) {
@@ -159,15 +159,6 @@ export const DiceViewMethods = {
       if (this.els.btnClearDiceHistory) {
         this.els.btnClearDiceHistory.addEventListener('click', () => Service.clearDiceHistory());
       }
-      document.addEventListener('pointerdown', (e) => {
-        if (
-          this.els.diceHistoryPopover.classList.contains('is-open') &&
-          !e.target.closest('#diceHistoryPopover') &&
-          !e.target.closest('#btnDiceHistory')
-        ) {
-          this.setDiceHistoryOpen(false);
-        }
-      });
     }
 
     if (this.els.btnDiceCustomize && this.els.diceStylePopover) {
@@ -178,16 +169,6 @@ export const DiceViewMethods = {
       });
       this.els.btnCloseDiceStyle.addEventListener('click', () => this.setDicePopoverOpen(false));
       this.els.btnResetDiceStyle.addEventListener('click', () => Service.resetDiceStyle());
-
-      document.addEventListener('pointerdown', (e) => {
-        if (
-          this.els.diceStylePopover.classList.contains('is-open') &&
-          !e.target.closest('#diceStylePopover') &&
-          !e.target.closest('#btnDiceCustomize')
-        ) {
-          this.setDicePopoverOpen(false);
-        }
-      });
 
       let diceColorPreviewTimer = null;
       const bindLiveColorInput = (inputEl, key) => {

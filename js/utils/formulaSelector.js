@@ -1,0 +1,338 @@
+/* ==========================================================================
+   FORMULA SELECTOR: PURE DICE FORMULAS, ARITHMETIC, RESOURCES & ROLL EVAL
+   ========================================================================== */
+
+export const FormulaSelectorMethods = {
+  appendDiceToFormula(formula, sides, op = '+') {
+    const cur = String(formula || '').trim();
+    const sign = op === '-' ? '-' : '+';
+    const raw = String(sides || '').toLowerCase();
+    const unit = raw === 'f' || raw === 'fudge' ? 'dF' : raw === 'card' || raw === 'carta' ? 'carta' : `d${Math.max(2, Math.trunc(Number(sides) || 20))}`;
+    if (!cur) return sign === '-' ? `-1${unit}` : `1${unit}`;
+    const tailRe = new RegExp(`([+-]?)(\\d*)${unit}$`, 'i');
+    const match = cur.match(tailRe);
+    if (match) {
+      const termSign = match[1] || '+';
+      if (termSign === sign) {
+        const nextCount = Math.max(1, Number(match[2]) || 1) + 1;
+        return cur.slice(0, match.index) + `${match[1]}${nextCount}${unit}`;
+      }
+    }
+    return `${cur}${sign}1${unit}`;
+  },
+
+  decrementDiceInFormula(formula, sides) {
+    const cur = String(formula || '').trim();
+    if (!cur) return '';
+    const raw = String(sides || '').toLowerCase();
+    const unit = raw === 'f' || raw === 'fudge' ? 'dF' : raw === 'card' || raw === 'carta' ? 'carta' : `d${Math.max(2, Math.trunc(Number(sides) || 20))}`;
+    const re = new RegExp(`(^|[+-])(\\d*)${unit}(?=$|[+-])`, 'ig');
+    let last = null;
+    for (const m of cur.matchAll(re)) last = m;
+    if (!last) return cur;
+    const prefix = last[1];
+    const count = Math.max(1, Number(last[2]) || 1);
+    const start = last.index;
+    const end = start + last[0].length;
+    if (count > 1) {
+      return cur.slice(0, start) + `${prefix}${count - 1}${unit}` + cur.slice(end);
+    }
+    return (cur.slice(0, start) + cur.slice(end)).replace(/^\+/, '');
+  },
+
+  appendStatToFormula(formula, statKey, op = '+') {
+    const cur = String(formula || '').trim();
+    const sign = op === '-' ? '-' : '+';
+    const key = String(statKey || '').trim();
+    if (!key) return cur;
+    if (!cur) return sign === '-' ? `-@${key}` : `@${key}`;
+    return `${cur}${sign}@${key}`;
+  },
+
+  getSystemTrayTools(state) {
+    const ALL_DICE = ['4', '6', '8', '10', '12', '20', '30', '100'];
+    const cfg = state?.systemConfig;
+    const saved = cfg?.trayTools;
+    if (saved && typeof saved === 'object') {
+      const diceSet = new Set(Array.isArray(saved.dice) ? saved.dice.map(String) : []);
+      return {
+        dice: ALL_DICE.filter((d) => diceSet.has(d)),
+        coin: Boolean(saved.coin),
+        fudge: Boolean(saved.fudge),
+        deck: Boolean(saved.deck)
+      };
+    }
+    return { dice: [...ALL_DICE], coin: false, fudge: false, deck: false };
+  },
+
+  getSystemResultModes(state) {
+    const ALL_MODES = ['sum', 'each', 'max', 'min', 'success'];
+    const cfg = state?.systemConfig;
+    if (Array.isArray(cfg?.resultModes) && cfg.resultModes.length > 0) {
+      const set = new Set(cfg.resultModes.map(String));
+      const list = ALL_MODES.filter((m) => set.has(m));
+      if (list.length > 0) return list;
+    }
+    return [...ALL_MODES];
+  },
+
+  getSystemOutcomeConfig(state) {
+    const cfg = state?.systemConfig || {};
+    const validRules = ['none', 'high', 'low', 'tiered'];
+    const outcomeRule = validRules.includes(cfg.outcomeRule) ? cfg.outcomeRule : 'high';
+    const showCrits = cfg.showCrits !== undefined
+      ? Boolean(cfg.showCrits)
+      : (outcomeRule === 'high' || outcomeRule === 'low');
+    const tieredHigh = Number.isFinite(Number(cfg.tieredHigh)) ? Number(cfg.tieredHigh) : 10;
+    const tieredMid = Number.isFinite(Number(cfg.tieredMid)) ? Number(cfg.tieredMid) : 7;
+    const rawLabels = cfg.outcomeLabels || {};
+    return {
+      outcomeRule,
+      showCrits,
+      tieredHigh,
+      tieredMid: Math.min(tieredHigh, tieredMid),
+      labels: {
+        crit: String(rawLabels.crit ?? '').trim() || 'Crítico',
+        fumble: String(rawLabels.fumble ?? '').trim() || 'Pifia',
+        success: String(rawLabels.success ?? '').trim() || (outcomeRule === 'tiered' ? 'Éxito total' : 'Éxito'),
+        partial: String(rawLabels.partial ?? '').trim() || 'Éxito parcial',
+        fail: String(rawLabels.fail ?? '').trim() || 'Fallo'
+      }
+    };
+  },
+
+  evaluateArithmeticExpr(expr) {
+    const tokens = String(expr || '').replace(/\s+/g, '').match(/(?:floor|ceil|round)|(?:\d+(?:\.\d+)?)|[+\-*/()]/gi) || [];
+    let pos = 0;
+    const peek = () => tokens[pos];
+    const consume = () => tokens[pos++];
+    const parseFactor = () => {
+      const tok = peek();
+      if (tok === '+' || tok === '-') {
+        const sign = consume() === '-' ? -1 : 1;
+        return sign * parseFactor();
+      }
+      if (tok === 'floor' || tok === 'ceil' || tok === 'round') {
+        const fn = consume().toLowerCase();
+        if (peek() === '(') consume();
+        const val = parseExpr();
+        if (peek() === ')') consume();
+        if (fn === 'floor') return Math.floor(val);
+        if (fn === 'ceil') return Math.ceil(val);
+        return Math.round(val);
+      }
+      if (tok === '(') {
+        consume();
+        const val = parseExpr();
+        if (peek() === ')') consume();
+        return val;
+      }
+      const num = Number(consume());
+      return Number.isFinite(num) ? num : 0;
+    };
+    const parseTerm = () => {
+      let left = parseFactor();
+      while (peek() === '*' || peek() === '/') {
+        const op = consume();
+        const right = parseFactor();
+        left = op === '*' ? left * right : right !== 0 ? left / right : left;
+      }
+      return left;
+    };
+    const parseExpr = () => {
+      let left = parseTerm();
+      while (peek() === '+' || peek() === '-') {
+        const op = consume();
+        const right = parseTerm();
+        left = op === '+' ? left + right : left - right;
+      }
+      return left;
+    };
+    const res = parseExpr();
+    return Number.isFinite(res) ? Math.round(res) : 0;
+  },
+
+  evaluateTokenFormula(state, tok, formulaStr, selfKey = '', visited = new Set()) {
+    if (!tok) return 0;
+    const key = String(selfKey || '');
+    if (key && (visited.has(key) || visited.size > 6)) return 0;
+    const nextVisited = new Set(visited);
+    if (key) nextVisited.add(key);
+
+    const allBlocks = this.getSystemSheetBlocks(state);
+    const numBlocks = allBlocks.filter((b) => b.kind === 'number');
+    const byKey = new Map();
+    numBlocks.forEach((b) => {
+      if (b.key) byKey.set(b.key, b);
+      const norm = this.normalizeStatKey(b.label);
+      if (norm && !byKey.has(norm)) byKey.set(norm, b);
+    });
+    const resBlocksByKey = new Map();
+    allBlocks
+      .filter((b) => b.kind === 'resource' && b.key && b.key !== 'hp')
+      .forEach((b) => resBlocksByKey.set(b.key, b));
+
+    const stats = tok.stats || {};
+    const expr = String(formulaStr || '0')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/@([a-z0-9_]+)/gi, (_, rawKey) => {
+        const k = String(rawKey || '').toLowerCase();
+        const refBlk = byKey.get(k);
+        if (refBlk) return `(${this.resolveTokenBlockValue(state, tok, refBlk, nextVisited)})`;
+        if (k === 'hp') return `(${Number(tok.hp) || 0})`;
+        if (k === 'maxhp') return `(${Number(tok.maxHp) || 0})`;
+        if (k === 'ac' || k === 'ca') return `(${Number(tok.ac) || 0})`;
+        if (Array.isArray(tok.resources)) {
+          const rBlk = resBlocksByKey.get(k);
+          const res = rBlk
+            ? tok.resources.find((r) => r.id === rBlk.id || this.normalizeStatKey(r.name) === k)
+            : tok.resources.find((r) => this.normalizeStatKey(r.name) === k);
+          if (res) return `(${Number(res.cur) || 0})`;
+        }
+        return `(${Number(stats[k]) || 0})`;
+      });
+    return this.evaluateArithmeticExpr(expr);
+  },
+
+  resolveTokenBlockValue(state, tok, rawBlk, visited = new Set()) {
+    const blk = this.normalizeSheetBlock(rawBlk);
+    if (!tok || !blk) return 0;
+    if (blk.valueMode === 'die') {
+      const validDice = [4, 6, 8, 10, 12, 20];
+      const raw = Number(tok.stats?.[blk.key]);
+      return validDice.includes(raw) ? raw : 6;
+    }
+    if (blk.valueMode !== 'calc') {
+      return blk.key === 'ac'
+        ? (Number.isFinite(Number(tok.ac)) ? Number(tok.ac) : 10)
+        : (Number(tok.stats?.[blk.key]) || 0);
+    }
+    const selfKey = String(blk.key || blk.id || '');
+    return this.evaluateTokenFormula(state, tok, blk.calcFormula || '0', selfKey, visited);
+  },
+
+  resolveResourceMax(state, tok, rawBlk, resObj = null) {
+    const blk = this.normalizeSheetBlock(rawBlk);
+    if (!blk) return Math.max(0, Number(resObj?.max) || 0);
+    if (blk.maxMode === 'free') return 0;
+    if (blk.maxMode === 'calc') {
+      const val = this.evaluateTokenFormula(state, tok, blk.maxFormula || '1', `res:${blk.key || blk.id || ''}`);
+      return Math.max(1, Math.min(999, val));
+    }
+    if (blk.key === 'hp') {
+      return Math.max(1, Number(tok?.maxHp) || Number(blk.max) || 18);
+    }
+    if (blk.editableMax && Number(resObj?.max) > 0) {
+      return Math.max(1, Number(resObj.max));
+    }
+    return Math.max(1, Number(blk.max) || 1);
+  },
+
+  evaluateRollAgainstRequest(req, resp, token = null, state = null) {
+    if (!req || !resp) return { status: 'none', badge: '', detail: '' };
+    const outcome = state
+      ? this.getSystemOutcomeConfig(state)
+      : {
+          outcomeRule: 'high',
+          tieredHigh: 10,
+          tieredMid: 7,
+          labels: { success: 'Éxito', partial: 'Éxito parcial', fail: 'Fallo' }
+        };
+    const total = Number(resp.total) || 0;
+    const mode = req.evalMode
+      || (req.resultMode === 'success' || state?.systemConfig?.resultMode === 'success'
+        ? 'pool'
+        : outcome.outcomeRule);
+
+    if (mode === 'none') {
+      return { status: 'none', badge: '', detail: '' };
+    }
+    if (mode === 'opposed' || req.opposed) {
+      const refVal = Number(req.casterTotal ?? req.dc) || 0;
+      if (total > refVal) {
+        return { status: 'pass', badge: '✓', detail: `Gana objetivo (vs ${refVal})` };
+      }
+      if (total === refVal) {
+        return { status: 'partial', badge: '=', detail: `Empate (vs ${refVal})` };
+      }
+      return { status: 'fail', badge: '✗', detail: `Gana atacante (vs ${refVal})` };
+    }
+    if (mode === 'pool') {
+      const reqHits = Number(req.requiredSuccesses) || Number(req.dc) || 0;
+      if (reqHits <= 0) return { status: 'none', badge: '', detail: '' };
+      const ok = total >= reqHits;
+      return {
+        status: ok ? 'pass' : 'fail',
+        badge: ok ? '✓' : '✗',
+        detail: `${total}/${reqHits}`
+      };
+    }
+    if (mode === 'low') {
+      let target = Number(req.dc) > 0 ? Number(req.dc) : 0;
+      if (target <= 0 && token && req.statKey) {
+        const base = Number(token.stats?.[req.statKey]) || 0;
+        const scale = [1, 2, 5].includes(Number(req.lowScale)) ? Number(req.lowScale) : 1;
+        const mod = Number(req.difficultyMod) || 0;
+        if (base > 0) target = Math.max(1, Math.floor(base / scale) + mod);
+      }
+      if (target <= 0) return { status: 'none', badge: '', detail: '' };
+      const ok = total <= target;
+      return {
+        status: ok ? 'pass' : 'fail',
+        badge: ok ? '✓' : '✗',
+        detail: `≤ ${target}`
+      };
+    }
+    if (mode === 'tiered') {
+      const high = Number.isFinite(Number(req.tieredHigh)) ? Number(req.tieredHigh) : outcome.tieredHigh;
+      const mid = Number.isFinite(Number(req.tieredMid)) ? Number(req.tieredMid) : outcome.tieredMid;
+      if (total >= high) return { status: 'pass', badge: '✓', detail: outcome.labels.success };
+      if (total >= mid) return { status: 'partial', badge: '◐', detail: outcome.labels.partial };
+      return { status: 'fail', badge: '✗', detail: outcome.labels.fail };
+    }
+    const dc = Number(req.dc) || 0;
+    if (dc <= 0) return { status: 'none', badge: '', detail: '' };
+    const ok = total >= dc;
+    return { status: ok ? 'pass' : 'fail', badge: ok ? '✓' : '✗', detail: `CD ${dc}` };
+  },
+
+  buildWireRollRequest(fullReq) {
+    if (!fullReq || typeof fullReq !== 'object') return null;
+    const wire = {
+      requestId: fullReq.requestId,
+      senderId: fullReq.senderId,
+      label: fullReq.label,
+      statKey: fullReq.statKey,
+      formula: fullReq.formula,
+      damageTotal: Number(fullReq.damageTotal) || 0,
+      targets: Array.isArray(fullReq.targets) ? fullReq.targets.map((t) => ({ id: t.id, name: t.name })) : [],
+      secretDc: Boolean(fullReq.secretDc)
+    };
+    if (fullReq.isInitiative) wire.isInitiative = true;
+    if (fullReq.resultMode) wire.resultMode = fullReq.resultMode;
+    if (Number(fullReq.successThreshold) > 0) wire.successThreshold = Number(fullReq.successThreshold);
+    if (fullReq.opposed) {
+      wire.opposed = true;
+      wire.casterName = String(fullReq.casterName || '');
+    }
+    if (wire.secretDc) {
+      wire.dc = 0;
+      return wire;
+    }
+    wire.dc = Number(fullReq.dc) || 0;
+    if (fullReq.opposed) {
+      wire.casterTotal = Number(fullReq.casterTotal ?? fullReq.dc) || 0;
+    }
+    if (fullReq.evalMode) wire.evalMode = fullReq.evalMode;
+    if (fullReq.lowScale) wire.lowScale = fullReq.lowScale;
+    if (Number.isFinite(Number(fullReq.difficultyMod)) && Number(fullReq.difficultyMod) !== 0) {
+      wire.difficultyMod = Number(fullReq.difficultyMod);
+    }
+    if (Number(fullReq.requiredSuccesses) > 0) wire.requiredSuccesses = Number(fullReq.requiredSuccesses);
+    if (Number.isFinite(Number(fullReq.tieredHigh))) wire.tieredHigh = Number(fullReq.tieredHigh);
+    if (Number.isFinite(Number(fullReq.tieredMid))) wire.tieredMid = Number(fullReq.tieredMid);
+    return wire;
+  }
+};

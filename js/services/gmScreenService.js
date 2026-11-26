@@ -2,10 +2,10 @@
    GM SCREEN SERVICE: ESTADO PRIVADO DEL NARRADOR, PINES Y HERRAMIENTAS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261125a1';
-import { createDefaultGmScreen, GM_WIDGET_TYPES } from '../data/gmScreenPresets.js?v=20261125a1';
-import { BrowserVault } from './browserVault.js?v=20261125a1';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261125a1';
+import { Selector } from '../core/selector.js?v=20261126a3';
+import { createDefaultGmScreen, GM_WIDGET_TYPES } from '../data/gmScreenPresets.js?v=20261126a3';
+import { BrowserVault } from './browserVault.js?v=20261126a3';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261126a3';
 
 const makeGmId = (prefix) =>
   `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;

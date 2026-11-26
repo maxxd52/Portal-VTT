@@ -2,7 +2,8 @@
    CONTEXT MENU MODEL: PURE APPLE-STYLE SPEC BUILDERS & SMART POSITIONING
    ========================================================================== */
 
-import { getWallDoorMode, isWallDoor, normalizeWallKind } from './wallGeometry.js?v=20261125a1';
+import { normalizeZoneFx } from './mapZoneModel.js?v=20261126a3';
+import { getWallDoorMode, isWallDoor, normalizeWallKind } from './wallGeometry.js?v=20261126a3';
 
 const DEFAULT_MARGIN = 8;
 const FLIP_GAP = 6;
@@ -462,6 +463,51 @@ export function buildMultiTokenMenuSpec({ role = 'gm', tokens = [] } = {}) {
     header: { title: `${count} fichas seleccionadas`, subtitle: '' },
     quickActions,
     sections
+  };
+}
+
+export function buildMapZoneMenuSpec(zone = {}) {
+  const isHidden = Boolean(zone?.hidden);
+  const fx = normalizeZoneFx(zone?.fx);
+  const fxLabels = {
+    perimeter: 'Perímetro',
+    flow: 'Fluido',
+    bubbles: 'Burbujeo',
+    mist: 'Bruma',
+    runes: 'Runas',
+    sparks: 'Brasas'
+  };
+  const subtitleParts = [fxLabels[fx] || 'Perímetro'];
+  if (isHidden) subtitleParts.push('Solo DJ');
+
+  return {
+    header: {
+      title: 'Zona de escenario',
+      subtitle: subtitleParts.join(' · ')
+    },
+    sections: [
+      [
+        {
+          id: 'toggle-hidden',
+          icon: isHidden ? 'eye' : 'eye-off',
+          label: isHidden ? 'Mostrar a jugadores' : 'Ocultar a jugadores',
+          keepOpen: true
+        },
+        {
+          id: 'duplicate-zone',
+          icon: 'copy',
+          label: 'Duplicar zona'
+        }
+      ],
+      [
+        {
+          id: 'delete-zone',
+          icon: 'trash',
+          label: 'Eliminar zona',
+          danger: true
+        }
+      ]
+    ]
   };
 }
 

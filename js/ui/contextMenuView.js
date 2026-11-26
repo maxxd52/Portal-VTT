@@ -2,8 +2,8 @@
    CONTEXT MENU VIEW: APPLE-STYLE UNIFIED CONTEXTUAL MENU ENGINE
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261125a1';
-import { Service } from '../core/service.js?v=20261125a1';
+import { Selector } from '../core/selector.js?v=20261126a3';
+import { Service } from '../core/service.js?v=20261126a3';
 import {
   AMBIENT_LIGHT_META,
   MAP_LIGHT_ANIMATION_META,
@@ -14,24 +14,33 @@ import {
   resolveTokenDarkvisionMeters,
   resolveTokenLightMeters,
   stepDistanceMeters
-} from '../utils/lightingModel.js?v=20261125a1';
+} from '../utils/lightingModel.js?v=20261126a3';
+import {
+  MAP_ZONE_FX,
+  MAP_ZONE_FX_META,
+  MAP_ZONE_TONES,
+  MAP_ZONE_TONE_META,
+  normalizeZoneFx
+} from '../utils/mapZoneModel.js?v=20261126a3';
 import {
   computeContextMenuPosition,
   buildDiceDieMenuSpec,
   buildDiceBarMenuSpec,
   buildMapMenuSpec,
   buildMapLightMenuSpec,
+  buildMapZoneMenuSpec,
   buildTokenMenuSpec,
   buildMultiTokenMenuSpec,
   buildWallMenuSpec,
   parseHpInputExpression,
   stepPresetValue
-} from '../utils/contextMenuModel.js?v=20261125a1';
-import { WEATHER_META, normalizeWeatherType } from '../utils/weatherEngine.js?v=20261125a1';
-import { renderUiLineIcon, hasUiLineIcon } from '../utils/uiIcons.js?v=20261125a1';
+} from '../utils/contextMenuModel.js?v=20261126a3';
+import { WEATHER_META, normalizeWeatherType } from '../utils/weatherEngine.js?v=20261126a3';
+import { renderUiLineIcon, hasUiLineIcon } from '../utils/uiIcons.js?v=20261126a3';
 
 export const ContextMenuViewMethods = {
   positionContextMenu(clientX, clientY) {
+    this.closeFloatingOverlays?.({ except: 'contextMenu' });
     const menu = this.els.contextIconMenu;
     if (!menu) return;
     const scale = typeof Service.getUiScale === 'function' ? Service.getUiScale() : 1;
@@ -884,6 +893,85 @@ export const ContextMenuViewMethods = {
     };
 
     renderLightMenu(light);
+    this.positionContextMenu(clientX, clientY);
+  },
+
+  openMapZoneContextMenu(clientX, clientY, zone) {
+    if (!zone || !zone.id) return;
+    const renderZoneMenu = (curZone) => {
+      const spec = buildMapZoneMenuSpec(curZone);
+      if (this.els.contextToolsRow) {
+        this.els.contextToolsRow.classList.add('hidden');
+        this.els.contextToolsRow.classList.remove('grid');
+      }
+      if (this.els.contextTokenHeader) {
+        this.els.contextTokenHeader.style.order = '0';
+        this.els.contextTokenHeader.className = 'flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-[11px]';
+        this.els.contextTokenHeader.innerHTML = `
+          <span class="font-semibold truncate max-w-[165px]">${this.escapeHtml(spec.header.title)}</span>
+          <span class="opacity-65 text-[10px] font-mono-tech shrink-0">${curZone.shape === 'poly' ? 'Polígono' : 'Rect'}</span>
+        `;
+      }
+
+      const tonePills = MAP_ZONE_TONES.map((tId) => {
+        const meta = MAP_ZONE_TONE_META[tId];
+        const active = (curZone.tone || 'slate') === tId;
+        return `<button type="button" data-ctx-zone-tone="${tId}" title="${this.escapeHtml(meta.label)}" aria-label="${this.escapeHtml(meta.label)}" class="portal-seg-btn py-1.5 px-1 flex items-center justify-center ${active ? 'is-active' : ''}">
+          <span class="w-3 h-3 rounded-full shrink-0 border border-black/20" style="background:${meta.color};"></span>
+        </button>`;
+      }).join('');
+
+      const curFx = normalizeZoneFx(curZone.fx);
+      const fxPills = MAP_ZONE_FX.map((fxId) => {
+        const meta = MAP_ZONE_FX_META[fxId];
+        const active = curFx === fxId;
+        return `<button type="button" data-ctx-zone-fx="${fxId}" class="portal-seg-btn py-1 px-1 text-[9.5px] font-semibold flex items-center justify-center ${active ? 'is-active' : ''}">${this.escapeHtml(meta.label)}</button>`;
+      }).join('');
+
+      this.els.contextSubOptionsRow.className = 'flex flex-col gap-1.5 pt-1';
+      this.els.contextSubOptionsRow.style.order = '1';
+      this.els.contextDynamicRow.style.order = '2';
+      this.els.contextSubOptionsRow.innerHTML = `
+        <div class="portal-seg grid grid-cols-6 gap-0.5">${tonePills}</div>
+        <div class="portal-seg grid grid-cols-3 gap-0.5">${fxPills}</div>
+      `;
+
+      const refresh = () => {
+        const latest = (Service.state.mapZones || []).find((z) => z && z.id === curZone.id);
+        if (latest) renderZoneMenu(latest);
+      };
+
+      this.els.contextSubOptionsRow.querySelectorAll('[data-ctx-zone-tone]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          Service.updateMapZone(curZone.id, { tone: btn.dataset.ctxZoneTone });
+          refresh();
+        });
+      });
+
+      this.els.contextSubOptionsRow.querySelectorAll('[data-ctx-zone-fx]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          Service.updateMapZone(curZone.id, { fx: btn.dataset.ctxZoneFx });
+          refresh();
+        });
+      });
+
+      this.renderContextMenuSections(this.els.contextDynamicRow, spec.sections, (act) => {
+        if (act === 'toggle-hidden') {
+          Service.updateMapZone(curZone.id, { hidden: !curZone.hidden });
+          refresh();
+        } else if (act === 'duplicate-zone') {
+          const copy = Service.duplicateMapZone(curZone.id);
+          if (copy) this.showActionToast?.('⧉ Zona duplicada');
+        } else if (act === 'delete-zone') {
+          Service.deleteMapZone(curZone.id);
+          this.showActionToast?.('🗑 Zona eliminada');
+        }
+      });
+    };
+
+    renderZoneMenu(zone);
     this.positionContextMenu(clientX, clientY);
   }
 };

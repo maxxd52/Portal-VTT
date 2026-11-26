@@ -1,12 +1,12 @@
-import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS, COMPENDIUM_MAPS } from '../data/compendium.js?v=20261125a1';
-import { CartridgePacker } from '../services/cartridgePacker.js?v=20261125a1';
-import { TabletopAudio } from '../services/tabletopAudio.js?v=20261125a1';
-import { WebPConverter } from '../utils/webpConverter.js?v=20261125a1';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261125a1';
-import { metersToPixels, resolveAmbientShadowVector, resolveTokenLightMeters } from '../utils/lightingModel.js?v=20261125a1';
-import { computeTokenRimSpec, shouldApplyRuntimeCoinRim } from '../utils/tokenComposer.js?v=20261125a1';
-import { collectVisibleLightSources } from '../utils/tokenShadowModel.js?v=20261125a1';
-import { resolveTokenDoubleClickAction } from '../utils/worldRedaction.js?v=20261125a1';
+import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS, COMPENDIUM_MAPS } from '../data/compendium.js?v=20261126a3';
+import { CartridgePacker } from '../services/cartridgePacker.js?v=20261126a3';
+import { TabletopAudio } from '../services/tabletopAudio.js?v=20261126a3';
+import { WebPConverter } from '../utils/webpConverter.js?v=20261126a3';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261126a3';
+import { metersToPixels, resolveAmbientShadowVector, resolveTokenLightMeters } from '../utils/lightingModel.js?v=20261126a3';
+import { computeTokenRimSpec, shouldApplyRuntimeCoinRim } from '../utils/tokenComposer.js?v=20261126a3';
+import { collectVisibleLightSources } from '../utils/tokenShadowModel.js?v=20261126a3';
+import { resolveTokenDoubleClickAction } from '../utils/worldRedaction.js?v=20261126a3';
 import {
   computeDoorResizePoint,
   computeDoorSlideOffset,
@@ -17,11 +17,22 @@ import {
   findWallsInRect,
   isWallDoor,
   resolveWallDrawPoint
-} from '../utils/wallGeometry.js?v=20261125a1';
-import { findTokensInRect } from '../utils/contextMenuModel.js?v=20261125a1';
-import { resolveDropAction } from '../utils/compendiumDragModel.js?v=20261125a1';
-import { Selector } from '../core/selector.js?v=20261125a1';
-import { Service } from '../core/service.js?v=20261125a1';
+} from '../utils/wallGeometry.js?v=20261126a3';
+import {
+  dedupePolygonDraftPoints,
+  findMapZoneAtPoint,
+  findMapZonesInRect,
+  isZoneFxAnimated
+} from '../utils/mapZoneModel.js?v=20261126a3';
+import { findTokensInRect } from '../utils/contextMenuModel.js?v=20261126a3';
+import { resolveDropAction } from '../utils/compendiumDragModel.js?v=20261126a3';
+import {
+  clampMeasureBadgePosition,
+  createDragMeasureSession,
+  updateDragMeasureSession
+} from '../utils/dragMeasureModel.js?v=20261126a3';
+import { Selector } from '../core/selector.js?v=20261126a3';
+import { Service } from '../core/service.js?v=20261126a3';
 
 /**
  * Board pointer interactions, global drag-and-drop, keyboard shortcuts, context menu & tokens layer.
@@ -34,6 +45,73 @@ export const BoardViewMethods = {
     let dragPath = [];
     let dragLastCellKey = '';
     let dragPickupPlayed = false;
+    let dragMeasureSession = null;
+    let dragMeasureFadeTimer = null;
+    let dragMeasureEl = null;
+
+    const ensureDragMeasureEl = () => {
+      if (!dragMeasureEl) {
+        dragMeasureEl = document.createElement('div');
+        dragMeasureEl.className = 'drag-measure-pill';
+        dragMeasureEl.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(dragMeasureEl);
+      }
+      return dragMeasureEl;
+    };
+
+    const hideDragMeasureImmediately = () => {
+      if (dragMeasureFadeTimer) {
+        clearTimeout(dragMeasureFadeTimer);
+        dragMeasureFadeTimer = null;
+      }
+      if (!dragMeasureEl) return;
+      dragMeasureEl.classList.remove('is-visible', 'is-fading');
+      dragMeasureEl.textContent = '';
+    };
+
+    const fadeOutDragMeasure = () => {
+      if (!dragMeasureEl || !dragMeasureEl.classList.contains('is-visible')) return;
+      if (dragMeasureFadeTimer) clearTimeout(dragMeasureFadeTimer);
+      dragMeasureEl.classList.add('is-fading');
+      dragMeasureFadeTimer = setTimeout(() => {
+        dragMeasureFadeTimer = null;
+        if (!dragMeasureEl) return;
+        dragMeasureEl.classList.remove('is-visible', 'is-fading');
+        dragMeasureEl.textContent = '';
+      }, 450);
+    };
+
+    const syncDragMeasureBadge = (session, tokenId, fallbackClientX, fallbackClientY) => {
+      if (!session || !session.visible || !session.label) {
+        hideDragMeasureImmediately();
+        return;
+      }
+      const el = ensureDragMeasureEl();
+      if (dragMeasureFadeTimer) {
+        clearTimeout(dragMeasureFadeTimer);
+        dragMeasureFadeTimer = null;
+      }
+      el.classList.remove('is-fading');
+      if (el.textContent !== session.label) el.textContent = session.label;
+      el.classList.add('is-visible');
+
+      const tokNode = this.els.tokensLayer?.querySelector(`[data-token-id="${tokenId}"]`);
+      const tokRect = tokNode?.getBoundingClientRect?.();
+      const anchorX = tokRect && tokRect.width > 0 ? tokRect.left + tokRect.width / 2 : fallbackClientX;
+      const anchorY = tokRect && tokRect.height > 0 ? tokRect.top + tokRect.height / 2 : fallbackClientY;
+      const tokenRadiusPx = tokRect && tokRect.width > 0 ? tokRect.width / 2 : 28;
+      const badgeRect = el.getBoundingClientRect();
+      const pos = clampMeasureBadgePosition({
+        anchorX,
+        anchorY,
+        tokenRadiusPx,
+        badgeWidth: badgeRect.width || 96,
+        badgeHeight: badgeRect.height || 26,
+        viewportWidth: window.innerWidth || 1280,
+        viewportHeight: window.innerHeight || 720
+      });
+      el.style.transform = `translate3d(${pos.left}px, ${pos.top}px, 0)`;
+    };
     let startClient = { x: 0, y: 0 };
     let startCam = { x: 0, y: 0 };
     let areaOrigin = { x: 0, y: 0 };
@@ -43,6 +121,7 @@ export const BoardViewMethods = {
     let tokenSelectShift = false;
     let groupDragOrigins = null;
     let wallDragCtx = null;
+    let zoneDragCtx = null;
     let doorStampCtx = null;
     let doorEditCtx = null;
 
@@ -100,12 +179,18 @@ export const BoardViewMethods = {
       startCam = { x: Service.state.camera.x, y: Service.state.camera.y };
       movedDistance = 0;
 
-      // Clic derecho -> soltar cadena de muros activa o preparar paneo / menú contextual
+      // Clic derecho -> soltar cadena de muros/zonas activa o preparar paneo / menú contextual
       if (e.button === 2) {
         if (Service.state.tool === 'wall' && Service.state.wallAnchor) {
           Service.state.wallAnchor = null;
           this._suppressNextContextMenu = true;
           Service.notify({ skipVaultSave: true, skipPeerSync: true });
+          return;
+        }
+        if (Service.state.tool === 'wall' && Array.isArray(this.zonePolyDraft) && this.zonePolyDraft.length > 0) {
+          this.zonePolyDraft = null;
+          this._suppressNextContextMenu = true;
+          this.renderVectorOverlay(Service.state);
           return;
         }
         activePointerMode = 'rightPan';
@@ -176,6 +261,14 @@ export const BoardViewMethods = {
         const initCs = Math.max(20, Number(Service.state.grid?.cellSize) || 80);
         dragLastCellKey = `${Math.floor(tok.x / initCs)},${Math.floor(tok.y / initCs)}`;
         dragPickupPlayed = false;
+        hideDragMeasureImmediately();
+        dragMeasureSession = createDragMeasureSession({
+          x: tok.x,
+          y: tok.y,
+          grid: Service.state.grid,
+          distanceUnit: Service.state.vision?.distanceUnit || 'm',
+          tokenSize: tok.size || 1
+        });
         if (isInGroup) {
           const grpTokens = Service.getSelectedControllableTokens(curSelIds);
           groupDragOrigins = grpTokens.length > 1
@@ -198,6 +291,37 @@ export const BoardViewMethods = {
             this.showActionToast('Luz colocada (apagada) — ajusta y enciéndela');
             requestAnimationFrame(() => this.openMapLightContextMenu(e.clientX, e.clientY, created));
           }
+          return;
+        }
+        if (Service.state.stageLayer === 'zones') {
+          const shape = Service.state.zoneDrawShape === 'poly' ? 'poly' : 'rect';
+          if (shape === 'poly') {
+            const draft = Array.isArray(this.zonePolyDraft) ? this.zonePolyDraft : [];
+            if (draft.length >= 3 && Math.hypot(worldPt.x - draft[0].x, worldPt.y - draft[0].y) <= 16) {
+              const pts = [...draft];
+              this.zonePolyDraft = null;
+              this.renderVectorOverlay(Service.state);
+              const created = Service.addMapZone({ shape: 'poly', points: pts });
+              if (created) {
+                requestAnimationFrame(() => this.openMapZoneContextMenu?.(e.clientX, e.clientY, created));
+              }
+              return;
+            }
+            const last = draft[draft.length - 1];
+            if (last && Math.hypot(worldPt.x - last.x, worldPt.y - last.y) <= 2) {
+              return;
+            }
+            this.zonePolyDraft = [...draft, { x: Math.round(worldPt.x), y: Math.round(worldPt.y) }];
+            this.renderVectorOverlay(Service.state);
+            return;
+          }
+          activePointerMode = 'zoneRectDraw';
+          movedDistance = 0;
+          this.zoneRectDraft = { x1: worldPt.x, y1: worldPt.y, x2: worldPt.x, y2: worldPt.y };
+          this.renderVectorOverlay(Service.state);
+          try {
+            if (this.els.stage.isConnected) this.els.stage.setPointerCapture(e.pointerId);
+          } catch (_) {}
           return;
         }
         if (Service.state.wallMode === 'door') {
@@ -340,6 +464,43 @@ export const BoardViewMethods = {
             } catch (_) {}
             return;
           }
+          const activeZones =
+            filter === 'all' || filter === 'zones'
+              ? Selector.getActiveMapZones(Service.state, { includeHidden: true })
+              : [];
+          const hitZone = findMapZoneAtPoint(activeZones, worldPt.x, worldPt.y);
+          if (hitZone) {
+            const curZoneIds = Array.isArray(Service.state.selectedMapZoneIds) ? [...Service.state.selectedMapZoneIds] : [];
+            if (e.shiftKey) {
+              const idx = curZoneIds.indexOf(hitZone.id);
+              if (idx >= 0) curZoneIds.splice(idx, 1);
+              else curZoneIds.push(hitZone.id);
+              Service.setSelectedMapZoneIds(curZoneIds);
+              return;
+            }
+            const nextZoneIds = curZoneIds.includes(hitZone.id) ? curZoneIds : [hitZone.id];
+            if (!curZoneIds.includes(hitZone.id)) {
+              Service.setSelectedMapZoneIds(nextZoneIds);
+              if (curSelIds.length > 0) Service.setSelectedWallIds([]);
+              if (Array.isArray(Service.state.selectedMapLightIds) && Service.state.selectedMapLightIds.length > 0) {
+                Service.setSelectedMapLightIds([]);
+              }
+            }
+            const zDragSet = new Set(nextZoneIds);
+            const origZones = activeZones.filter((z) => zDragSet.has(z.id)).map((z) => JSON.parse(JSON.stringify(z)));
+            activePointerMode = 'zoneMove';
+            movedDistance = 0;
+            zoneDragCtx = {
+              startWorld: { x: worldPt.x, y: worldPt.y },
+              origZones,
+              pushedUndo: false,
+              moved: false
+            };
+            try {
+              if (this.els.stage.isConnected) this.els.stage.setPointerCapture(e.pointerId);
+            } catch (_) {}
+            return;
+          }
           activePointerMode = 'wallSelect';
           wallSelectShift = Boolean(e.shiftKey);
           movedDistance = 0;
@@ -472,6 +633,16 @@ export const BoardViewMethods = {
         }
         const movedTok = Service.state.tokens.find((t) => t.id === draggingTokenId);
         if (movedTok) {
+          const hitZone = findMapZoneAtPoint(
+            Selector.getActiveMapZones(Service.state, { includeHidden: Service.state.role === 'gm' }),
+            movedTok.x,
+            movedTok.y
+          );
+          const nextHoverZoneId = hitZone && !isZoneFxAnimated(hitZone.fx) ? hitZone.id : null;
+          if ((this.hoveredMapZoneId || null) !== nextHoverZoneId) {
+            this.hoveredMapZoneId = nextHoverZoneId;
+            this.drawZoneCanvas?.(Service.state);
+          }
           if (!dragPickupPlayed && movedDistance >= 4) {
             dragPickupPlayed = true;
             TabletopAudio.playTokenPickup(movedTok.size || 1);
@@ -486,6 +657,10 @@ export const BoardViewMethods = {
           const lastPt = dragPath[dragPath.length - 1];
           if (!lastPt || Math.hypot(movedTok.x - lastPt.x, movedTok.y - lastPt.y) >= minStep) {
             dragPath.push({ x: Math.round(movedTok.x), y: Math.round(movedTok.y) });
+          }
+          if (dragMeasureSession) {
+            updateDragMeasureSession(dragMeasureSession, movedTok.x, movedTok.y);
+            syncDragMeasureBadge(dragMeasureSession, draggingTokenId, e.clientX, e.clientY);
           }
         }
       } else if (activePointerMode === 'areaSelect' && Service.state.areaSelectConfig) {
@@ -650,6 +825,22 @@ export const BoardViewMethods = {
           this.scheduleFogRedraw(Service.state);
           this.renderVectorOverlay(Service.state);
         }
+      } else if (activePointerMode === 'zoneRectDraw' && this.zoneRectDraft) {
+        this.zoneRectDraft.x2 = worldPt.x;
+        this.zoneRectDraft.y2 = worldPt.y;
+        this.renderVectorOverlay(Service.state);
+      } else if (activePointerMode === 'zoneMove' && zoneDragCtx) {
+        if (movedDistance >= 3) {
+          if (!zoneDragCtx.pushedUndo) {
+            Service.pushUndoSnapshot();
+            zoneDragCtx.pushedUndo = true;
+          }
+          zoneDragCtx.moved = true;
+          const ddx = Math.round(worldPt.x - zoneDragCtx.startWorld.x);
+          const ddy = Math.round(worldPt.y - zoneDragCtx.startWorld.y);
+          Service.translateMapZonesBatch(zoneDragCtx.origZones, ddx, ddy);
+          this.drawZoneCanvas(Service.state, { force: true });
+        }
       } else if (activePointerMode === 'wallSelect' && Service.state.wallSelectBox) {
         Service.state.wallSelectBox.x2 = worldPt.x;
         Service.state.wallSelectBox.y2 = worldPt.y;
@@ -675,6 +866,10 @@ export const BoardViewMethods = {
         const wasDragged = movedDistance >= 4;
         this.draggingTokenId = null;
         this._dragFrozenVisibleIds = null;
+        if (this.hoveredMapZoneId) {
+          this.hoveredMapZoneId = null;
+          this.drawZoneCanvas?.(Service.state);
+        }
         Service.activeDragTokenId = null;
         if (groupDragOrigins && groupDragOrigins.length > 1) {
           Service.moveTokensGroup(
@@ -690,6 +885,17 @@ export const BoardViewMethods = {
         } else {
           Service.moveToken(droppedId, worldPt.x, worldPt.y, true, dragPath);
         }
+        const finalTok = Service.state.tokens.find((t) => t.id === droppedId);
+        if (wasDragged && dragMeasureSession && finalTok) {
+          updateDragMeasureSession(dragMeasureSession, finalTok.x, finalTok.y);
+          syncDragMeasureBadge(dragMeasureSession, droppedId, e.clientX, e.clientY);
+        }
+        if (wasDragged && dragMeasureSession?.visible) {
+          fadeOutDragMeasure();
+        } else {
+          hideDragMeasureImmediately();
+        }
+        dragMeasureSession = null;
         this.finishTokenDragPhysics?.(droppedId, wasDragged ? (droppedTok?.size || 1) : 1, {
           wasDragged
         });
@@ -757,6 +963,34 @@ export const BoardViewMethods = {
           Service.notify({ redrawFog: true });
         }
         wallDragCtx = null;
+      } else if (activePointerMode === 'zoneRectDraw' && this.zoneRectDraft) {
+        const draft = this.zoneRectDraft;
+        this.zoneRectDraft = null;
+        this.renderVectorOverlay(Service.state);
+        const rw = Math.abs(draft.x2 - draft.x1);
+        const rh = Math.abs(draft.y2 - draft.y1);
+        if (rw >= 24 && rh >= 24) {
+          const created = Service.addMapZone({
+            shape: 'rect',
+            x: Math.min(draft.x1, draft.x2),
+            y: Math.min(draft.y1, draft.y2),
+            w: rw,
+            h: rh
+          });
+          if (created) {
+            requestAnimationFrame(() => this.openMapZoneContextMenu?.(e.clientX, e.clientY, created));
+          }
+        } else {
+          const worldPt = Selector.screenToWorld(Service.state, e.clientX, e.clientY);
+          const hit = findMapZoneAtPoint(Selector.getActiveMapZones(Service.state, { includeHidden: true }), worldPt.x, worldPt.y);
+          if (hit) this.openMapZoneContextMenu?.(e.clientX, e.clientY, hit);
+        }
+      } else if (activePointerMode === 'zoneMove') {
+        if (zoneDragCtx?.moved) {
+          Service.syncWorldToPeers();
+          Service.notify({ redrawZones: true });
+        }
+        zoneDragCtx = null;
       } else if (activePointerMode === 'wallSelect' && Service.state.wallSelectBox) {
         const box = Service.state.wallSelectBox;
         Service.state.wallSelectBox = null;
@@ -765,20 +999,26 @@ export const BoardViewMethods = {
           if (!wallSelectShift) {
             Service.setSelectedWallIds([]);
             Service.setSelectedMapLightIds([]);
+            Service.setSelectedMapZoneIds([]);
           }
         } else {
           const filter = Service.state.stageSelectFilter || 'all';
-          const hitWallIds = filter !== 'lights' ? findWallsInRect(Service.state.walls, box).map((w) => w.id) : [];
+          const hitWallIds = filter === 'all' || filter === 'walls' ? findWallsInRect(Service.state.walls, box).map((w) => w.id) : [];
           const activeLights = Selector.getActiveMapLights(Service.state, { includeDisabled: true });
-          const hitLightIds = filter !== 'walls' ? findMapLightsInRect(activeLights, box).map((l) => l.id) : [];
+          const hitLightIds = filter === 'all' || filter === 'lights' ? findMapLightsInRect(activeLights, box).map((l) => l.id) : [];
+          const activeZones = Selector.getActiveMapZones(Service.state, { includeHidden: true });
+          const hitZoneIds = filter === 'all' || filter === 'zones' ? findMapZonesInRect(activeZones, box).map((z) => z.id) : [];
           if (wallSelectShift) {
             const curW = Array.isArray(Service.state.selectedWallIds) ? Service.state.selectedWallIds : [];
             const curL = Array.isArray(Service.state.selectedMapLightIds) ? Service.state.selectedMapLightIds : [];
+            const curZ = Array.isArray(Service.state.selectedMapZoneIds) ? Service.state.selectedMapZoneIds : [];
             Service.setSelectedWallIds([...curW, ...hitWallIds]);
             Service.setSelectedMapLightIds([...curL, ...hitLightIds]);
+            Service.setSelectedMapZoneIds([...curZ, ...hitZoneIds]);
           } else {
             Service.setSelectedWallIds(hitWallIds);
             Service.setSelectedMapLightIds(hitLightIds);
+            Service.setSelectedMapZoneIds(hitZoneIds);
           }
         }
       } else if (activePointerMode === 'areaSelect' && Service.state.ruler && Service.state.areaSelectConfig) {
@@ -809,25 +1049,53 @@ export const BoardViewMethods = {
         Service.state.wallSelectBox = null;
         this.renderVectorOverlay(Service.state);
       }
+      const hadMovedZone = Boolean(zoneDragCtx?.moved);
+      const hadZoneDraft = Boolean(this.zoneRectDraft);
+      const hadHoveredZone = Boolean(this.hoveredMapZoneId);
       activePointerMode = null;
       draggingTokenId = null;
       groupDragOrigins = null;
       wallDragCtx = null;
+      zoneDragCtx = null;
+      this.zoneRectDraft = null;
       doorStampCtx = null;
       doorEditCtx = null;
       this.doorStampPreview = null;
       this.doorEditPreview = null;
       dragPath = [];
+      dragMeasureSession = null;
+      hideDragMeasureImmediately();
       currentStroke = null;
       this.draggingTokenId = null;
+      this.hoveredMapZoneId = null;
       this._dragFrozenVisibleIds = null;
       Service.activeDragTokenId = null;
+      if (hadZoneDraft) {
+        this.renderVectorOverlay(Service.state);
+      }
+      if (hadMovedZone) {
+        Service.syncWorldToPeers();
+        Service.notify({ redrawZones: true });
+      } else if (hadHoveredZone) {
+        this.drawZoneCanvas?.(Service.state);
+      }
     };
     window.addEventListener('pointercancel', cancelTransientDrag);
     window.addEventListener('blur', cancelTransientDrag);
 
-    // Doble clic en un token abre su ficha de personaje
+    // Doble clic en un token abre su ficha de personaje (o cierra polígono de zona en dibujo)
     this.els.stage.addEventListener('dblclick', (e) => {
+      if (Service.state.tool === 'wall' && Service.state.stageLayer === 'zones' && Array.isArray(this.zonePolyDraft)) {
+        const pts = dedupePolygonDraftPoints(this.zonePolyDraft);
+        if (pts.length < 3) return;
+        this.zonePolyDraft = null;
+        this.renderVectorOverlay(Service.state);
+        const created = Service.addMapZone({ shape: 'poly', points: pts });
+        if (created) {
+          requestAnimationFrame(() => this.openMapZoneContextMenu?.(e.clientX, e.clientY, created));
+        }
+        return;
+      }
       let tokenId = e.target.closest('[data-token-id]')?.dataset?.tokenId || null;
       if (!tokenId) {
         const worldPt = Selector.screenToWorld(Service.state, e.clientX, e.clientY);
@@ -889,6 +1157,17 @@ export const BoardViewMethods = {
           }
           this.openWallContextMenu?.(e.clientX, e.clientY, targetWalls);
           return;
+        }
+        if (isWallTool) {
+          const hitZone = findMapZoneAtPoint(
+            Selector.getActiveMapZones(Service.state, { includeHidden: true }),
+            this.ctxWorldPos.x,
+            this.ctxWorldPos.y
+          );
+          if (hitZone) {
+            this.openMapZoneContextMenu?.(e.clientX, e.clientY, hitZone);
+            return;
+          }
         }
       }
       if (this.ctxTargetTokenId) {
@@ -1129,7 +1408,8 @@ export const BoardViewMethods = {
         (e.key === 'Delete' || e.key === 'Backspace') &&
         Service.state.tool === 'wall' &&
         ((Array.isArray(Service.state.selectedWallIds) && Service.state.selectedWallIds.length > 0) ||
-          (Array.isArray(Service.state.selectedMapLightIds) && Service.state.selectedMapLightIds.length > 0))
+          (Array.isArray(Service.state.selectedMapLightIds) && Service.state.selectedMapLightIds.length > 0) ||
+          (Array.isArray(Service.state.selectedMapZoneIds) && Service.state.selectedMapZoneIds.length > 0))
       ) {
         e.preventDefault();
         const res = Service.deleteSelectedScenery();

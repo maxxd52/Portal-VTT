@@ -1,0 +1,334 @@
+/* ==========================================================================
+   SHEET SCHEMA SELECTOR: PURE STAT, TAB, BLOCK, STATUS & ITEM NORMALIZATION
+   ========================================================================== */
+
+import { DEFAULT_SHEET_SCHEMA, DEFAULT_STATUS_DEFS } from '../core/model.js?v=20261126a3';
+
+export const SheetSchemaSelectorMethods = {
+  normalizeStatKey(raw) {
+    return String(raw || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '');
+  },
+
+  getSheetStatsDef(state, tok = null) {
+    const blocks = state?.systemConfig?.sheetBlocks;
+    if (Array.isArray(blocks)) {
+      return blocks
+        .filter((b) => b && b.kind === 'number')
+        .map((b) => {
+          const key = this.normalizeStatKey(b.key || b.label) || 'stat';
+          return {
+            key,
+            label: String(b.label || key).trim() || key,
+            alias: key,
+            tabId: String(b.tabId || 'attrs')
+          };
+        });
+    }
+    const base = Array.isArray(state?.sheetSchema) && state.sheetSchema.length > 0
+      ? state.sheetSchema
+      : DEFAULT_SHEET_SCHEMA;
+    const seen = new Set();
+    const out = [];
+    for (const entry of base) {
+      const key = this.normalizeStatKey(entry?.key || entry?.label);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      const label = String(entry?.label || key).trim() || key.toUpperCase();
+      const alias = this.normalizeStatKey(entry?.alias || label) || key;
+      const tabId = String(entry?.tabId || 'attrs');
+      out.push({ key, label, alias, tabId });
+    }
+    if (tok && tok.stats && typeof tok.stats === 'object') {
+      const coreDndKeys = new Set(['str', 'dex', 'con', 'int', 'wis', 'cha']);
+      for (const rawKey of Object.keys(tok.stats)) {
+        const key = this.normalizeStatKey(rawKey);
+        if (!key || seen.has(key)) continue;
+        if (coreDndKeys.has(key) && Number(tok.stats[rawKey]) === 0) continue;
+        seen.add(key);
+        const label = rawKey.length <= 4 ? rawKey.toUpperCase() : rawKey;
+        out.push({ key, label, alias: key, tabId: 'attrs' });
+      }
+    }
+    return out;
+  },
+
+  getSystemSheetTabs(state) {
+    const cfg = state?.systemConfig || {};
+    if (Array.isArray(cfg.sheetTabs) && cfg.sheetTabs.length > 0) {
+      return cfg.sheetTabs
+        .map((t) => ({
+          id: String(t?.id || '').trim(),
+          label: String(t?.label || '').trim() || 'Pestaña',
+          mode: t?.mode === 'items' ? 'items' : 'fixed',
+          sumTotal: Boolean(t?.sumTotal)
+        }))
+        .filter((t) => t.id);
+    }
+    const enabled = cfg.enabledTabs || { skills: true, traits: true, inventory: true };
+    const customTabs = Array.isArray(cfg.customTabs) ? cfg.customTabs : [];
+    const list = [{ id: 'attrs', label: 'Atributos', mode: 'fixed', sumTotal: false }];
+    customTabs.forEach((ct) =>
+      list.push({
+        id: ct.id,
+        label: ct.label,
+        mode: ct.mode === 'items' ? 'items' : 'fixed',
+        sumTotal: Boolean(ct.sumTotal)
+      })
+    );
+    if (enabled.skills !== false) list.push({ id: 'skills', label: 'Habilidades', mode: 'preset_skills' });
+    if (enabled.traits !== false) list.push({ id: 'traits', label: 'Rasgos', mode: 'preset_traits' });
+    if (enabled.inventory !== false) {
+      list.push(
+        { id: 'equipment', label: 'Equipo', mode: 'items' },
+        { id: 'consumable', label: 'Consum.', mode: 'items' },
+        { id: 'ability', label: 'Capac.', mode: 'items' }
+      );
+    }
+    return list;
+  },
+
+  getSystemItemTabs(state) {
+    return this.getSystemSheetTabs(state).filter((t) => t.mode === 'items');
+  },
+
+  resolveItemTabId(state, rawKind) {
+    const itemTabs = this.getSystemItemTabs(state);
+    if (!itemTabs.length) return 'equipment';
+    const k = String(rawKind || '').trim();
+    if (itemTabs.some((t) => t.id === k)) return k;
+    const legacy = k === 'consumable' ? 'consumable' : k === 'ability' || k === 'spell' ? 'ability' : 'equipment';
+    if (itemTabs.some((t) => t.id === legacy)) return legacy;
+    return itemTabs[0].id;
+  },
+
+  normalizeSheetBlock(blk) {
+    if (!blk || typeof blk !== 'object') return null;
+    if (blk.kind === 'roll') {
+      return {
+        ...blk,
+        kind: 'text',
+        textMode: 'fixed',
+        fixedText: String(blk.fixedText || ''),
+        clickAction: 'roll',
+        formula: String(blk.formula || '1d20'),
+        resultMode: blk.resultMode || 'inherit',
+        successThreshold: Number(blk.successThreshold) || 6,
+        isInitiative: blk.isInitiative !== undefined ? Boolean(blk.isInitiative) : blk.key === 'init'
+      };
+    }
+    if (blk.kind === 'number') {
+      const valueMode = ['manual', 'calc', 'die'].includes(blk.valueMode) ? blk.valueMode : 'manual';
+      const rollMode = ['none', 'base', 'custom'].includes(blk.rollMode) ? blk.rollMode : 'base';
+      return {
+        ...blk,
+        valueMode,
+        rollMode,
+        hideValue: Boolean(blk.hideValue),
+        showSign: Boolean(blk.showSign),
+        suffix: String(blk.suffix || ''),
+        hasCheck: Boolean(blk.hasCheck),
+        checkBonus: Number(blk.checkBonus) || 0,
+        resultMode: blk.resultMode || 'inherit',
+        successThreshold: Number(blk.successThreshold) || 6,
+        isInitiative: Boolean(blk.isInitiative)
+      };
+    }
+    if (blk.kind === 'resource') {
+      const maxMode = ['fixed', 'free', 'calc'].includes(blk.maxMode)
+        ? blk.maxMode
+        : (Number(blk.max) || 0) === 0
+          ? 'free'
+          : 'fixed';
+      const resStyle = ['auto', 'bar', 'pips', 'counter'].includes(blk.resStyle) ? blk.resStyle : 'auto';
+      return {
+        ...blk,
+        maxMode,
+        maxFormula: String(blk.maxFormula || ''),
+        editableMax: blk.editableMax !== undefined ? Boolean(blk.editableMax) : blk.key === 'hp',
+        resStyle,
+        rollMode: blk.rollMode === 'custom' ? 'custom' : 'none',
+        formula: String(blk.formula || ''),
+        resultMode: blk.resultMode || 'inherit',
+        successThreshold: Number(blk.successThreshold) || 6,
+        consumeOnRoll: Boolean(blk.consumeOnRoll)
+      };
+    }
+    const textMode = ['input', 'fixed', 'select', 'tags'].includes(blk.textMode) ? blk.textMode : 'input';
+    const clickAction = ['none', 'roll', 'announce'].includes(blk.clickAction) ? blk.clickAction : 'none';
+    return {
+      ...blk,
+      kind: 'text',
+      textMode,
+      fixedText: String(blk.fixedText || ''),
+      options: Array.isArray(blk.options) ? blk.options.map((o) => String(o).trim()).filter(Boolean) : [],
+      clickAction,
+      formula: String(blk.formula || ''),
+      resultMode: blk.resultMode || 'inherit',
+      successThreshold: Number(blk.successThreshold) || 6,
+      isInitiative: Boolean(blk.isInitiative)
+    };
+  },
+
+  getSystemSheetBlocks(state) {
+    const blocks = state?.systemConfig?.sheetBlocks;
+    return Array.isArray(blocks) ? blocks.map((b) => this.normalizeSheetBlock(b)).filter(Boolean) : [];
+  },
+
+  resolveBlockSize(block) {
+    const valid = new Set(['1/3', '1/2', '2/3', '1/1']);
+    if (block?.size && valid.has(block.size)) return block.size;
+    if (block?.size === 'full' || block?.span === 3) return '1/1';
+    if (block?.span === 2) return '2/3';
+    if (block?.span === 1) return '1/3';
+    if (block?.kind === 'resource') return '1/2';
+    if (block?.kind === 'text') return '1/1';
+    return '1/3';
+  },
+
+  resolveBlockGridSpan(block) {
+    const size = this.resolveBlockSize(block);
+    if (size === '1/1') return 6;
+    if (size === '2/3') return 4;
+    if (size === '1/2') return 3;
+    return 2;
+  },
+
+  getSystemStatuses(state) {
+    const custom = state?.systemConfig?.statusesSchema;
+    const legacy = state?.systemStatuses || {};
+    if (Array.isArray(custom) && custom.length > 0) {
+      return custom
+        .map((s) => {
+          const key = this.normalizeStatKey(s?.key || s?.label);
+          if (!key) return null;
+          return {
+            key,
+            label: String(s?.label || key).trim() || key,
+            color: String(s?.color || '#8b5cf6'),
+            icon: String(s?.icon || 'mark')
+          };
+        })
+        .filter(Boolean);
+    }
+    return DEFAULT_STATUS_DEFS.map((d) => ({
+      ...d,
+      label: legacy[d.key] ? String(legacy[d.key]) : d.label
+    }));
+  },
+
+  getStatusDef(state, key) {
+    const cleanKey = String(key || '').trim();
+    const list = this.getSystemStatuses(state);
+    const found = list.find((s) => s.key === cleanKey);
+    if (found) return found;
+    const fallback = DEFAULT_STATUS_DEFS.find((d) => d.key === cleanKey);
+    if (fallback) return fallback;
+    const legacyLabel = state?.systemStatuses?.[cleanKey];
+    return {
+      key: cleanKey || 'mark',
+      label: legacyLabel || cleanKey || 'Estado',
+      color: '#8b5cf6',
+      icon: 'mark'
+    };
+  },
+
+  normalizeItemSchema(item) {
+    if (!item || typeof item !== 'object') return { passives: [], message: '', steps: [] };
+    const passives = Array.isArray(item.passives)
+      ? item.passives.map((p) => ({
+          target: String(p.target || 'ac'),
+          value: Number(p.value) || 0
+        }))
+      : [];
+    if (!Array.isArray(item.passives)) {
+      const legacyTarget = item.statTarget || (item.acBonus ? 'ac' : '');
+      const legacyVal = item.statBonus !== undefined ? Number(item.statBonus) || 0 : Number(item.acBonus) || 0;
+      if (legacyTarget && legacyVal !== 0) {
+        passives.push({ target: legacyTarget, value: legacyVal });
+      }
+    }
+
+    let message = String(item.message || '').trim();
+    if (Array.isArray(item.steps) && item.steps.length > 0) {
+      const textParts = [];
+      const actionSteps = [];
+      item.steps.forEach((s) => {
+        if (!s || typeof s !== 'object') return;
+        if (s.type === 'text') {
+          const t = String(s.text || '').trim();
+          if (t) textParts.push(t);
+          return;
+        }
+        if (s.type === 'save_request') {
+          actionSteps.push({ ...s, type: 'roll', rollKind: 'request' });
+          return;
+        }
+        if (s.type === 'roll') {
+          const rollKind = s.rollKind === 'request' ? 'request' : s.rollKind === 'opposed' ? 'opposed' : 'self';
+          actionSteps.push({ ...s, type: 'roll', rollKind });
+          return;
+        }
+        if (s.type === 'area' || s.type === 'targets') {
+          actionSteps.push({ ...s, type: 'targets', shape: s.shape || 'circle' });
+          return;
+        }
+        if (s.type === 'apply_hp' || s.type === 'modify') {
+          if (s.effectMode === 'passive') {
+            const target = String(s.passiveTarget || s.target || 'ac');
+            const value = Number(s.passiveValue ?? s.value) || 0;
+            if (!passives.some((p) => p.target === target && p.value === value)) {
+              passives.push({ target, value });
+            }
+            return;
+          }
+          actionSteps.push({
+            ...s,
+            type: 'modify',
+            effectMode: s.effectMode || (s.isHeal ? 'heal' : 'damage'),
+            targetScope: s.targetScope === 'self' ? 'self' : 'targets',
+            resourceKey: String(s.resourceKey || 'hp')
+          });
+          return;
+        }
+        actionSteps.push({ ...s });
+      });
+      if (!message && textParts.length > 0) message = textParts.join('\n');
+      return { passives, message, steps: actionSteps };
+    }
+
+    const steps = [];
+    const formula = String(item.formula || '').trim();
+    const heal = Number(item.heal) || 0;
+    const die = Number(item.die) || 0;
+    const mod = Number(item.bonusMod) || 0;
+
+    if (formula) {
+      steps.push({
+        type: 'roll',
+        rollKind: 'self',
+        label: item.name || 'Tirada',
+        formula,
+        message,
+        allowHpAction: item.kind !== 'consumable',
+        isHeal: item.kind === 'consumable'
+      });
+    } else if (die > 0) {
+      const modStr = mod === 0 ? '' : mod > 0 ? `+${mod}` : String(mod);
+      steps.push({
+        type: 'roll',
+        rollKind: 'self',
+        label: item.name || 'Tirada',
+        formula: `1d${die}${modStr}`,
+        message,
+        allowHpAction: item.kind !== 'consumable',
+        isHeal: item.kind === 'consumable' && heal > 0
+      });
+    }
+    return { passives, message, steps };
+  }
+};

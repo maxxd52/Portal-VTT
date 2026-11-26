@@ -2,7 +2,7 @@
    MODEL: ESTADO INICIAL Y GENERADOR DE CÓDIGOS DE SALA
    ========================================================================== */
 
-import { DEFAULT_VISION_CONFIG } from '../utils/lightingModel.js?v=20261125a1';
+import { DEFAULT_VISION_CONFIG } from '../utils/lightingModel.js?v=20261126a3';
 
 export const DEFAULT_DICE_STYLE = {
   bodyColor: '#8b5cf6',
@@ -127,13 +127,15 @@ export function createInitialState() {
     exploredRev: 0,
     wallType: 'wall', // 'wall' | 'door'
     wallMode: 'draw', // 'draw' | 'select' | 'door'
-    stageLayer: 'walls', // 'walls' | 'lights'
+    stageLayer: 'walls', // 'walls' | 'lights' | 'zones' | 'select'
+    zoneDrawShape: 'rect', // 'rect' | 'poly'
     wallDrawKind: 'wall', // 'wall' | 'terrain' | 'invisible'
     wallDrawDoor: 'none', // 'none' | 'normal' | 'secret'
     wallDoorStampMode: 'normal', // 'normal' | 'secret'
-    stageSelectFilter: 'all', // 'all' | 'walls' | 'lights'
+    stageSelectFilter: 'all', // 'all' | 'walls' | 'lights' | 'zones'
     selectedWallIds: [],
     selectedMapLightIds: [],
+    selectedMapZoneIds: [],
     wallSelectBox: null,
     wallAnchor: null, // { x, y }
     walls: [],
@@ -148,6 +150,7 @@ export function createInitialState() {
     sceneLighting: {},
     sceneLayers: {},
     mapLights: [],
+    mapZones: [],
     notes: [],
     combat: { active: false, round: 1, turnIndex: 0, order: [] },
     compendiumTab: 'actors', // 'actors' | 'items' | 'maps'

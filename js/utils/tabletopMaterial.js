@@ -2,8 +2,8 @@
    TABLETOP MATERIAL: PROCEDURAL SURFACE GRAIN & INTEGRATED GRID INK (PURE)
    ========================================================================== */
 
-import { normalizeGridConfig } from './gridGeometry.js?v=20261125a1';
-import { getWallDoorMode, isWallOpenDoor, normalizeWallKind } from './wallGeometry.js?v=20261125a1';
+import { normalizeGridConfig } from './gridGeometry.js?v=20261126a3';
+import { getWallDoorMode, isWallOpenDoor, normalizeWallKind } from './wallGeometry.js?v=20261126a3';
 
 let _cachedGrainUrl = '';
 let _cachedGrainSize = 0;

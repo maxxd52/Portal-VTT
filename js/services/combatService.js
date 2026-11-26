@@ -2,8 +2,8 @@
    COMBAT SERVICE: INICIATIVA INTERACTIVA, AGRUPACIÓN DE SECUNDARIOS Y TURNOS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261125a1';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261125a1';
+import { Selector } from '../core/selector.js?v=20261126a3';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261126a3';
 
 const createSingleCombatEntry = (t) => ({
   id: t.id,

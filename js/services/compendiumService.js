@@ -1,19 +1,19 @@
-import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS } from '../data/compendium.js?v=20261125a1';
-import { Selector } from '../core/selector.js?v=20261125a1';
-import { BrowserVault } from './browserVault.js?v=20261125a1';
-import { CartridgePacker } from './cartridgePacker.js?v=20261125a1';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261125a1';
+import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS } from '../data/compendium.js?v=20261126a3';
+import { Selector } from '../core/selector.js?v=20261126a3';
+import { BrowserVault } from './browserVault.js?v=20261126a3';
+import { CartridgePacker } from './cartridgePacker.js?v=20261126a3';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261126a3';
 import { DriveUrlHelper } from '../utils/driveUrlHelper.js';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261125a1';
-import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261125a1';
-import { normalizeSceneLighting, resolveTokenDarkvisionMeters } from '../utils/lightingModel.js?v=20261125a1';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261126a3';
+import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261126a3';
+import { normalizeSceneLighting, resolveTokenDarkvisionMeters } from '../utils/lightingModel.js?v=20261126a3';
 import {
   applyActorTemplateToLiveToken,
   clampTokenSize,
   normalizeItemUsage,
   normalizeTemplateStats,
   reconcileInventoryWithStarterItems
-} from '../utils/tokenTemplateSync.js?v=20261125a1';
+} from '../utils/tokenTemplateSync.js?v=20261126a3';
 
 /**
  * Custom compendium CRUD, folder management & .portal cartridge/shelf methods mixed into Service.
@@ -408,6 +408,19 @@ export const CompendiumServiceMethods = {
         }));
       if (clonedLights.length > 0) {
         this.state.mapLights.push(...clonedLights);
+      }
+    }
+
+    if (Array.isArray(this.state.mapZones) && this.state.mapZones.length > 0) {
+      const clonedZones = this.state.mapZones
+        .filter((z) => z && z.sceneKey === key)
+        .map((z, idx) => ({
+          ...JSON.parse(JSON.stringify(z)),
+          id: `mz-${Date.now().toString(36)}-${idx}-${Math.random().toString(36).slice(2, 5)}`,
+          sceneKey: copy.key
+        }));
+      if (clonedZones.length > 0) {
+        this.state.mapZones.push(...clonedZones);
       }
     }
 

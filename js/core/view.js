@@ -2,46 +2,48 @@
    VIEW: RENDERIZADO DE LIENZOS, COMPENDIO, FICHA IZQUIERDA Y MENÚ CONTEXTUAL
    ========================================================================== */
 
-import { BrowserVault } from '../services/browserVault.js?v=20261125a1';
-import { Dice3DEngine } from '../services/dice3dEngine.js?v=20261125a1';
-import { GmHostLock } from '../services/gmHostLock.js?v=20261125a1';
-import { TabletopAudio } from '../services/tabletopAudio.js?v=20261125a1';
-import { RealtimeBridge } from '../services/realtimeBridge.js?v=20261125a1';
-import { Selector } from './selector.js?v=20261125a1';
-import { Service } from './service.js?v=20261125a1';
-import { BoardViewMethods } from '../ui/boardView.js?v=20261125a1';
-import { CanvasViewMethods } from '../ui/canvasView.js?v=20261125a1';
-import { CompendiumViewMethods } from '../ui/compendiumView.js?v=20261125a1';
-import { CompendiumFormsViewMethods } from '../ui/compendiumFormsView.js?v=20261125a1';
-import { ContextMenuViewMethods } from '../ui/contextMenuView.js?v=20261125a1';
-import { shouldAllowNativeContextMenu } from '../utils/contextMenuModel.js?v=20261125a1';
-import { resolveItemBadgeStyle } from '../utils/compendiumCardModel.js?v=20261125a1';
-import { DiceViewMethods } from '../ui/diceView.js?v=20261125a1';
-import { collectViewElements, ITEM_ICON_DEFS, TOKEN_STATUS_SYMBOLS } from '../ui/domCache.js?v=20261125a1';
-import { GmScreenViewMethods } from '../ui/gmScreenView.js?v=20261125a1';
-import { GmScreenWidgetsViewMethods } from '../ui/gmScreenWidgetsView.js?v=20261125a1';
-import { GmScreenConfigViewMethods } from '../ui/gmScreenConfigView.js?v=20261125a1';
-import { ItemCreatorViewMethods } from '../ui/itemCreatorView.js?v=20261125a1';
-import { JournalPresentationViewMethods } from '../ui/journalPresentationView.js?v=20261125a1';
-import { JournalShareViewMethods } from '../ui/journalShareView.js?v=20261125a1';
-import { JournalViewMethods } from '../ui/journalView.js?v=20261125a1';
-import { MapGridEditorViewMethods } from '../ui/mapGridEditorView.js?v=20261125a1';
-import { ModalsViewMethods } from '../ui/modalsView.js?v=20261125a1';
-import { PortalLobbyViewMethods } from '../ui/portalLobbyView.js?v=20261125a1';
-import { PortalSelectViewMethods } from '../ui/portalSelectView.js?v=20261125a1';
-import { PresenceViewMethods } from '../ui/presenceView.js?v=20261125a1';
-import { SequenceViewMethods } from '../ui/sequenceView.js?v=20261125a1';
-import { SheetViewMethods } from '../ui/sheetView.js?v=20261125a1';
-import { SheetBlocksViewMethods } from '../ui/sheetBlocksView.js?v=20261125a1';
-import { SheetInventoryViewMethods } from '../ui/sheetInventoryView.js?v=20261125a1';
-import { SheetResourcesViewMethods } from '../ui/sheetResourcesView.js?v=20261125a1';
-import { SystemOptionsViewMethods } from '../ui/systemOptionsView.js?v=20261125a1';
-import { TokenEditorViewMethods } from '../ui/tokenEditorView.js?v=20261125a1';
-import { TokenInspectViewMethods } from '../ui/tokenInspectView.js?v=20261125a1';
-import { TokenPhysicsViewMethods } from '../ui/tokenPhysicsView.js?v=20261125a1';
-import { buildSceneTransitionSignature } from '../utils/sceneTransitionModel.js?v=20261125a1';
-import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261125a1';
-import { getWallDoorMode, isWallDoor, normalizeWallKind } from '../utils/wallGeometry.js?v=20261125a1';
+import { BrowserVault } from '../services/browserVault.js?v=20261126a3';
+import { Dice3DEngine } from '../services/dice3dEngine.js?v=20261126a3';
+import { GmHostLock } from '../services/gmHostLock.js?v=20261126a3';
+import { TabletopAudio } from '../services/tabletopAudio.js?v=20261126a3';
+import { RealtimeBridge } from '../services/realtimeBridge.js?v=20261126a3';
+import { Selector } from './selector.js?v=20261126a3';
+import { Service } from './service.js?v=20261126a3';
+import { BoardOverlayViewMethods } from '../ui/boardOverlayView.js?v=20261126a3';
+import { BoardViewMethods } from '../ui/boardView.js?v=20261126a3';
+import { CanvasViewMethods } from '../ui/canvasView.js?v=20261126a3';
+import { CombatTrackerViewMethods } from '../ui/combatTrackerView.js?v=20261126a3';
+import { CompendiumViewMethods } from '../ui/compendiumView.js?v=20261126a3';
+import { CompendiumFormsViewMethods } from '../ui/compendiumFormsView.js?v=20261126a3';
+import { ContextMenuViewMethods } from '../ui/contextMenuView.js?v=20261126a3';
+import { shouldAllowNativeContextMenu } from '../utils/contextMenuModel.js?v=20261126a3';
+import { resolveItemBadgeStyle } from '../utils/compendiumCardModel.js?v=20261126a3';
+import { DiceViewMethods } from '../ui/diceView.js?v=20261126a3';
+import { collectViewElements, ITEM_ICON_DEFS, TOKEN_STATUS_SYMBOLS } from '../ui/domCache.js?v=20261126a3';
+import { GmScreenViewMethods } from '../ui/gmScreenView.js?v=20261126a3';
+import { GmScreenWidgetsViewMethods } from '../ui/gmScreenWidgetsView.js?v=20261126a3';
+import { GmScreenConfigViewMethods } from '../ui/gmScreenConfigView.js?v=20261126a3';
+import { ItemCreatorViewMethods } from '../ui/itemCreatorView.js?v=20261126a3';
+import { JournalPresentationViewMethods } from '../ui/journalPresentationView.js?v=20261126a3';
+import { JournalShareViewMethods } from '../ui/journalShareView.js?v=20261126a3';
+import { JournalViewMethods } from '../ui/journalView.js?v=20261126a3';
+import { MapGridEditorViewMethods } from '../ui/mapGridEditorView.js?v=20261126a3';
+import { ModalsViewMethods } from '../ui/modalsView.js?v=20261126a3';
+import { PortalLobbyViewMethods } from '../ui/portalLobbyView.js?v=20261126a3';
+import { PortalSelectViewMethods } from '../ui/portalSelectView.js?v=20261126a3';
+import { PresenceViewMethods } from '../ui/presenceView.js?v=20261126a3';
+import { SequenceViewMethods } from '../ui/sequenceView.js?v=20261126a3';
+import { SheetViewMethods } from '../ui/sheetView.js?v=20261126a3';
+import { SheetBlocksViewMethods } from '../ui/sheetBlocksView.js?v=20261126a3';
+import { SheetInventoryViewMethods } from '../ui/sheetInventoryView.js?v=20261126a3';
+import { SheetResourcesViewMethods } from '../ui/sheetResourcesView.js?v=20261126a3';
+import { SystemOptionsViewMethods } from '../ui/systemOptionsView.js?v=20261126a3';
+import { TokenEditorViewMethods } from '../ui/tokenEditorView.js?v=20261126a3';
+import { TokenInspectViewMethods } from '../ui/tokenInspectView.js?v=20261126a3';
+import { TokenPhysicsViewMethods } from '../ui/tokenPhysicsView.js?v=20261126a3';
+import { buildSceneTransitionSignature } from '../utils/sceneTransitionModel.js?v=20261126a3';
+import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261126a3';
+import { getWallDoorMode, isWallDoor, normalizeWallKind } from '../utils/wallGeometry.js?v=20261126a3';
 
 export const View = {
   els: {},
@@ -70,7 +72,9 @@ export const View = {
       .replace(/'/g, '&#39;');
   },
 
+  ...BoardOverlayViewMethods,
   ...BoardViewMethods,
+  ...CombatTrackerViewMethods,
   ...ContextMenuViewMethods,
   ...CanvasViewMethods,
   ...CompendiumViewMethods,
@@ -611,6 +615,12 @@ export const View = {
       Service.setStageLayer(btn.dataset.stageLayer);
     });
 
+    this.els.zoneDrawShapeSeg?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-zone-shape]');
+      if (!btn) return;
+      Service.setZoneDrawShape(btn.dataset.zoneShape);
+    });
+
     this.els.btnStageToggleAllLights?.addEventListener('click', () => {
       const lights = Selector.getActiveMapLights(Service.state, { includeDisabled: true });
       if (lights.length === 0) return;
@@ -693,13 +703,15 @@ export const View = {
 
     this.els.btnToggleTheme.addEventListener('click', (e) => {
       e.stopPropagation();
-      this.els.optionsPopover?.classList.remove('is-open');
-      this.els.themePopover?.classList.toggle('is-open');
+      const willOpen = !this.els.themePopover?.classList.contains('is-open');
+      if (willOpen) this.closeFloatingOverlays({ except: 'themePopover' });
+      this.els.themePopover?.classList.toggle('is-open', willOpen);
     });
     this.els.btnOpenOptions?.addEventListener('click', (e) => {
       e.stopPropagation();
-      this.els.themePopover?.classList.remove('is-open');
-      this.els.optionsPopover?.classList.toggle('is-open');
+      const willOpen = !this.els.optionsPopover?.classList.contains('is-open');
+      if (willOpen) this.closeFloatingOverlays({ except: 'optionsPopover' });
+      this.els.optionsPopover?.classList.toggle('is-open', willOpen);
     });
     this.els.btnOptReturnLobby?.addEventListener('click', () => {
       this.els.optionsPopover?.classList.remove('is-open');
@@ -762,28 +774,13 @@ export const View = {
         this.els.themePopover.classList.remove('is-open');
       });
     });
-    document.addEventListener('pointerdown', (e) => {
-      if (
-        this.els.themePopover?.classList.contains('is-open') &&
-        !e.target.closest('#themePopover') &&
-        !e.target.closest('#btnToggleTheme')
-      ) {
-        this.els.themePopover.classList.remove('is-open');
-      }
-      if (
-        this.els.optionsPopover?.classList.contains('is-open') &&
-        !e.target.closest('#optionsPopover') &&
-        !e.target.closest('#btnOpenOptions')
-      ) {
-        this.els.optionsPopover.classList.remove('is-open');
-      }
-      if (
-        this.els.contextIconMenu?.classList.contains('is-open') &&
-        !e.target.closest('#contextIconMenu')
-      ) {
-        this.hideContextMenu?.();
-      }
-    });
+    document.addEventListener(
+      'pointerdown',
+      (e) => {
+        this.dismissFloatingOverlaysForTarget(e.target);
+      },
+      true
+    );
 
     document.addEventListener('contextmenu', (e) => {
       if (e.defaultPrevented) return;
@@ -835,6 +832,7 @@ export const View = {
   render(state, opts = {}) {
     if (opts.cameraOnly) {
       this.applyWorldCameraTransform(state);
+      this.drawZoneCanvas?.(state);
       return;
     }
 
@@ -882,6 +880,7 @@ export const View = {
       }
       this.syncSceneAtmosphere?.(state);
       this.drawWallShadowCanvas?.(state);
+      this.drawZoneCanvas?.(state);
       if (opts.redrawGrid) this.drawGridCanvas(state);
       if (opts.redrawDraw) this.drawStrokesCanvas(state);
       if (shouldRedrawFog) this.drawFogCanvas(state);
@@ -1003,7 +1002,14 @@ export const View = {
       const showWall = !isPlayer && !isSpectator && state.tool === 'wall';
       this.els.wallModePill.classList.toggle('hidden', !showWall);
       this.els.wallModePill.classList.toggle('flex', showWall);
-      const stageLayer = state.stageLayer === 'lights' ? 'lights' : state.stageLayer === 'select' ? 'select' : 'walls';
+      const stageLayer =
+        state.stageLayer === 'lights'
+          ? 'lights'
+          : state.stageLayer === 'zones'
+            ? 'zones'
+            : state.stageLayer === 'select'
+              ? 'select'
+              : 'walls';
       this.els.stageLayerSeg?.querySelectorAll('[data-stage-layer]').forEach((b) => {
         b.classList.toggle('is-active', b.dataset.stageLayer === stageLayer);
       });
@@ -1011,8 +1017,20 @@ export const View = {
       this.els.stageWallsControls?.classList.toggle('flex', stageLayer === 'walls');
       this.els.stageLightsControls?.classList.toggle('hidden', stageLayer !== 'lights');
       this.els.stageLightsControls?.classList.toggle('flex', stageLayer === 'lights');
+      this.els.stageZonesControls?.classList.toggle('hidden', stageLayer !== 'zones');
+      this.els.stageZonesControls?.classList.toggle('flex', stageLayer === 'zones');
       this.els.stageSelectControls?.classList.toggle('hidden', stageLayer !== 'select');
       this.els.stageSelectControls?.classList.toggle('flex', stageLayer === 'select');
+
+      const zoneShape = state.zoneDrawShape === 'poly' ? 'poly' : 'rect';
+      this.els.zoneDrawShapeSeg?.querySelectorAll('[data-zone-shape]').forEach((b) => {
+        b.classList.toggle('is-active', b.dataset.zoneShape === zoneShape);
+      });
+      const sceneZones = Selector.getActiveMapZones(state, { includeHidden: true });
+      if (this.els.lblStageZonesCount) {
+        this.els.lblStageZonesCount.textContent =
+          sceneZones.length === 1 ? '1 zona' : `${sceneZones.length} zonas`;
+      }
 
       const sceneLights = Selector.getActiveMapLights(state, { includeDisabled: true });
       if (this.els.lblStageLightsCount) {
@@ -1035,7 +1053,14 @@ export const View = {
         b.classList.toggle('is-active', isActive);
       });
 
-      const selectFilter = state.stageSelectFilter === 'walls' ? 'walls' : state.stageSelectFilter === 'lights' ? 'lights' : 'all';
+      const selectFilter =
+        state.stageSelectFilter === 'walls'
+          ? 'walls'
+          : state.stageSelectFilter === 'lights'
+            ? 'lights'
+            : state.stageSelectFilter === 'zones'
+              ? 'zones'
+              : 'all';
       this.els.stageSelectFilterSeg?.querySelectorAll('[data-select-filter]').forEach((b) => {
         b.classList.toggle('is-active', b.dataset.selectFilter === selectFilter);
       });
@@ -1046,12 +1071,16 @@ export const View = {
       const selLightIds = Array.isArray(state.selectedMapLightIds) ? state.selectedMapLightIds : [];
       const selLightSet = new Set(selLightIds);
       const selectedLights = sceneLights.filter((l) => l && selLightSet.has(l.id));
+      const selZoneIds = Array.isArray(state.selectedMapZoneIds) ? state.selectedMapZoneIds : [];
+      const selZoneSet = new Set(selZoneIds);
+      const selectedZones = sceneZones.filter((z) => z && selZoneSet.has(z.id));
       const wallCount = selectedWalls.length;
       const lightCount = selectedLights.length;
-      const totalCount = wallCount + lightCount;
+      const zoneCount = selectedZones.length;
+      const totalCount = wallCount + lightCount + zoneCount;
 
       if (this.els.btnSelectToggleLights) {
-        const showLightToggle = stageLayer === 'select' && lightCount > 0 && wallCount === 0;
+        const showLightToggle = stageLayer === 'select' && lightCount > 0 && wallCount === 0 && zoneCount === 0;
         this.els.btnSelectToggleLights.classList.toggle('hidden', !showLightToggle);
         if (showLightToggle) {
           const anyEnabled = selectedLights.some((l) => l.enabled !== false);
@@ -1135,6 +1164,74 @@ export const View = {
   },
 
   /**
+   * Close all floating popovers, context menus, and transient overlays except any keys in `except`.
+   * Returns true if at least one overlay was open and closed.
+   */
+  closeFloatingOverlays({ except = null } = {}) {
+    const els = this.els || {};
+    const skip = new Set(
+      Array.isArray(except) ? except : except instanceof Set ? except : except ? [except] : []
+    );
+    let closedAny = false;
+
+    if (!skip.has('contextMenu') && els.contextIconMenu?.classList.contains('is-open')) {
+      this.hideContextMenu ? this.hideContextMenu() : els.contextIconMenu.classList.remove('is-open');
+      closedAny = true;
+    }
+    for (const key of ['optionsPopover', 'themePopover', 'profilePopover', 'playerTokenPickerPopover']) {
+      if (!skip.has(key) && els[key]?.classList.contains('is-open')) {
+        els[key].classList.remove('is-open');
+        closedAny = true;
+      }
+    }
+    const controlledOverlays = [
+      ['combatTrackerPopover', els.combatTrackerPopover, (open) => this.setCombatPopoverOpen?.(open)],
+      ['chatDrawer', els.chatDrawer, (open) => this.setChatDrawerOpen?.(open), () => Boolean(Service.chatOpen)],
+      ['diceHistoryPopover', els.diceHistoryPopover, (open) => this.setDiceHistoryOpen?.(open)],
+      ['diceStylePopover', els.diceStylePopover, (open) => this.setDicePopoverOpen?.(open)]
+    ];
+    for (const [key, el, setter, extraCheck] of controlledOverlays) {
+      if (skip.has(key)) continue;
+      if (el?.classList.contains('is-open') || extraCheck?.()) {
+        setter(false);
+        el?.classList.remove('is-open');
+        closedAny = true;
+      }
+    }
+    if (!skip.has('portalSelect') && this.isPortalSelectOpen?.()) {
+      this.closePortalSelect?.(false);
+      closedAny = true;
+    }
+    return closedAny;
+  },
+
+  /**
+   * Dismiss any floating overlays whose container or toggle button does not contain `target`.
+   */
+  dismissFloatingOverlaysForTarget(target) {
+    const el = target && typeof target.closest === 'function' ? target : target?.parentElement;
+    if (!el) return false;
+
+    const selectOwner = el.closest('.portal-select-popover') ? this._portalSelectTarget : null;
+    const matches = (selector) => Boolean(el.closest(selector) || selectOwner?.closest?.(selector));
+
+    const except = [];
+    if (matches('#contextIconMenu')) except.push('contextMenu');
+    if (matches('#themePopover, #btnToggleTheme')) except.push('themePopover');
+    if (matches('#optionsPopover, #btnOpenOptions')) except.push('optionsPopover');
+    if (matches('#profilePopover, [data-seat-avatar]')) except.push('profilePopover');
+    if (matches('#playerTokenPickerPopover, [data-seat-avatar]')) except.push('playerTokenPickerPopover');
+    if (matches('#combatTrackerPopover, #btnToggleCombat, #btnNextTurn')) except.push('combatTrackerPopover');
+    if (matches('#chatDrawer, #btnToggleChatDrawer, [data-seat-avatar]')) except.push('chatDrawer');
+    if (matches('#diceHistoryPopover, #btnDiceHistory')) except.push('diceHistoryPopover');
+    if (matches('#diceStylePopover, #btnDiceCustomize')) except.push('diceStylePopover');
+    if (this._portalSelectPop?.contains?.(el) || this._portalSelectTarget?.contains?.(el)) {
+      except.push('portalSelect');
+    }
+    return this.closeFloatingOverlays({ except });
+  },
+
+  /**
    * Close active UI layers from top to bottom on Escape:
    * 1) blocking modals/presentations, 2) floating popovers/chat/temp tools, 3) side drawers.
    */
@@ -1163,28 +1260,18 @@ export const View = {
     let closedOverlay = false;
     let needsNotify = false;
 
-    if (els.contextIconMenu?.classList.contains('is-open')) {
-      this.hideContextMenu ? this.hideContextMenu() : els.contextIconMenu.classList.remove('is-open');
+    if (this.closeFloatingOverlays()) {
       closedOverlay = true;
     }
-    for (const id of ['optionsPopover', 'themePopover', 'profilePopover', 'playerTokenPickerPopover']) {
-      if (els[id]?.classList.contains('is-open')) {
-        els[id].classList.remove('is-open');
-        closedOverlay = true;
-      }
+    if (this.zonePolyDraft) {
+      this.zonePolyDraft = null;
+      this.renderVectorOverlay?.(state);
+      closedOverlay = true;
     }
-    const controlledOverlays = [
-      [els.combatTrackerPopover, (open) => this.setCombatPopoverOpen?.(open)],
-      [els.chatDrawer, (open) => this.setChatDrawerOpen?.(open), () => Boolean(Service.chatOpen)],
-      [els.diceHistoryPopover, (open) => this.setDiceHistoryOpen?.(open)],
-      [els.diceStylePopover, (open) => this.setDicePopoverOpen?.(open)]
-    ];
-    for (const [el, setter, extraCheck] of controlledOverlays) {
-      if (el?.classList.contains('is-open') || extraCheck?.()) {
-        setter(false);
-        el?.classList.remove('is-open');
-        closedOverlay = true;
-      }
+    if (Array.isArray(state.selectedMapZoneIds) && state.selectedMapZoneIds.length > 0) {
+      state.selectedMapZoneIds = [];
+      closedOverlay = true;
+      needsNotify = true;
     }
     if (state.wallAnchor) {
       state.wallAnchor = null;

@@ -2,8 +2,8 @@
    WORLD REDACTION & MEDIA AUTHORIZATION (PURE HELPERS)
    ========================================================================== */
 
-import { DriveUrlHelper } from './driveUrlHelper.js?v=20261125a1';
-import { resolveTokenDarkvisionMeters, resolveTokenLightMeters } from './lightingModel.js?v=20261125a1';
+import { DriveUrlHelper } from './driveUrlHelper.js?v=20261126a3';
+import { resolveTokenDarkvisionMeters, resolveTokenLightMeters } from './lightingModel.js?v=20261126a3';
 
 /**
  * Computes a deterministic short asset identifier for an image URL or Data URL.
@@ -175,6 +175,25 @@ export function filterVisibleMapLights(mapLights, sceneKey = '', { includeDisabl
     if (!l) return false;
     if (key && l.sceneKey && l.sceneKey !== key) return false;
     if (!includeDisabled && l.enabled === false) return false;
+    return true;
+  });
+  return JSON.parse(JSON.stringify(filtered));
+}
+
+/**
+ * Filters map zones by scene and hidden state for P2P redaction.
+ * @param {Array<object>} mapZones
+ * @param {string} sceneKey
+ * @param {{ includeHidden?: boolean }} [opts]
+ * @returns {Array<object>}
+ */
+export function filterVisibleMapZones(mapZones, sceneKey = '', { includeHidden = false } = {}) {
+  if (!Array.isArray(mapZones)) return [];
+  const key = String(sceneKey || '').trim();
+  const filtered = mapZones.filter((z) => {
+    if (!z) return false;
+    if (key && z.sceneKey && z.sceneKey !== key) return false;
+    if (!includeHidden && z.hidden === true) return false;
     return true;
   });
   return JSON.parse(JSON.stringify(filtered));

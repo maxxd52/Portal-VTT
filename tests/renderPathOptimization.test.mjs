@@ -5,9 +5,10 @@ globalThis.window = globalThis.window || {
   location: { search: '', origin: 'http://localhost', pathname: '/' }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261125a1');
-const { Service } = await import('../js/core/service.js?v=20261125a1');
-const { CanvasViewMethods } = await import('../js/ui/canvasView.js?v=20261125a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261126a3');
+const { Service } = await import('../js/core/service.js?v=20261126a3');
+const { BoardOverlayViewMethods } = await import('../js/ui/boardOverlayView.js?v=20261126a3');
+const { CanvasViewMethods } = await import('../js/ui/canvasView.js?v=20261126a3');
 
 function createHtmlTrackingLayer() {
   let _html = '';
@@ -60,6 +61,7 @@ test('OPT-3: renderMapLights skips innerHTML rebuild when hidden/empty or lights
   state.mapLights = [{ id: 'l1', sceneKey: 'bastion', x: 300, y: 400, radiusMeters: 6, tone: 'warm', enabled: true }];
 
   const view = {
+    ...BoardOverlayViewMethods,
     ...CanvasViewMethods,
     escapeHtml: (s) => String(s),
     els: { mapLightsLayer: layer }
@@ -91,6 +93,7 @@ test('OPT-3: renderVectorOverlay skips innerHTML write when SVG markup is identi
   state.pings = [];
 
   const view = {
+    ...BoardOverlayViewMethods,
     ...CanvasViewMethods,
     hoverWorldPos: { x: 0, y: 0 },
     els: { overlayVectorSvg: layer }
@@ -124,6 +127,7 @@ test('OPT-3: isPointExplored caches full alpha buffer so repeated door checks ca
   };
 
   const view = {
+    ...BoardOverlayViewMethods,
     ...CanvasViewMethods,
     exploredCanvas: {
       getContext() {

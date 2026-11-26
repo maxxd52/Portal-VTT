@@ -14,8 +14,8 @@ import {
   parseHpInputExpression,
   stepPresetValue,
   shouldAllowNativeContextMenu
-} from '../js/utils/contextMenuModel.js?v=20261125a1';
-import { renderUiLineIcon, hasUiLineIcon } from '../js/utils/uiIcons.js?v=20261125a1';
+} from '../js/utils/contextMenuModel.js?v=20261126a3';
+import { renderUiLineIcon, hasUiLineIcon } from '../js/utils/uiIcons.js?v=20261126a3';
 
 const flattenIds = (spec) => {
   const ids = [];

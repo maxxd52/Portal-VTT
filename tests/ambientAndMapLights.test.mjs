@@ -43,14 +43,14 @@ const {
   NIGHT_DETECTION_METERS,
   resolveAmbientShadowVector,
   resolveTokenDarkvisionMeters
-} = await import('../js/utils/lightingModel.js?v=20261125a1');
-const { createInitialState } = await import('../js/core/model.js?v=20261125a1');
-const { Selector } = await import('../js/core/selector.js?v=20261125a1');
-const { Service } = await import('../js/core/service.js?v=20261125a1');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261125a1');
-const { buildMapMenuSpec, buildMapLightMenuSpec } = await import('../js/utils/contextMenuModel.js?v=20261125a1');
-const { hasUiLineIcon } = await import('../js/utils/uiIcons.js?v=20261125a1');
-const { clipSegmentToRect, isDoorVisibleToSeat, shouldShowWallBlueprint } = await import('../js/utils/wallGeometry.js?v=20261125a1');
+} = await import('../js/utils/lightingModel.js?v=20261126a3');
+const { createInitialState } = await import('../js/core/model.js?v=20261126a3');
+const { Selector } = await import('../js/core/selector.js?v=20261126a3');
+const { Service } = await import('../js/core/service.js?v=20261126a3');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261126a3');
+const { buildMapMenuSpec, buildMapLightMenuSpec } = await import('../js/utils/contextMenuModel.js?v=20261126a3');
+const { hasUiLineIcon } = await import('../js/utils/uiIcons.js?v=20261126a3');
+const { clipSegmentToRect, isDoorVisibleToSeat, shouldShowWallBlueprint } = await import('../js/utils/wallGeometry.js?v=20261126a3');
 
 test('S1-RED: ambient light, map light normalization, and sceneLighting ambient default', () => {
   assert.deepEqual(AMBIENT_LIGHT_MODES, ['day', 'night', 'darkness']);

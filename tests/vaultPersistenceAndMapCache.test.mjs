@@ -19,14 +19,14 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261125a1');
-const { Selector } = await import('../js/core/selector.js?v=20261125a1');
-const { Service } = await import('../js/core/service.js?v=20261125a1');
-const { BrowserVault } = await import('../js/services/browserVault.js?v=20261125a1');
-const { CartridgePacker } = await import('../js/services/cartridgePacker.js?v=20261125a1');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261125a1');
-const { WebPConverter } = await import('../js/utils/webpConverter.js?v=20261125a1');
-const TabletopMaterial = await import('../js/utils/tabletopMaterial.js?v=20261125a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261126a3');
+const { Selector } = await import('../js/core/selector.js?v=20261126a3');
+const { Service } = await import('../js/core/service.js?v=20261126a3');
+const { BrowserVault } = await import('../js/services/browserVault.js?v=20261126a3');
+const { CartridgePacker } = await import('../js/services/cartridgePacker.js?v=20261126a3');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261126a3');
+const { WebPConverter } = await import('../js/utils/webpConverter.js?v=20261126a3');
+const TabletopMaterial = await import('../js/utils/tabletopMaterial.js?v=20261126a3');
 
 function resetGmService() {
   Service.cancelAllTokenGlides();
@@ -353,7 +353,7 @@ test('VAULT-6: BrowserVault.onSaveStateChange fires once on idle->saving->idle t
   assert.match(viewSrc, /pagehide[\s\S]*GmHostLock\.release\(\)/);
   assert.match(viewSrc, /vaultSaveBadge[\s\S]*350/);
 
-  const serviceSrc = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'js', 'core', 'service.js'), 'utf8');
+  const serviceSrc = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'js', 'services', 'sceneService.js'), 'utf8');
   const maskFnStart = serviceSrc.indexOf('saveActiveExploredMask(');
   const maskFnEnd = serviceSrc.indexOf('getSceneLighting(', maskFnStart);
   assert.ok(maskFnStart >= 0 && maskFnEnd > maskFnStart);

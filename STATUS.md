@@ -1,14 +1,13 @@
 # Project Status — Portal-VTT
-- **Goal:** Client-side minimalist 2.5D hybrid VTT (Tactical + Narrative) with unified sheets, dynamic ambient lighting, 3D dice, weather FX, GM screen, combat tracker, and zero-leak journal (`?v=20261125a1`).
+- **Goal:** Client-side minimalist 2.5D hybrid VTT (Tactical + Narrative) with unified sheets, dynamic ambient lighting, 3D dice, weather FX, GM screen, combat tracker, map zones, and zero-leak journal (`?v=20261126a3`).
 - **Completed:**
-  - Created `docs/OPTIMIZATION.md` traceability log (`OPT-0` baseline + `OPT-1`–`OPT-4` roadmap, all `Done`).
-  - `OPT-1` Weather & Animated Light Hot-Loop (`weatherEngine.js`, `canvasView.js`, `tests/weatherOptimization.test.mjs`): batched rain/snow paths, offscreen mist/ember/door sprites, 30/45 FPS + `1×` DPR weather budget, and eliminated duplicate `getActiveLightPolygons` per anim tick.
-  - `OPT-2` Unified Graphics Profile (`graphicsProfileModel.js`, `index.html`, `styles.css`, `tokenPhysicsView.js`, `canvasView.js`, `dice3dEngine.js`, `view.js`, `domCache.js`, `tests/graphicsProfile.test.mjs`): replaced `#shadowModeSeg` with `#graphicsQualitySeg` (`Auto | Alto | Medio | Ligero`) scaling shadows, blur, weather density/FPS, light anim FPS, and 3D dice DPR.
-  - `OPT-3` Render-Path DOM Diffing & Alpha Cache (`canvasView.js`, `tests/renderPathOptimization.test.mjs`): signature/HTML guards on `renderMapNotes`, `renderMapLights`, and `renderVectorOverlay`; cached `600×400` explored alpha buffer in `isPointExplored`.
-  - `OPT-4` Compositor & Glassmorphism Hygiene (`styles.css`, `tests/graphicsProfile.test.mjs`): scoped token `will-change` to `.is-dragging`/`.is-gliding`/`.is-dropping` only and extended `balanced`/`low` blur rules to seat/map overlays.
+  - Map Zones (`js/utils/mapZoneModel.js`, `js/utils/zoneFxEngine.js`, `tests/mapZones*.test.mjs`): `Tono × Comportamiento` authoring, FX rendering, and P2P sync.
+  - Ephemeral token drag distance capsule (`js/utils/dragMeasureModel.js`, `tests/dragMeasureModel.test.mjs`): `1-2-1-2` square-grid diagonals, Euclidean gridless mode, scale-invariant token glide (`Selector.computeTokenGlideDuration`), and unified floating overlay dismissal (`tests/floatingOverlaysDismissal.test.mjs`).
+  - Review fixes (Slice 1, +6 regression tests, **290/290** passing): viewport zone culling on pan/zoom & `prewarmActiveScene`, `duplicateCustomMap` zone cloning, polygon vertex deduplication, `translateMapZonesBatch`, and GM guard on `deleteSelectedScenery`.
+  - Modularization (Slices 2–11): extracted `sceneryService.js`, `wallService.js`, `sceneService.js`, `tokenSheetService.js`, `boardOverlayView.js`, `combatTrackerView.js`, `sheetSchemaSelector.js`, `formulaSelector.js`, `tokenPathGeometry.js`, and consolidated form helpers into `compendiumFormsView.js`.
 - **Closed Decisions:**
-  - Replaced `Sombras por luz` in `#optionsPopover` with unified `Calidad gráfica` (`Auto | Alto | Medio | Ligero`) migrating `portal_shadow_mode_v1` — discarded keeping two redundant graphics toggles.
-  - Deferred large-scale-only optimizations (`renderTokensLayer` per-token dirty-check, `computeVisibilityPolygon` radius culling, P2P delta sync) until real-world profiling warrants them.
+  - Applied `1-2-1-2` diagonal counting only to token drag (`dragMeasureModel.js`); kept Ruler/AoE `measureGridDistance` Euclidean (`gridGeometry.js`).
+  - Preserved all public `Service.*`, `View.*`, and `Selector.*` facade entry points via mixin composition.
 - **Open Risks / Gotchas:**
-  - None active.
-- **Next Step:** Start the next feature area in a clean chat (or profile real heavy dungeons before considering deferred large-scale optimizations).
+  - Remaining `>900L` hotspots: `canvasView.js`, `boardView.js`, `service.js`, `view.js`, `compendiumView.js`, `contextMenuView.js`, `wallGeometry.js` (plus `selector.js` at `771L`).
+- **Next Step:** Continue modularizing remaining `>900L` hotspots (~10–12 slices) in a clean session.

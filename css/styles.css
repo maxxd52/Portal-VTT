@@ -1540,6 +1540,7 @@ select.portal-input optgroup {
 
 #mapCanvas,
 #wallShadowCanvas,
+#zoneCanvas,
 #gridCanvas,
 #drawCanvas,
 #fogCanvas {
@@ -1549,6 +1550,7 @@ select.portal-input optgroup {
 #mapCanvas { z-index: 1; }
 #customMapImg { z-index: 1; object-fit: fill; pointer-events: none; transform: translateZ(0); backface-visibility: hidden; }
 #wallShadowCanvas { z-index: 2; pointer-events: none; }
+#zoneCanvas { z-index: 2; pointer-events: none; }
 #gridCanvas { z-index: 3; pointer-events: none; }
 #drawCanvas { z-index: 4; pointer-events: none; }
 #tokensLayer { z-index: 5; pointer-events: none; }
@@ -2928,5 +2930,48 @@ html[data-rails-swapped="true"] .portal-drawer-right:not(.is-open) {
   font-size: 10.5px;
   line-height: 1.2;
   white-space: nowrap;
+}
+
+/* ==========================================================================
+   DRAG MEASURE PILL (EPHEMERAL TOKEN DISTANCE CAPSULE)
+   ========================================================================== */
+
+.drag-measure-pill {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 65;
+  pointer-events: none;
+  user-select: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: var(--dock-bg);
+  border: 1px solid var(--dock-border);
+  color: var(--text-primary);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  box-shadow: var(--shadow-float), inset 0 1px 0 var(--surface-spec);
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transition: none;
+}
+
+.drag-measure-pill.is-visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+.drag-measure-pill.is-fading {
+  opacity: 0;
+  transition: opacity 420ms ease-out;
 }
 
