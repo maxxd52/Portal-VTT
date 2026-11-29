@@ -52,8 +52,8 @@ function makeMockEl(initialClasses = []) {
   };
 }
 
-test('index.html, domCache.js, hudOverlayView.js, presenceView.js, and styles.css define Apple-style audio controls', () => {
-  const html = fs.readFileSync('index.html', 'utf8');
+test('app.html, domCache.js, hudOverlayView.js, presenceView.js, and styles.css define Apple-style audio controls', () => {
+  const html = fs.readFileSync('app.html', 'utf8');
   const domCache = fs.readFileSync('js/ui/domCache.js', 'utf8');
   const hud = fs.readFileSync('js/ui/hudOverlayView.js', 'utf8');
   const presence = fs.readFileSync('js/ui/presenceView.js', 'utf8');
@@ -80,7 +80,7 @@ test('index.html, domCache.js, hudOverlayView.js, presenceView.js, and styles.cs
   ];
 
   for (const id of requiredIds) {
-    assert.ok(html.includes(`id="${id}"`), `index.html missing #${id}`);
+    assert.ok(html.includes(`id="${id}"`), `app.html missing #${id}`);
     assert.ok(domCache.includes(id), `domCache.js missing ${id}`);
   }
 
@@ -98,9 +98,9 @@ test('index.html, domCache.js, hudOverlayView.js, presenceView.js, and styles.cs
 });
 
 test('AudioControlViewMethods.renderAudioControlUI reflects unjoined vs joined/muted/deafened states', async () => {
-  const { Service } = await import('../js/core/service.js?v=20261129a1');
-  const { TabletopAudio } = await import('../js/services/tabletopAudio.js?v=20261129a1');
-  const { AudioControlViewMethods } = await import('../js/ui/audioControlView.js?v=20261129a1');
+  const { Service } = await import('../js/core/service.js?v=20261129a4');
+  const { TabletopAudio } = await import('../js/services/tabletopAudio.js?v=20261129a4');
+  const { AudioControlViewMethods } = await import('../js/ui/audioControlView.js?v=20261129a4');
 
   const els = {
     btnVoiceQuickMic: makeMockEl(['hidden']),

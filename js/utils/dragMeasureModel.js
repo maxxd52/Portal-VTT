@@ -7,8 +7,8 @@ import {
   hexAxialDistance,
   normalizeGridConfig,
   pixelToAxial
-} from './gridGeometry.js?v=20261129a1';
-import { formatDistance } from './lightingModel.js?v=20261129a1';
+} from './gridGeometry.js?v=20261129a4';
+import { formatDistance } from './lightingModel.js?v=20261129a4';
 
 export function resolveCellCoord(grid, x, y, tokenSize = 1) {
   const g = normalizeGridConfig(grid);

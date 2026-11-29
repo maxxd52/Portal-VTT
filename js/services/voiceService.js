@@ -8,8 +8,8 @@ import {
   normalizeVoicePrefs,
   optimizeOpusVoiceSdp,
   sanitizeVoiceStatePayload
-} from '../utils/audioMeshModel.js?v=20261129a1';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261129a1';
+} from '../utils/audioMeshModel.js?v=20261129a4';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261129a4';
 
 const VOICE_PREFS_STORAGE_KEY = 'portal_voice_prefs_v1';
 
@@ -102,6 +102,16 @@ export const VoiceServiceMethods = {
     this._ensureVoiceState();
     if (this.voiceState.joined) return true;
     if (this.voiceState.joining) return false;
+
+    const audioAccess = this.getTableAudioAccess?.();
+    if (audioAccess && !audioAccess.allowed) {
+      this.voiceState.error =
+        audioAccess.reason === 'host-requires-pro'
+          ? 'El audio en mesa requiere que el GM tenga plan mensual.'
+          : 'El audio entre jugadores requiere plan mensual (Pro).';
+      this.notify({ skipVaultSave: true });
+      return false;
+    }
 
     const mediaDevices = typeof navigator !== 'undefined' ? navigator.mediaDevices : null;
     if (!mediaDevices || typeof mediaDevices.getUserMedia !== 'function') {

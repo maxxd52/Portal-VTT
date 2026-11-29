@@ -1,0 +1,2520 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="slate">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal-VTT — Mesa Virtual Táctica</title>
+
+  <!-- Tailwind CSS, Three.js (r128) & fflate (Empaquetador Binario .portal ZIP) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
+  <!-- Tipografías: Plus Jakarta Sans (UI) + JetBrains Mono (Telemetría/Dados) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="css/styles.css?v=20261129a4" />
+</head>
+<body>
+  <!-- ========================================================================
+       1. LIENZO TÁCTICO DE PANTALLA COMPLETA (PORTAL-VTT)
+       ======================================================================== -->
+  <main id="vttStage" aria-label="Mesa Virtual Táctica">
+    <div id="narrativeBackdropLayer" class="hidden" aria-hidden="true">
+      <img id="narrativeBackdropImg" alt="" draggable="false" />
+      <div class="portal-narrative-vignette"></div>
+    </div>
+    <div id="worldTransformLayer">
+      <canvas id="mapCanvas" width="2400" height="1600"></canvas>
+      <img id="customMapImg" alt="" class="hidden" draggable="false" decoding="async" />
+      <canvas id="wallShadowCanvas" width="2400" height="1600"></canvas>
+      <canvas id="zoneCanvas" width="2400" height="1600"></canvas>
+      <canvas id="gridCanvas" width="2400" height="1600"></canvas>
+      <canvas id="drawCanvas" width="2400" height="1600"></canvas>
+      <div id="tokensLayer"></div>
+      <div id="boardGrainLayer" aria-hidden="true"></div>
+      <canvas id="fogCanvas" width="2400" height="1600"></canvas>
+      <svg id="overlayVectorSvg" width="2400" height="1600" viewBox="0 0 2400 1600"></svg>
+      <div id="mapNotesLayer" class="absolute inset-0 pointer-events-none"></div>
+      <div id="mapLightsLayer" class="absolute inset-0 pointer-events-none"></div>
+    </div>
+    <canvas id="weatherCanvas" class="hidden" aria-hidden="true"></canvas>
+    <div id="sceneTransitionCurtain" class="portal-scene-curtain is-backdrop-instant is-backdrop-visible" aria-hidden="true">
+      <div class="portal-scene-curtain-backdrop"></div>
+      <div class="portal-scene-curtain-inner">
+        <div id="sceneTransitionTitle" class="portal-scene-curtain-title"></div>
+        <div id="sceneTransitionSubtitle" class="portal-scene-curtain-sub"></div>
+      </div>
+    </div>
+
+    <!-- Overlay Drag & Drop para Cartuchos .portal / .json / Imágenes -->
+    <div
+      id="dropModuleOverlay"
+      class="hidden fixed inset-0 z-50 flex items-center justify-center p-6 pointer-events-none bg-black/40"
+    >
+      <div class="portal-ui-scaled-modal portal-panel rounded-3xl p-8 max-w-md text-center border-2 border-dashed" style="border-color: var(--accent-primary);">
+        <div class="text-3xl mb-2">📦</div>
+        <h2 class="text-base font-bold mb-1">Soltar Cartucho (.portal / .json) o Mapa</h2>
+        <p class="text-xs opacity-80">Las imágenes se optimizan automáticamente a WebP y los cartuchos restauran toda la escena.</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- ========================================================================
+       2. BARRA SUPERIOR FLOTANTE (SALA, PRESENCIA/COMBATE, FICHA, SYNC)
+       ======================================================================== -->
+  <header class="portal-ui-scaled fixed top-3 left-3 right-3 z-30 flex flex-wrap items-start justify-between md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-2 pointer-events-none">
+    <!-- Bloque Izquierdo: Identidad, Sala Efímera, Selector de Mesas/SRD, Grilla y Rol -->
+    <div class="portal-panel rounded-2xl px-2.5 py-1.5 flex items-center gap-1.5 pointer-events-auto justify-self-start w-max">
+      <button
+        type="button"
+        id="btnBrandLobby"
+        class="flex items-center gap-1.5 xl:pr-2 xl:border-r hover:opacity-85 transition-opacity cursor-pointer"
+        style="border-color: var(--border-subtle);"
+        title="Portal-VTT — Volver al inicio"
+      >
+        <span class="w-2.5 h-2.5 rounded-full inline-block shrink-0" style="background-color: var(--accent-primary);"></span>
+        <span class="font-bold text-xs tracking-tight hidden xl:inline">Portal-VTT</span>
+      </button>
+
+      <!-- Botón Sala Efímera & Taller de Cartuchos -->
+      <button
+        type="button"
+        id="btnOpenRoomModal"
+        class="portal-subpanel portal-btn px-2 py-1 rounded-lg font-mono-tech text-[11px] font-semibold inline-flex items-center gap-1.5"
+        title="Sala Efímera, Estantería y Cartuchos .portal"
+      >
+        <strong id="lblActiveRoomCode" style="color: var(--accent-primary);">MESA-01</strong>
+        <span
+          id="vaultSaveBadge"
+          class="vault-save-indicator inline-flex items-center justify-center w-3.5 h-3.5 shrink-0 relative"
+          data-save-state="idle"
+          role="status"
+          aria-live="polite"
+          aria-label="Guardado localmente"
+          title="Guardado localmente"
+        >
+          <svg class="vault-save-icon vault-save-cloud w-3.5 h-3.5" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M4.5 12h7a2.5 2.5 0 0 0 .4-4.97A3.75 3.75 0 0 0 4.7 6.2 2.75 2.75 0 0 0 4.5 12Z" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <svg class="vault-save-icon vault-save-spinner w-3.5 h-3.5" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <circle cx="8" cy="8" r="5.5" stroke="currentColor" stroke-opacity="0.22" stroke-width="1.75" />
+            <path d="M13.5 8a5.5 5.5 0 0 0-5.5-5.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+          </svg>
+        </span>
+      </button>
+
+      <!-- Selector Rol GM / Jugador -->
+      <div id="roleSwitchGroup" class="portal-seg grid-cols-2 min-w-[120px]">
+        <button type="button" id="btnRoleGM" class="portal-seg-btn is-active">GM</button>
+        <button type="button" id="btnRolePlayer" class="portal-seg-btn">Jugador</button>
+      </div>
+    </div>
+
+    <!-- Bloque Central: Espadas Combate (izq) + Avatares Presencia (centro) + Chat (der) + Relojes Públicos -->
+    <div class="flex flex-wrap items-center justify-center gap-1.5 mx-auto md:mx-0 justify-self-center pointer-events-none max-w-full">
+    <div id="tablePresenceBar" class="relative portal-panel rounded-full px-2.5 py-1 flex items-center gap-2 pointer-events-auto max-w-full">
+      <button
+        type="button"
+        id="btnToggleCombat"
+        class="portal-subpanel portal-btn w-[34px] h-[34px] p-0 rounded-full flex items-center justify-center self-center shrink-0"
+        title="Combate / Tracker de Iniciativa"
+        aria-label="Combate"
+      >
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2" />
+          <path d="M9.5 17.5L21 6V3h-3L6.5 14.5M11 19l-6-6M8 16l-4 4M5 21l-2-2" opacity="0.6" />
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        id="btnNextTurn"
+        class="hidden portal-subpanel portal-btn combat-next-pill-btn w-[34px] h-[34px] p-0 rounded-full items-center justify-center self-center shrink-0"
+        title="Siguiente turno"
+        aria-label="Siguiente turno"
+      >
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="5 5 15 12 5 19 5 5" fill="currentColor" stroke="none" />
+          <line x1="18" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+
+      <div id="tableSeatsList" class="flex items-center gap-2 overflow-visible"></div>
+
+      <button
+        type="button"
+        id="btnToggleChatDrawer"
+        class="portal-subpanel portal-btn relative w-[34px] h-[34px] p-0 rounded-full flex items-center justify-center self-center shrink-0"
+        title="Chat de mesa y susurros"
+        aria-label="Chat de mesa"
+      >
+        <svg class="w-4 h-4 opacity-85" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+        </svg>
+        <span id="lblChatUnread" class="hidden absolute -top-1 -right-1 min-w-[14px] h-[14px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold leading-[14px] text-center">0</span>
+      </button>
+
+      <button
+        type="button"
+        id="btnVoiceQuickMic"
+        class="hidden portal-subpanel portal-btn relative w-[34px] h-[34px] p-0 rounded-full items-center justify-center self-center shrink-0"
+        title="Silenciar micrófono"
+        aria-label="Silenciar micrófono"
+      >
+        <svg class="w-4 h-4" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+          <line x1="12" y1="19" x2="12" y2="22" />
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        id="btnToggleAudioPopover"
+        class="portal-subpanel portal-btn relative w-[34px] h-[34px] p-0 rounded-full flex items-center justify-center self-center shrink-0"
+        title="Audio y voz de mesa"
+        aria-label="Audio y voz de mesa"
+      >
+        <svg class="w-4 h-4 opacity-85" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" />
+        </svg>
+        <span id="audioLiveDot" class="hidden absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-emerald-400"></span>
+      </button>
+
+      <!-- Popover Perfil del Narrador (solo GM) -->
+      <div
+        id="profilePopover"
+        class="portal-panel portal-pop absolute left-0 top-full mt-2 w-64 rounded-2xl p-3 flex flex-col gap-2.5 text-xs z-40"
+      >
+        <div class="flex items-center justify-between">
+          <span class="font-semibold">Perfil del Narrador</span>
+          <button type="button" id="btnCloseProfilePopover" class="portal-btn portal-subpanel w-5 h-5 p-0 rounded-full flex items-center justify-center opacity-70">✕</button>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <div id="profilePreviewAvatar" class="w-10 h-10 rounded-full flex items-center justify-center font-bold text-xs text-white shrink-0 overflow-hidden border border-white/25"></div>
+          <input type="text" id="inpProfileName" maxlength="24" placeholder="Nombre del Narrador..." class="portal-input flex-1 min-w-0 px-2.5 py-1.5 text-xs font-semibold" />
+        </div>
+        <div class="flex items-center gap-1.5">
+          <input type="url" id="inpProfileAvatarUrl" placeholder="URL de avatar (opcional)..." class="portal-input flex-1 min-w-0 px-2 py-1 text-[11px]" />
+          <label class="portal-btn portal-subpanel px-2 py-1 rounded-lg text-[11px] cursor-pointer shrink-0" title="Subir imagen desde tu equipo">
+            Subir
+            <input type="file" id="fileProfileAvatar" accept="image/*" class="hidden" />
+          </label>
+        </div>
+        <div class="flex items-center justify-between gap-2 pt-1 border-t" style="border-color: var(--hairline);">
+          <div class="flex items-center gap-1.5">
+            <span class="text-[11px] opacity-70">Color</span>
+            <input type="color" id="inpProfileColor" value="#8b5cf6" class="w-6 h-6 rounded-full border-0 bg-transparent cursor-pointer p-0" />
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="btnClearProfileAvatar" class="portal-btn portal-subpanel px-2 py-1 rounded-lg text-[11px]">Quitar foto</button>
+            <button type="button" id="btnSaveProfile" class="portal-btn portal-btn-accent px-2.5 py-1 rounded-lg text-[11px] font-semibold">Guardar</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Popover Selector de Avatar Principal del Jugador (cuando tiene 2+ fichas) -->
+      <div
+        id="playerTokenPickerPopover"
+        class="portal-panel portal-pop absolute left-0 top-full mt-2 w-60 rounded-2xl p-2.5 flex flex-col gap-1.5 text-xs z-40"
+      >
+        <div class="flex items-center justify-between px-1">
+          <span class="font-semibold text-[11px]">Elegir ficha principal</span>
+          <button type="button" id="btnClosePlayerTokenPicker" class="portal-btn portal-subpanel w-5 h-5 p-0 rounded-full flex items-center justify-center opacity-70">✕</button>
+        </div>
+        <div id="playerTokenPickerList" class="flex flex-col gap-1 max-h-48 overflow-y-auto"></div>
+      </div>
+
+      <!-- Popover Tracker de Iniciativa Vertical -->
+      <div
+        id="combatTrackerPopover"
+        class="portal-panel portal-pop absolute left-0 top-full mt-2 w-72 max-w-[90vw] rounded-2xl p-2.5 flex flex-col gap-2 text-xs z-40"
+      >
+        <div class="flex items-center justify-between gap-2 pb-1.5 border-b" style="border-color: var(--hairline);">
+          <div class="flex items-center gap-1.5">
+            <span id="lblCombatRound" class="px-2 py-0.5 rounded-full text-[10.5px] font-bold tabular-nums portal-subpanel">Ronda 1</span>
+            <span class="text-[10.5px] opacity-65">Turnos</span>
+          </div>
+          <div class="flex items-center gap-1">
+            <button type="button" id="btnPrevTurn" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full flex items-center justify-center opacity-80 hover:opacity-100" title="Turno anterior" aria-label="Turno anterior">
+              <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="6" x2="6" y2="18"/><polygon points="19 5 9 12 19 19 19 5" fill="currentColor" stroke="none"/></svg>
+            </button>
+            <button type="button" id="btnToggleAddCombatant" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full flex items-center justify-center opacity-80 hover:opacity-100" title="Añadir ficha al combate" aria-label="Añadir ficha al combate">
+              <svg class="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v10M3 8h10" /></svg>
+            </button>
+            <button type="button" id="btnToggleCombatVisibility" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full flex items-center justify-center opacity-85 hover:opacity-100" title="Visible para jugadores">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+            <button type="button" id="btnEndCombat" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full flex items-center justify-center opacity-75 hover:opacity-100" title="Finalizar combate">
+              <svg class="w-2.5 h-2.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+            </button>
+          </div>
+        </div>
+        <div id="combatAddList" class="hidden flex-col gap-1 pb-1.5 border-b max-h-36 overflow-y-auto" style="border-color: var(--hairline);"></div>
+        <div id="combatOrderList" class="flex flex-col gap-1 max-h-72 overflow-y-auto pr-0.5"></div>
+      </div>
+
+      <!-- Popover Chat de Mesa y Susurros por Avatar -->
+      <div
+        id="chatDrawer"
+        class="portal-panel portal-pop absolute right-0 top-full mt-2 w-80 max-w-[90vw] rounded-2xl p-3 flex flex-col gap-2 text-xs z-40"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <button type="button" id="btnChatChannelTable" class="portal-seg-btn is-active px-2.5 py-0.5 rounded-full text-[11px] font-semibold">Mesa</button>
+            <span id="lblChatTargetBadge" class="hidden px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/30 truncate max-w-[140px]"></span>
+          </div>
+          <button type="button" id="btnCloseChatDrawer" class="portal-btn portal-subpanel w-5 h-5 p-0 rounded-full flex items-center justify-center opacity-70">✕</button>
+        </div>
+        <div id="chatTargetTokensRow" class="hidden flex-wrap items-center gap-1 pb-1.5 border-b" style="border-color: var(--hairline);"></div>
+        <div id="chatMessagesList" class="max-h-56 min-h-[96px] overflow-y-auto flex flex-col gap-1.5 pr-1"></div>
+        <form id="chatForm" class="flex items-center gap-1.5 pt-1 border-t" style="border-color: var(--hairline);">
+          <input type="text" id="inpChatMessage" maxlength="500" placeholder="Escribir en la mesa..." class="portal-input flex-1 min-w-0 px-2.5 py-1.5 text-xs" autocomplete="off" />
+          <button type="submit" class="portal-btn portal-btn-accent px-2.5 py-1.5 rounded-xl text-[11px] font-semibold shrink-0">Enviar</button>
+        </form>
+      </div>
+
+      <!-- Popover Centro de Audio y Voz (Estilo Apple Control Center) -->
+      <div
+        id="audioControlPopover"
+        class="portal-panel portal-pop absolute right-0 top-full mt-2 w-72 max-w-[90vw] rounded-2xl p-3 flex flex-col gap-3 text-xs z-40"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-semibold">Audio de mesa</span>
+          <span id="lblAudioStatus" class="px-2 py-0.5 rounded-full text-[10px] font-semibold portal-subpanel opacity-80">Desconectado</span>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <button
+            type="button"
+            id="btnAudioJoinVoice"
+            class="portal-btn portal-btn-accent w-full py-2 rounded-xl text-xs font-semibold justify-center gap-2"
+          >
+            <svg class="w-3.5 h-3.5" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+              <line x1="12" y1="19" x2="12" y2="22" />
+            </svg>
+            <span>Unirse a voz</span>
+          </button>
+
+          <div id="audioVoiceActiveRow" class="hidden grid-cols-3 gap-1.5">
+            <button
+              type="button"
+              id="btnAudioMuteMic"
+              class="portal-btn portal-subpanel py-1.5 px-2 rounded-xl text-[11px] font-semibold justify-center gap-1"
+              title="Silenciar micrófono"
+            >
+              <span>Micro</span>
+            </button>
+            <button
+              type="button"
+              id="btnAudioDeafen"
+              class="portal-btn portal-subpanel py-1.5 px-2 rounded-xl text-[11px] font-semibold justify-center gap-1"
+              title="Ensordecer voces entrantes"
+            >
+              <span>Oído</span>
+            </button>
+            <button
+              type="button"
+              id="btnAudioLeaveVoice"
+              class="portal-btn portal-subpanel voice-btn-danger py-1.5 px-2 rounded-xl text-[11px] font-semibold justify-center gap-1"
+              title="Salir del chat de voz"
+            >
+              <span>Salir</span>
+            </button>
+          </div>
+
+          <div id="lblAudioVoiceError" class="hidden text-[10.5px] text-rose-400 leading-snug px-1"></div>
+        </div>
+
+        <div class="flex flex-col gap-2.5 pt-2 border-t" style="border-color: var(--hairline);">
+          <div class="flex flex-col gap-1">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="opacity-80 font-medium">Voz</span>
+              <span id="lblVoiceVolumePct" class="font-mono-tech text-[10.5px] opacity-75">100%</span>
+            </div>
+            <input type="range" id="rngVoiceVolume" min="0" max="100" step="5" value="100" class="w-full accent-violet-500 cursor-pointer" />
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="opacity-80 font-medium">Efectos</span>
+              <div class="flex items-center gap-1.5">
+                <span id="lblSfxVolumePct" class="font-mono-tech text-[10.5px] opacity-75">75%</span>
+                <button type="button" id="btnToggleSfxMute" class="portal-btn portal-subpanel px-1.5 py-0.5 rounded-md text-[10px]">Activo</button>
+              </div>
+            </div>
+            <input type="range" id="rngSfxVolume" min="0" max="100" step="5" value="75" class="w-full accent-violet-500 cursor-pointer" />
+          </div>
+        </div>
+
+        <div id="audioMusicSection" class="flex flex-col gap-2.5 pt-2 border-t" style="border-color: var(--hairline);">
+          <div class="flex flex-col gap-1">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="opacity-80 font-medium">Música</span>
+              <span id="lblMusicVolumePct" class="font-mono-tech text-[10.5px] opacity-75">55%</span>
+            </div>
+            <input type="range" id="rngMusicVolume" min="0" max="100" step="5" value="55" class="w-full accent-violet-500 cursor-pointer" />
+          </div>
+
+          <div id="audioMusicNowPlaying" class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-xl portal-subpanel">
+            <span id="lblMusicNowPlaying" class="text-[11px] opacity-75 truncate flex-1">Sin música en reproducción</span>
+            <button type="button" id="btnAudioUnlockMusic" class="hidden portal-btn portal-btn-accent px-2 py-0.5 rounded-lg text-[10px] font-semibold shrink-0">Activar audio</button>
+          </div>
+
+          <div id="audioGmMusicDeck" class="flex flex-col gap-2">
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" id="btnMusicPlayPause" class="portal-btn portal-subpanel py-1.5 px-2 rounded-xl text-[11px] font-semibold justify-center">Reproducir</button>
+              <button type="button" id="btnMusicLoop" class="portal-btn portal-subpanel portal-btn-active py-1.5 px-2 rounded-xl text-[11px] font-semibold justify-center">Bucle</button>
+              <button type="button" id="btnMusicStop" class="portal-btn portal-subpanel py-1.5 px-2 rounded-xl text-[11px] font-semibold justify-center">Detener</button>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <label class="portal-btn portal-subpanel flex-1 py-1.5 px-2 rounded-xl text-[11px] font-semibold justify-center cursor-pointer" title="Subir archivo MP3/OGG/WAV (P2P)">
+                <span>Subir audio</span>
+                <input type="file" id="fileMusicTrack" accept="audio/*" class="hidden" />
+              </label>
+              <button type="button" id="btnToggleMusicUrlForm" class="portal-btn portal-subpanel py-1.5 px-2.5 rounded-xl text-[11px] font-semibold">+ URL</button>
+              <button type="button" id="btnMusicTabCapture" class="portal-btn portal-subpanel py-1.5 px-2.5 rounded-xl text-[11px] font-semibold" title="Transmitir audio de otra pestaña (YouTube, Spotify...)">Pestaña</button>
+            </div>
+
+            <div id="musicUrlForm" class="hidden flex items-center gap-1.5">
+              <input type="url" id="inpMusicUrl" placeholder="Enlace directo (.mp3 / .ogg / Dropbox)..." class="portal-input flex-1 min-w-0 px-2 py-1 text-[11px]" />
+              <button type="button" id="btnAddMusicUrl" class="portal-btn portal-btn-accent px-2.5 py-1 rounded-lg text-[11px] font-semibold shrink-0">Añadir</button>
+            </div>
+
+            <div id="lblMusicError" class="hidden text-[10.5px] text-rose-400 leading-snug px-1"></div>
+            <div id="audioMusicTrackList" class="flex flex-col gap-1 max-h-28 overflow-y-auto pr-0.5"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Píldoras Públicas de Relojes / Contadores del Narrador -->
+    <div id="publicClocksBar" class="hidden portal-panel rounded-full px-2 py-1 items-center gap-1.5 pointer-events-auto max-w-full flex-wrap"></div>
+    </div>
+
+    <!-- Bloque Derecho: Drive, P2P, Tema y Opciones (sin paneles laterales) -->
+    <div class="portal-panel rounded-2xl px-2 py-1.5 flex items-center gap-1.5 pointer-events-auto justify-self-end w-max">
+      <button
+        type="button"
+        id="btnOpenDriveModal"
+        class="portal-subpanel portal-btn px-2 py-1 text-xs"
+        title="Carpeta y Enlaces de Google Drive"
+        aria-label="Google Drive"
+      >
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" />
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        id="btnOpenSyncModal"
+        class="portal-subpanel portal-btn px-2 py-1 font-mono-tech text-[11px] font-semibold gap-1"
+        title="Estado P2P WebRTC, Event-Log y Google Sheets"
+        aria-label="Estado P2P"
+      >
+        <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
+        <svg class="w-3.5 h-3.5 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 12.55a11 11 0 0 1 14.08 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01" />
+        </svg>
+        <span id="lblSyncBadge">1</span>
+      </button>
+
+      <div class="relative">
+        <button
+          type="button"
+          id="btnToggleTheme"
+          class="portal-subpanel portal-btn px-2 py-1 text-xs"
+          title="Tema de la mesa e interfaz"
+        >
+          ◐
+        </button>
+        <div
+          id="themePopover"
+          class="portal-panel portal-pop absolute right-0 mt-2 w-44 rounded-2xl p-1.5 flex flex-col gap-0.5 text-xs z-40"
+        >
+          <span class="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider opacity-55">Estilo de mesa</span>
+          <button type="button" data-theme-pick="slate" class="portal-btn justify-start px-2.5 py-1.5 rounded-xl text-xs gap-2">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:#8b5cf6"></span>
+            <span>Pizarra</span>
+          </button>
+          <button type="button" data-theme-pick="parchment" class="portal-btn justify-start px-2.5 py-1.5 rounded-xl text-xs gap-2">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:#007aff"></span>
+            <span>Pergamino</span>
+          </button>
+          <button type="button" data-theme-pick="fantasy" class="portal-btn justify-start px-2.5 py-1.5 rounded-xl text-xs gap-2">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:#d97706"></span>
+            <span>Fantasía</span>
+          </button>
+          <button type="button" data-theme-pick="scifi" class="portal-btn justify-start px-2.5 py-1.5 rounded-xl text-xs gap-2">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:#06b6d4"></span>
+            <span>Ciencia Ficción</span>
+          </button>
+          <button type="button" data-theme-pick="horror" class="portal-btn justify-start px-2.5 py-1.5 rounded-xl text-xs gap-2">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:#e11d48"></span>
+            <span>Terror</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="relative">
+        <button
+          type="button"
+          id="btnOpenOptions"
+          class="portal-subpanel portal-btn px-2 py-1 text-xs"
+          title="Opciones y Portales"
+          aria-label="Opciones"
+        >
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </button>
+        <div
+          id="optionsPopover"
+          class="portal-panel portal-pop absolute right-0 mt-2 w-60 rounded-2xl p-1.5 flex flex-col gap-0.5 text-xs z-40"
+        >
+          <span class="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider opacity-55">Opciones</span>
+          <button type="button" id="btnOptOpenSystem" class="portal-btn justify-start px-2.5 py-1.5 rounded-xl text-xs gap-2.5">
+            <svg class="w-3.5 h-3.5 opacity-80 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="4" y1="21" x2="4" y2="14" />
+              <line x1="4" y1="10" x2="4" y2="3" />
+              <line x1="12" y1="21" x2="12" y2="12" />
+              <line x1="12" y1="8" x2="12" y2="3" />
+              <line x1="20" y1="21" x2="20" y2="16" />
+              <line x1="20" y1="12" x2="20" y2="3" />
+              <line x1="2" y1="14" x2="6" y2="14" />
+              <line x1="10" y1="8" x2="14" y2="8" />
+              <line x1="18" y1="16" x2="22" y2="16" />
+            </svg>
+            <span>Sistema y Reglas</span>
+          </button>
+          <button type="button" id="btnOptOpenRoom" class="portal-btn justify-start px-2.5 py-1.5 rounded-xl text-xs gap-2.5">
+            <svg class="w-3.5 h-3.5 opacity-80 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+            </svg>
+            <span>Salas e Invitaciones</span>
+          </button>
+          <button type="button" id="btnOptOpenSync" class="portal-btn justify-start px-2.5 py-1.5 rounded-xl text-xs gap-2.5">
+            <svg class="w-3.5 h-3.5 opacity-80 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" />
+            </svg>
+            <span>Sincronización P2P</span>
+          </button>
+          <div class="my-1 portal-hairline"></div>
+          <div class="px-2 py-1.5 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-semibold uppercase tracking-wider opacity-55">Interfaz</span>
+              <span id="lblUiScalePct" class="text-[10px] font-mono-tech opacity-65 tabular-nums">100%</span>
+            </div>
+            <div id="uiScaleSeg" class="portal-seg grid-cols-3 w-full">
+              <button type="button" data-ui-scale="normal" class="portal-seg-btn is-active" title="Tamaño estándar (100%)">Normal</button>
+              <button type="button" data-ui-scale="comfortable" class="portal-seg-btn" title="Tamaño cómodo (112%)">Cómodo</button>
+              <button type="button" data-ui-scale="large" class="portal-seg-btn" title="Tamaño grande (125%)">Grande</button>
+            </div>
+          </div>
+          <div class="px-2 py-1.5 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-semibold uppercase tracking-wider opacity-55">Paneles laterales</span>
+            </div>
+            <div id="railsSwapSeg" class="portal-seg grid-cols-2 w-full">
+              <button type="button" data-rails-swapped="false" class="portal-seg-btn is-active" title="Fichas/Pantalla a la izquierda · Diario/Baúl a la derecha">Estándar</button>
+              <button type="button" data-rails-swapped="true" class="portal-seg-btn" title="Diario/Baúl a la izquierda · Fichas/Pantalla a la derecha">Invertido</button>
+            </div>
+          </div>
+          <div class="px-2 py-1.5 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] font-semibold uppercase tracking-wider opacity-55">Sonido táctil</span>
+              <div class="flex items-center gap-1.5">
+                <span id="lblAudioVolumePct" class="text-[10px] font-mono-tech opacity-65 tabular-nums">75%</span>
+                <button type="button" id="btnToggleAudioMute" class="portal-subpanel portal-btn px-1.5 py-0.5 rounded-md text-[10px]" title="Silenciar o activar sonidos de mesa">Activo</button>
+              </div>
+            </div>
+            <input type="range" id="rngAudioVolume" min="0" max="100" step="5" value="75" class="w-full accent-[var(--accent-primary)] cursor-pointer h-1.5" aria-label="Volumen de sonido táctil" />
+          </div>
+          <div class="px-2 py-1.5 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-semibold uppercase tracking-wider opacity-55">Calidad gráfica</span>
+              <span id="lblGraphicsQualityResolved" class="text-[10px] font-mono-tech opacity-65">Alto</span>
+            </div>
+            <div id="graphicsQualitySeg" class="portal-seg grid-cols-4 w-full">
+              <button type="button" data-graphics-quality="auto" class="portal-seg-btn is-active" title="Adapta sombras, desenfoque, clima y 3D automáticamente según tu equipo">Auto</button>
+              <button type="button" data-graphics-quality="high" class="portal-seg-btn" title="Calidad máxima: sombras dinámicas, blur completo y clima 100%">Alto</button>
+              <button type="button" data-graphics-quality="balanced" class="portal-seg-btn" title="Equilibrado: sombras dinámicas, blur reducido y clima optimizado">Medio</button>
+              <button type="button" data-graphics-quality="low" class="portal-seg-btn" title="Máximo rendimiento: sin blur ni sombras dinámicas, clima ligero">Ligero</button>
+            </div>
+          </div>
+          <div class="my-1 portal-hairline"></div>
+          <button type="button" id="btnOptReturnLobby" class="portal-btn justify-start px-2.5 py-1.5 rounded-xl text-xs gap-2.5">
+            <svg class="w-3.5 h-3.5 opacity-80 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+            <span>Volver a Portales</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       2.5. GATILLOS LATERALES FLOTANTES (BORDES IZQUIERDO Y DERECHO)
+       ======================================================================== -->
+  <nav
+    id="leftEdgeRail"
+    aria-label="Acceso lateral izquierdo"
+    class="portal-ui-scaled portal-edge-rail portal-edge-rail-left fixed left-0 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1.5"
+  >
+    <button
+      type="button"
+      id="btnToggleSheet"
+      class="portal-panel portal-edge-tab portal-edge-tab-left relative flex items-center justify-center"
+      title="Personajes / Fichas [C]"
+      aria-label="Personajes / Fichas"
+    >
+      <svg class="w-[22px] h-[22px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="4" y="3" width="16" height="18" rx="2.5" />
+        <circle cx="12" cy="10" r="2.5" />
+        <path d="M8.5 17a3.5 3.5 0 0 1 7 0" />
+      </svg>
+    </button>
+
+    <button
+      type="button"
+      id="btnToggleGmScreen"
+      class="portal-panel portal-edge-tab portal-edge-tab-left relative flex items-center justify-center"
+      title="Pantalla del Narrador (solo DJ)"
+      aria-label="Pantalla del Narrador"
+    >
+      <svg class="w-[22px] h-[22px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2V5z" />
+        <path d="M9 3v16M15 5v16" />
+      </svg>
+    </button>
+  </nav>
+
+  <nav
+    id="rightEdgeRail"
+    aria-label="Accesos laterales derechos"
+    class="portal-ui-scaled portal-edge-rail portal-edge-rail-right fixed right-0 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1.5 items-end"
+  >
+    <button
+      type="button"
+      id="btnToggleJournal"
+      class="portal-panel portal-edge-tab portal-edge-tab-right relative flex items-center justify-center"
+      title="Diario [J]"
+      aria-label="Diario"
+    >
+      <svg class="w-[22px] h-[22px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+        <path d="M8 7h8M8 11h5" />
+      </svg>
+      <span
+        id="lblJournalUnread"
+        class="hidden absolute -top-1 left-1 min-w-[14px] h-[14px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold leading-[14px] text-center"
+      >0</span>
+    </button>
+
+    <button
+      type="button"
+      id="btnToggleTokenDrawer"
+      class="portal-panel portal-edge-tab portal-edge-tab-right relative flex items-center justify-center"
+      title="Baúl (Personajes, Complementos, Escenarios)"
+      aria-label="Baúl"
+    >
+      <svg class="w-[22px] h-[22px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 7h18v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />
+        <path d="M3 7l2.5-4h13L21 7" />
+        <path d="M10 12h4" />
+      </svg>
+      <span id="lblActiveTokensCount" class="absolute -top-1 left-1 min-w-[14px] h-[14px] px-1 rounded-full portal-btn-accent font-mono-tech text-[9px] font-bold leading-[14px] text-center">4</span>
+    </button>
+  </nav>
+
+  <!-- ========================================================================
+       3. PANEL LATERAL IZQUIERDO: FICHA DE PERSONAJE ACTIVA
+       ======================================================================== -->
+  <aside
+    id="characterSheetDrawer"
+    class="portal-ui-scaled portal-panel portal-drawer-left fixed top-16 left-3 bottom-20 lg:bottom-4 w-80 max-w-[calc(100vw-24px)] rounded-2xl p-2.5 z-20 flex flex-col gap-2 overflow-y-auto"
+    aria-label="Ficha de Personaje Activa"
+  >
+    <div class="flex items-center justify-between pb-1.5 border-b" style="border-color: var(--hairline);">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button
+          type="button"
+          id="sheetPortraitBox"
+          class="group relative w-11 h-11 rounded-full flex items-center justify-center font-bold text-xs text-white flex-shrink-0 overflow-hidden border border-white/25 cursor-pointer transition-transform hover:scale-105"
+          title="Editar imagen del token"
+          aria-label="Editar imagen del token"
+        ></button>
+        <div class="min-w-0">
+          <input
+            type="text"
+            id="inpSheetName"
+            class="font-semibold text-sm bg-transparent border-b border-transparent focus:border-violet-400 outline-none w-full truncate"
+            placeholder="Nombre Personaje"
+          />
+          <input
+            type="text"
+            id="inpSheetRole"
+            class="text-[11px] opacity-70 bg-transparent border-b border-transparent focus:border-violet-400 outline-none w-full truncate"
+            placeholder="Especie · Clase · Trasfondo"
+          />
+        </div>
+      </div>
+      <button type="button" id="btnCloseSheet" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full flex items-center justify-center opacity-75 flex-shrink-0" title="Cerrar">
+        <svg class="w-2.5 h-2.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+      </button>
+    </div>
+
+    <div id="sheetAssignedSwitchBar" class="hidden items-center gap-1 flex-wrap pb-1.5 border-b" style="border-color: var(--hairline);"></div>
+
+    <!-- 2. Vista Fija (siempre visible arriba de las pestañas) -->
+    <div id="sheetHpDefRow" class="grid grid-cols-2 gap-1.5">
+      <div id="sheetHpCard" class="portal-subpanel rounded-xl px-2.5 py-1.5 flex flex-col gap-1">
+        <div class="flex items-center justify-between text-[11px] gap-1">
+          <span id="lblSheetHpName" class="font-medium opacity-70 truncate">Salud</span>
+          <div class="flex items-center gap-0.5 font-semibold tabular-nums">
+            <span id="lblSheetHpCur">18</span>
+            <span class="opacity-50">/</span>
+            <input type="number" id="inpSheetMaxHp" min="1" max="999" value="18" class="portal-num-input w-10 text-right text-[11px] font-semibold bg-transparent border-b border-transparent focus:border-violet-400 outline-none" title="HP Máximo" />
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-1.5">
+          <button type="button" id="btnSheetHpMinus" class="portal-btn portal-subpanel w-5 h-5 p-0 rounded-full flex items-center justify-center flex-shrink-0" title="Restar HP">
+            <svg class="w-2.5 h-2.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3.5 8h9" /></svg>
+          </button>
+          <div class="flex-1 h-1.5 rounded-full bg-black/25 overflow-hidden">
+            <div id="barSheetHpFill" class="h-full bg-emerald-400 rounded-full transition-all" style="width: 100%;"></div>
+          </div>
+          <button type="button" id="btnSheetHpPlus" class="portal-btn portal-subpanel w-5 h-5 p-0 rounded-full flex items-center justify-center flex-shrink-0" title="Sumar HP">
+            <svg class="w-2.5 h-2.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3.5v9M3.5 8h9" /></svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="sheetDefenseCard" class="portal-subpanel rounded-xl px-2.5 py-1.5 flex flex-col justify-between gap-1">
+        <span id="lblSheetDefenseName" class="text-[11px] font-medium opacity-70 truncate">Defensa · CA</span>
+        <div class="flex items-center justify-between gap-1">
+          <div id="sheetAcWrap" class="flex items-center">
+            <input type="number" id="inpSheetAc" min="1" max="40" value="14" class="portal-num-input w-10 text-base font-semibold tabular-nums leading-none bg-transparent border-b border-transparent focus:border-violet-400 outline-none" title="Clase de Armadura" />
+          </div>
+          <button type="button" id="btnSheetRollInit" class="portal-btn portal-btn-accent rounded-full px-2.5 py-0.5 text-[11px] font-semibold">
+            Iniciativa
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Nivel, Bono de Competencia y Velocidad (D&D 5.5e) -->
+    <div id="sheetLevelRow" class="grid grid-cols-3 gap-1.5 text-[10px]">
+      <label class="portal-subpanel rounded-lg px-2 py-1 flex items-center justify-between gap-1">
+        <span class="opacity-65 font-medium">Nivel</span>
+        <input type="number" id="inpSheetLevel" min="1" max="20" value="1" class="portal-num-input w-8 text-right text-[11px] font-semibold bg-transparent outline-none" />
+      </label>
+      <div class="portal-subpanel rounded-lg px-2 py-1 flex items-center justify-between gap-1" title="Bono de Competencia (calculado por nivel)">
+        <span class="opacity-65 font-medium">BC</span>
+        <strong id="lblSheetPb" class="text-[11px] font-semibold tabular-nums">+2</strong>
+      </div>
+      <label class="portal-subpanel rounded-lg px-2 py-1 flex items-center justify-between gap-1">
+        <span class="opacity-65 font-medium">Vel.</span>
+        <input type="text" id="inpSheetSpeed" value="30 ft" class="w-11 text-right text-[11px] font-semibold bg-transparent outline-none" placeholder="30 ft" />
+      </label>
+    </div>
+
+    <!-- Factores fijos de cabecera siempre visibles en Sistema Genérico -->
+    <div id="sheetHeaderFixedRow" class="flex flex-col gap-1.5 empty:hidden shrink-0"></div>
+
+    <!-- Recursos y Contadores Flexibles (Ki, Conjuros, Maná, Destino, Cordura...) -->
+    <div id="sheetResourcesSection" class="flex flex-col gap-1 shrink-0">
+      <div id="sheetActiveStatusesRow" class="flex flex-wrap gap-1 empty:hidden"></div>
+      <div id="sheetResourcesList" class="grid grid-cols-2 gap-1.5 empty:hidden"></div>
+      <div class="flex items-center justify-between gap-1.5">
+        <button type="button" id="btnToggleResourceForm" class="portal-btn portal-subpanel px-2 py-0.5 rounded-lg text-[10px] font-medium opacity-75 hover:opacity-100">+ Recurso / Contador</button>
+      </div>
+      <form id="sheetResourceForm" class="hidden portal-subpanel rounded-xl p-2 flex-col gap-1.5 text-[10px]">
+        <div class="flex items-center gap-1">
+          <input type="text" id="inpSheetResName" placeholder="Ej: Ki, Espacios Nv.1, Cordura..." required class="portal-input px-2 py-1 text-[11px] flex-1 min-w-0" />
+          <input type="number" id="inpSheetResMax" min="0" max="999" value="4" class="portal-input w-14 px-1.5 py-1 text-[11px] text-center tabular-nums" title="Máximo (0 = contador libre sin tope)" />
+        </div>
+        <div class="flex items-center justify-between gap-1.5">
+          <select id="selSheetResKind" class="portal-input px-1.5 py-0.5 text-[10px]">
+            <option value="auto" selected>Auto (● o Barra)</option>
+            <option value="pips">Casillas (●)</option>
+            <option value="bar">Barra</option>
+          </select>
+          <input type="color" id="inpSheetResColor" value="#8b5cf6" class="w-6 h-5 rounded cursor-pointer bg-transparent border-0 p-0" title="Color del recurso" />
+          <button type="submit" class="portal-btn portal-btn-accent px-2.5 py-0.5 rounded-lg text-[10px] font-semibold">Añadir</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Selector Único de 6 Secciones (3x2 estilo Apple) -->
+    <div id="sheetTopTabs" class="portal-seg grid-cols-3 gap-0.5 text-[10px]">
+      <button type="button" data-sheet-tab="attrs" class="portal-seg-btn is-active">Atributos</button>
+      <button type="button" data-sheet-tab="skills" class="portal-seg-btn">Habilidades</button>
+      <button type="button" data-sheet-tab="traits" class="portal-seg-btn">Rasgos</button>
+      <button type="button" data-sheet-tab="equipment" class="portal-seg-btn">Equipo</button>
+      <button type="button" data-sheet-tab="consumable" class="portal-seg-btn">Consum.</button>
+      <button type="button" data-sheet-tab="ability" class="portal-seg-btn">Capac.</button>
+    </div>
+
+    <!-- 4. Vista de la Pestaña elegida -->
+    <div
+      id="sheetContentBox"
+      class="portal-subpanel rounded-xl p-2 flex-1 flex flex-col gap-1.5 border transition-colors min-h-0"
+      style="border-color: var(--border-subtle);"
+    >
+      <!-- Vista: Atributos -->
+      <div id="sheetPaneAttrs" class="flex-1 flex flex-col gap-2 overflow-y-auto min-h-0">
+        <div id="sheetStatsGrid" class="grid grid-cols-3 gap-1.5 text-center"></div>
+      </div>
+
+      <!-- Vista: Pestañas personalizadas de Sistema Genérico -->
+      <div id="sheetPaneCustom" class="hidden flex-1 flex-col gap-2 overflow-y-auto min-h-0"></div>
+
+      <!-- Vista: Habilidades / Pericias -->
+      <div id="sheetPaneSkills" class="hidden flex-1 flex-col gap-1.5 min-h-0">
+        <div class="flex items-center justify-between gap-1.5 shrink-0">
+          <button type="button" id="btnToggleSkillForm" class="portal-btn portal-subpanel px-2.5 py-1 rounded-lg text-[10px] font-semibold">+ Habilidad</button>
+        </div>
+        <form id="sheetSkillForm" class="hidden items-center gap-1 shrink-0">
+          <input type="text" id="inpSheetSkillName" placeholder="Habilidad..." required class="portal-input px-2 py-1 text-[11px] flex-1 min-w-0" />
+          <input type="number" id="inpSheetSkillMod" value="0" min="-20" max="30" class="portal-num-input w-11 py-1 text-[11px] font-semibold text-center" title="Modificador" />
+          <button type="submit" class="portal-btn portal-btn-accent w-7 h-7 p-0 rounded-lg flex items-center justify-center shrink-0" title="Añadir habilidad">+</button>
+        </form>
+        <div id="sheetSkillsList" class="flex-1 flex flex-col gap-1 overflow-y-auto min-h-0"></div>
+      </div>
+
+      <!-- Vista: Rasgos / Ventajas / Notas -->
+      <div id="sheetPaneTraits" class="hidden flex-1 flex-col gap-1.5 min-h-0">
+        <div class="flex items-center justify-end shrink-0">
+          <button type="button" id="btnToggleTraitForm" class="portal-btn portal-subpanel px-2.5 py-1 rounded-lg text-[10px] font-semibold">+ Rasgo</button>
+        </div>
+        <form id="sheetTraitForm" class="hidden flex-col gap-1 shrink-0">
+          <div class="flex items-center gap-1.5">
+            <input type="text" id="inpSheetTraitTitle" placeholder="Rasgo o ventaja..." required class="portal-input px-2 py-1 text-[11px] flex-1 min-w-0" />
+            <button type="submit" class="portal-btn portal-btn-accent w-7 h-7 p-0 rounded-lg flex items-center justify-center shrink-0" title="Añadir rasgo">+</button>
+          </div>
+          <textarea id="inpSheetTraitDesc" rows="1" placeholder="Detalle breve (opcional)..." class="portal-input px-2 py-1 text-[10px] resize-y min-h-[28px] max-h-20"></textarea>
+        </form>
+        <div id="sheetTraitsList" class="flex-1 flex flex-col gap-1 overflow-y-auto min-h-0"></div>
+      </div>
+
+      <!-- Vista: Pestaña de Complementos (único destino arrastrable desde el Compendio) -->
+      <div
+        id="sheetPaneInv"
+        class="hidden flex-1 flex-col gap-1 min-h-0 rounded-lg border border-dashed p-1 transition-colors"
+        style="border-color: var(--border-subtle);"
+        title="Arrastra complementos desde el Baúl a esta pestaña"
+      >
+        <div id="sheetInventoryList" class="flex-1 flex flex-col gap-0.5 overflow-y-auto min-h-0"></div>
+      </div>
+    </div>
+
+    <!-- Doble Capa: Descripción Pública vs. Notas Privadas -->
+    <details id="sheetIdentityNotesCard" class="portal-subpanel rounded-xl px-2.5 py-1.5 text-[10.5px] shrink-0">
+      <summary class="cursor-pointer font-semibold opacity-80 hover:opacity-100 select-none flex items-center justify-between">
+        <span>Descripción y Notas</span>
+        <span class="text-[9.5px] opacity-60">Pública / Privada</span>
+      </summary>
+      <div class="flex flex-col gap-1.5 pt-1.5">
+        <label class="flex flex-col gap-0.5">
+          <span class="text-[9.5px] opacity-65">Descripción pública (visible en Tarjeta de Inspección)</span>
+          <textarea
+            id="inpSheetPublicDesc"
+            rows="2"
+            placeholder="Apariencia y rasgos visibles a simple vista..."
+            class="portal-input px-2 py-1 text-[10.5px] resize-y min-h-[38px] max-h-24"
+          ></textarea>
+        </label>
+        <label class="flex flex-col gap-0.5">
+          <span class="text-[9.5px] opacity-65">Notas privadas (solo DJ / dueño)</span>
+          <textarea
+            id="inpSheetPrivateNotes"
+            rows="2"
+            placeholder="Secretos, motivaciones o apuntes internos..."
+            class="portal-input px-2 py-1 text-[10.5px] resize-y min-h-[38px] max-h-24"
+          ></textarea>
+        </label>
+      </div>
+    </details>
+  </aside>
+
+  <!-- ========================================================================
+       4. PANEL LATERAL DERECHO: BAÚL ARRASTRABLE (PERSONAJES / OBJETOS / MAPAS)
+       ======================================================================== -->
+  <aside
+    id="tokenDrawer"
+    class="portal-ui-scaled portal-panel portal-drawer-right fixed top-16 right-3 bottom-20 lg:bottom-4 w-80 max-w-[calc(100vw-24px)] rounded-2xl p-3 z-20 flex flex-col gap-2.5 overflow-y-auto"
+    aria-label="Baúl"
+  >
+    <div class="flex items-center justify-between">
+      <span class="font-semibold text-xs tracking-tight">Baúl</span>
+      <div class="flex items-center gap-1.5">
+        <button
+          type="button"
+          id="btnNewCompendiumFolder"
+          class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full flex items-center justify-center opacity-80"
+          title="Nueva carpeta"
+        >
+          <svg class="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.7l1.2 1.5h5.1A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5V4.5z" /><path d="M8 7v3M6.5 8.5h3" /></svg>
+        </button>
+        <button
+          type="button"
+          id="btnToggleCustomToken"
+          class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full flex items-center justify-center"
+          title="Crear nuevo elemento"
+        >
+          <svg class="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 3v10M3 8h10" /></svg>
+        </button>
+        <button type="button" id="btnCloseTokenDrawer" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full flex items-center justify-center opacity-75" title="Cerrar">
+          <svg class="w-2.5 h-2.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Pestañas de Categoría (Segmented estilo Apple) -->
+    <div id="compendiumTabs" class="portal-seg grid-cols-3">
+      <button type="button" data-comp-tab="actors" class="portal-seg-btn is-active">Personajes</button>
+      <button type="button" data-comp-tab="items" class="portal-seg-btn">Complementos</button>
+      <button type="button" data-comp-tab="maps" class="portal-seg-btn">Escenarios</button>
+    </div>
+
+    <input
+      type="search"
+      id="inpCompendiumSearch"
+      placeholder="Buscar en el baúl..."
+      class="portal-input rounded-xl px-3 py-1.5 text-xs"
+    />
+
+    <datalist id="compendiumFolderList"></datalist>
+
+    <!-- Creador rápido de carpeta -->
+    <form id="compendiumFolderForm" class="hidden portal-subpanel rounded-xl p-2 flex items-center gap-1.5">
+      <input type="text" id="inpNewFolderName" placeholder="Nombre de carpeta..." required class="portal-input px-2.5 py-1 text-xs flex-1 min-w-0" />
+      <button type="submit" class="portal-btn portal-btn-accent px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0">Crear</button>
+    </form>
+
+    <!-- Creador de Personaje -->
+    <form id="customTokenForm" class="hidden portal-subpanel rounded-xl p-2.5 flex-col gap-2 flex-1 min-h-0 overflow-y-auto">
+      <div class="flex items-center justify-between shrink-0">
+        <span id="lblCustomFormTitle" class="text-[11px] font-semibold opacity-80">Nuevo personaje</span>
+        <button type="button" id="btnCancelCustomToken" class="text-[11px] opacity-65 hover:opacity-100">Cancelar</button>
+      </div>
+      <div class="grid grid-cols-2 gap-1.5 shrink-0">
+        <input type="text" id="inpCustomTokenName" placeholder="Nombre..." required class="portal-input px-2.5 py-1 text-xs" />
+        <input type="text" id="inpCustomTokenRole" placeholder="Rol / Clase" class="portal-input px-2.5 py-1 text-xs" />
+      </div>
+      <div class="grid grid-cols-2 gap-1.5 items-center shrink-0">
+        <label class="portal-input px-2 py-1 flex items-center justify-between gap-1 text-[10px]">
+          <span class="opacity-60">HP</span>
+          <input type="number" id="inpCustomTokenHp" value="16" min="1" max="999" class="portal-num-input w-12 text-xs font-semibold" />
+        </label>
+        <label class="portal-input px-2 py-1 flex items-center justify-between gap-1 text-[10px]">
+          <span class="opacity-60">CA</span>
+          <input type="number" id="inpCustomTokenAc" value="13" min="1" max="35" class="portal-num-input w-10 text-xs font-semibold" />
+        </label>
+      </div>
+      <div class="flex flex-col gap-1 shrink-0">
+        <div id="customTokenAllySeg" class="portal-segmented p-0.5 text-[10.5px] w-full" role="group" aria-label="Categoría del personaje">
+          <button type="button" data-token-ally="ally" class="portal-seg-btn flex-1 py-1 is-active">Protagonista</button>
+          <button type="button" data-token-ally="enemy" class="portal-seg-btn flex-1 py-1">Secundario</button>
+        </div>
+        <div id="lblCustomTokenAllyHint" class="text-[9.5px] opacity-55 leading-tight px-0.5">
+          Protagonista: identidad única que conserva HP y equipo en partida.
+        </div>
+      </div>
+      <div class="flex items-center justify-between gap-2 shrink-0">
+        <span class="text-[10px] opacity-65 font-medium shrink-0">Tamaño</span>
+        <div id="customTokenSizeSeg" class="portal-segmented p-0.5 text-[10px] flex-1 max-w-[180px]" role="group" aria-label="Tamaño en casillas">
+          <button type="button" data-token-size="1" class="portal-seg-btn flex-1 py-0.5 is-active">1×1</button>
+          <button type="button" data-token-size="2" class="portal-seg-btn flex-1 py-0.5">2×2</button>
+          <button type="button" data-token-size="3" class="portal-seg-btn flex-1 py-0.5">3×3</button>
+          <button type="button" data-token-size="4" class="portal-seg-btn flex-1 py-0.5">4×4</button>
+        </div>
+      </div>
+      <div id="customTokenStatsGrid" class="grid grid-cols-3 gap-1 shrink-0"></div>
+      <div class="portal-subpanel rounded-xl p-2 flex items-center gap-2.5 shrink-0">
+        <button
+          type="button"
+          id="btnCustomTokenPreview"
+          class="relative w-12 h-12 rounded-xl flex items-center justify-center font-bold text-xs text-white shrink-0 border border-white/15 cursor-pointer transition-transform hover:scale-105"
+          title="Previsualizar o soltar imagen aquí"
+          aria-label="Previsualizar imagen del token"
+        ></button>
+        <div class="flex-1 min-w-0 flex flex-col gap-1.5">
+          <div class="flex items-center gap-1 min-w-0">
+            <input type="text" id="inpCustomTokenImg" placeholder="URL imagen..." class="portal-input px-2 py-1 text-[11px] min-w-0 flex-1" />
+            <label for="fileCustomTokenImg" class="portal-btn portal-subpanel w-7 h-7 p-0 rounded-lg flex items-center justify-center cursor-pointer shrink-0" title="Subir imagen local">
+              <svg class="w-3.5 h-3.5 opacity-75" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10V3M5 6l3-3 3 3M3 12.5h10" /></svg>
+            </label>
+            <input type="file" id="fileCustomTokenImg" accept="image/*" class="hidden" />
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="btnOpenTokenStudioForm" class="portal-btn portal-subpanel px-2 py-0.5 rounded-lg text-[10px] font-semibold">Estudio de Token</button>
+            <button type="button" id="btnEditCustomTokenImg" class="hidden portal-btn portal-subpanel px-2 py-0.5 rounded-lg text-[10px] font-medium opacity-85 hover:opacity-100">Encuadrar</button>
+          </div>
+        </div>
+      </div>
+      <!-- Complementos iniciales (Loadout con buscador y carpetas estilo Apple) -->
+      <div class="portal-subpanel rounded-xl p-2 flex flex-col gap-1.5 shrink-0">
+        <div class="flex items-center justify-between gap-1.5">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="text-[10px] font-semibold opacity-75 shrink-0">Complementos</span>
+            <span id="lblCustomTokenItemsCount" class="hidden text-[9.5px] font-mono-tech px-1.5 py-0.5 rounded-full bg-violet-500/20 text-violet-300">0</span>
+          </div>
+          <button
+            type="button"
+            id="btnToggleCustomTokenItemsPicker"
+            class="portal-btn portal-subpanel px-2.5 py-0.5 rounded-full text-[10px] font-semibold shrink-0"
+            aria-expanded="false"
+          >+ Añadir</button>
+        </div>
+        <div id="customTokenStarterItems" class="flex flex-wrap gap-1 max-h-24 overflow-y-auto portal-roll-scroll empty:hidden"></div>
+        <div id="customTokenItemsPicker" class="hidden portal-panel rounded-xl p-2 flex-col gap-1.5 mt-0.5">
+          <div class="relative flex items-center">
+            <svg class="w-3 h-3 opacity-50 absolute left-2 pointer-events-none" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" /></svg>
+            <input
+              type="text"
+              id="inpCustomTokenItemSearch"
+              placeholder="Buscar complemento o carpeta…"
+              class="portal-input pl-6 pr-2 py-1 text-[10.5px]"
+              autocomplete="off"
+            />
+          </div>
+          <div id="customTokenItemsPickerList" class="flex flex-col gap-0.5 max-h-[210px] overflow-y-auto portal-roll-scroll"></div>
+          <div class="flex items-center justify-between pt-1 border-t" style="border-color: var(--hairline);">
+            <span class="text-[9.5px] opacity-55">Clic para añadir varios</span>
+            <button type="button" id="btnCloseCustomTokenItemsPicker" class="portal-btn portal-subpanel px-2.5 py-0.5 rounded-full text-[10px] font-semibold">Listo</button>
+          </div>
+        </div>
+      </div>
+      <!-- Detalles plegables de mesa (Visión, Luz, Descripción y Carpeta) -->
+      <div class="portal-subpanel rounded-xl px-2 py-1.5 flex flex-col gap-1.5 shrink-0">
+        <button
+          type="button"
+          id="customTokenDetailsToggle"
+          class="flex items-center justify-between text-[10.5px] font-semibold opacity-75 hover:opacity-100 w-full text-left"
+          aria-expanded="false"
+        >
+          <span>Detalles de mesa (Visión, Luz, Notas)</span>
+          <span id="customTokenDetailsChevron" class="text-[10px] opacity-65 transition-transform">▸</span>
+        </button>
+        <div id="customTokenDetailsBody" class="hidden flex-col gap-1.5 pt-1 border-t" style="border-color: var(--hairline);">
+          <div class="grid grid-cols-2 gap-1.5">
+            <label class="portal-input px-2 py-1 flex items-center justify-between gap-1 text-[10px]">
+              <span class="opacity-60 shrink-0">Visión</span>
+              <div class="flex items-center gap-0.5">
+                <input type="number" id="inpCustomTokenVision" min="0" max="200" step="0.5" placeholder="Base" class="portal-num-input w-10 text-right text-[11px] font-semibold" />
+                <span id="lblCustomTokenVisionUnit" class="text-[9px] opacity-55">m</span>
+              </div>
+            </label>
+            <label class="portal-input px-2 py-1 flex items-center justify-between gap-1 text-[10px]">
+              <span class="opacity-60 shrink-0">Luz</span>
+              <div class="flex items-center gap-0.5">
+                <input type="number" id="inpCustomTokenLight" min="0" max="200" step="0.5" placeholder="0" class="portal-num-input w-10 text-right text-[11px] font-semibold" />
+                <span id="lblCustomTokenLightUnit" class="text-[9px] opacity-55">m</span>
+              </div>
+            </label>
+          </div>
+          <textarea
+            id="inpCustomTokenPublicDesc"
+            rows="2"
+            placeholder="Descripción pública (apariencia visible a simple vista)..."
+            class="portal-input px-2.5 py-1.5 text-[11px] resize-y min-h-[38px] max-h-20"
+          ></textarea>
+          <input type="text" id="inpCustomTokenFolder" list="compendiumFolderList" placeholder="Carpeta (opcional)" class="portal-input px-2.5 py-1 text-[11px]" />
+        </div>
+      </div>
+      <div class="flex items-center justify-between gap-2 shrink-0">
+        <div id="customTokenColorGrid" class="grid grid-cols-6 gap-1.5"></div>
+        <button type="submit" id="btnCustomFormSubmit" class="portal-btn portal-btn-accent px-3 py-1 rounded-full text-[11px] font-semibold shrink-0">Guardar</button>
+      </div>
+    </form>
+
+    <!-- Creador de Complemento por Bloques -->
+    <form id="customItemForm" class="hidden portal-subpanel rounded-xl p-2.5 flex-col gap-2 flex-1 min-h-0 overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <span id="lblCustomItemFormTitle" class="text-[11px] font-semibold opacity-80">Nuevo complemento</span>
+        <button type="button" id="btnCancelCustomItem" class="text-[11px] opacity-65 hover:opacity-100">Cancelar</button>
+      </div>
+      <div class="grid grid-cols-2 gap-1.5">
+        <input type="text" id="inpCustomItemName" placeholder="Nombre..." required class="portal-input px-2.5 py-1 text-xs" />
+        <select id="selCustomItemKind" class="portal-input px-2 py-1 text-[11px] font-medium cursor-pointer outline-none">
+          <option value="equipment">Equipo</option>
+          <option value="consumable">Consumible</option>
+          <option value="ability">Capacidad</option>
+        </select>
+      </div>
+      <div class="portal-subpanel rounded-xl px-2 py-1.5 flex flex-col gap-1.5">
+        <div id="customItemUsageSeg" class="portal-seg grid grid-cols-3 gap-0.5 text-[10px]">
+          <button type="button" data-item-usage="permanent" class="portal-seg-btn py-1 font-semibold is-active">Permanente</button>
+          <button type="button" data-item-usage="consumable" class="portal-seg-btn py-1 font-semibold">Usos</button>
+          <button type="button" data-item-usage="charges" class="portal-seg-btn py-1 font-semibold">Cargas</button>
+        </div>
+        <div id="customItemUsageCountRow" class="hidden items-center justify-between gap-2 text-[10.5px] px-0.5">
+          <span id="lblCustomItemUsageHint" class="opacity-70 leading-tight">Usos disponibles (se elimina al llegar a 0)</span>
+          <input type="number" id="inpCustomItemMaxUses" min="1" max="999" value="1" class="portal-num-input w-14 py-0.5 text-center text-xs font-semibold tabular-nums shrink-0" />
+        </div>
+      </div>
+      <div class="portal-subpanel rounded-xl px-2.5 py-2 flex items-center justify-between gap-2.5">
+        <button type="button" id="btnToggleItemIconPicker" class="portal-subpanel portal-btn p-0.5 rounded-xl flex items-center gap-1 shrink-0" title="Elegir ícono"></button>
+        <div id="customItemColorGrid" class="grid grid-cols-8 gap-1.5"></div>
+      </div>
+      <div id="customItemIconGrid" class="hidden grid grid-cols-6 gap-1 portal-subpanel rounded-lg p-1.5"></div>
+      <textarea id="inpCustomItemMsg" rows="2" placeholder="Descripción o regla en mesa (opcional)..." class="portal-input px-2.5 py-1.5 text-[11px] resize-y min-h-[40px] max-h-24"></textarea>
+      <div id="customItemBlocksSection" class="hidden flex-col gap-1 flex-1 min-h-[110px]">
+        <span class="text-[10px] font-semibold uppercase tracking-wider opacity-60 shrink-0">Secuencia</span>
+        <div id="customItemBlocksList" class="flex-1 flex flex-col gap-1.5 overflow-y-auto min-h-0"></div>
+      </div>
+      <div class="flex flex-col gap-1">
+        <span class="text-[10px] font-semibold uppercase tracking-wider opacity-60">Agregar bloque</span>
+        <div id="itemBlockPalette" class="grid grid-cols-3 gap-1">
+          <button type="button" data-add-block="roll" class="portal-seg-btn portal-subpanel py-1 text-[10px] font-semibold gap-1" title="Tirada propia o solicitar tirada a objetivos">
+            <svg class="w-3 h-3 opacity-80 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/></svg>
+            <span>Tirada</span>
+          </button>
+          <button type="button" data-add-block="targets" class="portal-seg-btn portal-subpanel py-1 text-[10px] font-semibold gap-1" title="Seleccionar objetivos, a sí mismo o área">
+            <svg class="w-3 h-3 opacity-80 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/></svg>
+            <span>Objetivos</span>
+          </button>
+          <button type="button" data-add-block="modify" class="portal-seg-btn portal-subpanel py-1 text-[10px] font-semibold gap-1" title="Daño, curación, estado, bono o efecto pasivo">
+            <svg class="w-3 h-3 opacity-80 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s5.5 6.2 5.5 10.5a5.5 5.5 0 1 1-11 0C6.5 9.2 12 3 12 3z"/></svg>
+            <span>Modificar</span>
+          </button>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <input type="text" id="inpCustomItemFolder" list="compendiumFolderList" placeholder="Carpeta (opcional)" class="portal-input px-2.5 py-1 text-[11px] flex-1 min-w-0" />
+        <button type="submit" class="portal-btn portal-btn-accent px-3 py-1 rounded-full text-[11px] font-semibold shrink-0">Guardar</button>
+      </div>
+    </form>
+
+    <!-- Creador de Escenario -->
+    <form id="customMapForm" class="hidden portal-subpanel rounded-xl p-2.5 flex-col gap-2 flex-1 min-h-0 overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <span id="lblCustomMapFormTitle" class="text-[11px] font-semibold opacity-80">Nuevo escenario</span>
+        <button type="button" id="btnCancelCustomMap" class="text-[11px] opacity-65 hover:opacity-100">Cancelar</button>
+      </div>
+      <input type="text" id="inpCustomMapName" placeholder="Nombre del escenario..." required class="portal-input px-2.5 py-1 text-xs" />
+      <div id="customMapModeSeg" class="portal-seg grid grid-cols-2 gap-0.5 text-[10.5px]">
+        <button type="button" data-map-mode="tactical" class="portal-seg-btn py-1 font-semibold is-active">Táctico</button>
+        <button type="button" data-map-mode="narrative" class="portal-seg-btn py-1 font-semibold">Narrativo</button>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <input type="text" id="inpCustomMapImg" placeholder="URL imagen o sube archivo local..." required class="portal-input px-2.5 py-1 text-[11px] min-w-0 flex-1" />
+        <label for="fileCustomMapImg" class="portal-btn portal-subpanel w-7 h-7 p-0 rounded-lg flex items-center justify-center cursor-pointer shrink-0" title="Subir mapa local">
+          <svg class="w-3.5 h-3.5 opacity-75" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10V3M5 6l3-3 3 3M3 12.5h10" /></svg>
+        </label>
+        <input type="file" id="fileCustomMapImg" accept="image/*" class="hidden" />
+      </div>
+      <div id="customMapGridSection" class="portal-subpanel rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <span class="text-[10px] opacity-60 block">Grilla e iluminación</span>
+          <span id="lblCustomMapGridSummary" class="text-[11px] font-semibold truncate block">Cuadrada · 80px · Luz dinámica</span>
+        </div>
+        <button type="button" id="btnCustomMapGridConfig" class="portal-btn portal-panel px-2.5 py-1 rounded-lg text-[10.5px] font-semibold shrink-0">Configurar</button>
+      </div>
+      <div class="portal-subpanel rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
+        <span class="text-[10.5px] opacity-75 shrink-0">Clima ambiental</span>
+        <select id="selCustomMapWeather" class="portal-input px-2 py-0.5 text-[10.5px] font-semibold cursor-pointer">
+          <option value="none">Sin clima</option>
+          <option value="rain">🌧 Lluvia</option>
+          <option value="snow">❄️ Nieve</option>
+          <option value="embers">🔥 Brasas</option>
+          <option value="mist">🌫 Bruma</option>
+        </select>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <input type="text" id="inpCustomMapDesc" placeholder="Descripción breve..." class="portal-input px-2.5 py-1 text-[11px] flex-1 min-w-0" />
+        <input type="text" id="inpCustomMapFolder" list="compendiumFolderList" placeholder="Carpeta" class="portal-input px-2 py-1 text-[11px] w-24" />
+        <button type="submit" class="portal-btn portal-btn-accent px-3 py-1 rounded-full text-[11px] font-semibold shrink-0">Guardar</button>
+      </div>
+    </form>
+
+    <!-- Lista de tarjetas arrastrables (100% del alto disponible) -->
+    <div id="tokenTemplatesGrid" class="flex-1 min-h-[160px] overflow-y-auto flex flex-col gap-1.5 pr-0.5"></div>
+  </aside>
+
+  <!-- ========================================================================
+       4.5. PANEL LATERAL IZQUIERDO: PANTALLA DEL NARRADOR (SOLO GM)
+       ======================================================================== -->
+  <aside
+    id="gmScreenDrawer"
+    class="portal-ui-scaled portal-panel portal-drawer-left fixed top-16 left-3 bottom-20 lg:bottom-4 w-80 max-w-[calc(100vw-24px)] rounded-2xl p-3 z-20 flex flex-col gap-2.5 overflow-y-auto"
+    aria-label="Pantalla del Narrador"
+  >
+    <div class="flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-1.5 min-w-0">
+        <svg class="w-3.5 h-3.5 shrink-0" style="color: var(--accent-primary);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2V5z" />
+          <path d="M9 3v16M15 5v16" />
+        </svg>
+        <span class="font-semibold text-xs tracking-tight truncate">Pantalla del Narrador</span>
+      </div>
+      <div class="flex items-center gap-1 shrink-0">
+        <button type="button" id="btnCloseGmScreen" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full flex items-center justify-center opacity-75" title="Cerrar">
+          <svg class="w-2.5 h-2.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+        </button>
+      </div>
+    </div>
+
+    <div id="gmScreenTabsBar" class="portal-seg gap-0.5 shrink-0"></div>
+    <div id="gmScreenContent" class="flex-1 min-h-[160px] overflow-y-auto flex flex-col gap-2.5 pr-0.5"></div>
+  </aside>
+
+  <!-- ========================================================================
+       4.8. PANEL LATERAL DERECHO: DIARIO UNIFICADO (DJ Y JUGADORES)
+       ======================================================================== -->
+  <aside
+    id="journalDrawer"
+    class="portal-ui-scaled portal-panel portal-drawer-right fixed top-16 right-3 bottom-20 lg:bottom-4 w-80 max-w-[calc(100vw-24px)] rounded-2xl p-3 z-20 flex flex-col gap-2.5 overflow-y-auto"
+    aria-label="Diario"
+  >
+    <div class="flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-1.5 min-w-0">
+        <svg class="w-3.5 h-3.5 shrink-0" style="color: var(--accent-primary);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+          <path d="M8 7h8M8 11h5" />
+        </svg>
+        <span class="font-semibold text-xs tracking-tight truncate">Diario</span>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          id="btnNewJournalFolder"
+          class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full flex items-center justify-center opacity-80 hover:opacity-100"
+          title="Nueva carpeta en el Diario"
+          aria-label="Nueva carpeta"
+        >
+          <svg class="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.7l1.2 1.5h5.1A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5V4.5z" /><path d="M8 7v3M6.5 8.5h3" /></svg>
+        </button>
+        <button
+          type="button"
+          id="btnNewJournalNote"
+          class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full flex items-center justify-center"
+          title="Crear nota en el Diario"
+          aria-label="Crear nota"
+        >
+          <svg class="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 3v10M3 8h10" /></svg>
+        </button>
+        <button
+          type="button"
+          id="btnCloseJournalDrawer"
+          class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full flex items-center justify-center opacity-75"
+          title="Cerrar Diario"
+          aria-label="Cerrar Diario"
+        >
+          <svg class="w-2.5 h-2.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+        </button>
+      </div>
+    </div>
+
+    <form id="journalFolderForm" class="hidden portal-subpanel rounded-xl p-2 items-center gap-1.5 shrink-0">
+      <input type="text" id="inpNewJournalFolder" placeholder="Nombre de carpeta (PNJs, Pistas...)" required class="portal-input px-2.5 py-1 text-xs flex-1 min-w-0" />
+      <button type="submit" class="portal-btn portal-btn-accent px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0">Crear</button>
+    </form>
+
+    <div id="journalContent" class="flex-1 min-h-[160px] overflow-y-auto flex flex-col gap-2 pr-0.5"></div>
+  </aside>
+
+  <!-- ========================================================================
+       5. BANDEJA INFERIOR DE DADOS 3D & VISOR THREE.JS
+       ======================================================================== -->
+  <div id="diceDockContainer" class="portal-ui-scaled fixed bottom-3 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-2 pointer-events-none w-max max-w-[calc(100vw-24px)]">
+    <!-- Visor Numérico Flotante de Tirada (Dynamic HUD de tamaño estándar) -->
+    <div
+      id="dice3dOverlay"
+      class="portal-panel portal-pop portal-roll-card overflow-hidden rounded-2xl px-4 pt-3 pb-3 flex flex-col items-center justify-center text-center gap-1.5 pointer-events-auto"
+    >
+      <div id="sequenceWatermark" class="hidden absolute inset-0 items-center justify-center pointer-events-none select-none z-0" aria-hidden="true"></div>
+      <button type="button" id="btnCloseDice3d" class="portal-roll-close" title="Cerrar">✕</button>
+      <div id="sequenceHeaderBar" class="hidden items-center justify-center gap-1.5 px-6 max-w-full"></div>
+      <div class="flex items-center justify-center gap-1.5 px-5 w-full">
+        <span id="lblDiceFormula" class="portal-roll-pill font-mono-tech truncate max-w-[180px]">1d20 + 0</span>
+        <span id="lblDiceBadge" class="portal-roll-pill hidden shrink-0"></span>
+      </div>
+      <div id="lblDiceTotal" class="text-4xl font-bold leading-none tracking-tight tabular-nums py-0.5" style="color: var(--accent-primary);">20</div>
+      <div id="diceRollChips" class="portal-roll-scroll hidden flex-wrap items-center justify-center gap-1.5 py-0.5 px-1 w-full max-h-[72px] overflow-y-auto"></div>
+      <p id="lblDiceMessage" class="portal-roll-scroll hidden text-[11px] leading-snug opacity-85 w-full max-h-[64px] overflow-y-auto px-1.5 text-center" style="overflow-wrap: anywhere;"></p>
+      <div id="lblDiceDetail" class="text-[11px] font-medium opacity-70 tabular-nums truncate max-w-full px-2">Natural: 20</div>
+      <div id="diceDeckActions" class="hidden items-center justify-center gap-1.5 pt-1">
+        <button type="button" id="btnDiceShuffleDeck" class="portal-btn portal-subpanel px-3 py-1 rounded-full text-[10.5px] font-semibold hover:opacity-100" title="Mezclar todas las cartas de la baraja">🔀 Barajar (54/54)</button>
+      </div>
+      <div id="sequenceBodySlot" class="hidden flex-col gap-1.5 w-full pt-1"></div>
+      <div id="diceRollActions" class="hidden items-center justify-center gap-1.5 pt-1.5 mt-0.5 border-t w-full" style="border-color: var(--hairline);">
+        <button type="button" id="btnDiceApplyDmg" class="portal-btn portal-subpanel px-2.5 py-1 rounded-full text-[10px] font-semibold text-rose-400 hover:opacity-100" title="Restar al token seleccionado">− Daño</button>
+        <button type="button" id="btnDiceApplyHalfDmg" class="portal-btn portal-subpanel px-2 py-1 rounded-full text-[10px] font-semibold opacity-80 hover:opacity-100" title="Restar mitad al token seleccionado">½</button>
+        <button type="button" id="btnDiceApplyHeal" class="portal-btn portal-subpanel px-2.5 py-1 rounded-full text-[10px] font-semibold text-emerald-400 hover:opacity-100" title="Curar al token seleccionado">+ Curar</button>
+      </div>
+      <div id="sequenceStepActions" class="hidden flex-wrap items-center justify-center gap-1.5 pt-1.5 mt-0.5 border-t w-full" style="border-color: var(--hairline);"></div>
+    </div>
+
+    <!-- Panel Contextual de Secuencias y Solicitudes de Tirada -->
+    <div id="sequenceFloatingPanel" class="hidden portal-panel portal-pop rounded-2xl px-3.5 py-2.5 flex-col gap-2 max-w-[min(92vw,360px)] pointer-events-auto"></div>
+
+    <!-- Barra Compacta de Dados (Dock estilo Apple) -->
+    <div id="diceTrayBar" class="portal-panel portal-dock rounded-2xl px-2 py-1.5 flex flex-nowrap items-center justify-start md:justify-center gap-1.5 pointer-events-auto max-w-[calc(100vw-16px)] overflow-x-auto">
+      <div class="flex items-center gap-0.5 shrink-0">
+        <button type="button" data-die="4" class="portal-die-btn" title="d4">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><polygon points="12 3.5 21 19.5 3 19.5" /></svg>
+          <span class="font-mono-tech text-[9.5px] font-semibold leading-none">d4</span>
+        </button>
+        <button type="button" data-die="6" class="portal-die-btn" title="d6">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><rect x="4.5" y="4.5" width="15" height="15" rx="3.2" /></svg>
+          <span class="font-mono-tech text-[9.5px] font-semibold leading-none">d6</span>
+        </button>
+        <button type="button" data-die="8" class="portal-die-btn" title="d8">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><polygon points="12 2.5 20.5 12 12 21.5 3.5 12" /><path d="M3.5 12h17" opacity="0.45" /></svg>
+          <span class="font-mono-tech text-[9.5px] font-semibold leading-none">d8</span>
+        </button>
+        <button type="button" data-die="10" class="portal-die-btn" title="d10">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><polygon points="12 2.5 20 10.5 12 21.5 4 10.5" /></svg>
+          <span class="font-mono-tech text-[9.5px] font-semibold leading-none">d10</span>
+        </button>
+        <button type="button" data-die="12" class="portal-die-btn" title="d12">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><polygon points="12 2.8 20.5 9 17.3 19.2 6.7 19.2 3.5 9" /></svg>
+          <span class="font-mono-tech text-[9.5px] font-semibold leading-none">d12</span>
+        </button>
+        <button type="button" data-die="20" class="portal-die-btn is-featured" title="d20">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><polygon points="12 2.5 20 7 20 17 12 21.5 4 17 4 7" /><polygon points="12 6.5 17 15.5 7 15.5" opacity="0.55" /></svg>
+          <span class="font-mono-tech text-[9.5px] font-bold leading-none">d20</span>
+        </button>
+        <button type="button" data-die="30" class="portal-die-btn" title="d30">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><polygon points="8.5 3 15.5 3 21 8.5 21 15.5 15.5 21 8.5 21 3 15.5 3 8.5" /><polygon points="12 7 16.5 12 12 17 7.5 12" opacity="0.5" /></svg>
+          <span class="font-mono-tech text-[9.5px] font-semibold leading-none">d30</span>
+        </button>
+        <button type="button" data-die="100" class="portal-die-btn" title="d100">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><polygon points="9.5 3.5 15.5 10 9.5 19.5 3.5 10" /><polygon points="15 4.5 20.5 11 15 20.5 11.5 15" opacity="0.6" /></svg>
+          <span class="font-mono-tech text-[9.5px] font-semibold leading-none">d100</span>
+        </button>
+        <button type="button" data-die="fudge" data-tray-extra="fudge" class="portal-die-btn hidden" title="Agregar dF (Fudge / Fate) a la mano">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4.5" width="15" height="15" rx="3.2" /><path d="M9 12h6M12 9v6" /></svg>
+          <span class="font-mono-tech text-[9.5px] font-semibold leading-none">dF</span>
+        </button>
+        <button type="button" data-die="2" data-tray-extra="coin" class="portal-die-btn hidden" title="Agregar Moneda (0 Cruz / 1 Cara) a la mano">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="5" opacity="0.45" /></svg>
+          <span class="font-mono-tech text-[9.5px] font-semibold leading-none">Moneda</span>
+        </button>
+        <button type="button" data-die="card" data-tray-extra="deck" class="portal-die-btn hidden" title="Sacar carta de la Baraja (clic acumula, tablero revela)">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><rect x="6" y="3.5" width="12" height="17" rx="2" /><path d="M12 9l2.5 3-2.5 3-2.5-3z" opacity="0.7" /></svg>
+          <span class="font-mono-tech text-[9.5px] font-semibold leading-none">Baraja</span>
+        </button>
+      </div>
+
+      <span class="portal-dock-sep hidden md:block"></span>
+
+      <!-- Stepper iOS para modificador -->
+      <div class="portal-stepper font-mono-tech text-xs shrink-0">
+        <button type="button" id="btnDiceModMinus" class="portal-stepper-btn" title="Restar modificador">−</button>
+        <span id="lblDiceMod" class="px-1.5 min-w-[26px] text-center font-semibold tabular-nums">+0</span>
+        <button type="button" id="btnDiceModPlus" class="portal-stepper-btn" title="Sumar modificador">+</button>
+      </div>
+
+      <span class="portal-dock-sep hidden md:block"></span>
+
+      <!-- Selector segmentado de lectura de resultado -->
+      <div id="diceResultSeg" class="portal-seg grid-cols-5 shrink-0" title="Cómo mostrar y calcular el resultado">
+        <button type="button" data-result-mode="sum" class="portal-seg-btn is-active !px-1.5" title="Sumar todos los dados + modificador">Total</button>
+        <button type="button" data-result-mode="each" class="portal-seg-btn !px-1.5" title="Cada dado por separado + modificador">c/u</button>
+        <button type="button" data-result-mode="max" class="portal-seg-btn !px-1.5" title="Dado más alto + modificador">Máx</button>
+        <button type="button" data-result-mode="min" class="portal-seg-btn !px-1.5" title="Dado más bajo + modificador">Mín</button>
+        <button type="button" data-result-mode="success" class="portal-seg-btn !px-1.5" title="Contar éxitos (≥ umbral)">Éxit.</button>
+      </div>
+      <div id="diceThresholdWrap" class="hidden items-center gap-0.5 portal-subpanel rounded-lg px-1.5 py-0.5 text-[10px] font-mono-tech shrink-0" title="Dificultad mínima por dado para éxito">
+        <span class="opacity-65">≥</span>
+        <input type="number" id="inpDiceThreshold" value="6" min="1" max="100" class="portal-num-input w-7 text-center text-[10px] font-semibold bg-transparent outline-none" />
+      </div>
+
+      <span class="portal-dock-sep hidden md:block"></span>
+
+      <!-- Selector segmentado de visibilidad de tirada (Pública / Privada) -->
+      <div id="diceVisibilitySeg" class="portal-seg grid-cols-2 shrink-0" title="Visibilidad de tirada">
+        <button type="button" data-dice-vis="public" class="portal-seg-btn is-active !px-1.5" title="Pública: la ven todos">Púb</button>
+        <button type="button" data-dice-vis="private" class="portal-seg-btn !px-1.5" title="Privada: jugador → DJ, o solo DJ">Priv</button>
+      </div>
+
+      <span class="portal-dock-sep hidden md:block"></span>
+
+      <!-- Muestra viva del estilo actual de dados -->
+      <button type="button" id="btnDiceCustomize" class="portal-style-chip shrink-0" title="Personalizar dados" style="background:#8b5cf6;border-color:#0f172a;">
+        <span id="diceStyleDot" class="w-2 h-2 rounded-full" style="background:#ffffff;"></span>
+      </button>
+
+      <!-- Botón compacto de historial de tiradas -->
+      <button type="button" id="btnDiceHistory" class="portal-btn portal-subpanel w-7 h-7 p-0 rounded-lg shrink-0 flex items-center justify-center opacity-80 hover:opacity-100 transition-opacity" title="Historial de tiradas" aria-label="Historial de tiradas">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+          <path d="M3 3v5h5" />
+          <path d="M12 7v5l3 2" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Popover de Historial de Tiradas -->
+  <div
+    id="diceHistoryPopover"
+    class="portal-ui-scaled portal-panel portal-pop fixed bottom-16 left-0 right-0 mx-auto z-50 w-[332px] max-w-[94vw] rounded-2xl p-3.5 flex flex-col gap-2.5 text-xs pointer-events-auto"
+  >
+    <div class="flex items-center justify-between">
+      <button type="button" id="btnClearDiceHistory" class="text-[11px] opacity-60 hover:opacity-100 transition-opacity">Limpiar</button>
+      <span class="font-semibold text-xs tracking-tight">Historial</span>
+      <button type="button" id="btnCloseDiceHistory" class="portal-btn-accent px-2.5 py-0.5 rounded-full text-[11px] font-semibold">Listo</button>
+    </div>
+    <div id="diceHistoryList" class="flex flex-col gap-1.5 max-h-[280px] overflow-y-auto overflow-x-hidden pr-0.5">
+      <div class="text-[11px] opacity-55 text-center py-6">Sin tiradas recientes.</div>
+    </div>
+  </div>
+
+  <!-- Popover de Personalización de Dados (Estilo Curado) -->
+  <div
+    id="diceStylePopover"
+    class="portal-ui-scaled portal-panel portal-pop fixed bottom-16 left-0 right-0 mx-auto z-50 w-[332px] max-w-[94vw] rounded-2xl p-3.5 flex flex-col gap-2.5 text-xs pointer-events-auto"
+  >
+    <div class="flex items-center justify-between">
+      <button type="button" id="btnResetDiceStyle" class="text-[11px] opacity-60 hover:opacity-100 transition-opacity">Restablecer</button>
+      <span class="font-semibold text-xs tracking-tight">Dados</span>
+      <button type="button" id="btnCloseDiceStyle" class="portal-btn-accent px-2.5 py-0.5 rounded-full text-[11px] font-semibold">Listo</button>
+    </div>
+
+    <!-- Vista previa 3D viva -->
+    <div class="portal-preview-stage rounded-xl py-1 flex items-center justify-center">
+      <canvas id="dicePreviewCanvas" width="112" height="112" class="w-[96px] h-[96px] block"></canvas>
+    </div>
+
+    <!-- Color del cuerpo -->
+    <div class="flex flex-col gap-1.5">
+      <span class="text-[10px] font-medium uppercase tracking-wider opacity-55">Acabado</span>
+      <div class="flex items-center justify-between gap-1.5">
+        <button type="button" data-body-swatch="#8b5cf6" class="portal-swatch" style="background:#8b5cf6" title="Arcano"></button>
+        <button type="button" data-body-swatch="#1e293b" class="portal-swatch" style="background:#1e293b" title="Obsidiana"></button>
+        <button type="button" data-body-swatch="#e11d48" class="portal-swatch" style="background:#e11d48" title="Carmesí"></button>
+        <button type="button" data-body-swatch="#059669" class="portal-swatch" style="background:#059669" title="Esmeralda"></button>
+        <button type="button" data-body-swatch="#2563eb" class="portal-swatch" style="background:#2563eb" title="Cobalto"></button>
+        <button type="button" data-body-swatch="#d97706" class="portal-swatch" style="background:#d97706" title="Ámbar"></button>
+        <button type="button" data-body-swatch="#cbd5e1" class="portal-swatch" style="background:#cbd5e1" title="Marfil"></button>
+        <label class="portal-swatch portal-swatch-custom" title="Color personalizado">
+          <span>+</span>
+          <input type="color" id="inpDiceBodyColor" value="#8b5cf6" class="absolute inset-0 opacity-0 cursor-pointer" />
+        </label>
+      </div>
+    </div>
+
+    <!-- Bisel y Tinta -->
+    <div class="portal-hairline pt-2.5 grid grid-cols-2 gap-4">
+      <div class="flex flex-col gap-1.5">
+        <span class="text-[10px] font-medium uppercase tracking-wider opacity-55">Bisel</span>
+        <div class="flex items-center gap-2">
+          <button type="button" data-bevel-swatch="#0f172a" class="portal-swatch" style="background:#0f172a" title="Oscuro"></button>
+          <button type="button" data-bevel-swatch="#f59e0b" class="portal-swatch" style="background:#f59e0b" title="Oro"></button>
+          <button type="button" data-bevel-swatch="#e2e8f0" class="portal-swatch" style="background:#e2e8f0" title="Plata"></button>
+          <label class="portal-swatch portal-swatch-custom" title="Color de bisel">
+            <span>+</span>
+            <input type="color" id="inpDiceBevelColor" value="#0f172a" class="absolute inset-0 opacity-0 cursor-pointer" />
+          </label>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <span class="text-[10px] font-medium uppercase tracking-wider opacity-55">Tinta</span>
+        <div class="flex items-center gap-2">
+          <button type="button" data-number-swatch="#ffffff" class="portal-swatch" style="background:#ffffff" title="Blanco"></button>
+          <button type="button" data-number-swatch="#0f172a" class="portal-swatch" style="background:#0f172a" title="Tinta"></button>
+          <button type="button" data-number-swatch="#fde68a" class="portal-swatch" style="background:#fde68a" title="Dorado"></button>
+          <label class="portal-swatch portal-swatch-custom" title="Color de número">
+            <span>+</span>
+            <input type="color" id="inpDiceNumberColor" value="#ffffff" class="absolute inset-0 opacity-0 cursor-pointer" />
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Controles segmentados: Tamaño y Relieve -->
+    <div class="portal-hairline pt-2.5 flex flex-col gap-2">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-[10px] font-medium uppercase tracking-wider opacity-55">Tamaño</span>
+        <div class="portal-seg grid-cols-3 w-[204px] shrink-0">
+          <button type="button" data-dice-size="0.82" class="portal-seg-btn">Chico</button>
+          <button type="button" data-dice-size="1" class="portal-seg-btn is-active">Normal</button>
+          <button type="button" data-dice-size="1.26" class="portal-seg-btn">Grande</button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-[10px] font-medium uppercase tracking-wider opacity-55">Relieve</span>
+        <div class="portal-seg grid-cols-3 w-[204px] shrink-0">
+          <button type="button" data-dice-bevel="0" class="portal-seg-btn">Plano</button>
+          <button type="button" data-dice-bevel="0.9" class="portal-seg-btn is-active">Sutil</button>
+          <button type="button" data-dice-bevel="1.65" class="portal-seg-btn">Marcado</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Caras especiales: Crítico | Pifia -->
+    <div class="portal-hairline pt-2.5 flex flex-col gap-2">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-[10px] font-medium uppercase tracking-wider opacity-55">Cara especial</span>
+        <div class="portal-seg grid-cols-2 w-[204px] shrink-0">
+          <button type="button" data-symbol-tab="maxSymbol" class="portal-seg-btn is-active">Crítico</button>
+          <button type="button" data-symbol-tab="minSymbol" class="portal-seg-btn">Pifia</button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between gap-1">
+        <button type="button" data-dice-glyph="" class="portal-seg-btn portal-subpanel h-7 px-2.5 text-[10px] is-active">Número</button>
+        <button type="button" data-dice-glyph="★" class="portal-seg-btn portal-subpanel w-7 h-7 p-0 text-xs">★</button>
+        <button type="button" data-dice-glyph="♪" class="portal-seg-btn portal-subpanel w-7 h-7 p-0 text-xs">♪</button>
+        <button type="button" data-dice-glyph="⚔" class="portal-seg-btn portal-subpanel w-7 h-7 p-0 text-xs">⚔</button>
+        <button type="button" data-dice-glyph="👑" class="portal-seg-btn portal-subpanel w-7 h-7 p-0 text-xs">👑</button>
+        <button type="button" data-dice-glyph="🔥" class="portal-seg-btn portal-subpanel w-7 h-7 p-0 text-xs">🔥</button>
+        <button type="button" data-dice-glyph="💀" class="portal-seg-btn portal-subpanel w-7 h-7 p-0 text-xs">💀</button>
+        <input
+          type="text"
+          id="inpDiceCustomSymbol"
+          maxlength="3"
+          placeholder="Otro"
+          class="portal-input h-7 w-12 px-1 py-0 text-[11px] leading-none text-center font-mono-tech"
+          title="ASCII o emoji personalizado"
+        />
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       6. MENÚ CONTEXTUAL DE ICONOS AL CLIC DERECHO (PALETA VISUAL)
+       ======================================================================== -->
+  <div
+    id="contextIconMenu"
+    class="portal-ui-scaled portal-panel portal-pop fixed z-50 rounded-2xl p-2 flex flex-col gap-2 min-w-[264px]"
+    role="menu"
+    aria-label="Paleta rápida de herramientas"
+  >
+    <!-- Cabecera contextual de Token (solo visible al clic derecho sobre una ficha) -->
+    <div id="contextTokenHeader" class="hidden items-center justify-between gap-2 px-2 py-1 rounded-xl text-[11px]" style="background: var(--bg-subpanel);"></div>
+
+    <!-- Fila 1: Herramientas del mapa con iconos SVG (solo visible en clic derecho sobre el mapa) -->
+    <div id="contextToolsRow" class="grid grid-cols-4 gap-1">
+      <button type="button" data-ctx-tool="select" class="portal-subpanel portal-btn h-9 flex-col gap-0" title="Mover / Seleccionar [V]">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3l14 9-7 2-3 7z"/></svg>
+      </button>
+      <button type="button" data-ctx-tool="ruler" class="portal-subpanel portal-btn h-9 flex-col gap-0" title="Regla Láser [R]">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.3 8.7L8.7 21.3c-1 1-2.5 1-3.4 0l-2.6-2.6c-1-1-1-2.5 0-3.4L15.3 2.7c1-1 2.5-1 3.4 0l2.6 2.6c1 1 1 2.5 0 3.4Z"/><path d="m7.5 10.5 2 2M10.5 7.5l2 2M13.5 4.5l2 2"/></svg>
+      </button>
+      <button type="button" data-ctx-tool="draw" class="portal-subpanel portal-btn h-9 flex-col gap-0" title="Marcador Táctico [P]">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+      </button>
+      <button type="button" data-ctx-tool="wall" class="portal-subpanel portal-btn h-9 flex-col gap-0" title="Escenografía (Muros y Luces) [W]">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v6M15 10v5M9 15v5"/></svg>
+      </button>
+    </div>
+
+    <!-- Fila 2: Acciones rápidas dinámicas (sobre ficha o sobre casilla vacía) -->
+    <div id="contextDynamicRow" class="grid grid-cols-5 gap-1 pt-1 border-t" style="border-color: var(--border-subtle);"></div>
+
+    <!-- Fila 3: Sub-opciones visuales (Colores de marcador / Modo Niebla / Muros) -->
+    <div id="contextSubOptionsRow" class="hidden items-center justify-between gap-1 pt-1 border-t" style="border-color: var(--border-subtle);"></div>
+  </div>
+
+  <!-- Selector de plantilla de área para Regla (solo visible cuando tool === 'ruler') -->
+  <div
+    id="rulerShapePill"
+    class="portal-ui-scaled hidden portal-panel rounded-full p-1 items-center gap-1 fixed top-[72px] left-1/2 -translate-x-1/2 z-30 pointer-events-auto max-w-[calc(100vw-24px)]"
+  >
+    <div id="rulerShapeSeg" class="portal-seg grid-cols-4 min-w-[232px]">
+      <button type="button" data-ruler-shape="line" class="portal-seg-btn is-active">Línea</button>
+      <button type="button" data-ruler-shape="circle" class="portal-seg-btn">Esfera</button>
+      <button type="button" data-ruler-shape="cone" class="portal-seg-btn">Cono</button>
+      <button type="button" data-ruler-shape="cube" class="portal-seg-btn">Cubo</button>
+    </div>
+  </div>
+
+  <!-- Píldora contextual para Marcador Táctico (solo visible cuando tool === 'draw' para DJ) -->
+  <div
+    id="drawToolPill"
+    class="portal-ui-scaled hidden portal-panel rounded-full px-2 py-1 items-center gap-1.5 fixed top-[72px] left-1/2 -translate-x-1/2 z-30 pointer-events-auto max-w-[calc(100vw-24px)]"
+  >
+    <div id="drawColorRow" class="flex items-center gap-1.5 px-1">
+      <button type="button" data-draw-color="#ef4444" class="w-5 h-5 rounded-full border-2 border-white scale-110 transition-transform" style="background:#ef4444;" title="Rojo"></button>
+      <button type="button" data-draw-color="#3b82f6" class="w-5 h-5 rounded-full border-2 border-transparent transition-transform" style="background:#3b82f6;" title="Azul"></button>
+      <button type="button" data-draw-color="#10b981" class="w-5 h-5 rounded-full border-2 border-transparent transition-transform" style="background:#10b981;" title="Verde"></button>
+      <button type="button" data-draw-color="#f59e0b" class="w-5 h-5 rounded-full border-2 border-transparent transition-transform" style="background:#f59e0b;" title="Ámbar"></button>
+      <button type="button" data-draw-color="#8b5cf6" class="w-5 h-5 rounded-full border-2 border-transparent transition-transform" style="background:#8b5cf6;" title="Violeta"></button>
+    </div>
+    <span class="portal-dock-sep"></span>
+    <button
+      type="button"
+      id="btnClearDrawStrokes"
+      class="portal-btn portal-subpanel px-2.5 py-1 rounded-full text-[11px] font-semibold text-rose-400 hover:opacity-100 disabled:opacity-35 disabled:pointer-events-none"
+      title="Borrar todos los trazos del marcador"
+    >
+      🗑 Limpiar
+    </button>
+  </div>
+
+  <!-- Píldora unificada para Escenografía (Muros | Luces | Seleccionar) -->
+  <div
+    id="wallModePill"
+    class="portal-ui-scaled hidden portal-panel rounded-full px-1.5 py-1 items-center gap-1 fixed top-[72px] left-1/2 -translate-x-1/2 z-30 pointer-events-auto w-max max-w-[calc(100vw-24px)]"
+  >
+    <div id="stageLayerSeg" class="portal-seg grid-cols-4 shrink-0" title="Modo de Escenografía">
+      <button type="button" data-stage-layer="walls" class="portal-seg-btn is-active" title="Trazar muros y colocar puertas">Muros</button>
+      <button type="button" data-stage-layer="lights" class="portal-seg-btn" title="Colocar y editar luces de escenario">Luces</button>
+      <button type="button" data-stage-layer="zones" class="portal-seg-btn" title="Dibujar zonas de escenario y efectos visuales">Zonas</button>
+      <button type="button" data-stage-layer="select" class="portal-seg-btn" title="Seleccionar, mover o editar muros, puertas, luces y zonas">Seleccionar</button>
+    </div>
+
+    <span id="stageLayerSep" class="portal-dock-sep"></span>
+
+    <div id="stageWallsControls" class="flex items-center gap-1">
+      <div id="wallDrawToolSeg" class="portal-seg grid-cols-4 shrink-0" title="Tipo de trazo o puerta">
+        <button type="button" data-wall-kind="wall" class="portal-seg-btn is-active" title="Sólido (bloquea luz y paso)">
+          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="12" y1="4" x2="12" y2="10"/><line x1="8" y1="10" x2="8" y2="15"/><line x1="16" y1="10" x2="16" y2="15"/><line x1="12" y1="15" x2="12" y2="20"/></svg>
+          <span>Sólido</span>
+        </button>
+        <button type="button" data-wall-kind="invisible" class="portal-seg-btn" title="Translúcido (deja ver a través, bloquea el paso)">
+          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/></svg>
+          <span>Translúcido</span>
+        </button>
+        <button type="button" data-wall-kind="terrain" class="portal-seg-btn" title="Relieve (atenúa en el primer impacto y bloquea detrás; permite paso)">
+          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 20V4"/><path d="M18 20V4"/><path d="M4 4h16"/><path d="M4 20h16"/><path d="M10 4v16"/><path d="M14 4v16"/></svg>
+          <span>Relieve</span>
+        </button>
+        <button type="button" data-wall-mode="door" class="portal-seg-btn" title="Clic en un muro para añadir puerta (abre sus propiedades) o arrastra para ajustar ancho">
+          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 4h3a2 2 0 0 1 2 2v14"/><path d="M2 20h3"/><path d="M13 20h9"/><path d="M10 12v.01"/><path d="M13 4.562v16.157a1 1 0 0 1-1.242.97L5 20V5.562a2 2 0 0 1 1.515-1.94l4-1A2 2 0 0 1 13 4.561Z"/></svg>
+          <span>Puerta</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="stageLightsControls" class="hidden items-center gap-1.5 px-1">
+      <svg class="w-3.5 h-3.5 shrink-0 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
+      <span class="text-[11px] opacity-70 select-none whitespace-nowrap">Clic para colocar</span>
+      <span class="portal-dock-sep"></span>
+      <span id="lblStageLightsCount" class="font-mono-tech text-[10px] opacity-65 tabular-nums whitespace-nowrap">0 luces</span>
+      <button
+        type="button"
+        id="btnStageToggleAllLights"
+        class="portal-btn portal-subpanel px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap disabled:opacity-35 disabled:pointer-events-none"
+        title="Encender o apagar todas las luces de esta escena"
+        disabled
+      >
+        Encender todas
+      </button>
+    </div>
+
+    <div id="stageZonesControls" class="hidden items-center gap-1.5 px-1">
+      <div id="zoneDrawShapeSeg" class="portal-seg grid-cols-2 shrink-0" title="Forma de la zona">
+        <button type="button" data-zone-shape="rect" class="portal-seg-btn is-active" title="Arrastra para dibujar una zona rectangular">
+          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/></svg>
+          <span>Rectángulo</span>
+        </button>
+        <button type="button" data-zone-shape="poly" class="portal-seg-btn" title="Clic para añadir vértices; clic en el primero o doble clic para cerrar">
+          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 3 21 9 17 20 7 20 3 9"/></svg>
+          <span>Polígono</span>
+        </button>
+      </div>
+      <span class="portal-dock-sep"></span>
+      <span id="lblStageZonesCount" class="font-mono-tech text-[10px] opacity-65 tabular-nums whitespace-nowrap">0 zonas</span>
+    </div>
+
+    <div id="stageSelectControls" class="hidden items-center gap-1">
+      <div id="stageSelectFilterSeg" class="portal-seg grid-cols-4 shrink-0" title="Filtrar qué elementos seleccionar">
+        <button type="button" data-select-filter="all" class="portal-seg-btn is-active" title="Seleccionar muros, puertas, luces y zonas">
+          <span>Todo</span>
+        </button>
+        <button type="button" data-select-filter="walls" class="portal-seg-btn" title="Seleccionar solo muros y puertas">
+          <span>Muros</span>
+        </button>
+        <button type="button" data-select-filter="lights" class="portal-seg-btn" title="Seleccionar solo luces">
+          <span>Luces</span>
+        </button>
+        <button type="button" data-select-filter="zones" class="portal-seg-btn" title="Seleccionar solo zonas">
+          <span>Zonas</span>
+        </button>
+      </div>
+
+      <span class="portal-dock-sep"></span>
+
+      <button
+        type="button"
+        id="btnSelectToggleLights"
+        class="hidden portal-btn portal-subpanel px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap"
+        title="Encender o apagar las luces seleccionadas"
+      >
+        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
+        <span>Encender</span>
+      </button>
+
+      <button
+        type="button"
+        id="btnWallDeleteSelected"
+        class="portal-btn portal-subpanel px-2.5 py-1 rounded-full text-[11px] font-semibold text-rose-400 inline-flex items-center gap-1 whitespace-nowrap disabled:opacity-35 disabled:pointer-events-none"
+        title="Eliminar elementos seleccionados [Supr]"
+        disabled
+      >
+        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+        <span id="lblWallSelectCount">Eliminar</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Editor compacto de Nota / Pin en el mapa -->
+  <div id="noteEditorModal" class="hidden fixed inset-0 bg-black/50 z-50 items-center justify-center p-4">
+    <form id="noteEditorForm" class="portal-ui-scaled-modal portal-panel w-full max-w-xs rounded-2xl p-3.5 flex flex-col gap-2.5 text-xs" style="--modal-max-w: 20rem;">
+      <div class="flex items-center justify-between">
+        <span class="font-semibold text-xs">Nota en el escenario</span>
+        <button type="button" id="btnCloseNoteModal" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full flex items-center justify-center opacity-75">
+          <svg class="w-2.5 h-2.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+        </button>
+      </div>
+      <input type="text" id="inpNoteTitle" placeholder="Título de la nota..." required class="portal-input px-2.5 py-1.5 text-xs font-semibold" />
+      <textarea id="inpNoteBody" rows="3" placeholder="Detalles, pista, trampa o descripción..." class="portal-input px-2.5 py-1.5 text-xs resize-none"></textarea>
+      <label class="flex items-center justify-between cursor-pointer">
+        <span class="text-[11px] opacity-80">Solo visible para GM</span>
+        <span class="portal-switch">
+          <input type="checkbox" id="chkNoteGmOnly" class="portal-switch-input" />
+          <span class="portal-switch-track"></span>
+        </span>
+      </label>
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <button type="button" id="btnDeleteNote" class="hidden portal-btn text-red-400 text-[11px] font-semibold px-2 py-1">Eliminar</button>
+        <button type="submit" class="portal-btn portal-btn-accent rounded-full px-3.5 py-1.5 text-[11px] font-semibold ml-auto">Guardar</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Toast flotante de feedback (al costado derecho de la tarjeta de tirada, sobre la barra de dados) -->
+  <div
+    id="vttActionToast"
+    class="portal-ui-scaled portal-panel portal-toast fixed bottom-16 z-40 px-3.5 py-2 rounded-2xl text-xs font-medium pointer-events-none max-w-[min(88vw,250px)] text-center"
+    style="overflow-wrap: anywhere;"
+  ></div>
+
+  <!-- ========================================================================
+       7. MODAL SALAS EFÍMERAS, ESTANTERÍA SOLO LECTURA & CARTUCHOS (.PORTAL)
+       ======================================================================== -->
+  <div id="roomModal" class="fixed inset-0 bg-black/65 z-50 flex portal-modal-backdrop items-center justify-center p-4" role="dialog" aria-modal="true">
+    <div class="portal-ui-scaled-modal portal-panel w-full max-w-2xl max-h-[85vh] rounded-2xl p-5 flex flex-col gap-4 text-xs">
+      <div class="flex items-center justify-between gap-3 pb-3 border-b shrink-0" style="border-color: var(--hairline);">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" style="background: var(--accent-soft); color: var(--accent-primary);">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h2 class="text-sm font-semibold tracking-tight leading-tight">Salas, Escena y Cartuchos</h2>
+            <p class="text-[11px] opacity-65 truncate mt-0.5">Invitaciones, escena activa y paquetes .portal</p>
+          </div>
+        </div>
+        <button type="button" id="btnCloseRoomModal" class="portal-btn portal-subpanel w-7 h-7 p-0 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 shrink-0" title="Cerrar" aria-label="Cerrar">
+          <svg class="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+        </button>
+      </div>
+
+      <div id="roomToastBox" class="hidden px-3 py-2 rounded-xl text-[11px] portal-subpanel shrink-0" style="border-color: var(--accent-primary);"></div>
+
+      <div class="portal-seg grid-cols-3 gap-1 shrink-0">
+        <button type="button" data-room-nav-tab="session" class="portal-seg-btn py-1.5 text-[11.5px] font-semibold is-active">Sala e Invitación</button>
+        <button type="button" data-room-nav-tab="scene" class="portal-seg-btn py-1.5 text-[11.5px] font-semibold">Escena</button>
+        <button type="button" data-room-nav-tab="cartridges" class="portal-seg-btn py-1.5 text-[11.5px] font-semibold">Cartuchos (.portal)</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto flex flex-col gap-3 pr-1">
+        <!-- Pestaña 1: Sala e Invitación -->
+        <div data-room-pane="session" class="flex flex-col gap-3">
+          <div class="flex flex-col gap-1.5">
+            <span class="portal-settings-label">Instancia activa</span>
+            <div class="portal-settings-group">
+              <div class="portal-settings-row">
+                <div class="flex items-center gap-5 min-w-0">
+                  <div>
+                    <span class="text-[10px] opacity-60 block">Código de sala</span>
+                    <strong id="lblModalRoomCode" class="text-sm font-mono-tech">MESA-01</strong>
+                  </div>
+                  <div>
+                    <span class="text-[10px] opacity-60 block">Rol en sesión</span>
+                    <strong id="lblModalRoomRole" class="text-xs font-semibold">DIRECTOR (GM)</strong>
+                  </div>
+                </div>
+                <button type="button" id="btnCreateNewRoom" class="portal-btn portal-btn-accent px-3 py-1.5 rounded-xl text-[11px] font-semibold shrink-0">+ Nueva sala</button>
+              </div>
+              <div class="portal-settings-col gap-2">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <span class="text-xs font-medium block">Enlaces de invitación (Jugadores)</span>
+                    <span class="text-[10.5px] opacity-60">Asigná Protagonistas a cada enlace: viajan entre mapas y se guardan con el portal.</span>
+                  </div>
+                  <button type="button" id="btnAddPlayerInvite" class="portal-btn portal-btn-accent px-2.5 py-1 rounded-xl text-[11px] font-semibold whitespace-nowrap shrink-0">+ Nuevo enlace</button>
+                </div>
+                <div id="playerInvitesList" class="flex flex-col gap-2"></div>
+                <div class="hidden">
+                  <input type="text" id="inpPlayerInviteUrl" readonly />
+                  <button type="button" id="btnCopyPlayerUrl">Copiar</button>
+                </div>
+                <div id="gmInviteRow" class="flex items-center gap-1.5 pt-1.5 border-t" style="border-color: var(--hairline);">
+                  <input type="text" id="inpGmInviteUrl" readonly class="portal-input px-2.5 py-1.5 font-mono-tech text-[10.5px] flex-1 min-w-0" />
+                  <button type="button" id="btnCopyGmUrl" class="portal-btn portal-panel px-2.5 py-1.5 rounded-lg text-[10.5px] font-semibold whitespace-nowrap shrink-0">Copiar GM</button>
+                </div>
+              </div>
+              <div class="portal-settings-row">
+                <span class="text-xs font-medium">Conectados en mesa</span>
+                <div id="roomPresenceList" class="flex flex-wrap items-center gap-1 justify-end"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <span class="portal-settings-label">Cambiar de sala</span>
+            <div class="portal-settings-group">
+              <form id="joinRoomForm" class="portal-settings-row">
+                <input type="text" id="inpJoinRoomCode" placeholder="Código de sala (ej. MESA-84K)" class="portal-input px-2.5 py-1.5 font-mono-tech text-xs uppercase flex-1 min-w-0" />
+                <button type="submit" class="portal-btn portal-btn-accent px-3 py-1.5 rounded-xl text-[11px] font-semibold whitespace-nowrap shrink-0">Entrar a sala</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <span class="portal-settings-label">Memoria persistente</span>
+            <div class="portal-settings-group">
+              <div class="portal-settings-row">
+                <div class="min-w-0">
+                  <span class="text-xs font-medium block">Memoria local del navegador (IndexedDB)</span>
+                  <span class="text-[10.5px] opacity-60">Guarda automáticamente tu mesa y tu estantería al recargar.</span>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" id="btnResetVaultStep1" class="portal-btn portal-panel px-2.5 py-1.5 rounded-xl text-[11px] text-rose-400 font-medium">Reiniciar mesa</button>
+                  <button type="button" id="btnResetVaultConfirm" class="portal-btn hidden px-2.5 py-1.5 rounded-xl text-[11px] bg-rose-600 text-white font-semibold">Confirmar borrado</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pestaña 2: Escena y Handout -->
+        <div data-room-pane="scene" class="hidden flex-col gap-3">
+          <div class="flex flex-col gap-1.5">
+            <span class="portal-settings-label">Escena activa y mapa local</span>
+            <div class="portal-settings-group">
+              <div class="portal-settings-row">
+                <div class="min-w-0">
+                  <span class="text-xs font-medium block">Escenario o paquete SRD</span>
+                  <span class="text-[10.5px] opacity-60">Cambia entre mapas base o tus mesas enlazadas.</span>
+                </div>
+                <div class="relative flex items-center shrink-0">
+                  <select
+                    id="mapSelector"
+                    class="portal-input portal-select rounded-lg pl-2.5 pr-7 py-1.5 text-xs font-medium cursor-pointer outline-none max-w-[220px]"
+                    aria-label="Seleccionar mesa, módulo enlazado o paquete SRD"
+                  >
+                    <optgroup label="Paquetes SRD Base">
+                      <option value="bastion">SRD: Bastión Subterráneo</option>
+                      <option value="forest">SRD: Claro del Bosque</option>
+                      <option value="tavern">SRD: Taberna Engranaje</option>
+                    </optgroup>
+                    <optgroup id="shelfDropdownGroup" label="Mis Mesas Enlazadas (Dropbox / URL)"></optgroup>
+                  </select>
+                  <svg class="w-3 h-3 opacity-60 pointer-events-none absolute right-2" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 6l3.5 4 3.5-4" /></svg>
+                </div>
+              </div>
+              <div class="portal-settings-row">
+                <div class="min-w-0">
+                  <span class="text-xs font-medium block">Subir mapa personalizado</span>
+                  <span class="text-[10.5px] opacity-60">Convierte PNG/JPG a WebP optimizado dentro de la mesa.</span>
+                </div>
+                <label for="inpLocalMapWebp" class="portal-btn portal-panel px-3 py-1.5 rounded-xl text-[11px] font-semibold cursor-pointer gap-1.5 shrink-0" title="Convierte tu mapa PNG/JPG a WebP optimizado dentro de la mesa">
+                  <svg class="w-3.5 h-3.5 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                  <span>Subir mapa</span>
+                </label>
+                <input type="file" id="inpLocalMapWebp" accept="image/*" class="hidden" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pestaña 3: Cartuchos (.portal) -->
+        <div data-room-pane="cartridges" class="hidden flex-col gap-3">
+          <div class="flex flex-col gap-1.5">
+            <span class="portal-settings-label">Taller de cartucho binario (.portal)</span>
+            <div class="portal-settings-group">
+              <div class="portal-settings-col">
+                <div class="flex items-center gap-2">
+                  <input type="text" id="inpModuleTitle" value="Aventura_Bastion" class="portal-input px-2.5 py-1.5 text-xs flex-1 min-w-0" />
+                  <button type="button" id="btnExportModule" class="portal-btn portal-btn-accent px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap gap-1.5 shrink-0">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <span>Exportar .portal</span>
+                  </button>
+                </div>
+              </div>
+              <div class="portal-settings-row">
+                <span class="text-[10.5px] opacity-65">También puedes arrastrar un archivo sobre el tablero.</span>
+                <label for="inpModuleFile" class="portal-btn portal-panel px-3 py-1.5 rounded-xl text-[11px] font-semibold cursor-pointer gap-1.5 shrink-0">
+                  <svg class="w-3.5 h-3.5 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                  <span>Abrir .portal / .json</span>
+                </label>
+                <input type="file" id="inpModuleFile" accept=".portal,.zip,.json" class="hidden" />
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <span class="portal-settings-label">Estantería de mesas en solo lectura (BYOS)</span>
+            <div class="portal-settings-group">
+              <div class="portal-settings-col">
+                <span class="text-[10.5px] opacity-65">Sube tu <code>.portal</code> a Dropbox o GitHub, pega el enlace público y cárgalo desde el menú.</span>
+                <form id="addShelfModuleForm" class="grid grid-cols-1 sm:grid-cols-[1fr_1.4fr_auto] gap-1.5">
+                  <input type="text" id="inpShelfTitle" placeholder="Nombre (ej. Campaña CoS)" required class="portal-input px-2.5 py-1.5 text-xs" />
+                  <input type="url" id="inpShelfUrl" placeholder="Enlace Dropbox o GitHub .portal" required class="portal-input px-2.5 py-1.5 font-mono-tech text-[11px]" />
+                  <button type="submit" class="portal-btn portal-btn-accent px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap">+ Enlazar</button>
+                </form>
+                <div id="shelfModulesList" class="flex flex-col gap-1.5 max-h-36 overflow-y-auto"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       8. MODAL BIBLIOTECA GOOGLE DRIVE (CARPETAS E IMÁGENES)
+       ======================================================================== -->
+  <div id="driveModal" class="fixed inset-0 bg-black/65 z-50 flex portal-modal-backdrop items-center justify-center p-4" role="dialog" aria-modal="true">
+    <div class="portal-ui-scaled-modal portal-panel w-full max-w-2xl max-h-[85vh] rounded-2xl p-5 flex flex-col gap-4 text-xs">
+      <div class="flex items-center justify-between gap-3 pb-3 border-b shrink-0" style="border-color: var(--hairline);">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" style="background: var(--accent-soft); color: var(--accent-primary);">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" /></svg>
+          </div>
+          <div class="min-w-0">
+            <h2 class="text-sm font-semibold tracking-tight leading-tight">Biblioteca Google Drive</h2>
+            <p class="text-[11px] opacity-65 truncate mt-0.5">Enlazá mapas o carpetas compartidas públicas de Drive</p>
+          </div>
+        </div>
+        <button type="button" id="btnCloseDriveModal" class="portal-btn portal-subpanel w-7 h-7 p-0 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 shrink-0" title="Cerrar" aria-label="Cerrar">
+          <svg class="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto flex flex-col gap-3 pr-1">
+        <div class="flex flex-col gap-1.5">
+          <span class="portal-settings-label">Cargar mapa directo desde enlace</span>
+          <div class="portal-settings-group">
+            <div class="portal-settings-row">
+              <input type="url" id="inpDriveMapUrl" placeholder="https://drive.google.com/file/d/ID_ARCHIVO/view" class="portal-input px-2.5 py-1.5 font-mono-tech text-[11px] flex-1 min-w-0" />
+              <button type="button" id="btnApplyDriveMap" class="portal-btn portal-btn-accent px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0">Aplicar al tablero</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <span class="portal-settings-label">Explorador de carpeta compartida</span>
+          <div class="portal-settings-group">
+            <div class="portal-settings-col">
+              <div class="flex items-center gap-2">
+                <input type="url" id="inpDriveFolderUrl" placeholder="https://drive.google.com/drive/folders/ID_CARPETA" class="portal-input px-2.5 py-1.5 font-mono-tech text-[11px] flex-1 min-w-0" />
+                <button type="button" id="btnEmbedDriveFolder" class="portal-btn portal-panel px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0">Abrir carpeta</button>
+              </div>
+              <iframe id="driveFolderIframe" class="hidden w-full h-64 rounded-xl border mt-1 bg-white" style="border-color: var(--border-subtle);"></iframe>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       9. MODAL SINCRONIZACIÓN P2P WEBRTC & EVENT-LOG COMPACTION
+       ======================================================================== -->
+  <div id="syncModal" class="fixed inset-0 bg-black/65 z-50 flex portal-modal-backdrop items-center justify-center p-4" role="dialog" aria-modal="true">
+    <div class="portal-ui-scaled-modal portal-panel w-full max-w-2xl max-h-[85vh] rounded-2xl p-5 flex flex-col gap-4 text-xs">
+      <div class="flex items-center justify-between gap-3 pb-3 border-b shrink-0" style="border-color: var(--hairline);">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" style="background: var(--accent-soft); color: var(--accent-primary);">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01" /></svg>
+          </div>
+          <div class="min-w-0">
+            <h2 class="text-sm font-semibold tracking-tight leading-tight">Sincronización y Bitácora</h2>
+            <p class="text-[11px] opacity-65 truncate mt-0.5">Conexión directa entre navegadores sin servidor</p>
+          </div>
+        </div>
+        <button type="button" id="btnCloseSyncModal" class="portal-btn portal-subpanel w-7 h-7 p-0 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 shrink-0" title="Cerrar" aria-label="Cerrar">
+          <svg class="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto flex flex-col gap-3 pr-1">
+        <div class="flex flex-col gap-1.5">
+          <span class="portal-settings-label">Estado de conexión</span>
+          <div class="portal-settings-group">
+            <div class="portal-settings-row">
+              <div class="min-w-0">
+                <span class="text-xs font-semibold block">Canal activo: <span id="lblSyncRoomName" style="color: var(--accent-primary);">MESA-01</span></span>
+                <span id="lblSyncChannelDetail" class="text-[10.5px] opacity-65">BroadcastChannel + WebRTC P2P listos</span>
+              </div>
+              <button type="button" id="btnBroadcastFullNow" class="portal-btn portal-btn-accent px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0">Sincronizar tablero</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <span class="portal-settings-label">Cola de eventos (<span id="lblEventQueueCount">0</span> filas)</span>
+          <div class="portal-settings-group">
+            <div class="portal-settings-row">
+              <span class="text-xs font-medium">Compactación de snapshot</span>
+              <button type="button" id="btnCompactEvents" class="portal-btn portal-panel px-2.5 py-1 rounded-xl text-[11px] font-semibold gap-1.5 shrink-0">
+                <svg class="w-3 h-3 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 4 14 12 14 11 22 20 10 12 10 13 2"/></svg>
+                <span>Compactar snapshot</span>
+              </button>
+            </div>
+            <div class="portal-settings-col">
+              <div id="eventLogPreviewList" class="max-h-40 overflow-y-auto font-mono-tech text-[10.5px] flex flex-col gap-1 opacity-85"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       9.2. MODAL CONFIGURACIÓN DE SISTEMA Y REGLAS DEL PORTAL
+       ======================================================================== -->
+  <div id="systemModal" class="fixed inset-0 bg-black/65 z-50 flex portal-modal-backdrop items-center justify-center p-4" role="dialog" aria-modal="true">
+    <div id="systemModalPanel" class="portal-ui-scaled-modal portal-panel w-full max-w-2xl max-h-[85vh] rounded-2xl p-5 flex flex-col gap-4">
+      <div class="flex items-center justify-between gap-3 pb-3 border-b shrink-0" style="border-color: var(--hairline);">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" style="background: var(--accent-soft); color: var(--accent-primary);">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="4" y1="21" x2="4" y2="14" />
+              <line x1="4" y1="10" x2="4" y2="3" />
+              <line x1="12" y1="21" x2="12" y2="12" />
+              <line x1="12" y1="8" x2="12" y2="3" />
+              <line x1="20" y1="21" x2="20" y2="16" />
+              <line x1="20" y1="12" x2="20" y2="3" />
+              <line x1="2" y1="14" x2="6" y2="14" />
+              <line x1="10" y1="8" x2="14" y2="8" />
+              <line x1="18" y1="16" x2="22" y2="16" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h2 class="text-sm font-semibold tracking-tight leading-tight">Sistema y Reglas</h2>
+            <p id="lblSystemModalTitle" class="text-[11px] opacity-65 truncate mt-0.5">Portal activo</p>
+          </div>
+        </div>
+        <button type="button" id="btnCloseSystemModal" class="portal-btn portal-subpanel w-7 h-7 p-0 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 shrink-0" title="Cerrar" aria-label="Cerrar">
+          <svg class="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <path d="M4 4l8 8M12 4l-8 8" />
+          </svg>
+        </button>
+      </div>
+      <div id="systemModalBody" class="flex-1 overflow-y-auto flex flex-col gap-3 pr-1"></div>
+    </div>
+  </div>
+
+  <!-- Escenario 3D transparente sobre la mesa (sin recorte ni saltos de cámara) -->
+  <canvas id="dice3dCanvas" class="fixed inset-0 w-screen h-screen pointer-events-none z-40 hidden"></canvas>
+
+  <!-- Indicador de dados recogidos en mano (sigue al cursor) -->
+  <div
+    id="diceHandCursor"
+    class="portal-ui-scaled portal-panel fixed top-0 left-0 z-50 pointer-events-none hidden items-center gap-1 px-2 py-0.5 rounded-full text-xs font-mono-tech shadow-xl border"
+    style="border-color: var(--accent-primary);"
+  >
+    <span class="text-xs leading-none">🎲</span>
+    <span id="lblDiceHandCount" class="font-bold tabular-nums leading-none">0</span>
+  </div>
+
+  <!-- ========================================================================
+       9.5. PORTAL-VTT LOBBY (PANTALLA DE ENTRADA SIN LOGIN)
+       ======================================================================== -->
+  <div
+    id="portalLobby"
+    class="hidden fixed inset-0 z-50 items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md overflow-y-auto"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="portalLobbyTitle"
+  >
+    <div class="portal-ui-scaled-modal portal-panel w-full max-w-2xl rounded-3xl p-6 md:p-7 flex flex-col gap-5 shadow-2xl border" style="border-color: var(--border-subtle);">
+      <!-- Encabezado de marca -->
+      <div class="flex items-center justify-between gap-3 pb-3 border-b" style="border-color: var(--border-subtle);">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-2xl flex items-center justify-center text-white font-bold text-sm shadow-lg" style="background: var(--accent-primary);">P</div>
+          <div>
+            <h1 id="portalLobbyTitle" class="text-lg font-bold tracking-tight leading-tight">Portal-VTT</h1>
+            <p class="text-xs opacity-70">Mesa virtual táctica instantánea · Sin registro ni cuentas</p>
+          </div>
+        </div>
+        <div id="lobbyAccountArea" class="flex items-center gap-2">
+          <span class="font-mono-tech text-[10px] px-2.5 py-1 rounded-full portal-subpanel opacity-80">P2P · Local Vault</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-5 gap-5">
+        <!-- Columna Principal: Crear Portal -->
+        <form id="createPortalForm" class="md:col-span-3 portal-subpanel rounded-2xl p-4 flex flex-col gap-3.5 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-sm">Crear un Portal</span>
+            <span class="text-[10px] font-mono-tech opacity-60">Director (GM)</span>
+          </div>
+
+          <label class="flex flex-col gap-1">
+            <span class="text-[11px] font-medium opacity-80">Nombre del portal</span>
+            <input
+              id="inpPortalName"
+              type="text"
+              placeholder="Ej. Mi Nueva Mesa"
+              class="portal-input w-full px-3 py-2 rounded-xl text-xs"
+            />
+          </label>
+
+          <div class="portal-settings-group">
+            <label class="portal-settings-row cursor-pointer select-none">
+              <span class="text-[11px] font-medium">Luz dinámica y niebla</span>
+              <span class="portal-switch">
+                <input id="chkPortalDynLight" type="checkbox" checked class="portal-switch-input" />
+                <span class="portal-switch-track"></span>
+              </span>
+            </label>
+            <label class="portal-settings-row cursor-pointer select-none">
+              <span class="text-[11px] font-medium">Grilla táctica</span>
+              <span class="portal-switch">
+                <input id="chkPortalGrid" type="checkbox" checked class="portal-switch-input" />
+                <span class="portal-switch-track"></span>
+              </span>
+            </label>
+          </div>
+
+          <div class="flex items-center gap-2 pt-1">
+            <button type="submit" id="btnCreatePortal" class="portal-btn portal-btn-accent flex-1 py-2.5 rounded-xl font-bold text-xs gap-1.5">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              <span>Abrir Portal</span>
+            </button>
+            <label class="portal-btn portal-panel px-3 py-2.5 rounded-xl font-semibold text-[11px] cursor-pointer text-center gap-1.5" title="Abrir portal desde archivo .portal">
+              <svg class="w-3.5 h-3.5 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+              <span>Importar</span>
+              <input id="inpLobbyCartridgeFile" type="file" accept=".portal,.zip,.json" class="hidden" />
+            </label>
+          </div>
+        </form>
+
+        <!-- Columna Lateral: Unirse & Recientes -->
+        <div class="md:col-span-2 flex flex-col gap-3 text-xs">
+          <form id="joinPortalForm" class="portal-subpanel rounded-2xl p-3.5 flex flex-col gap-2.5">
+            <span class="font-bold text-xs">Unirse a un Portal</span>
+            <input
+              id="inpJoinPortalCode"
+              type="text"
+              required
+              placeholder="Código (PORTAL-XXXX) o enlace"
+              class="portal-input w-full px-2.5 py-1.5 rounded-xl text-xs font-mono-tech"
+            />
+            <div class="flex items-center gap-2">
+              <select id="selJoinPortalRole" class="portal-input flex-1 px-2 py-1.5 rounded-xl text-[11px]">
+                <option value="player" selected>Jugador</option>
+                <option value="gm">Director (GM)</option>
+              </select>
+              <button type="submit" class="portal-btn portal-panel px-3 py-1.5 rounded-xl font-semibold text-[11px]">
+                Entrar →
+              </button>
+            </div>
+          </form>
+
+          <div class="portal-subpanel rounded-2xl p-3.5 flex flex-col gap-2 flex-1 min-h-[140px]">
+            <span class="font-bold text-xs">Portales recientes</span>
+            <div id="recentPortalsList" class="flex flex-col gap-1.5 max-h-40 overflow-y-auto"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       10. MOTOR DE APLICACIÓN (ES MODULES)
+       ======================================================================== -->
+  <script type="module" src="js/main.js?v=20261129a4"></script>
+
+  <!-- Visor flotante de Handout compartido en mesa -->
+  <div id="handoutModal" class="fixed inset-0 bg-black/75 z-50 flex portal-modal-backdrop items-center justify-center p-4" role="dialog" aria-modal="true">
+    <div class="portal-ui-scaled-modal portal-panel max-w-3xl w-full rounded-2xl p-3.5 flex flex-col gap-2.5 text-xs max-h-[90vh]">
+      <div class="flex items-center justify-between gap-2">
+        <strong id="handoutModalTitle" class="text-sm font-semibold truncate">Handout</strong>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" id="btnClearHandoutForAll" class="portal-btn portal-subpanel px-2.5 py-1 text-[11px] font-medium">Quitar para todos</button>
+          <button type="button" id="btnCloseHandout" class="portal-btn portal-btn-accent px-2.5 py-1 text-[11px] font-semibold">Cerrar</button>
+        </div>
+      </div>
+      <div class="rounded-xl overflow-hidden bg-black/40 flex items-center justify-center max-h-[75vh] shrink-0">
+        <img id="handoutModalImg" src="" alt="Handout" class="max-w-full max-h-[75vh] object-contain" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Tarjeta de Inspección de Token (Jugadores sin propiedad) -->
+  <div id="tokenInspectModal" class="fixed inset-0 bg-black/70 z-50 flex portal-modal-backdrop items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="inspectTokenName">
+    <div class="portal-ui-scaled-modal portal-panel max-w-md w-full rounded-2xl p-4 flex flex-col gap-3.5 text-xs">
+      <div class="flex items-center justify-between gap-2 pb-2 border-b" style="border-color: var(--hairline);">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold portal-subpanel opacity-80">Inspección</span>
+          <strong id="inspectTokenName" class="text-sm font-bold tracking-tight truncate">Personaje</strong>
+        </div>
+        <button type="button" id="btnCloseTokenInspect" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full flex items-center justify-center opacity-75 hover:opacity-100" title="Cerrar" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="inspectTokenMedia" class="rounded-2xl overflow-hidden bg-black/35 border flex items-center justify-center min-h-[180px] max-h-[300px] p-3" style="border-color: var(--border-subtle);"></div>
+      <div class="portal-subpanel rounded-xl p-3 flex flex-col gap-1 max-h-48 overflow-y-auto">
+        <span class="text-[10px] font-semibold uppercase tracking-wider opacity-60">Descripción a simple vista</span>
+        <p id="inspectTokenDesc" class="text-xs leading-relaxed opacity-90 whitespace-pre-wrap break-words">Sin descripción pública.</p>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button type="button" id="btnInspectSaveToJournal" class="portal-btn portal-btn-accent px-3.5 py-1.5 rounded-xl text-xs font-semibold gap-1.5">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M12 7v6M9 10h6"/></svg>
+          <span>Guardar en Diario</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Visor de Presentación de Nota del Diario en Mesa -->
+  <div id="journalPresentationModal" class="fixed inset-0 bg-black/75 z-50 flex portal-modal-backdrop items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="journalPresTitle">
+    <div class="portal-ui-scaled-modal portal-panel max-w-xl w-full rounded-2xl p-4 flex flex-col gap-3.5 text-xs max-h-[88vh]">
+      <div class="flex items-center justify-between gap-2 pb-2 border-b shrink-0" style="border-color: var(--hairline);">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="journalPresFolderPill" class="px-2 py-0.5 rounded-full text-[10px] font-semibold portal-subpanel opacity-80">Diario</span>
+          <strong id="journalPresTitle" class="text-sm font-bold tracking-tight truncate">Nota revelada</strong>
+        </div>
+        <button type="button" id="btnCloseJournalPresTop" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 shrink-0" title="Cerrar" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="journalPresMediaWrap" class="hidden rounded-2xl overflow-hidden bg-black/40 border items-center justify-center max-h-[260px] shrink-0" style="border-color: var(--border-subtle);">
+        <img id="journalPresImg" src="" alt="" class="max-w-full max-h-[260px] object-contain" />
+      </div>
+      <div id="journalPresBlocks" class="flex-1 overflow-y-auto flex flex-col gap-2.5 pr-1"></div>
+      <div class="flex items-center justify-between gap-2 pt-2 border-t shrink-0" style="border-color: var(--hairline);">
+        <span class="text-[10.5px] opacity-70">Guardado automáticamente en el Diario</span>
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="btnClearJournalPresForAll" class="hidden portal-btn portal-subpanel px-2.5 py-1.5 rounded-xl text-[11px] font-medium">Quitar para todos</button>
+          <button type="button" id="btnOpenJournalFromPres" class="portal-btn portal-subpanel px-2.5 py-1.5 rounded-xl text-[11px] font-semibold">Abrir en Diario</button>
+          <button type="button" id="btnCloseJournalPres" class="portal-btn portal-btn-accent px-3 py-1.5 rounded-xl text-[11px] font-semibold">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Central: Mostrar Nota del Diario (Selector + Vista Previa Anti-Spoiler) -->
+  <div id="journalShareModal" class="fixed inset-0 bg-black/75 z-50 flex portal-modal-backdrop items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="journalShareTitle">
+    <div class="portal-ui-scaled-modal portal-panel max-w-md w-full rounded-2xl p-4 flex flex-col gap-3 text-xs max-h-[86vh]" style="--modal-max-w: 448px;">
+      <div class="flex items-center justify-between gap-2 pb-2 border-b shrink-0" style="border-color: var(--hairline);">
+        <div class="flex items-center gap-2 min-w-0">
+          <svg class="w-4 h-4 shrink-0" style="color: var(--accent-primary);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/></svg>
+          <strong id="journalShareTitle" class="text-sm font-bold tracking-tight truncate">Mostrar a la mesa</strong>
+        </div>
+        <button type="button" id="btnCloseJournalShareTop" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 shrink-0" title="Cerrar" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="journalShareBody" class="flex-1 overflow-y-auto flex flex-col gap-3 pr-0.5"></div>
+      <div class="flex items-center justify-end gap-2 pt-2 border-t shrink-0" style="border-color: var(--hairline);">
+        <button type="button" id="btnCancelJournalShare" class="portal-btn portal-subpanel px-3 py-1.5 rounded-xl text-[11px] font-semibold">Cancelar</button>
+        <button type="button" id="btnConfirmJournalShare" class="portal-btn portal-btn-accent px-3.5 py-1.5 rounded-xl text-[11px] font-semibold disabled:opacity-40 disabled:pointer-events-none">Mostrar ahora</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Estudio rápido de Token (estilo Apple) -->
+  <div id="tokenEditorModal" class="fixed inset-0 bg-black/70 z-50 flex portal-modal-backdrop items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Editor de Token">
+    <div class="portal-ui-scaled-modal portal-panel max-w-[360px] w-full rounded-2xl p-4 flex flex-col gap-3 text-xs" style="--modal-max-w: 360px;">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <strong class="text-sm font-semibold tracking-tight">Token</strong>
+          <span id="lblTokenEditorBadge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-semibold portal-subpanel opacity-85"></span>
+        </div>
+        <button type="button" id="btnCloseTokenEditor" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full flex items-center justify-center opacity-75 hover:opacity-100" title="Cerrar">
+          <svg class="w-2.5 h-2.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+        </button>
+      </div>
+
+      <div class="flex justify-center">
+        <div id="tokenEditorStage" class="token-editor-stage portal-checkerboard flex items-center justify-center">
+          <canvas id="tokenEditorCanvas" width="448" height="448" class="w-full h-full cursor-grab active:cursor-grabbing"></canvas>
+          <input type="file" id="fileTokenEditorInput" accept="image/*" class="hidden" />
+          <label
+            id="tokenEditorDropEmpty"
+            for="fileTokenEditorInput"
+            class="absolute inset-0 flex flex-col items-center justify-center gap-1.5 p-4 text-center cursor-pointer transition-opacity hover:opacity-95"
+          >
+            <svg class="w-7 h-7 opacity-60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span class="font-semibold text-[11px]">Elige, suelta o pega una imagen</span>
+            <span class="text-[10px] opacity-60">PNG transparente o retrato completo</span>
+          </label>
+          <div class="absolute top-2 right-2 flex items-center gap-1">
+            <label for="fileTokenEditorInput" id="btnTokenEditorPickFile" class="portal-btn portal-panel px-2 py-0.5 rounded-full text-[10px] font-medium cursor-pointer shadow-sm">Cambiar</label>
+            <button type="button" id="btnTokenEditorReset" class="hidden portal-btn portal-panel px-2 py-0.5 rounded-full text-[10px] font-medium shadow-sm" title="Centrar encuadre">Centrar</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="tokenEditorZoomRow" class="flex items-center gap-2 px-0.5">
+        <button type="button" id="btnTokenEditorZoomOut" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full text-xs font-bold shrink-0" title="Alejar">−</button>
+        <input type="range" id="rngTokenEditorZoom" class="portal-slider flex-1" min="0.6" max="3.5" step="0.02" value="1" />
+        <button type="button" id="btnTokenEditorZoomIn" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full text-xs font-bold shrink-0" title="Acercar">+</button>
+        <span id="lblTokenEditorZoom" class="w-10 text-right font-mono-tech text-[10px] opacity-75 shrink-0">100%</span>
+      </div>
+
+      <div id="tokenEditorFrameSeg" class="portal-seg grid-cols-4">
+        <button type="button" data-token-frame="none" class="portal-seg-btn is-active">Original</button>
+        <button type="button" data-token-frame="circle" class="portal-seg-btn">Círculo</button>
+        <button type="button" data-token-frame="square" class="portal-seg-btn">Cuadrado</button>
+        <button type="button" data-token-frame="hex" class="portal-seg-btn">Hexágono</button>
+      </div>
+
+      <div id="tokenEditorColorRow" class="hidden items-center justify-between gap-2 pt-0.5">
+        <div id="tokenEditorColorGrid" class="flex items-center flex-wrap gap-1.5 flex-1"></div>
+        <label class="portal-swatch portal-swatch-custom shrink-0" title="Color personalizado">
+          <input type="color" id="inpTokenEditorColor" value="#8b5cf6" class="sr-only" />
+          <span>+</span>
+        </label>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 pt-1 border-t" style="border-color: var(--hairline);">
+        <div>
+          <button type="button" id="btnTokenEditorRemove" class="hidden portal-btn portal-subpanel px-2.5 py-1.5 rounded-full text-[11px] font-medium text-rose-400">Quitar</button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="btnCancelTokenEditor" class="portal-btn portal-subpanel px-3 py-1.5 rounded-full text-[11px] font-medium">Cancelar</button>
+          <button type="button" id="btnApplyTokenEditor" class="portal-btn portal-btn-accent px-3.5 py-1.5 rounded-full text-[11px] font-semibold disabled:opacity-45 disabled:pointer-events-none" disabled>Aplicar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Configuración unificada de Escenario (Grilla y Escala + Iluminación) -->
+  <div id="mapGridModal" class="fixed inset-0 bg-black/70 z-50 flex portal-modal-backdrop items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Configurar escenario">
+    <div class="portal-ui-scaled-modal portal-panel w-full rounded-2xl p-4 flex flex-col gap-3 text-xs" style="--modal-max-w: 720px;">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <strong class="text-sm font-semibold tracking-tight">Escenario</strong>
+          <span id="lblMapGridTitle" class="px-2 py-0.5 rounded-full text-[10px] font-semibold portal-subpanel opacity-85 truncate max-w-[200px]">Escenario</span>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <div id="sceneEditorTabSeg" class="portal-seg grid-cols-2">
+            <button type="button" data-scene-tab="grid" class="portal-seg-btn is-active px-2.5">Grilla</button>
+            <button type="button" data-scene-tab="lighting" class="portal-seg-btn px-2.5">Iluminación</button>
+          </div>
+          <button type="button" id="btnCloseMapGrid" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full flex items-center justify-center opacity-75 hover:opacity-100" title="Cerrar">
+            <svg class="w-2.5 h-2.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-[1fr_248px] gap-3 items-start">
+        <div id="mapGridStage" class="map-grid-stage relative aspect-[3/2] w-full rounded-xl overflow-hidden bg-slate-950/80">
+          <canvas id="mapGridCanvas" width="900" height="600" class="w-full h-full block"></canvas>
+          <div class="absolute top-2 right-2 flex items-center gap-1">
+            <span id="lblMapGridViewZoom" class="portal-panel px-2 py-0.5 rounded-full font-mono-tech text-[10px]">1.0×</span>
+            <button type="button" id="btnMapGridResetView" class="hidden portal-btn portal-panel px-2 py-0.5 rounded-full text-[10px] font-medium">1×</button>
+          </div>
+          <div id="lblMapGridStageHint" class="absolute bottom-2 left-2 portal-panel px-2.5 py-0.5 rounded-full text-[10px] opacity-85 pointer-events-none">
+            Arrastra para alinear · Rueda para acercar
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-2.5">
+          <!-- Pestaña 1: Grilla y Escala -->
+          <div id="scenePaneGrid" class="flex flex-col gap-2.5">
+            <div class="flex flex-col gap-1.5">
+              <span class="font-semibold">Forma</span>
+              <div id="mapGridTypeSeg" class="portal-seg grid-cols-3">
+                <button type="button" data-grid-type-mode="none" class="portal-seg-btn">Sin grilla</button>
+                <button type="button" data-grid-type-mode="square" class="portal-seg-btn is-active">Cuadrada</button>
+                <button type="button" data-grid-type-mode="hex" class="portal-seg-btn">Hex</button>
+              </div>
+              <div id="mapGridHexOrientRow" class="hidden portal-seg grid-cols-2">
+                <button type="button" data-grid-hex-orient="hex-v" class="portal-seg-btn is-active">Punta arriba</button>
+                <button type="button" data-grid-hex-orient="hex-h" class="portal-seg-btn">Lado arriba</button>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+              <div class="flex items-center justify-between">
+                <span id="lblMapGridSizeTitle" class="font-semibold">Tamaño de celda</span>
+                <span id="lblMapGridSizeDetail" class="text-[10.5px] opacity-65 tabular-nums">80px · 1.5m</span>
+              </div>
+              <div class="portal-stepper justify-between w-full px-1 py-0.5">
+                <button type="button" id="btnMapGridSizeMinus" class="portal-btn w-6 h-6 p-0 rounded-full flex items-center justify-center" title="-1px (Shift: -5px)">
+                  <svg class="w-2.5 h-2.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3.5 8h9" /></svg>
+                </button>
+                <div class="flex items-center gap-0.5">
+                  <input type="number" id="inpMapGridSize" min="16" max="300" step="0.1" value="80" class="portal-num-input w-12 text-xs font-semibold" />
+                  <span class="text-[10px] opacity-55">px</span>
+                </div>
+                <button type="button" id="btnMapGridSizePlus" class="portal-btn w-6 h-6 p-0 rounded-full flex items-center justify-center" title="+1px (Shift: +5px)">
+                  <svg class="w-2.5 h-2.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3.5v9M3.5 8h9" /></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold">Escala (1 ficha)</span>
+                <span class="text-[10px] opacity-55">Para regla y luz</span>
+              </div>
+              <div class="portal-stepper justify-between w-full px-1 py-0.5">
+                <button type="button" id="btnMapScaleMinus" class="portal-btn w-6 h-6 p-0 rounded-full flex items-center justify-center" title="Reducir escala">
+                  <svg class="w-2.5 h-2.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3.5 8h9" /></svg>
+                </button>
+                <div class="flex items-center gap-0.5">
+                  <input type="number" id="inpMapScaleVal" min="0.5" max="150" step="0.5" value="1.5" class="portal-num-input w-12 text-xs font-semibold" />
+                  <span id="lblMapScaleUnit" class="text-[10px] opacity-55">m</span>
+                </div>
+                <button type="button" id="btnMapScalePlus" class="portal-btn w-6 h-6 p-0 rounded-full flex items-center justify-center" title="Aumentar escala">
+                  <svg class="w-2.5 h-2.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3.5v9M3.5 8h9" /></svg>
+                </button>
+              </div>
+            </div>
+
+            <div id="mapGridOnlyControls" class="flex flex-col gap-2.5">
+              <div class="flex flex-col gap-1.5">
+                <span class="font-semibold">Ajustar al mapa (Cols × Filas)</span>
+                <div class="flex items-center gap-1.5">
+                  <input type="number" id="inpMapGridCols" min="2" max="150" placeholder="Cols" class="portal-input px-2 py-1 text-[11px] font-semibold w-14 text-center" />
+                  <span class="text-[10px] opacity-55">×</span>
+                  <input type="number" id="inpMapGridRows" min="2" max="150" placeholder="Filas" class="portal-input px-2 py-1 text-[11px] font-semibold w-14 text-center" />
+                  <button type="button" id="btnFitMapGrid" class="portal-btn portal-btn-accent px-2.5 py-1 rounded-lg text-[11px] font-semibold ml-auto">Ajustar</button>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <div class="flex items-center justify-between">
+                  <span class="font-semibold">Desfase</span>
+                  <button type="button" id="btnMapGridResetOffset" class="text-[10px] opacity-60 hover:opacity-100 transition-opacity">Centrar</button>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <div class="portal-stepper justify-between px-1 py-0.5">
+                    <button type="button" id="btnMapGridOffXMinus" class="portal-btn w-5 h-5 p-0 rounded-full flex items-center justify-center" title="Izquierda">
+                      <svg class="w-2 h-2" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3.5 8h9" /></svg>
+                    </button>
+                    <div class="flex items-center gap-0.5">
+                      <span class="text-[10px] opacity-50">X</span>
+                      <input type="number" id="inpMapGridOffX" min="-300" max="300" step="1" value="0" class="portal-num-input w-8 text-[11px] font-semibold" />
+                    </div>
+                    <button type="button" id="btnMapGridOffXPlus" class="portal-btn w-5 h-5 p-0 rounded-full flex items-center justify-center" title="Derecha">
+                      <svg class="w-2 h-2" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3.5v9M3.5 8h9" /></svg>
+                    </button>
+                  </div>
+                  <div class="portal-stepper justify-between px-1 py-0.5">
+                    <button type="button" id="btnMapGridOffYMinus" class="portal-btn w-5 h-5 p-0 rounded-full flex items-center justify-center" title="Arriba">
+                      <svg class="w-2 h-2" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3.5 8h9" /></svg>
+                    </button>
+                    <div class="flex items-center gap-0.5">
+                      <span class="text-[10px] opacity-50">Y</span>
+                      <input type="number" id="inpMapGridOffY" min="-300" max="300" step="1" value="0" class="portal-num-input w-8 text-[11px] font-semibold" />
+                    </div>
+                    <button type="button" id="btnMapGridOffYPlus" class="portal-btn w-5 h-5 p-0 rounded-full flex items-center justify-center" title="Abajo">
+                      <svg class="w-2 h-2" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3.5v9M3.5 8h9" /></svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <div class="flex items-center justify-between">
+                  <span class="font-semibold">Opacidad y contraste</span>
+                  <span id="lblMapGridOpacity" class="text-[10.5px] opacity-65 tabular-nums">28%</span>
+                </div>
+                <input type="range" id="rngMapGridOpacity" min="0" max="100" step="1" value="28" class="portal-slider" />
+                <div id="mapGridColorSeg" class="portal-seg grid-cols-3">
+                  <button type="button" data-grid-color="auto" class="portal-seg-btn is-active">Auto</button>
+                  <button type="button" data-grid-color="light" class="portal-seg-btn">Clara</button>
+                  <button type="button" data-grid-color="dark" class="portal-seg-btn">Oscura</button>
+                </div>
+              </div>
+
+              <label class="flex items-center justify-between pt-2 border-t cursor-pointer" style="border-color: var(--hairline);">
+                <span class="font-medium">Imán a grilla</span>
+                <span class="portal-switch">
+                  <input type="checkbox" id="chkMapGridSnap" checked class="portal-switch-input" />
+                  <span class="portal-switch-track"></span>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Pestaña 2: Iluminación y Referencia de Visión -->
+          <div id="scenePaneLighting" class="hidden flex-col gap-2.5">
+            <div class="flex flex-col gap-1.5">
+              <span class="font-semibold">Iluminación del escenario</span>
+              <div id="sceneLightingModeSeg" class="portal-seg grid-cols-2">
+                <button type="button" data-scene-light-mode="ambient" class="portal-seg-btn">Ambiental</button>
+                <button type="button" data-scene-light-mode="dynamic" class="portal-seg-btn is-active">Dinámica</button>
+              </div>
+              <p class="text-[10px] opacity-60 leading-snug">Ambiental muestra todo el mapa; Dinámica proyecta oscuridad y sombras desde muros y fichas.</p>
+            </div>
+
+            <label class="flex items-center justify-between gap-2 pt-2 border-t cursor-pointer" style="border-color: var(--hairline);">
+              <span class="flex flex-col min-w-0">
+                <span class="font-medium">Recordar área descubierta</span>
+                <span class="text-[10px] opacity-60 leading-tight">Conserva la penumbra explorada en este mapa</span>
+              </span>
+              <span class="portal-switch shrink-0">
+                <input type="checkbox" id="chkSceneRememberExplored" checked class="portal-switch-input" />
+                <span class="portal-switch-track"></span>
+              </span>
+            </label>
+
+            <div id="sceneExploredCard" class="portal-subpanel rounded-xl p-2 flex flex-col gap-1.5">
+              <div class="flex items-center justify-between">
+                <span class="font-medium">Área descubierta</span>
+                <span id="lblSceneExploredStatus" class="text-[10px] opacity-65">Sin explorar</span>
+              </div>
+              <button type="button" id="btnSceneResetExplored" class="portal-btn portal-panel w-full py-1.5 rounded-lg text-[11px] font-medium">↺ Resetear área descubierta</button>
+            </div>
+
+            <div class="portal-subpanel rounded-xl p-2 flex flex-col gap-1.5">
+              <div class="flex items-center justify-between gap-1">
+                <span class="font-medium">Referencia en vista previa</span>
+                <span class="text-[10px] opacity-60">Arrastra "PJ"</span>
+              </div>
+              <span id="lblSceneVisionSummary" class="text-[10px] opacity-75">Detección nocturna: 12 m</span>
+              <div class="flex items-center justify-between gap-1.5 pt-0.5">
+                <span class="text-[10px] opacity-65 shrink-0">1 ficha =</span>
+                <div class="portal-stepper justify-between flex-1 px-1 py-0.5">
+                  <button type="button" id="btnLightingScaleMinus" class="portal-btn w-5 h-5 p-0 rounded-full flex items-center justify-center" title="Reducir escala">
+                    <svg class="w-2 h-2" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3.5 8h9" /></svg>
+                  </button>
+                  <div class="flex items-center gap-0.5">
+                    <input type="number" id="inpLightingScaleVal" min="0.5" max="150" step="0.5" value="1.5" class="portal-num-input w-10 text-[11px] font-semibold" />
+                    <span id="lblLightingScaleUnit" class="text-[9.5px] opacity-55">m</span>
+                  </div>
+                  <button type="button" id="btnLightingScalePlus" class="portal-btn w-5 h-5 p-0 rounded-full flex items-center justify-center" title="Aumentar escala">
+                    <svg class="w-2 h-2" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3.5v9M3.5 8h9" /></svg>
+                  </button>
+                </div>
+              </div>
+              <button type="button" id="btnSceneOpenSystemVision" class="text-left text-[10.5px] font-medium hover:underline pt-0.5" style="color: var(--accent-primary);">Ajustar detección nocturna y luces →</button>
+            </div>
+
+            <button type="button" id="btnSceneDrawWalls" class="portal-btn portal-panel w-full py-1.5 rounded-xl text-[11px] font-medium">🧱 Dibujar muros y puertas [W]</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-1.5 pt-1 border-t" style="border-color: var(--hairline);">
+        <button type="button" id="btnCancelMapGrid" class="portal-btn portal-subpanel px-3 py-1.5 rounded-full text-[11px] font-medium">Cancelar</button>
+        <button type="button" id="btnApplyMapGrid" class="portal-btn portal-btn-accent px-3.5 py-1.5 rounded-full text-[11px] font-semibold">Aplicar</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

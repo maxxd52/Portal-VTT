@@ -21,10 +21,10 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261129a1');
-const { Selector } = await import('../js/core/selector.js?v=20261129a1');
-const { Service } = await import('../js/core/service.js?v=20261129a1');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261129a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261129a4');
+const { Selector } = await import('../js/core/selector.js?v=20261129a4');
+const { Service } = await import('../js/core/service.js?v=20261129a4');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261129a4');
 
 test('S3: all side drawers start collapsed by default for both GM and Player roles and syncPlayerRoleState keeps sheet collapsed', () => {
   globalThis.window.location.search = '';
@@ -62,11 +62,11 @@ test('S3: all side drawers start collapsed by default for both GM and Player rol
 });
 
 test('S3: topbar excludes side-panel triggers while left and right edge rails host Fichas, Diario, Baúl, and Pantalla del Narrador', () => {
-  const htmlPath = path.resolve(import.meta.dirname, '..', 'index.html');
+  const htmlPath = path.resolve(import.meta.dirname, '..', 'app.html');
   const html = fs.readFileSync(htmlPath, 'utf8');
 
   const headerMatch = html.match(/<header[\s\S]*?<\/header>/);
-  assert.ok(headerMatch, 'index.html must have a <header>');
+  assert.ok(headerMatch, 'app.html must have a <header>');
   const headerHtml = headerMatch[0];
 
   for (const id of ['btnToggleSheet', 'btnToggleTokenDrawer', 'btnToggleGmScreen', 'btnToggleJournal']) {
@@ -74,12 +74,12 @@ test('S3: topbar excludes side-panel triggers while left and right edge rails ho
   }
 
   const leftRailMatch = html.match(/id="leftEdgeRail"[\s\S]*?<\/nav>/);
-  assert.ok(leftRailMatch, 'index.html must define #leftEdgeRail');
+  assert.ok(leftRailMatch, 'app.html must define #leftEdgeRail');
   assert.ok(leftRailMatch[0].includes('id="btnToggleSheet"'));
   assert.ok(leftRailMatch[0].includes('id="btnToggleGmScreen"'));
 
   const rightRailMatch = html.match(/id="rightEdgeRail"[\s\S]*?<\/nav>/);
-  assert.ok(rightRailMatch, 'index.html must define #rightEdgeRail');
+  assert.ok(rightRailMatch, 'app.html must define #rightEdgeRail');
   assert.ok(rightRailMatch[0].includes('id="btnToggleJournal"'));
   assert.ok(rightRailMatch[0].includes('id="btnToggleTokenDrawer"'));
   assert.equal(rightRailMatch[0].includes('id="btnToggleGmScreen"'), false, '#rightEdgeRail must NOT contain #btnToggleGmScreen');
@@ -100,7 +100,7 @@ test('S3: topbar excludes side-panel triggers while left and right edge rails ho
 
 test('Edge rail triggers are icon-only and uniformly sized in CSS', () => {
   const rootDir = path.resolve(import.meta.dirname, '..');
-  const html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(rootDir, 'app.html'), 'utf8');
   const css = fs.readFileSync(path.join(rootDir, 'css/styles.css'), 'utf8');
 
   const leftRailHtml = html.match(/id="leftEdgeRail"[\s\S]*?<\/nav>/)?.[0] || '';
@@ -134,7 +134,7 @@ test('Edge rail triggers are icon-only and uniformly sized in CSS', () => {
 
 test('Options menu provides local railsSwapped toggle persisted locally without P2P sync or world serialization', () => {
   const rootDir = path.resolve(import.meta.dirname, '..');
-  const html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(rootDir, 'app.html'), 'utf8');
   const css = fs.readFileSync(path.join(rootDir, 'css/styles.css'), 'utf8');
 
   assert.ok(html.includes('id="railsSwapSeg"'), 'Options popover must include #railsSwapSeg');

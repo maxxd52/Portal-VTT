@@ -1,0 +1,132 @@
+/* ==========================================================================
+   PORTAL-VTT LANDING PAGE SCRIPT (AUTH OPT-IN + JOIN POR CÓDIGO + TEMA)
+   ========================================================================== */
+
+import { resolveRuntimeConfig } from './config/runtimeConfig.js?v=20261129a4';
+import { AuthService } from './services/authService.js?v=20261129a4';
+
+const LANDING_THEME_KEY = 'portal_landing_theme_v1';
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function parseRoomCode(raw) {
+  const val = String(raw || '').trim();
+  if (!val) return '';
+  try {
+    if (/^https?:\/\//i.test(val) || val.includes('?room=')) {
+      const u = new URL(val.startsWith('http') ? val : `https://portal.local/${val.replace(/^\/+/, '')}`);
+      const room = u.searchParams.get('room');
+      if (room) return room.trim().toUpperCase();
+    }
+  } catch (_) {}
+  return val.toUpperCase();
+}
+
+function applyLandingTheme(theme) {
+  const next = theme === 'parchment' ? 'parchment' : 'slate';
+  document.documentElement.dataset.theme = next;
+  try {
+    localStorage.setItem(LANDING_THEME_KEY, next);
+  } catch (_) {}
+}
+
+function showAuthNotice(message) {
+  const box = document.getElementById('landingAuthNotice');
+  const text = document.getElementById('landingAuthNoticeText');
+  if (!box || !text) return;
+  text.textContent = message;
+  box.classList.remove('hidden');
+}
+
+function renderLandingAccount(acct) {
+  const navArea = document.getElementById('landingNavAccount');
+  const heroAuthBtn = document.getElementById('landingHeroAuthBtn');
+  if (!navArea) return;
+
+  if (!acct?.configured) {
+    navArea.innerHTML =
+      '<button type="button" data-landing-auth="signin" class="btn btn-sm">Acceder / Cuenta</button>';
+    if (heroAuthBtn) heroAuthBtn.textContent = 'Crear cuenta / Acceder';
+    return;
+  }
+
+  if (!acct.isAuthenticated) {
+    navArea.innerHTML =
+      '<button type="button" data-landing-auth="signin" class="btn btn-sm">Entrar con Google</button>';
+    if (heroAuthBtn) heroAuthBtn.textContent = 'Crear cuenta con Google';
+    return;
+  }
+
+  const label = escapeHtml(acct.user?.displayName || acct.user?.email || 'Cuenta');
+  const tier = acct.plan === 'pro' ? 'PRO' : 'CORE';
+  navArea.innerHTML = `
+    <span class="pill-badge glass-sub" title="${label}">
+      <span class="pill-dot"></span>
+      <span>${label} · ${tier}</span>
+    </span>
+    <a href="./app.html" class="btn btn-primary btn-sm">Abrir Mesa</a>
+    <button type="button" data-landing-auth="signout" class="btn btn-sm">Salir</button>
+  `;
+  if (heroAuthBtn) heroAuthBtn.textContent = `Sesión: ${tier}`;
+}
+
+function handleAuthAction(action) {
+  const acct = AuthService.getAccountState();
+  if (action === 'signout') {
+    AuthService.signOut();
+    return;
+  }
+  if (!acct.configured) {
+    showAuthNotice(
+      'Las cuentas de Google se activarán cuando conectes tu proyecto Firebase. Mientras tanto, puedes abrir una mesa gratis sin registro.'
+    );
+    return;
+  }
+  if (acct.isAuthenticated) {
+    window.location.href = './app.html';
+    return;
+  }
+  AuthService.signInWithGoogle();
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  try {
+    const savedTheme = localStorage.getItem(LANDING_THEME_KEY);
+    if (savedTheme) applyLandingTheme(savedTheme);
+  } catch (_) {}
+
+  document.getElementById('btnLandingTheme')?.addEventListener('click', () => {
+    const current = document.documentElement.dataset.theme;
+    applyLandingTheme(current === 'parchment' ? 'slate' : 'parchment');
+  });
+
+  document.getElementById('btnCloseAuthNotice')?.addEventListener('click', () => {
+    document.getElementById('landingAuthNotice')?.classList.add('hidden');
+  });
+
+  document.addEventListener('click', (e) => {
+    const trigger = e.target?.closest?.('[data-landing-auth]');
+    if (!trigger) return;
+    handleAuthAction(trigger.dataset.landingAuth);
+  });
+
+  document.getElementById('landingJoinForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = document.getElementById('inpLandingRoomCode');
+    const code = parseRoomCode(input?.value);
+    if (!code) {
+      input?.focus();
+      return;
+    }
+    window.location.href = `./app.html?room=${encodeURIComponent(code)}&role=player`;
+  });
+
+  AuthService.subscribe((acct) => renderLandingAccount(acct));
+  AuthService.init(resolveRuntimeConfig()).then((acct) => renderLandingAccount(acct));
+});

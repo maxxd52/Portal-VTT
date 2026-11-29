@@ -7,12 +7,12 @@ if (!globalThis.window) {
   globalThis.window = { location: { search: '' }, innerWidth: 1280, innerHeight: 720 };
 }
 
-const { Service } = await import('../js/core/service.js?v=20261129a1');
+const { Service } = await import('../js/core/service.js?v=20261129a4');
 const {
   buildSceneTransitionSignature,
   resolveSceneTransitionMeta,
   computeTransitionTimings
-} = await import('../js/utils/sceneTransitionModel.js?v=20261129a1');
+} = await import('../js/utils/sceneTransitionModel.js?v=20261129a4');
 
 test('buildSceneTransitionSignature changes only on scene identity or mode changes', () => {
   const base = {
@@ -188,8 +188,8 @@ test('S2-OPT-RED: initial reload snaps curtain opaque before drawMapCanvas witho
   assert.match(canvasSrc, /if\s*\(isInitialLoad\)\s*\{[\s\S]*?is-backdrop-instant/);
 });
 
-test('S1-FIX-RED: index.html starts curtain opaque and initial load keeps is-backdrop-instant until fade-out', () => {
-  const htmlSrc = readFileSync(path.resolve('index.html'), 'utf8');
+test('S1-FIX-RED: app.html starts curtain opaque and initial load keeps is-backdrop-instant until fade-out', () => {
+  const htmlSrc = readFileSync(path.resolve('app.html'), 'utf8');
   const canvasSrc = readFileSync(path.resolve('js/ui/canvasAtmosphereView.js'), 'utf8');
   const viewSrc = readFileSync(path.resolve('js/core/view.js'), 'utf8');
   const lobbySrc = readFileSync(path.resolve('js/ui/portalLobbyView.js'), 'utf8');
@@ -198,7 +198,7 @@ test('S1-FIX-RED: index.html starts curtain opaque and initial load keeps is-bac
   assert.match(
     htmlSrc,
     /<div\s+id="sceneTransitionCurtain"\s+class="[^"]*is-backdrop-instant[^"]*is-backdrop-visible[^"]*"/,
-    'index.html must start #sceneTransitionCurtain opaque to prevent pre-JS map flash'
+    'app.html must start #sceneTransitionCurtain opaque to prevent pre-JS map flash'
   );
   assert.doesNotMatch(
     canvasSrc,

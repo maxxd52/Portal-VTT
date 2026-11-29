@@ -1,0 +1,259 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT_DIR = path.resolve(__dirname, '..');
+
+if (typeof globalThis.window === 'undefined') {
+  globalThis.window = { location: { search: '' }, innerWidth: 1280, innerHeight: 720 };
+}
+
+const { PLAN_TIERS, normalizePlanTier, resolveEntitlements, resolveTableAudioAccess } = await import(
+  '../js/utils/entitlementModel.js?v=20261129a4'
+);
+const { AuthService } = await import('../js/services/authService.js?v=20261129a4');
+const { createInitialState } = await import('../js/core/model.js?v=20261129a4');
+const { Selector } = await import('../js/core/selector.js?v=20261129a4');
+const { Service } = await import('../js/core/service.js?v=20261129a4');
+
+test('resolveEntitlements returns local/guest defaults when unconfigured (audio capabilities locked in entitlement tier)', () => {
+  const ent = resolveEntitlements({ configured: false });
+  assert.equal(ent.status, 'local');
+  assert.equal(ent.plan, PLAN_TIERS.GUEST);
+  assert.equal(ent.isAuthenticated, false);
+  assert.deepEqual(ent.capabilities, {
+    canPlayP2P: true,
+    canUseVoice: false,
+    canStreamTableAudio: false,
+    canUseTurn: false,
+    canAuthorSystems: false,
+    canUseCloudVault: false
+  });
+});
+
+test('resolveEntitlements never trusts userDoc without authenticated user.uid', () => {
+  const ent = resolveEntitlements({
+    configured: true,
+    user: null,
+    userDoc: { plan: 'pro' }
+  });
+  assert.equal(ent.status, 'guest');
+  assert.equal(ent.plan, 'guest');
+  assert.equal(ent.isAuthenticated, false);
+  assert.equal(ent.capabilities.canUseVoice, false);
+  assert.equal(ent.capabilities.canStreamTableAudio, false);
+  assert.equal(ent.capabilities.canUseTurn, false);
+  assert.equal(ent.capabilities.canAuthorSystems, false);
+  assert.equal(ent.capabilities.canUseCloudVault, false);
+});
+
+test('resolveEntitlements degrades safely to free when authenticated userDoc is missing or malformed', () => {
+  const missingDoc = resolveEntitlements({
+    configured: true,
+    user: { uid: 'u1', email: 'gm@test.com', displayName: 'GM' },
+    userDoc: null
+  });
+  assert.equal(missingDoc.status, 'authenticated');
+  assert.equal(missingDoc.plan, 'free');
+  assert.equal(missingDoc.isAuthenticated, true);
+  assert.equal(missingDoc.capabilities.canPlayP2P, true);
+  assert.equal(missingDoc.capabilities.canUseVoice, false);
+  assert.equal(missingDoc.capabilities.canStreamTableAudio, false);
+  assert.equal(missingDoc.capabilities.canUseTurn, false);
+  assert.equal(missingDoc.capabilities.canAuthorSystems, false);
+
+  assert.equal(normalizePlanTier('admin', true), 'free');
+  assert.equal(normalizePlanTier('PRO', true), 'pro');
+  assert.equal(normalizePlanTier('pro', false), 'guest');
+});
+
+test('resolveEntitlements unlocks pro capabilities when authenticated userDoc has plan pro', () => {
+  const ent = resolveEntitlements({
+    configured: true,
+    user: { uid: 'u1', email: 'gm@test.com', displayName: 'GM' },
+    userDoc: { plan: 'pro' }
+  });
+  assert.equal(ent.status, 'authenticated');
+  assert.equal(ent.plan, 'pro');
+  assert.equal(ent.capabilities.canPlayP2P, true);
+  assert.equal(ent.capabilities.canUseVoice, true);
+  assert.equal(ent.capabilities.canStreamTableAudio, true);
+  assert.equal(ent.capabilities.canUseTurn, true);
+  assert.equal(ent.capabilities.canAuthorSystems, true);
+  assert.equal(ent.capabilities.canUseCloudVault, true);
+});
+
+test('resolveTableAudioAccess enforces Host-Pro table inheritance and local-dev bypass', () => {
+  // Unconfigured (local dev / pre-Firebase beta) -> allowed
+  assert.deepEqual(
+    resolveTableAudioAccess({ accountState: { configured: false }, isHostGm: true, hostTableAudioUnlocked: false }),
+    { allowed: true, reason: 'local-dev', unlockedByHost: false }
+  );
+
+  // Configured Host GM on Free plan -> locked
+  assert.deepEqual(
+    resolveTableAudioAccess({
+      accountState: { configured: true, plan: 'free', capabilities: { canUseVoice: false } },
+      isHostGm: true,
+      hostTableAudioUnlocked: false
+    }),
+    { allowed: false, reason: 'requires-pro', unlockedByHost: false }
+  );
+
+  // Configured Host GM on Pro plan -> allowed
+  assert.deepEqual(
+    resolveTableAudioAccess({
+      accountState: { configured: true, plan: 'pro', capabilities: { canUseVoice: true } },
+      isHostGm: true,
+      hostTableAudioUnlocked: false
+    }),
+    { allowed: true, reason: 'host-pro', unlockedByHost: false }
+  );
+
+  // Guest/Free player in a Pro GM's table -> inherits audio!
+  assert.deepEqual(
+    resolveTableAudioAccess({
+      accountState: { configured: true, plan: 'guest', capabilities: { canUseVoice: false } },
+      isHostGm: false,
+      hostTableAudioUnlocked: true
+    }),
+    { allowed: true, reason: 'host-pro-table', unlockedByHost: true }
+  );
+
+  // Guest/Free player in a Free GM's table -> locked
+  assert.deepEqual(
+    resolveTableAudioAccess({
+      accountState: { configured: true, plan: 'guest', capabilities: { canUseVoice: false } },
+      isHostGm: false,
+      hostTableAudioUnlocked: false
+    }),
+    { allowed: false, reason: 'host-requires-pro', unlockedByHost: false }
+  );
+});
+
+test('Selector.extractWorldForSeat propagates hostTableAudioUnlocked and Service gates voice/music when locked', async () => {
+  AuthService._resetForTests();
+  Service.listeners = [];
+  Service.state = createInitialState();
+  Service.state.role = 'gm';
+  Service.state.isHostGm = true;
+  Service.state.room.hostTableAudioUnlocked = true;
+
+  const seatWorld = Selector.extractWorldForSeat(Service.state, 'inv-1');
+  assert.equal(seatWorld.hostTableAudioUnlocked, true);
+
+  // Simulate configured Free Host GM
+  AuthService._setState(
+    resolveEntitlements({
+      configured: true,
+      user: { uid: 'u-free', email: 'free@test.com' },
+      userDoc: { plan: 'free' }
+    })
+  );
+  Service.state.room.hostTableAudioUnlocked = false;
+  assert.equal(Service.getTableAudioAccess().allowed, false);
+
+  const joined = await Service.joinVoice();
+  assert.equal(joined, false);
+  assert.match(Service.voiceState.error, /plan mensual/i);
+
+  Service.musicTracks = [{ id: 't1', title: 'Test', kind: 'file', url: 'blob:test' }];
+  const played = await Service.playMusicTrack('t1');
+  assert.equal(played, false);
+  assert.match(Service.musicState.error, /plan mensual/i);
+
+  // Simulate guest player receiving hostTableAudioUnlocked: true from Pro GM
+  Service.state.role = 'player';
+  Service.state.isHostGm = false;
+  AuthService._setState(resolveEntitlements({ configured: true, user: null }));
+  Service.applyFullWorldState({ hostTableAudioUnlocked: true });
+  assert.equal(Service.state.room.hostTableAudioUnlocked, true);
+  assert.equal(Service.getTableAudioAccess().allowed, true);
+
+  AuthService._resetForTests();
+});
+
+test('AuthService.init skips sdkLoader when authEnabled is false', async () => {
+  AuthService._resetForTests();
+  let called = false;
+  const state = await AuthService.init(
+    { authEnabled: false, firebase: null },
+    {
+      sdkLoader: async () => {
+        called = true;
+        return {};
+      }
+    }
+  );
+  assert.equal(called, false);
+  assert.equal(state.configured, false);
+  assert.equal(state.plan, 'guest');
+});
+
+test('AuthService.init authenticates, reads Firestore plan, degrades on error, and signs out cleanly', async () => {
+  AuthService._resetForTests();
+  let authStateCb = null;
+  let docResult = { exists: () => true, data: () => ({ plan: 'pro' }) };
+  let shouldThrowDoc = false;
+  let signedOutCalls = 0;
+
+  const mockSdkLoader = async () => ({
+    initializeApp: (cfg) => ({ cfg }),
+    getApps: () => [],
+    getAuth: () => ({ currentUser: null }),
+    GoogleAuthProvider: class {},
+    signInWithPopup: async () => ({ user: { uid: 'u1', email: 'gm@test.com' } }),
+    signOut: async () => {
+      signedOutCalls += 1;
+      await authStateCb?.(null);
+    },
+    onAuthStateChanged: (_auth, cb) => {
+      authStateCb = cb;
+      return () => {};
+    },
+    getFirestore: () => ({}),
+    doc: (_db, col, uid) => ({ col, uid }),
+    getDoc: async () => {
+      if (shouldThrowDoc) throw new Error('offline');
+      return docResult;
+    }
+  });
+
+  await AuthService.init(
+    { authEnabled: true, firebase: { apiKey: 'k', authDomain: 'd', projectId: 'p' } },
+    { sdkLoader: mockSdkLoader }
+  );
+
+  // Simulate user sign-in with pro Firestore doc
+  await authStateCb({ uid: 'u1', email: 'gm@test.com', displayName: 'Test GM' });
+  assert.equal(AuthService.getAccountState().plan, 'pro');
+  assert.equal(AuthService.getAccountState().isAuthenticated, true);
+  assert.equal(AuthService.getAccountState().capabilities.canUseVoice, true);
+  assert.equal(AuthService.getAccountState().capabilities.canAuthorSystems, true);
+
+  // Simulate Firestore offline/error -> degrades cleanly to free
+  shouldThrowDoc = true;
+  await authStateCb({ uid: 'u1', email: 'gm@test.com', displayName: 'Test GM' });
+  assert.equal(AuthService.getAccountState().plan, 'free');
+  assert.equal(AuthService.getAccountState().isAuthenticated, true);
+  assert.equal(AuthService.getAccountState().capabilities.canUseVoice, false);
+
+  // Sign out resets to guest
+  await AuthService.signOut();
+  assert.equal(signedOutCalls, 1);
+  assert.equal(AuthService.getAccountState().plan, 'guest');
+  assert.equal(AuthService.getAccountState().isAuthenticated, false);
+});
+
+test('firestore.rules enforces strict owner-only read and forbids client writes', () => {
+  const rulesPath = path.join(ROOT_DIR, 'firestore.rules');
+  assert.equal(fs.existsSync(rulesPath), true, 'firestore.rules must exist at repo root');
+  const content = fs.readFileSync(rulesPath, 'utf8');
+  assert.match(content, /match \/users\/\{uid\}/);
+  assert.match(content, /allow read:\s*if request\.auth != null && request\.auth\.uid == uid;/);
+  assert.match(content, /allow create, update, delete:\s*if false;/);
+  assert.match(content, /allow read, write:\s*if false;/);
+});

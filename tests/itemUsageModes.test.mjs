@@ -7,9 +7,9 @@ if (!globalThis.window) {
   globalThis.window = { location: { search: '' }, innerWidth: 1280, innerHeight: 720 };
 }
 
-const { createInitialState } = await import('../js/core/model.js?v=20261129a1');
-const { Service } = await import('../js/core/service.js?v=20261129a1');
-const { normalizeItemUsage } = await import('../js/utils/tokenTemplateSync.js?v=20261129a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261129a4');
+const { Service } = await import('../js/core/service.js?v=20261129a4');
+const { normalizeItemUsage } = await import('../js/utils/tokenTemplateSync.js?v=20261129a4');
 
 function setupToken() {
   Service.cancelAllTokenGlides();
@@ -164,8 +164,8 @@ test('adjustTokenItemUses and rechargeTokenItem update and clamp uses cleanly', 
   assert.equal(tok.inventory.some((i) => i.uid === bomb.uid), false);
 });
 
-test('index.html and sheetInventoryView.js wire 3-way usage selector and inventory pills/recharge', () => {
-  const html = readFileSync(path.resolve('index.html'), 'utf8');
+test('app.html and sheetInventoryView.js wire 3-way usage selector and inventory pills/recharge', () => {
+  const html = readFileSync(path.resolve('app.html'), 'utf8');
   assert.match(html, /id="customItemUsageSeg"/);
   assert.match(html, /data-item-usage="permanent"/);
   assert.match(html, /data-item-usage="consumable"/);

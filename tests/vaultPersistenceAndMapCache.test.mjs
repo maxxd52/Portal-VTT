@@ -21,14 +21,14 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261129a1');
-const { Selector } = await import('../js/core/selector.js?v=20261129a1');
-const { Service } = await import('../js/core/service.js?v=20261129a1');
-const { BrowserVault } = await import('../js/services/browserVault.js?v=20261129a1');
-const { CartridgePacker } = await import('../js/services/cartridgePacker.js?v=20261129a1');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261129a1');
-const { WebPConverter } = await import('../js/utils/webpConverter.js?v=20261129a1');
-const TabletopMaterial = await import('../js/utils/tabletopMaterial.js?v=20261129a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261129a4');
+const { Selector } = await import('../js/core/selector.js?v=20261129a4');
+const { Service } = await import('../js/core/service.js?v=20261129a4');
+const { BrowserVault } = await import('../js/services/browserVault.js?v=20261129a4');
+const { CartridgePacker } = await import('../js/services/cartridgePacker.js?v=20261129a4');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261129a4');
+const { WebPConverter } = await import('../js/utils/webpConverter.js?v=20261129a4');
+const TabletopMaterial = await import('../js/utils/tabletopMaterial.js?v=20261129a4');
 
 function resetGmService() {
   Service.cancelAllTokenGlides();
@@ -365,11 +365,11 @@ test('VAULT-6: BrowserVault.onSaveStateChange fires once on idle->saving->idle t
 });
 
 test('vaultSaveBadge renders as a fixed-slot micro-indicator inside #btnOpenRoomModal with idle -> saving -> saved/error cloud states', () => {
-  const htmlSrc = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'index.html'), 'utf8');
+  const htmlSrc = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'app.html'), 'utf8');
   const cssSrc = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'css', 'styles.css'), 'utf8');
   const viewSrc = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'js', 'core', 'view.js'), 'utf8');
 
-  assert.match(htmlSrc, /css\/styles\.css\?v=20261129a1/);
+  assert.match(htmlSrc, /css\/styles\.css\?v=20261129a4/);
   assert.doesNotMatch(htmlSrc, /id="systemFeedbackStack"/);
   assert.match(htmlSrc, /id="vttActionToast"[\s\S]*?fixed bottom-16/);
 

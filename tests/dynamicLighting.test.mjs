@@ -33,15 +33,15 @@ const {
   resolveTokenVisionMeters,
   resolveTokenLightMeters,
   hasExplicitTokenVision
-} = await import('../js/utils/lightingModel.js?v=20261129a1');
-const { normalizeGridConfig, snapToGrid, measureGridDistance } = await import('../js/utils/gridGeometry.js?v=20261129a1');
-const { generateFogMistPixels } = await import('../js/utils/fogShader.js?v=20261129a1');
-const { createInitialState } = await import('../js/core/model.js?v=20261129a1');
-const { Selector } = await import('../js/core/selector.js?v=20261129a1');
-const { Service } = await import('../js/core/service.js?v=20261129a1');
-const { BrowserVault } = await import('../js/services/browserVault.js?v=20261129a1');
-const { COMPENDIUM_ITEMS } = await import('../js/data/compendium.js?v=20261129a1');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261129a1');
+} = await import('../js/utils/lightingModel.js?v=20261129a4');
+const { normalizeGridConfig, snapToGrid, measureGridDistance } = await import('../js/utils/gridGeometry.js?v=20261129a4');
+const { generateFogMistPixels } = await import('../js/utils/fogShader.js?v=20261129a4');
+const { createInitialState } = await import('../js/core/model.js?v=20261129a4');
+const { Selector } = await import('../js/core/selector.js?v=20261129a4');
+const { Service } = await import('../js/core/service.js?v=20261129a4');
+const { BrowserVault } = await import('../js/services/browserVault.js?v=20261129a4');
+const { COMPENDIUM_ITEMS } = await import('../js/data/compendium.js?v=20261129a4');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261129a4');
 
 function resetGmService() {
   Service.cancelAllTokenGlides();
@@ -308,7 +308,7 @@ test('Legacy manual fog brush, fogRects, and fogMode are completely removed from
     }
     return out;
   };
-  const targets = [path.join(root, 'index.html'), ...collectFiles(path.join(root, 'js'), ['.js'])];
+  const targets = [path.join(root, 'app.html'), ...collectFiles(path.join(root, 'js'), ['.js'])];
   for (const file of targets) {
     const content = fs.readFileSync(file, 'utf8');
     assert.equal(/\bfogRects\b|\bfogMode\b|data-ctx-tool="fog"/.test(content), false, `Found legacy manual fog in ${file}`);

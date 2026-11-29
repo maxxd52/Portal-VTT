@@ -8,7 +8,7 @@ const {
   filterSelectOptionGroups,
   shouldShowSelectSearch,
   computeAnchoredDropdownPosition
-} = await import('../js/utils/pickerModel.js?v=20261129a1');
+} = await import('../js/utils/pickerModel.js?v=20261129a4');
 
 test('groupCompendiumItemsForPicker groups custom folders, Equipo base, and class folders with accent-insensitive search and selection counts', () => {
   const customItems = [
@@ -122,7 +122,7 @@ test('computeAnchoredDropdownPosition opens below trigger when space fits and fl
 });
 
 test('UI wiring replaces native Complementos/Category selects with Apple glass picker & segmented control and installs PortalSelectViewMethods', () => {
-  const html = fs.readFileSync(path.resolve('index.html'), 'utf8');
+  const html = fs.readFileSync(path.resolve('app.html'), 'utf8');
   const viewJs = fs.readFileSync(path.resolve('js/core/view.js'), 'utf8');
   assert.match(html, /id="customTokenAllySeg"/, 'Category must use segmented control instead of native select');
   assert.match(html, /id="btnToggleCustomTokenItemsPicker"/, 'Complementos must use toggle button for folder picker');

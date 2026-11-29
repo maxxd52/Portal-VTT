@@ -513,6 +513,7 @@ export function collectViewElements() {
     eventLogPreviewList: byId('eventLogPreviewList'),
 
     portalLobby: byId('portalLobby'),
+    lobbyAccountArea: byId('lobbyAccountArea'),
     btnBrandLobby: byId('btnBrandLobby'),
     createPortalForm: byId('createPortalForm'),
     inpPortalName: byId('inpPortalName'),

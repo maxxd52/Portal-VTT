@@ -25,10 +25,10 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261129a1');
-const { Selector } = await import('../js/core/selector.js?v=20261129a1');
-const { Service } = await import('../js/core/service.js?v=20261129a1');
-const { redactCombatForSeat } = await import('../js/utils/worldRedaction.js?v=20261129a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261129a4');
+const { Selector } = await import('../js/core/selector.js?v=20261129a4');
+const { Service } = await import('../js/core/service.js?v=20261129a4');
+const { redactCombatForSeat } = await import('../js/utils/worldRedaction.js?v=20261129a4');
 
 function resetGmForTest() {
   Service.cancelAllTokenGlides();
@@ -258,8 +258,8 @@ test('S1: GM combat management (setCombatTurn, updateEntryInitiative, reorder, a
   assert.equal(state.combat.order[state.combat.turnIndex].id, 't3');
 });
 
-test('S2: index.html places minimalist #btnNextTurn in #tablePresenceBar and extra GM controls inside #combatTrackerPopover', () => {
-  const html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+test('S2: app.html places minimalist #btnNextTurn in #tablePresenceBar and extra GM controls inside #combatTrackerPopover', () => {
+  const html = fs.readFileSync(path.join(rootDir, 'app.html'), 'utf8');
   const barStart = html.indexOf('id="tablePresenceBar"');
   const seatsStart = html.indexOf('id="tableSeatsList"');
   const popStart = html.indexOf('id="combatTrackerPopover"');
@@ -281,7 +281,7 @@ test('S2: index.html places minimalist #btnNextTurn in #tablePresenceBar and ext
 });
 
 test('S2: renderCombatTracker handles turnIndex=-1 (hidden active enemy) without wrapping is-active to last row', async () => {
-  const { CombatTrackerViewMethods } = await import('../js/ui/combatTrackerView.js?v=20261129a1');
+  const { CombatTrackerViewMethods } = await import('../js/ui/combatTrackerView.js?v=20261129a4');
   const state = resetGmForTest();
   state.role = 'player';
   state.systemConfig.combatTrackerPublic = true;
@@ -332,9 +332,9 @@ test('S2: renderCombatTracker handles turnIndex=-1 (hidden active enemy) without
 });
 
 test('S3: pill and tracker avatars drop circular double-frame for image tokens while keeping pill height compact', async () => {
-  const { CombatTrackerViewMethods } = await import('../js/ui/combatTrackerView.js?v=20261129a1');
-  const { PresenceViewMethods } = await import('../js/ui/presenceView.js?v=20261129a1');
-  const html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+  const { CombatTrackerViewMethods } = await import('../js/ui/combatTrackerView.js?v=20261129a4');
+  const { PresenceViewMethods } = await import('../js/ui/presenceView.js?v=20261129a4');
+  const html = fs.readFileSync(path.join(rootDir, 'app.html'), 'utf8');
   const css = fs.readFileSync(path.join(rootDir, 'css', 'styles.css'), 'utf8');
 
   assert.ok(html.includes('id="tablePresenceBar"') && html.includes('px-2.5 py-1 flex items-center'), '#tablePresenceBar must use compact py-1 padding');

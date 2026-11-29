@@ -21,10 +21,10 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261129a1');
-const { Service } = await import('../js/core/service.js?v=20261129a1');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261129a1');
-const { resolveTokenDoubleClickAction } = await import('../js/utils/worldRedaction.js?v=20261129a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261129a4');
+const { Service } = await import('../js/core/service.js?v=20261129a4');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261129a4');
+const { resolveTokenDoubleClickAction } = await import('../js/utils/worldRedaction.js?v=20261129a4');
 
 test('S4: saveCustomActor and spawnActorFromTemplate preserve publicDescription and dual-layer token notes enforce permissions', async () => {
   const origSend = RealtimeBridge.send;
@@ -132,8 +132,8 @@ test('S4: double-click routing opens full sheet for GM/owner, Inspection Card fo
   }
 });
 
-test('S4: index.html includes public/private description fields and clean Inspection Card modal with Guardar en Diario', () => {
-  const htmlPath = path.resolve(import.meta.dirname, '..', 'index.html');
+test('S4: app.html includes public/private description fields and clean Inspection Card modal with Guardar en Diario', () => {
+  const htmlPath = path.resolve(import.meta.dirname, '..', 'app.html');
   const html = fs.readFileSync(htmlPath, 'utf8');
 
   assert.ok(html.includes('id="inpSheetPublicDesc"'), 'Character sheet must include #inpSheetPublicDesc');
@@ -141,7 +141,7 @@ test('S4: index.html includes public/private description fields and clean Inspec
   assert.ok(html.includes('id="inpCustomTokenPublicDesc"'), 'Compendium actor creator must include #inpCustomTokenPublicDesc');
 
   const inspectMatch = html.match(/id="tokenInspectModal"[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/);
-  assert.ok(inspectMatch, 'index.html must include #tokenInspectModal');
+  assert.ok(inspectMatch, 'app.html must include #tokenInspectModal');
   assert.ok(html.includes('id="inspectTokenMedia"'));
   assert.ok(html.includes('id="inspectTokenName"'));
   assert.ok(html.includes('id="inspectTokenDesc"'));

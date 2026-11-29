@@ -2,28 +2,33 @@
    ENTRYPOINT: INICIALIZACIÓN DE LA APLICACIÓN
    ========================================================================== */
 
-import { RealtimeBridge } from './services/realtimeBridge.js?v=20261129a1';
-import { View } from './core/view.js?v=20261129a1';
+import { resolveRuntimeConfig } from './config/runtimeConfig.js?v=20261129a4';
+import { Service } from './core/service.js?v=20261129a4';
+import { RealtimeBridge } from './services/realtimeBridge.js?v=20261129a4';
+import { View } from './core/view.js?v=20261129a4';
 
-const DEFAULT_TURN_ENDPOINT = 'https://vtt-turn.matias-kindermann.workers.dev/';
+const initialRuntimeConfig = resolveRuntimeConfig();
 
 RealtimeBridge.setIceServerProvider(
   async () => {
-    const endpoint =
-      (typeof window !== 'undefined' &&
-        typeof window.PORTAL_TURN_ENDPOINT === 'string' &&
-        window.PORTAL_TURN_ENDPOINT.trim()) ||
-      DEFAULT_TURN_ENDPOINT;
-    if (!endpoint || typeof fetch !== 'function') return null;
-    const res = await fetch(endpoint, {
+    const audioAccess = Service.getTableAudioAccess?.();
+    if (audioAccess && !audioAccess.allowed) return null;
+    const { turnEndpoint } = resolveRuntimeConfig();
+    if (!turnEndpoint || typeof fetch !== 'function') return null;
+    const idToken = await Service.getAuthIdToken?.();
+    const res = await fetch(turnEndpoint, {
       method: 'GET',
       mode: 'cors',
-      cache: 'no-store'
+      cache: 'no-store',
+      headers: idToken ? { Authorization: `Bearer ${idToken}` } : undefined
     });
     if (!res.ok) return null;
     return res.json();
   },
-  { timeoutMs: 2500 }
+  { timeoutMs: initialRuntimeConfig.iceTimeoutMs }
 );
 
-window.addEventListener('DOMContentLoaded', () => View.init());
+window.addEventListener('DOMContentLoaded', () => {
+  View.init();
+  Service.initAccount().catch(() => {});
+});

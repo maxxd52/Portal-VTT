@@ -2,8 +2,8 @@
    GM SCREEN WIDGETS VIEW: ÁRBITRO DE TIRADAS, PULSO DEL GRUPO, NOTAS, TABLAS, CHULETA
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261129a1';
-import { Service } from '../core/service.js?v=20261129a1';
+import { Selector } from '../core/selector.js?v=20261129a4';
+import { Service } from '../core/service.js?v=20261129a4';
 
 export const GmScreenWidgetsViewMethods = {
   getGmRollDraft(state) {

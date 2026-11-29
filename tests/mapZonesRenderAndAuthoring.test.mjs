@@ -10,10 +10,10 @@ globalThis.window = globalThis.window || {
 };
 globalThis.document = globalThis.document || { activeElement: null };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261129a1');
-const { Service } = await import('../js/core/service.js?v=20261129a1');
-const { View } = await import('../js/core/view.js?v=20261129a1');
-const { dedupePolygonDraftPoints, normalizeMapZone } = await import('../js/utils/mapZoneModel.js?v=20261129a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261129a4');
+const { Service } = await import('../js/core/service.js?v=20261129a4');
+const { View } = await import('../js/core/view.js?v=20261129a4');
+const { dedupePolygonDraftPoints, normalizeMapZone } = await import('../js/utils/mapZoneModel.js?v=20261129a4');
 
 function makeClassList(initial = []) {
   const set = new Set(initial);
@@ -61,9 +61,9 @@ function makeMockCanvas() {
   };
 }
 
-test('S2-RED: index.html and styles.css wire #zoneCanvas below tokens/fog and Escenografía -> Zonas UI', () => {
+test('S2-RED: app.html and styles.css wire #zoneCanvas below tokens/fog and Escenografía -> Zonas UI', () => {
   const root = path.resolve(import.meta.dirname, '..');
-  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'app.html'), 'utf8');
   const css = fs.readFileSync(path.join(root, 'css/styles.css'), 'utf8');
 
   const wallShadowIdx = html.indexOf('id="wallShadowCanvas"');

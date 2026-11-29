@@ -2,35 +2,37 @@
    SERVICE: LÓGICA DE NEGOCIO, MUTACIONES Y SINCRONIZACIÓN
    ========================================================================== */
 
-import { BrowserVault } from '../services/browserVault.js?v=20261129a1';
-import { ChatServiceMethods } from '../services/chatService.js?v=20261129a1';
-import { CombatServiceMethods } from '../services/combatService.js?v=20261129a1';
-import { CompendiumServiceMethods } from '../services/compendiumService.js?v=20261129a1';
-import { DiceServiceMethods } from '../services/diceService.js?v=20261129a1';
-import { GmScreenServiceMethods } from '../services/gmScreenService.js?v=20261129a1';
-import { JournalRevealServiceMethods } from '../services/journalRevealService.js?v=20261129a1';
-import { JournalServiceMethods } from '../services/journalService.js?v=20261129a1';
-import { MediaRegistryServiceMethods } from '../services/mediaRegistryService.js?v=20261129a1';
-import { MusicServiceMethods } from '../services/musicService.js?v=20261129a1';
-import { NetworkSyncServiceMethods } from '../services/networkSyncService.js?v=20261129a1';
-import { RealtimeBridge } from '../services/realtimeBridge.js?v=20261129a1';
-import { SceneServiceMethods } from '../services/sceneService.js?v=20261129a1';
-import { SceneryServiceMethods } from '../services/sceneryService.js?v=20261129a1';
-import { SequenceServiceMethods } from '../services/sequenceService.js?v=20261129a1';
-import { SystemServiceMethods } from '../services/systemService.js?v=20261129a1';
-import { TabletopAudio } from '../services/tabletopAudio.js?v=20261129a1';
-import { TokenServiceMethods } from '../services/tokenService.js?v=20261129a1';
-import { TokenSheetServiceMethods } from '../services/tokenSheetService.js?v=20261129a1';
-import { VoiceServiceMethods } from '../services/voiceService.js?v=20261129a1';
-import { WallServiceMethods } from '../services/wallService.js?v=20261129a1';
-import { WorldLifecycleServiceMethods } from '../services/worldLifecycleService.js?v=20261129a1';
-import { DriveUrlHelper } from '../utils/driveUrlHelper.js?v=20261129a1';
-import { computeAdaptiveMaxZoom } from '../utils/tabletopMaterial.js?v=20261129a1';
-import { syncLinkedProtagonistsToActorsInState } from '../utils/tokenTemplateSync.js?v=20261129a1';
-import { normalizeWalls } from '../utils/wallGeometry.js?v=20261129a1';
-import { WebPConverter } from '../utils/webpConverter.js?v=20261129a1';
-import { createInitialState } from './model.js?v=20261129a1';
-import { Selector } from './selector.js?v=20261129a1';
+import { AuthService } from '../services/authService.js?v=20261129a4';
+import { BrowserVault } from '../services/browserVault.js?v=20261129a4';
+import { ChatServiceMethods } from '../services/chatService.js?v=20261129a4';
+import { CombatServiceMethods } from '../services/combatService.js?v=20261129a4';
+import { CompendiumServiceMethods } from '../services/compendiumService.js?v=20261129a4';
+import { DiceServiceMethods } from '../services/diceService.js?v=20261129a4';
+import { GmScreenServiceMethods } from '../services/gmScreenService.js?v=20261129a4';
+import { JournalRevealServiceMethods } from '../services/journalRevealService.js?v=20261129a4';
+import { JournalServiceMethods } from '../services/journalService.js?v=20261129a4';
+import { MediaRegistryServiceMethods } from '../services/mediaRegistryService.js?v=20261129a4';
+import { MusicServiceMethods } from '../services/musicService.js?v=20261129a4';
+import { NetworkSyncServiceMethods } from '../services/networkSyncService.js?v=20261129a4';
+import { RealtimeBridge } from '../services/realtimeBridge.js?v=20261129a4';
+import { SceneServiceMethods } from '../services/sceneService.js?v=20261129a4';
+import { SceneryServiceMethods } from '../services/sceneryService.js?v=20261129a4';
+import { SequenceServiceMethods } from '../services/sequenceService.js?v=20261129a4';
+import { SystemServiceMethods } from '../services/systemService.js?v=20261129a4';
+import { TabletopAudio } from '../services/tabletopAudio.js?v=20261129a4';
+import { TokenServiceMethods } from '../services/tokenService.js?v=20261129a4';
+import { TokenSheetServiceMethods } from '../services/tokenSheetService.js?v=20261129a4';
+import { VoiceServiceMethods } from '../services/voiceService.js?v=20261129a4';
+import { WallServiceMethods } from '../services/wallService.js?v=20261129a4';
+import { WorldLifecycleServiceMethods } from '../services/worldLifecycleService.js?v=20261129a4';
+import { DriveUrlHelper } from '../utils/driveUrlHelper.js?v=20261129a4';
+import { resolveTableAudioAccess } from '../utils/entitlementModel.js?v=20261129a4';
+import { computeAdaptiveMaxZoom } from '../utils/tabletopMaterial.js?v=20261129a4';
+import { syncLinkedProtagonistsToActorsInState } from '../utils/tokenTemplateSync.js?v=20261129a4';
+import { normalizeWalls } from '../utils/wallGeometry.js?v=20261129a4';
+import { WebPConverter } from '../utils/webpConverter.js?v=20261129a4';
+import { createInitialState } from './model.js?v=20261129a4';
+import { Selector } from './selector.js?v=20261129a4';
 
 const PROFILE_STORAGE_KEY = 'portal_vtt_user_profile_v1';
 const UI_SCALE_STORAGE_KEY = 'portal_vtt_ui_scale_v1';
@@ -610,5 +612,55 @@ export const Service = {
 
     this.notify({ skipVaultSave: true, skipPeerSync: true });
     return 'restored';
+  },
+
+  getAccountState() {
+    return AuthService.getAccountState();
+  },
+
+  subscribeAccount(fn) {
+    return AuthService.subscribe(fn);
+  },
+
+  initAccount(opts) {
+    if (!this._accountSyncBound) {
+      this._accountSyncBound = true;
+      AuthService.subscribe(() => {
+        this.syncHostEntitlementsToRoom();
+        this.notify({ skipVaultSave: true });
+      });
+    }
+    return AuthService.init(undefined, opts).then((acct) => {
+      this.syncHostEntitlementsToRoom();
+      return acct;
+    });
+  },
+
+  syncHostEntitlementsToRoom() {
+    if (!this.isHostNetwork?.() || !this.state?.room) return false;
+    const unlocked = Boolean(this.getAccountState()?.capabilities?.canUseVoice);
+    if (this.state.room.hostTableAudioUnlocked === unlocked) return false;
+    this.state.room.hostTableAudioUnlocked = unlocked;
+    return true;
+  },
+
+  getTableAudioAccess() {
+    return resolveTableAudioAccess({
+      accountState: this.getAccountState(),
+      isHostGm: Boolean(this.isHostNetwork?.()),
+      hostTableAudioUnlocked: Boolean(this.state?.room?.hostTableAudioUnlocked)
+    });
+  },
+
+  signInWithGoogle() {
+    return AuthService.signInWithGoogle();
+  },
+
+  signOutAccount() {
+    return AuthService.signOut();
+  },
+
+  getAuthIdToken(forceRefresh = false) {
+    return AuthService.getIdToken(forceRefresh);
   }
 };

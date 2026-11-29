@@ -2,15 +2,15 @@
    NETWORK SYNC SERVICE: P2P PRESENCE, WORLD/TOKEN SYNC & REMOTE TOKEN GLIDE
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261129a1';
-import { DriveUrlHelper } from '../utils/driveUrlHelper.js?v=20261129a1';
+import { Selector } from '../core/selector.js?v=20261129a4';
+import { DriveUrlHelper } from '../utils/driveUrlHelper.js?v=20261129a4';
 import {
   DEFAULT_DARKVISION_METERS,
   resolveTokenLightMeters
-} from '../utils/lightingModel.js?v=20261129a1';
-import { clampTokenSize } from '../utils/tokenTemplateSync.js?v=20261129a1';
-import { getSeatAllowedTokenIds } from '../utils/worldRedaction.js?v=20261129a1';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261129a1';
+} from '../utils/lightingModel.js?v=20261129a4';
+import { clampTokenSize } from '../utils/tokenTemplateSync.js?v=20261129a4';
+import { getSeatAllowedTokenIds } from '../utils/worldRedaction.js?v=20261129a4';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261129a4';
 
 export const NetworkSyncServiceMethods = {
   updatePeerPresence(peer) {
@@ -96,6 +96,7 @@ export const NetworkSyncServiceMethods = {
 
   syncWorldToPeers(targetSeatKey = null) {
     if (!this.isHostNetwork()) return;
+    this.syncHostEntitlementsToRoom?.();
     if (targetSeatKey && targetSeatKey !== 'gm') {
       RealtimeBridge.send({
         kind: 'WORLD_SYNC',

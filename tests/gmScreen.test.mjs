@@ -268,14 +268,14 @@ test('UX Audit (Items 1, 2, 6, 7): GM Screen removes redundant settings gear & h
   const fs = await import('node:fs');
   const path = await import('node:path');
   const root = path.resolve(import.meta.dirname, '..');
-  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'app.html'), 'utf8');
   const gmViewSrc = fs.readFileSync(path.join(root, 'js/ui/gmScreenView.js'), 'utf8');
 
   // Item 1: no redundant settings gear in GM Screen drawer header
-  assert.equal(html.includes('id="btnGmScreenSettings"'), false, 'index.html must not render redundant #btnGmScreenSettings in GM Screen header');
+  assert.equal(html.includes('id="btnGmScreenSettings"'), false, 'app.html must not render redundant #btnGmScreenSettings in GM Screen header');
 
   // Item 2: no redundant blind-broadcast handout creation boxes in Salas or GM Screen
-  assert.equal(html.includes('id="handoutShareBox"'), false, 'index.html must not render redundant #handoutShareBox in Salas');
+  assert.equal(html.includes('id="handoutShareBox"'), false, 'app.html must not render redundant #handoutShareBox in Salas');
   assert.equal(gmViewSrc.includes('data-gm-toggle-handout-form'), false, 'gmScreenView must not render redundant + Handout form');
 
   // Item 6: #gmScreenDrawer is on the left, so bindDrawerResize must use "left"
@@ -298,9 +298,9 @@ test('UX Audit (Items 1, 2, 6, 7): GM Screen removes redundant settings gear & h
 });
 
 test('UX Audit (Items 3 & 4): GM Screen clocks, notes, and tables follow Law 1 (+/Editar toggle purple + local draft + Guardar)', async () => {
-  const { Service: TaggedService } = await import('../js/core/service.js?v=20261129a1');
-  const { GmScreenViewMethods } = await import('../js/ui/gmScreenView.js?v=20261129a1');
-  const { GmScreenWidgetsViewMethods } = await import('../js/ui/gmScreenWidgetsView.js?v=20261129a1');
+  const { Service: TaggedService } = await import('../js/core/service.js?v=20261129a4');
+  const { GmScreenViewMethods } = await import('../js/ui/gmScreenView.js?v=20261129a4');
+  const { GmScreenWidgetsViewMethods } = await import('../js/ui/gmScreenWidgetsView.js?v=20261129a4');
 
   TaggedService.state = createInitialState();
   TaggedService.state.role = 'gm';

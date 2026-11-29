@@ -43,14 +43,14 @@ const {
   NIGHT_DETECTION_METERS,
   resolveAmbientShadowVector,
   resolveTokenDarkvisionMeters
-} = await import('../js/utils/lightingModel.js?v=20261129a1');
-const { createInitialState } = await import('../js/core/model.js?v=20261129a1');
-const { Selector } = await import('../js/core/selector.js?v=20261129a1');
-const { Service } = await import('../js/core/service.js?v=20261129a1');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261129a1');
-const { buildMapMenuSpec, buildMapLightMenuSpec } = await import('../js/utils/contextMenuModel.js?v=20261129a1');
-const { hasUiLineIcon } = await import('../js/utils/uiIcons.js?v=20261129a1');
-const { clipSegmentToRect, isDoorVisibleToSeat, shouldShowWallBlueprint } = await import('../js/utils/wallGeometry.js?v=20261129a1');
+} = await import('../js/utils/lightingModel.js?v=20261129a4');
+const { createInitialState } = await import('../js/core/model.js?v=20261129a4');
+const { Selector } = await import('../js/core/selector.js?v=20261129a4');
+const { Service } = await import('../js/core/service.js?v=20261129a4');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261129a4');
+const { buildMapMenuSpec, buildMapLightMenuSpec } = await import('../js/utils/contextMenuModel.js?v=20261129a4');
+const { hasUiLineIcon } = await import('../js/utils/uiIcons.js?v=20261129a4');
+const { clipSegmentToRect, isDoorVisibleToSeat, shouldShowWallBlueprint } = await import('../js/utils/wallGeometry.js?v=20261129a4');
 
 test('S1-RED: ambient light, map light normalization, and sceneLighting ambient default', () => {
   assert.deepEqual(AMBIENT_LIGHT_MODES, ['day', 'night', 'darkness']);
@@ -330,7 +330,7 @@ test('S2-RED: canvasView composites ambient/light offscreen behind fog (destinat
   assert.match(cssSrc, /\[data-ambient="darkness"\]/);
 });
 
-test('S3-RED: contextMenuModel, uiIcons, index.html, domCache, contextMenuView, and canvasView wire ambient, map lights, and darkvision UX', () => {
+test('S3-RED: contextMenuModel, uiIcons, app.html, domCache, contextMenuView, and canvasView wire ambient, map lights, and darkvision UX', () => {
   const gmMapIds = buildMapMenuSpec({ role: 'gm', dynamicLighting: true, isNarrative: false }).sections.flat().map((i) => i.id);
   assert.ok(!gmMapIds.includes('add-light'));
 
@@ -354,7 +354,7 @@ test('S3-RED: contextMenuModel, uiIcons, index.html, domCache, contextMenuView, 
     assert.equal(hasUiLineIcon(icon), true, `Missing icon ${icon}`);
   }
 
-  const htmlSrc = fs.readFileSync(path.resolve('index.html'), 'utf8');
+  const htmlSrc = fs.readFileSync(path.resolve('app.html'), 'utf8');
   assert.match(htmlSrc, /id="mapLightsLayer"/);
 
   const domCacheSrc = fs.readFileSync(path.resolve('js/ui/domCache.js'), 'utf8');
@@ -435,7 +435,7 @@ test('S5-RED: Escenografía mode keeps walls visible across Muros/Luces/Seleccio
     RealtimeBridge.send = origSend;
   }
 
-  const htmlSrc = fs.readFileSync(path.resolve('index.html'), 'utf8');
+  const htmlSrc = fs.readFileSync(path.resolve('app.html'), 'utf8');
   assert.match(htmlSrc, /id="stageLayerSeg"/);
   assert.match(htmlSrc, /id="stageWallsControls"/);
   assert.match(htmlSrc, /id="stageLightsControls"/);
@@ -905,8 +905,8 @@ test('S16-RED: canvasView caches static fog/darkness layers, sizes ambient light
 });
 
 test('OPT-FOG-RES: CanvasLightingViewMethods.getFogResolution and getSoftMaskCanvas scale by graphics profile', async () => {
-  const { CanvasLightingViewMethods } = await import('../js/ui/canvasLightingView.js?v=20261129a1');
-  const { resolveGraphicsProfile } = await import('../js/utils/graphicsProfileModel.js?v=20261129a1');
+  const { CanvasLightingViewMethods } = await import('../js/ui/canvasLightingView.js?v=20261129a4');
+  const { resolveGraphicsProfile } = await import('../js/utils/graphicsProfileModel.js?v=20261129a4');
   const prevDocument = globalThis.document;
   globalThis.document = {
     createElement: (tag) => (tag === 'canvas' ? { width: 0, height: 0 } : null)

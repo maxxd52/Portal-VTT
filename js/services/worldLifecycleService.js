@@ -2,24 +2,24 @@
    WORLD LIFECYCLE SERVICE: PORTAL CREATION, OPENING, VAULT RESTORE & HYDRATION
    ========================================================================== */
 
-import { createInitialState, generateRoomCode } from '../core/model.js?v=20261129a1';
-import { Selector } from '../core/selector.js?v=20261129a1';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261129a1';
+import { createInitialState, generateRoomCode } from '../core/model.js?v=20261129a4';
+import { Selector } from '../core/selector.js?v=20261129a4';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261129a4';
 import {
   normalizeAmbientLight,
   normalizeMapLight,
   normalizeSceneLighting,
   normalizeVisionConfig
-} from '../utils/lightingModel.js?v=20261129a1';
-import { normalizeMapZone } from '../utils/mapZoneModel.js?v=20261129a1';
-import { mergeAssignedTokensForScene } from '../utils/scenePartySync.js?v=20261129a1';
-import { normalizeWalls } from '../utils/wallGeometry.js?v=20261129a1';
-import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261129a1';
+} from '../utils/lightingModel.js?v=20261129a4';
+import { normalizeMapZone } from '../utils/mapZoneModel.js?v=20261129a4';
+import { mergeAssignedTokensForScene } from '../utils/scenePartySync.js?v=20261129a4';
+import { normalizeWalls } from '../utils/wallGeometry.js?v=20261129a4';
+import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261129a4';
 import {
   mergeRedactedTokensPreservingGmPrivate,
   normalizeMediaAssets
-} from '../utils/worldRedaction.js?v=20261129a1';
-import { BrowserVault } from './browserVault.js?v=20261129a1';
+} from '../utils/worldRedaction.js?v=20261129a4';
+import { BrowserVault } from './browserVault.js?v=20261129a4';
 
 export const WorldLifecycleServiceMethods = {
   async restoreFromVault() {
@@ -120,6 +120,9 @@ export const WorldLifecycleServiceMethods = {
     if (world._redactedWorld && this.isHostNetwork()) return;
     this.cancelAllTokenGlides();
     if (world.moduleTitle) this.state.room.moduleTitle = world.moduleTitle;
+    if (typeof world.hostTableAudioUnlocked === 'boolean') {
+      this.state.room.hostTableAudioUnlocked = world.hostTableAudioUnlocked;
+    }
     this.state.ruleset = 'free';
     if (world.systemConfig && typeof world.systemConfig === 'object') {
       const curCfg = this.state.systemConfig || {};

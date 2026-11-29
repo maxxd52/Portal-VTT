@@ -2,19 +2,19 @@
    MAP GRID EDITOR VIEW: ESCENARIO UNIFICADO (GRILLA/ESCALA + ILUMINACIÓN)
    ========================================================================== */
 
-import { COMPENDIUM_MAPS, buildPresetWallsForMap } from '../data/compendium.js?v=20261129a1';
-import { Selector } from '../core/selector.js?v=20261129a1';
-import { Service } from '../core/service.js?v=20261129a1';
+import { COMPENDIUM_MAPS, buildPresetWallsForMap } from '../data/compendium.js?v=20261129a4';
+import { Selector } from '../core/selector.js?v=20261129a4';
+import { Service } from '../core/service.js?v=20261129a4';
 import { DriveUrlHelper } from '../utils/driveUrlHelper.js';
-import { fitGridToBounds, normalizeGridConfig } from '../utils/gridGeometry.js?v=20261129a1';
+import { fitGridToBounds, normalizeGridConfig } from '../utils/gridGeometry.js?v=20261129a4';
 import {
   displayValueToMeters,
   formatDistance,
   metersToDisplayValue,
   normalizeSceneLighting
-} from '../utils/lightingModel.js?v=20261129a1';
-import { drawScenePreview } from '../utils/scenePreviewDraw.js?v=20261129a1';
-import { drawPresetMapBackground } from './canvasView.js?v=20261129a1';
+} from '../utils/lightingModel.js?v=20261129a4';
+import { drawScenePreview } from '../utils/scenePreviewDraw.js?v=20261129a4';
+import { drawPresetMapBackground } from './canvasView.js?v=20261129a4';
 
 export const MapGridEditorViewMethods = {
   _ensureMapGridEditorState() {

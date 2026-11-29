@@ -6,10 +6,10 @@ import path from 'node:path';
 const {
   createWeatherSimulation,
   resolveWeatherFrameBudget
-} = await import('../js/utils/weatherEngine.js?v=20261129a1');
+} = await import('../js/utils/weatherEngine.js?v=20261129a4');
 
 test('OPT-2: graphicsProfileModel normalizes, migrates, detects auto tier, and resolves presets', async () => {
-  const mod = await import('../js/utils/graphicsProfileModel.js?v=20261129a1');
+  const mod = await import('../js/utils/graphicsProfileModel.js?v=20261129a4');
 
   assert.equal(mod.normalizeGraphicsQuality('auto'), 'auto');
   assert.equal(mod.normalizeGraphicsQuality('high'), 'high');
@@ -94,8 +94,8 @@ test('OPT-2: weatherEngine scales particle density and frame budget cleanly', ()
   assert.ok(lowBudget.targetFps < fullBudget.targetFps);
 });
 
-test('OPT-2: index.html and styles.css wire graphicsQualitySeg and quality blur rules', () => {
-  const html = fs.readFileSync(path.resolve(import.meta.dirname, '../index.html'), 'utf8');
+test('OPT-2: app.html and styles.css wire graphicsQualitySeg and quality blur rules', () => {
+  const html = fs.readFileSync(path.resolve(import.meta.dirname, '../app.html'), 'utf8');
   assert.match(html, /id="graphicsQualitySeg"/);
   assert.match(html, /data-graphics-quality="auto"/);
   assert.match(html, /data-graphics-quality="high"/);

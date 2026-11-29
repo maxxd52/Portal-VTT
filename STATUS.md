@@ -1,16 +1,15 @@
 # Project Status — Portal-VTT
-- **Goal:** Client-side minimalist 2.5D hybrid VTT (Tactical + Narrative) with unified sheets, dynamic ambient lighting, 3D dice, weather FX, GM screen, combat tracker, map zones, zero-leak journal, and P2P voice + music (`?v=20261128a1`).
+- **Goal:** Client-side minimalist 2.5D hybrid VTT (Tactical + Narrative) with unified sheets, dynamic lighting, 3D dice, weather FX, GM screen, combat tracker, map zones, zero-leak journal, theme SFX, and P2P voice + music (`?v=20261129a4`).
 - **Completed:**
-  - Modularization (Slices 12–24), `#vaultSaveBadge`, 4-way arrow-key movement, Audio S1–S4 (P2P voice mesh, Control Center popover, GM Music Deck), and 3D Dice GPU Texture Atlas (`dice3dEngine.js`).
-  - Render Perf & Vector Overlays (`?v=20261128a1`): SVG door icons & wall blueprints (`#overlayVectorSvg`), empty canvas collapsing, `100%` grid opacity, `Selector.getActiveLightPolygons` memoization, `drawGridCanvas` cache, `drawZoneCanvas` dirty-rect `ctx.clip()`, and `renderTokensLayer` dirty-check.
-  - Per-Tier Dynamic Fog/Lighting & 3D Dice Polish: `Alto` renders crisp `2400×1600` direct cutouts (no `softMask`) + `diceMaxDpr: 2`; `Equilibrado` renders `1800×1200` + `900×600` `softMask`; `Ligero` preserves `1200×800` + `600×400` `softMask` + 30 fps dice cap (`#customMapImg` untouched across all tiers).
-  - Classic Terrain Walls & `/revision` Hardening: removed 1st-hit `_reliefShadeCanvas` tint, duplicate `innerPoly` raycast, and unused `terrainBlocksOnFirstHit`; added `fogCanvas`/`ctx` null guard in `drawFogCanvas`.
-  - Verified: **328/328** unit tests passing (`node --test tests/*.test.mjs`) and live browser checks clean (`http://localhost:8080`, `2400×1600` / `1800×1200` / `1200×800`, 0 console errors).
+  - GitHub backup & sync (`6dd71e4`, `eb71720`): modularization, render perf, per-tier lighting, audio deck, Slice A (sound packs + door SFX), and Slice B (Opus DTX + `vtt-turn` Cloudflare Worker).
+  - Deploy Slices 1–4: `_headers`, `runtimeConfig.js`, jsDelivr PeerJS, opt-in Firebase Auth/Firestore (`entitlementModel.js`, `authService.js`, `firestore.rules`), Host-Pro table audio gating (`resolveTableAudioAccess`), and `docs/DEPLOY.md`.
+  - Landing Slice 5: lightweight Apple Glass product landing at `/` (`index.html`, `css/landing.css`, `js/landing.js`) with opt-in Google Auth, quick room join, Core vs. Pro plan breakdown, and `?room=` redirect to `/app.html`.
+  - Verified: **353/353** unit tests passing (`node --test tests/*.test.mjs`, `?v=20261129a4` synced) and live browser check clean on `http://localhost:8080/`.
 - **Closed Decisions:**
-  - Scale `#fogCanvas` and lighting offscreens per graphics tier (`2400×1600` direct in `Alto`, `1800×1200` in `Equilibrado`, `1200×800` in `Ligero`) while keeping map image (`#customMapImg`) and vector overlays at full fidelity in all tiers.
-  - Use classic 2nd-hit Terrain Wall blocking (1st wall transparent, 2nd blocks) with no 1st-hit shading overlay.
-  - Keep 3 quality tiers (`Ligero`/`Equilibrado`/`Alto` + `Auto`), host-only `MUSIC_STATE` authority, and opt-in WebRTC voice mesh.
+  - Hybrid Core/Pro infrastructure: Cloudflare (Pages static hosting + TURN 1 TB free + Workers + future R2 zero-egress) + Google (Firebase Auth/Firestore Spark for opt-in accounts/entitlements).
+  - Inter-player table audio (voice + shared music) and TURN require a monthly Pro GM; invited players inherit table audio free during that GM's session.
+  - `/` serves the product landing page and `/app.html` serves the VTT; `/?room=...` redirects automatically to `/app.html?room=...`.
 - **Open Risks / Gotchas:**
-  - Worktree holds uncommitted Slices 12–24, Audio S1–S4, Render Perf, Vector Overlays, 3D Dice Atlas, Per-Tier Fog Resolution, and Classic Terrain Walls (`?v=20261128a1`).
-  - Non-HTTPS LAN origins (`http://192.168.x.x`) disable `navigator.mediaDevices` and `navigator.clipboard` in Chrome (works on `localhost` and HTTPS).
-- **Next Step:** Discuss Core vs. Pro deployment strategy (single build with feature flags vs. dual builds) for real-user testing, plan Audio SFX completion, and commit pending work in logical units (`work-unit-commits`).
+  - Add final `https://<project>.pages.dev` origin to `vtt-turn` `ALLOWED_ORIGINS` and Firebase Auth Authorized domains upon deploy; enforce Firebase ID Token verification in `vtt-turn` when Firebase is activated.
+  - Non-HTTPS LAN origins (`http://192.168.x.x`) disable `navigator.mediaDevices` and `navigator.clipboard` in Chrome.
+- **Next Step:** Connect repo to Cloudflare Pages (`*.pages.dev`), add its origin to `vtt-turn` `ALLOWED_ORIGINS`, run a real PC (Wi-Fi) + mobile (4G/5G) NAT test, and drop initial CC0 clips into `assets/audio/packs/`.

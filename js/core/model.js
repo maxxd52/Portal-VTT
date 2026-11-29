@@ -2,7 +2,7 @@
    MODEL: ESTADO INICIAL Y GENERADOR DE CÓDIGOS DE SALA
    ========================================================================== */
 
-import { DEFAULT_VISION_CONFIG } from '../utils/lightingModel.js?v=20261129a1';
+import { DEFAULT_VISION_CONFIG } from '../utils/lightingModel.js?v=20261129a4';
 
 export const DEFAULT_DICE_STYLE = {
   bodyColor: '#8b5cf6',

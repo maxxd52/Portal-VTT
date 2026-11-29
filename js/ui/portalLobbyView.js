@@ -1,13 +1,45 @@
-import { BrowserVault } from '../services/browserVault.js?v=20261129a1';
-import { CartridgePacker } from '../services/cartridgePacker.js?v=20261129a1';
-import { GmHostLock } from '../services/gmHostLock.js?v=20261129a1';
-import { RealtimeBridge } from '../services/realtimeBridge.js?v=20261129a1';
-import { Service } from '../core/service.js?v=20261129a1';
+import { BrowserVault } from '../services/browserVault.js?v=20261129a4';
+import { CartridgePacker } from '../services/cartridgePacker.js?v=20261129a4';
+import { GmHostLock } from '../services/gmHostLock.js?v=20261129a4';
+import { RealtimeBridge } from '../services/realtimeBridge.js?v=20261129a4';
+import { Service } from '../core/service.js?v=20261129a4';
+
+function escapeAccountHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
 
 /**
  * Portal-VTT entry lobby: create a portal with ruleset/options, join by code/URL, or resume recent portals.
  */
 export const PortalLobbyViewMethods = {
+  renderLobbyAccountState() {
+    const area = this.els.lobbyAccountArea;
+    if (!area) return;
+    const acct = Service.getAccountState?.() || { configured: false, isAuthenticated: false, plan: 'guest' };
+    if (!acct.configured) {
+      area.innerHTML =
+        '<span class="font-mono-tech text-[10px] px-2.5 py-1 rounded-full portal-subpanel opacity-80">P2P · Local Vault</span>';
+      return;
+    }
+    if (!acct.isAuthenticated) {
+      area.innerHTML = `
+        <span class="font-mono-tech text-[10px] px-2.5 py-1 rounded-full portal-subpanel opacity-80">P2P · Invitado</span>
+        <button type="button" data-auth-action="signin" class="portal-btn portal-subpanel px-2.5 py-1 rounded-full text-[11px] font-medium">Entrar (Google)</button>
+      `;
+      return;
+    }
+    const label = escapeAccountHtml(acct.user?.displayName || acct.user?.email || 'Cuenta');
+    const tierBadge = acct.plan === 'pro' ? 'PRO' : 'CORE';
+    area.innerHTML = `
+      <span class="text-[11px] font-medium truncate max-w-[140px]" title="${label}">${label}</span>
+      <span class="font-mono-tech text-[9px] px-2 py-0.5 rounded-full portal-subpanel font-semibold">${tierBadge}</span>
+      <button type="button" data-auth-action="signout" class="portal-btn portal-subpanel px-2 py-1 rounded-full text-[10px] opacity-80 hover:opacity-100">Salir</button>
+    `;
+  },
   parsePortalInput(raw) {
     const val = String(raw || '').trim();
     if (!val) return '';
@@ -48,6 +80,7 @@ export const PortalLobbyViewMethods = {
     } catch (_) {}
     this.els.portalLobby.classList.remove('hidden');
     this.els.portalLobby.classList.add('flex');
+    this.renderLobbyAccountState();
     await this.renderRecentPortals();
   },
 
@@ -114,6 +147,19 @@ export const PortalLobbyViewMethods = {
   },
 
   bindPortalLobbyEvents() {
+    if (this.els.lobbyAccountArea && !this._lobbyAccountBound) {
+      this._lobbyAccountBound = true;
+      this.els.lobbyAccountArea.addEventListener('click', (e) => {
+        const btn = e.target?.closest?.('[data-auth-action]');
+        if (!btn) return;
+        const action = btn.dataset.authAction;
+        if (action === 'signin') Service.signInWithGoogle?.();
+        else if (action === 'signout') Service.signOutAccount?.();
+      });
+      Service.subscribeAccount?.(() => this.renderLobbyAccountState());
+    }
+    this.renderLobbyAccountState();
+
     if (this.els.btnBrandLobby) {
       this.els.btnBrandLobby.addEventListener('click', () => {
         this.showPortalLobby();

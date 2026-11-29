@@ -51,12 +51,12 @@ const {
   computeDoorResizePoint,
   computeDoorSlideOffset,
   findMapLightsInRect
-} = await import('../js/utils/wallGeometry.js?v=20261129a1');
-const { buildWallMenuSpec } = await import('../js/utils/contextMenuModel.js?v=20261129a1');
-const { createInitialState } = await import('../js/core/model.js?v=20261129a1');
-const { Selector } = await import('../js/core/selector.js?v=20261129a1');
-const { Service } = await import('../js/core/service.js?v=20261129a1');
-const { hasWallOcclusion } = await import('../js/utils/tokenShadowModel.js?v=20261129a1');
+} = await import('../js/utils/wallGeometry.js?v=20261129a4');
+const { buildWallMenuSpec } = await import('../js/utils/contextMenuModel.js?v=20261129a4');
+const { createInitialState } = await import('../js/core/model.js?v=20261129a4');
+const { Selector } = await import('../js/core/selector.js?v=20261129a4');
+const { Service } = await import('../js/core/service.js?v=20261129a4');
+const { hasWallOcclusion } = await import('../js/utils/tokenShadowModel.js?v=20261129a4');
 
 function makePillarWalls(cx, cy, half, kind = 'terrain') {
   return [

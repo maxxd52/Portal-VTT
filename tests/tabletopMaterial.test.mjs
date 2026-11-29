@@ -10,7 +10,7 @@ const {
   buildWallShadowCacheKey,
   getLightingTemperaturePalette,
   computeActiveMapBounds
-} = await import('../js/utils/tabletopMaterial.js?v=20261129a1');
+} = await import('../js/utils/tabletopMaterial.js?v=20261129a4');
 
 test('S1: generateSurfaceGrainPixels produces deterministic, neutral-mean, seamless periodic grain', () => {
   const size = 64;
@@ -74,12 +74,12 @@ test('S1: resolveGridBlendConfig adapts blend mode and dual-ink etching across a
   assert.equal(explicitLight.dualInk, false);
 });
 
-test('S1: index.html and styles.css define physical board surface, desk backdrop, and unified grain layer', () => {
+test('S1: app.html and styles.css define physical board surface, desk backdrop, and unified grain layer', () => {
   const root = path.resolve(import.meta.dirname, '..');
-  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'app.html'), 'utf8');
   const css = fs.readFileSync(path.join(root, 'css', 'styles.css'), 'utf8');
 
-  assert.match(html, /id="boardGrainLayer"/, 'index.html must include #boardGrainLayer inside #worldTransformLayer');
+  assert.match(html, /id="boardGrainLayer"/, 'app.html must include #boardGrainLayer inside #worldTransformLayer');
   assert.match(css, /--desk-bg-base:/, 'styles.css must define physical desk backdrop tokens');
   assert.match(css, /--board-slab-side:/, 'styles.css must define physical board edge/thickness tokens');
   assert.match(css, /#worldTransformLayer::after/, 'styles.css must render board bevel highlight/shadow via ::after without clipping tokens');
@@ -121,7 +121,7 @@ test('S2: getLightingTemperaturePalette provides cool nocturnal penumbra and war
 
 test('S2: wall contact shadow canvas stays strictly underneath fogCanvas and dynamicLighting prevents unclipped DOM light bleed', () => {
   const root = path.resolve(import.meta.dirname, '..');
-  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'app.html'), 'utf8');
   const css = fs.readFileSync(path.join(root, 'css', 'styles.css'), 'utf8');
   const canvasSrc = fs.readFileSync(path.join(root, 'js', 'ui', 'canvasView.js'), 'utf8');
   const boardSrc = fs.readFileSync(path.join(root, 'js', 'ui', 'tokenLayerView.js'), 'utf8');

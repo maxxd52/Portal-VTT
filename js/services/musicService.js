@@ -8,8 +8,8 @@ import {
   extractTrackTitleFromSource,
   normalizeAudioSourceUrl,
   sanitizeMusicStatePayload
-} from '../utils/musicModel.js?v=20261129a1';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261129a1';
+} from '../utils/musicModel.js?v=20261129a4';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261129a4';
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
@@ -201,6 +201,7 @@ export const MusicServiceMethods = {
   },
 
   _streamMusicToPeer(remotePeerId) {
+    if (this.getTableAudioAccess && !this.getTableAudioAccess().allowed) return;
     const stream = this._getActiveOutgoingMusicStream();
     if (!remotePeerId || !stream) return;
     if (this._musicOutgoingCalls.has(remotePeerId)) return;
@@ -247,6 +248,12 @@ export const MusicServiceMethods = {
   async playMusicTrack(trackId) {
     this._ensureMusicState();
     if (!this.isHostNetwork?.()) return false;
+    const audioAccess = this.getTableAudioAccess?.();
+    if (audioAccess && !audioAccess.allowed) {
+      this.musicState.error = 'La música compartida en mesa requiere plan mensual (Pro).';
+      this.notify({ skipVaultSave: true });
+      return false;
+    }
     const track = this.musicTracks.find((t) => t.id === trackId);
     if (!track) return false;
 
@@ -311,6 +318,12 @@ export const MusicServiceMethods = {
   async startTabAudioCapture() {
     this._ensureMusicState();
     if (!this.isHostNetwork?.()) return false;
+    const audioAccess = this.getTableAudioAccess?.();
+    if (audioAccess && !audioAccess.allowed) {
+      this.musicState.error = 'La música compartida en mesa requiere plan mensual (Pro).';
+      this.notify({ skipVaultSave: true });
+      return false;
+    }
     const mediaDevices = typeof navigator !== 'undefined' ? navigator.mediaDevices : null;
     if (!mediaDevices || typeof mediaDevices.getDisplayMedia !== 'function') {
       this.musicState.error = 'Este navegador no soporta captura de audio de pestaña.';

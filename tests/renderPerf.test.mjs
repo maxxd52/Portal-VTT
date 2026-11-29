@@ -7,12 +7,12 @@ globalThis.window = globalThis.window || {
   location: { search: '', origin: 'http://localhost', pathname: '/' }
 };
 
-const { CanvasViewMethods } = await import('../js/ui/canvasView.js?v=20261129a1');
-const { CanvasLightingViewMethods } = await import('../js/ui/canvasLightingView.js?v=20261129a1');
-const { CanvasAtmosphereViewMethods } = await import('../js/ui/canvasAtmosphereView.js?v=20261129a1');
-const { resolveGridBlendConfig } = await import('../js/utils/tabletopMaterial.js?v=20261129a1');
-const { Selector } = await import('../js/core/selector.js?v=20261129a1');
-const { createInitialState } = await import('../js/core/model.js?v=20261129a1');
+const { CanvasViewMethods } = await import('../js/ui/canvasView.js?v=20261129a4');
+const { CanvasLightingViewMethods } = await import('../js/ui/canvasLightingView.js?v=20261129a4');
+const { CanvasAtmosphereViewMethods } = await import('../js/ui/canvasAtmosphereView.js?v=20261129a4');
+const { resolveGridBlendConfig } = await import('../js/utils/tabletopMaterial.js?v=20261129a4');
+const { Selector } = await import('../js/core/selector.js?v=20261129a4');
+const { createInitialState } = await import('../js/core/model.js?v=20261129a4');
 
 function createMockCtx() {
   const calls = [];
@@ -99,9 +99,9 @@ function withMockDocument(fn) {
   }
 }
 
-test('grid opacity reaches 100% in resolveGridBlendConfig and index.html slider', () => {
+test('grid opacity reaches 100% in resolveGridBlendConfig and app.html slider', () => {
   const root = path.resolve(import.meta.dirname, '..');
-  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'app.html'), 'utf8');
   assert.match(html, /id="rngMapGridOpacity"[^>]*max="100"/);
 
   const dark = resolveGridBlendConfig({ opacity: 1, color: 'dark' }, 'slate');
@@ -114,13 +114,13 @@ test('grid opacity reaches 100% in resolveGridBlendConfig and index.html slider'
 
 test('HTML uses full-res default fogCanvas (2400x1600) and async customMapImg decoding', () => {
   const root = path.resolve(import.meta.dirname, '..');
-  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(root, 'app.html'), 'utf8');
   assert.match(html, /<canvas id="fogCanvas" width="2400" height="1600">/);
   assert.match(html, /<img id="customMapImg"[^>]*decoding="async"/);
 });
 
 test('Offscreen fog canvases scale per graphics profile (high 2400x1600 direct, balanced 1800x1200 + 900x600, low 1200x800 + 600x400) without ctx.filter blur', async () => {
-  const { resolveGraphicsProfile } = await import('../js/utils/graphicsProfileModel.js?v=20261129a1');
+  const { resolveGraphicsProfile } = await import('../js/utils/graphicsProfileModel.js?v=20261129a4');
   withMockDocument(() => {
     let activeTier = 'high';
     const view = Object.assign({}, CanvasViewMethods, CanvasLightingViewMethods, {
@@ -267,8 +267,8 @@ test('prewarmActiveScene clears Selector._visPolyCache instead of stale this._vi
   assert.equal(Selector._visPolyCacheWallsSig, '');
 });
 
-const { BoardOverlayViewMethods } = await import('../js/ui/boardOverlayView.js?v=20261129a1');
-const { TokenLayerViewMethods } = await import('../js/ui/tokenLayerView.js?v=20261129a1');
+const { BoardOverlayViewMethods } = await import('../js/ui/boardOverlayView.js?v=20261129a4');
+const { TokenLayerViewMethods } = await import('../js/ui/tokenLayerView.js?v=20261129a4');
 
 test('Selector.getActiveLightPolygons memoizes result and invalidates on light/token/wall changes', () => {
   const state = createInitialState();
@@ -435,7 +435,7 @@ test('renderTokensLayer skips unchanged token DOM updates on repeat render', () 
   }
 });
 
-const { CanvasPinsAndDoorsViewMethods } = await import('../js/ui/canvasPinsAndDoorsView.js?v=20261129a1');
+const { CanvasPinsAndDoorsViewMethods } = await import('../js/ui/canvasPinsAndDoorsView.js?v=20261129a4');
 
 test('renderVectorOverlay renders crisp SVG door icons with anti-spoiler filtering and wall blueprints', () => {
   const overlaySvg = { innerHTML: '' };
@@ -495,8 +495,8 @@ test('drawFogCanvas does not rasterize door icons or wall blueprints onto 1200x8
   });
 });
 
-const { resolveGraphicsProfile } = await import('../js/utils/graphicsProfileModel.js?v=20261129a1');
-const { Dice3DEngine } = await import('../js/services/dice3dEngine.js?v=20261129a1');
+const { resolveGraphicsProfile } = await import('../js/utils/graphicsProfileModel.js?v=20261129a4');
+const { Dice3DEngine } = await import('../js/services/dice3dEngine.js?v=20261129a4');
 
 test('resolveGraphicsProfile and Dice3DEngine apply 30fps cap in low tier and BoardOverlayView reads getGraphicsProfile', () => {
   const low = resolveGraphicsProfile('low');

@@ -13,8 +13,8 @@ const {
   blendRgbToAtmosphere,
   stepCameraInertia,
   stepSmoothZoom
-} = await import('../js/utils/sceneAtmosphere.js?v=20261129a1');
-const { TokenPhysicsViewMethods } = await import('../js/ui/tokenPhysicsView.js?v=20261129a1');
+} = await import('../js/utils/sceneAtmosphere.js?v=20261129a4');
+const { TokenPhysicsViewMethods } = await import('../js/ui/tokenPhysicsView.js?v=20261129a4');
 
 test('resolveSceneAtmosphere returns distinct atmospheric palettes for presets and aligns board/dice shadow direction', () => {
   const tavern = resolveSceneAtmosphere('tavern');

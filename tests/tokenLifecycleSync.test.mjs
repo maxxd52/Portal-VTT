@@ -21,9 +21,9 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261129a1');
-const { Service } = await import('../js/core/service.js?v=20261129a1');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261129a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261129a4');
+const { Service } = await import('../js/core/service.js?v=20261129a4');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261129a4');
 
 function setupGmState() {
   Service.listeners = [];
@@ -347,8 +347,8 @@ test('S1: saveTokenToVault snapshots customized Secondary as healthy mold and li
   }
 });
 
-test('S2: index.html keeps permanent size/vision/light in Baúl form and removes redundant token-property rows from Character Sheet', () => {
-  const html = fs.readFileSync(path.resolve('index.html'), 'utf8');
+test('S2: app.html keeps permanent size/vision/light in Baúl form and removes redundant token-property rows from Character Sheet', () => {
+  const html = fs.readFileSync(path.resolve('app.html'), 'utf8');
   assert.match(html, /id="customTokenSizeSeg"/, 'Baúl actor form must include size segmented selector');
   assert.match(html, /id="customTokenStarterItems"/, 'Baúl actor form must include starter items chips container');
   assert.match(html, /id="btnToggleCustomTokenItemsPicker"/, 'Baúl actor form must include folder-searchable starter item picker');
