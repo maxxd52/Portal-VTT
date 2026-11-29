@@ -2,19 +2,75 @@
    P2P / BROADCAST + WEBRTC SYNC BRIDGE (LOCAL Y ONLINE ENTRE NAVEGADORES)
    ========================================================================== */
 
+import { DEFAULT_ICE_SERVERS } from '../utils/audioMeshModel.js?v=20261128a1';
+
 export const RealtimeBridge = {
   channel: null,
   roomCode: '',
   onMessageCb: null,
   getRoleFn: () => 'gm',
   peer: null,
+  localPeerId: '',
   hostConns: new Set(),
   seatConns: new Map(),
+  mediaCalls: new Map(),
+  onIncomingCallCb: null,
+  onPeerOpenCb: null,
+  onDisconnectCb: null,
   clientConn: null,
   pendingQueue: [],
   reconnectTimer: null,
   _connectSeq: 0,
   _seenMsgIds: new Set(),
+
+  getLocalPeerId() {
+    return this.localPeerId || this.peer?.id || '';
+  },
+
+  setMediaHandlers({ onIncomingCall, onPeerOpen, onDisconnect } = {}) {
+    this.onIncomingCallCb = typeof onIncomingCall === 'function' ? onIncomingCall : null;
+    this.onPeerOpenCb = typeof onPeerOpen === 'function' ? onPeerOpen : null;
+    this.onDisconnectCb = typeof onDisconnect === 'function' ? onDisconnect : null;
+  },
+
+  trackMediaCall(key, call) {
+    if (!key || !call) return;
+    if (!(this.mediaCalls instanceof Map)) this.mediaCalls = new Map();
+    const prev = this.mediaCalls.get(key);
+    if (prev && prev !== call) {
+      try { prev.close(); } catch (_) {}
+    }
+    this.mediaCalls.set(key, call);
+  },
+
+  closeMediaCall(key) {
+    if (!key || !(this.mediaCalls instanceof Map)) return;
+    const call = this.mediaCalls.get(key);
+    this.mediaCalls.delete(key);
+    if (call) {
+      try { call.close(); } catch (_) {}
+    }
+  },
+
+  closeAllMediaCalls() {
+    if (!(this.mediaCalls instanceof Map)) {
+      this.mediaCalls = new Map();
+      return;
+    }
+    for (const call of this.mediaCalls.values()) {
+      try { call.close(); } catch (_) {}
+    }
+    this.mediaCalls.clear();
+  },
+
+  callPeer(remotePeerId, stream, metadata = {}) {
+    if (!remotePeerId || !stream || !this.peer || this.peer.destroyed) return null;
+    try {
+      return this.peer.call(remotePeerId, stream, { metadata });
+    } catch (_) {
+      return null;
+    }
+  },
 
   registerPeerMeta(conn, meta = {}) {
     if (!conn) return;
@@ -49,6 +105,9 @@ export const RealtimeBridge = {
     this._connectSeq += 1;
     clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
+    this.closeAllMediaCalls();
+    this.localPeerId = '';
+    try { this.onDisconnectCb?.(); } catch (_) {}
     if (this.channel) {
       try {
         this.channel.close();
@@ -100,10 +159,22 @@ export const RealtimeBridge = {
     const hostPeerId = this.getHostPeerId(roomCode);
 
     try {
-      const peer = isHostRole ? new window.Peer(hostPeerId) : new window.Peer();
+      const peerConfig = { config: { iceServers: DEFAULT_ICE_SERVERS } };
+      const peer = isHostRole ? new window.Peer(hostPeerId, peerConfig) : new window.Peer(undefined, peerConfig);
       this.peer = peer;
 
+      peer.on('call', (call) => {
+        if (seq !== this._connectSeq) return;
+        this.onIncomingCallCb?.(call);
+      });
+
       if (isHostRole) {
+        peer.on('open', (id) => {
+          if (seq !== this._connectSeq) return;
+          this.localPeerId = id || peer.id || hostPeerId;
+          this.onPeerOpenCb?.(this.localPeerId);
+        });
+
         peer.on('connection', (conn) => {
           this.hostConns.add(conn);
           conn.on('data', (data) => {
@@ -119,6 +190,10 @@ export const RealtimeBridge = {
             }
             if (this.onMessageCb) this.onMessageCb(data);
             if (data.hostOnly || data.targetSeatKey) return;
+            if (data.kind === 'MUSIC_STATE') {
+              const senderMeta = this.seatConns instanceof Map ? this.seatConns.get(conn) : null;
+              if (!senderMeta || senderMeta.role !== 'gm') return;
+            }
             if (data.kind === 'CHAT_MESSAGE' && data.message?.channel === 'whisper') {
               const wTarget =
                 data.message.targetSeatKey ||
@@ -192,7 +267,12 @@ export const RealtimeBridge = {
           conn.on('error', scheduleRetry);
         };
 
-        peer.on('open', dialHost);
+        peer.on('open', (id) => {
+          if (seq !== this._connectSeq) return;
+          this.localPeerId = id || peer.id || '';
+          this.onPeerOpenCb?.(this.localPeerId);
+          dialHost();
+        });
         peer.on('error', () => {
           if (seq !== this._connectSeq) return;
           clearTimeout(this.reconnectTimer);

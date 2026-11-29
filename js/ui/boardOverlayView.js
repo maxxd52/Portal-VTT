@@ -2,30 +2,32 @@
    BOARD OVERLAY VIEW: ZONES CANVAS, FX LOOP & VECTOR OVERLAY SVG
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261126a3';
-import { Service } from '../core/service.js?v=20261126a3';
-import { measureGridDistance, normalizeGridConfig } from '../utils/gridGeometry.js?v=20261126a3';
-import { formatDistance } from '../utils/lightingModel.js?v=20261126a3';
+import { Selector } from '../core/selector.js?v=20261128a1';
+import { Service } from '../core/service.js?v=20261128a1';
+import { measureGridDistance, normalizeGridConfig } from '../utils/gridGeometry.js?v=20261128a1';
+import { formatDistance } from '../utils/lightingModel.js?v=20261128a1';
 import {
   MAP_ZONE_TONE_META,
   getMapZoneBounds,
   getMapZonePolygon,
   isZoneFxAnimated
-} from '../utils/mapZoneModel.js?v=20261126a3';
+} from '../utils/mapZoneModel.js?v=20261128a1';
 import {
   drawZoneFxInBounds,
   resolveZoneFxFrameBudget
-} from '../utils/zoneFxEngine.js?v=20261126a3';
+} from '../utils/zoneFxEngine.js?v=20261128a1';
 import {
   computeDoorPlacementOnWall,
   findWallEndpointNearPoint,
   findWallNearPoint,
   getWallDoorMode,
+  isDoorVisibleToSeat,
   isWallDoor,
   isWallSecretDoor,
   normalizeWallKind,
-  resolveWallDrawPoint
-} from '../utils/wallGeometry.js?v=20261126a3';
+  resolveWallDrawPoint,
+  shouldShowWallBlueprint
+} from '../utils/wallGeometry.js?v=20261128a1';
 
 export const BoardOverlayViewMethods = {
   drawZoneCanvas(state, { nowMs = null, force = false, fromLoop = false, precomputedZones = null } = {}) {
@@ -36,7 +38,9 @@ export const BoardOverlayViewMethods = {
 
     if (Selector.isNarrativeScene(state)) {
       ctx.clearRect(0, 0, canvas.width || 2400, canvas.height || 1600);
+      this._setCanvasActive?.(canvas, false);
       this._lastZoneRenderSig = '__narrative__';
+      this._lastZoneFullDrawn = false;
       if (!fromLoop) this.syncZoneFxLoop?.(state);
       return;
     }
@@ -89,13 +93,52 @@ export const BoardOverlayViewMethods = {
         : Math.max(this._lastZoneFxNowMs || 0, perfNow);
     this._lastZoneFxNowMs = effectiveNowMs;
 
-    ctx.clearRect(0, 0, canvas.width || 2400, canvas.height || 1600);
     if (visibleZones.length === 0) {
+      this._setCanvasActive?.(canvas, false);
+      this._lastZoneFullDrawn = false;
       if (!fromLoop) this.syncZoneFxLoop?.(state);
       return;
     }
 
-    for (const z of visibleZones) {
+    this._setCanvasActive?.(canvas, true, 2400, 1600);
+    const useDirtyRects = Boolean(fromLoop && this._lastZoneFullDrawn && hasAnimatedFx);
+    let zonesToDraw = visibleZones;
+    let clipDirtyActive = false;
+    if (useDirtyRects) {
+      const pad = 8;
+      const dirtyRects = [];
+      for (const z of visibleZones) {
+        if (!isZoneFxAnimated(z.fx)) continue;
+        const zb = getMapZoneBounds(z);
+        const rx = Math.max(0, Math.floor(zb.x - pad));
+        const ry = Math.max(0, Math.floor(zb.y - pad));
+        const rw = Math.min(2400 - rx, Math.ceil(zb.w + pad * 2));
+        const rh = Math.min(1600 - ry, Math.ceil(zb.h + pad * 2));
+        if (rw > 0 && rh > 0) {
+          ctx.clearRect(rx, ry, rw, rh);
+          dirtyRects.push({ x: rx, y: ry, w: rw, h: rh });
+        }
+      }
+      zonesToDraw = visibleZones.filter((z) => {
+        if (isZoneFxAnimated(z.fx)) return true;
+        const zb = getMapZoneBounds(z);
+        return dirtyRects.some(
+          (r) => zb.x + zb.w >= r.x && zb.x <= r.x + r.w && zb.y + zb.h >= r.y && zb.y <= r.y + r.h
+        );
+      });
+      if (dirtyRects.length > 0) {
+        ctx.save();
+        ctx.beginPath();
+        for (const r of dirtyRects) ctx.rect(r.x, r.y, r.w, r.h);
+        ctx.clip();
+        clipDirtyActive = true;
+      }
+    } else {
+      ctx.clearRect(0, 0, canvas.width || 2400, canvas.height || 1600);
+      this._lastZoneFullDrawn = true;
+    }
+
+    for (const z of zonesToDraw) {
       const meta = MAP_ZONE_TONE_META[z.tone] || MAP_ZONE_TONE_META.slate;
       const isSelected = isEditing && selZoneSet.has(z.id);
       const isHovered = hoveredId === z.id;
@@ -141,11 +184,12 @@ export const BoardOverlayViewMethods = {
       }
       ctx.restore();
     }
+    if (clipDirtyActive) ctx.restore();
     if (!fromLoop) this.syncZoneFxLoop?.(state);
   },
 
   drawZoneFxClipped(ctx, zone, nowMs, state) {
-    const tier = this.getEffectiveGraphicsProfile?.().tier || 'high';
+    const tier = this.getGraphicsProfile?.().tier || 'high';
     const budget = resolveZoneFxFrameBudget(tier);
     drawZoneFxInBounds(ctx, zone, nowMs, budget);
   },
@@ -184,7 +228,7 @@ export const BoardOverlayViewMethods = {
         return;
       }
 
-      const tier = this.getEffectiveGraphicsProfile?.().tier || 'high';
+      const tier = this.getGraphicsProfile?.().tier || 'high';
       const { minFrameMs } = resolveZoneFxFrameBudget(tier);
       if (!lastDrawMs || ts - lastDrawMs >= minFrameMs) {
         lastDrawMs = ts;
@@ -200,6 +244,77 @@ export const BoardOverlayViewMethods = {
     const parts = [];
     const grid = normalizeGridConfig(state.grid);
     const visionCfg = Selector.getSystemVisionConfig(state);
+
+    if (!Selector.isNarrativeScene(state)) {
+      if (shouldShowWallBlueprint(state)) {
+        const bpOpacity =
+          state.stageLayer === 'lights' || (state.stageLayer === 'select' && state.stageSelectFilter === 'lights')
+            ? ' opacity="0.42"'
+            : '';
+        const bpLines = [];
+        for (const w of state.walls || []) {
+          if (!w) continue;
+          const kind = normalizeWallKind(w.kind);
+          if (isWallDoor(w)) {
+            const isSecret = isWallSecretDoor(w);
+            const stroke = w.open ? '#10b981' : (isSecret ? '#a855f7' : '#f59e0b');
+            const dash = w.open
+              ? ' stroke-dasharray="8 8"'
+              : isSecret
+                ? ' stroke-dasharray="6 4"'
+                : kind === 'invisible'
+                  ? ' stroke-dasharray="4 4"'
+                  : '';
+            bpLines.push(
+              `<line x1="${w.x1}" y1="${w.y1}" x2="${w.x2}" y2="${w.y2}" stroke="${stroke}" stroke-width="5" stroke-linecap="round"${dash} />`
+            );
+          } else if (kind === 'terrain') {
+            bpLines.push(
+              `<line x1="${w.x1}" y1="${w.y1}" x2="${w.x2}" y2="${w.y2}" stroke="#34d399" stroke-width="4" stroke-linecap="round" />`
+            );
+          } else if (kind === 'invisible') {
+            bpLines.push(
+              `<line x1="${w.x1}" y1="${w.y1}" x2="${w.x2}" y2="${w.y2}" stroke="#22d3ee" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="6 5" />`
+            );
+          } else {
+            bpLines.push(
+              `<line x1="${w.x1}" y1="${w.y1}" x2="${w.x2}" y2="${w.y2}" stroke="#38bdf8" stroke-width="4" stroke-linecap="round" />`
+            );
+          }
+        }
+        if (bpLines.length > 0) {
+          parts.push(`<g${bpOpacity}>${bpLines.join('')}</g>`);
+        }
+      }
+
+      const doors = (state.walls || []).filter((w) => w && isWallDoor(w));
+      if (doors.length > 0 && typeof this.renderDoorIconSvg === 'function') {
+        const useDynamic = Boolean(state.dynamicLighting);
+        const rememberExplored = state.rememberExplored !== false;
+        const isExploredFn = rememberExplored && typeof this.isPointExplored === 'function'
+          ? (x, y) => this.isPointExplored(x, y)
+          : null;
+        const visSources = useDynamic && state.role !== 'gm' ? Selector.getAlliedVisibilityPolygons(state) : [];
+        const ambient = Selector.getActiveAmbientLight(state);
+        const lightPolys = useDynamic && state.role !== 'gm' ? Selector.getActiveLightPolygons(state) : [];
+        for (const w of doors) {
+          if (
+            !isDoorVisibleToSeat(w, {
+              role: state.role,
+              dynamicLighting: useDynamic,
+              visSources,
+              isExploredFn,
+              ambient,
+              lightPolys
+            })
+          ) {
+            continue;
+          }
+          parts.push(this.renderDoorIconSvg(w, { role: state.role }));
+        }
+      }
+    }
+
     if (state.tokenSelectBox) {
       const rx = Math.min(state.tokenSelectBox.x1, state.tokenSelectBox.x2);
       const ry = Math.min(state.tokenSelectBox.y1, state.tokenSelectBox.y2);

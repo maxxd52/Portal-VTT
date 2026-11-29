@@ -9,10 +9,12 @@
 ## Repo-Specific Conventions
 - **Facade Mixin Pattern:** `Service` (`js/core/service.js`) and `View` (`js/core/view.js`) compose domain methods from `js/services/*` and `js/ui/*` via `Object.assign` / object spread. Keep public entry points on `Service.*` and `View.*`.
 - **Pure Selectors & Utils:** Keep `js/core/selector.js` and `js/utils/*` free of DOM access and state mutations so they run cleanly in Node `node --test` without browser mocks.
-- **Cache-Busting Tag (`?v=...`):** Whenever updating module import tags, update all references uniformly across `index.html`, `js/`, and `tests/`. Verify with `node --test tests/*.test.mjs`.
+- **Cache-Busting Tag (`?v=...`):** Whenever changing `css/styles.css` or updating module import tags, bump `?v=...` uniformly across `index.html`, `js/`, and `tests/`. Verify with `node --test tests/*.test.mjs`.
+- **Defensive Inline SVGs:** Always set explicit `width`/`height` HTML attributes (and Tailwind size utilities when applicable) on inline UI `<svg>` icons in `index.html` so they never expand full-width if CSS is cached or delayed.
 - **UI Edge Rails & Collapsed Defaults:** Side drawers (`sheetOpen`, `drawerOpen`, `gmScreenOpen`, `journalOpen`) start collapsed (`false`) by default. Left rail (`#leftEdgeRail`) holds mutually exclusive Character Sheets and GM Screen (for GM); right rail (`#rightEdgeRail`) holds mutually exclusive Journal and Vault/Baúl (for GM).
 - **UX & Design Rules (`docs/DESIGN_PRINCIPLES.md`):** Follow the `+`/`Editar` toggle + explicit `Guardar` draft contract, strict Browse/Read/Edit mode separation, zero redundant controls, and centered anti-spoiler preview modals before GM reveals.
 - **UI Language vs Code Language:** Code, identifiers, tests, and harness docs are in English; user-facing UI strings in `index.html` and `js/ui/*` are in Spanish (matching the existing app).
+- **Clean ESM Extraction (UTF-8 No BOM):** When extracting mixins or helpers, prune orphaned imports in the source file within the same slice and write files as clean UTF-8 without BOM via `edit_file`/`write_file` or Node `fs.writeFileSync(..., 'utf8')` (never PowerShell 5.1 `Set-Content -Encoding UTF8`).
 
 ## Careful / High-Risk Areas
 - **P2P Redaction & Privacy (`worldRedaction.js`, `selector.js`, `realtimeBridge.js`):** Never leak GM-only data (`gmScreen`, `secretDc`, `privateNotes`, private journal blocks, or non-owned token stats/inventory) in `WORLD_SYNC` or `extractWorldForSeat`.

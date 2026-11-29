@@ -1929,6 +1929,46 @@ select.portal-input optgroup {
   animation: seatTurnGlowPulse 1.9s ease-in-out infinite;
 }
 
+.table-seat.is-voice-speaking .table-seat-avatar {
+  border-color: #10b981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.42), 0 0 12px rgba(16, 185, 129, 0.52);
+}
+
+.table-seat.is-voice-speaking .table-seat-avatar.has-image > img {
+  filter: drop-shadow(0 0 6px rgba(16, 185, 129, 0.85));
+}
+
+.table-seat-voice-muted {
+  position: absolute;
+  bottom: -2px;
+  left: -2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #e11d48;
+  color: #ffffff;
+  border: 1.5px solid rgba(15, 23, 42, 0.92);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 3;
+}
+
+#btnVoiceQuickMic.is-muted,
+.voice-btn-danger {
+  color: #fda4af;
+  border-color: rgba(244, 63, 94, 0.42);
+  background: rgba(244, 63, 94, 0.14);
+}
+
+#btnVoiceQuickMic.is-live,
+.voice-btn-live {
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.42);
+  background: rgba(16, 185, 129, 0.14);
+}
+
 @keyframes seatTurnPulse {
   0%, 100% {
     box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.45), 0 0 12px rgba(245, 158, 11, 0.55);
@@ -2973,5 +3013,58 @@ html[data-rails-swapped="true"] .portal-drawer-right:not(.is-open) {
 .drag-measure-pill.is-fading {
   opacity: 0;
   transition: opacity 420ms ease-out;
+}
+
+.vault-save-indicator {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.vault-save-icon {
+  position: absolute;
+  inset: 0;
+  width: 14px;
+  height: 14px;
+  opacity: 0;
+  transform: scale(0.75);
+  transition:
+    opacity var(--dur-fast) var(--ease-mac),
+    transform var(--dur-fast) var(--ease-mac),
+    color var(--dur-fast) var(--ease-mac);
+}
+
+.vault-save-indicator[data-save-state="idle"] .vault-save-cloud {
+  opacity: 0.42;
+  transform: scale(1);
+  color: var(--text-muted, var(--text-primary));
+}
+
+.vault-save-indicator[data-save-state="saving"] .vault-save-spinner {
+  opacity: 1;
+  transform: scale(1);
+  color: var(--accent-primary);
+  animation: vaultSaveSpin 0.8s linear infinite;
+}
+
+.vault-save-indicator[data-save-state="saved"] .vault-save-cloud {
+  opacity: 1;
+  transform: scale(1);
+  color: #34d399;
+}
+
+.vault-save-indicator[data-save-state="error"] .vault-save-cloud {
+  opacity: 1;
+  transform: scale(1);
+  color: #f87171;
+}
+
+@keyframes vaultSaveSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 

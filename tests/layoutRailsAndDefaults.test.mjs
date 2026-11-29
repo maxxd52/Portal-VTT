@@ -21,10 +21,10 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261126a3');
-const { Selector } = await import('../js/core/selector.js?v=20261126a3');
-const { Service } = await import('../js/core/service.js?v=20261126a3');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261126a3');
+const { createInitialState } = await import('../js/core/model.js?v=20261128a1');
+const { Selector } = await import('../js/core/selector.js?v=20261128a1');
+const { Service } = await import('../js/core/service.js?v=20261128a1');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261128a1');
 
 test('S3: all side drawers start collapsed by default for both GM and Player roles and syncPlayerRoleState keeps sheet collapsed', () => {
   globalThis.window.location.search = '';
@@ -125,7 +125,7 @@ test('Edge rail triggers are icon-only and uniformly sized in CSS', () => {
     assert.ok(svgTag.includes('w-[22px] h-[22px]'), `Edge-rail SVG must use larger 22px icon sizing: ${svgTag}`);
   }
 
-  const viewJs = fs.readFileSync(path.join(rootDir, 'js/core/view.js'), 'utf8');
+  const viewJs = fs.readFileSync(path.join(rootDir, 'js/ui/hudOverlayView.js'), 'utf8');
   const leftOpenLine = viewJs.match(/const leftOpen = [^\n]+/)?.[0] || '';
   const rightOpenLine = viewJs.match(/const rightOpen = [^\n]+/)?.[0] || '';
   assert.ok(leftOpenLine.includes('state.gmScreenOpen'), 'Opening GM screen must hide only leftEdgeRail');
@@ -185,7 +185,8 @@ test('S2-OPT: View.render skips re-rendering collapsed side drawers and re-rende
   const viewPath = path.resolve(import.meta.dirname, '..', 'js', 'core', 'view.js');
   const viewSrc = fs.readFileSync(viewPath, 'utf8');
   const renderStart = viewSrc.indexOf('render(state, opts = {})');
-  const renderEnd = viewSrc.indexOf('renderHudControls(state) {', renderStart);
+  const rawEnd = viewSrc.indexOf('renderHudControls(state) {', renderStart);
+  const renderEnd = rawEnd > renderStart ? rawEnd : viewSrc.length;
   assert.ok(renderStart >= 0 && renderEnd > renderStart);
   const block = viewSrc.slice(renderStart, renderEnd);
 

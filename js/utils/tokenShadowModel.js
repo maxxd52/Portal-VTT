@@ -2,10 +2,10 @@
    TOKEN SHADOW MODEL: PURE DUAL SHADOWS (CONTACT + WALL-OCCLUDED MAP LIGHTS)
    ========================================================================== */
 
-import { metersToPixels, resolveTokenLightMeters } from './lightingModel.js?v=20261126a3';
-import { DEFAULT_BOARD_SHADOW_DIR } from './sceneAtmosphere.js?v=20261126a3';
-import { computePickupShadow } from './tabletopPhysics.js?v=20261126a3';
-import { isWallOpenDoor, normalizeWallKind } from './wallGeometry.js?v=20261126a3';
+import { metersToPixels, resolveTokenLightMeters } from './lightingModel.js?v=20261128a1';
+import { DEFAULT_BOARD_SHADOW_DIR } from './sceneAtmosphere.js?v=20261128a1';
+import { computePickupShadow } from './tabletopPhysics.js?v=20261128a1';
+import { isWallOpenDoor, normalizeWallKind } from './wallGeometry.js?v=20261128a1';
 
 const FLYING_CONDITIONS = new Set(['flying', 'volando', 'levitate', 'levitating', 'airborne']);
 

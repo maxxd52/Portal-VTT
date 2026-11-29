@@ -6,10 +6,10 @@ import path from 'node:path';
 const {
   createWeatherSimulation,
   resolveWeatherFrameBudget
-} = await import('../js/utils/weatherEngine.js?v=20261126a3');
+} = await import('../js/utils/weatherEngine.js?v=20261128a1');
 
 test('OPT-2: graphicsProfileModel normalizes, migrates, detects auto tier, and resolves presets', async () => {
-  const mod = await import('../js/utils/graphicsProfileModel.js?v=20261126a3');
+  const mod = await import('../js/utils/graphicsProfileModel.js?v=20261128a1');
 
   assert.equal(mod.normalizeGraphicsQuality('auto'), 'auto');
   assert.equal(mod.normalizeGraphicsQuality('high'), 'high');
@@ -41,8 +41,11 @@ test('OPT-2: graphicsProfileModel normalizes, migrates, detects auto tier, and r
     weatherDensityScale: 1,
     weatherFpsScale: 1,
     lightAnimMinFrameMs: 62,
+    fogScale: 1,
+    fogSoftMaskScale: 0,
     diceMaxDpr: 2,
-    diceShadows: true
+    diceShadows: true,
+    diceMinFrameMs: 0
   });
 
   const balanced = mod.resolveGraphicsProfile('balanced', { deviceMemory: 16 });
@@ -55,8 +58,11 @@ test('OPT-2: graphicsProfileModel normalizes, migrates, detects auto tier, and r
     weatherDensityScale: 0.65,
     weatherFpsScale: 0.8,
     lightAnimMinFrameMs: 84,
-    diceMaxDpr: 1.5,
-    diceShadows: true
+    fogScale: 0.75,
+    fogSoftMaskScale: 0.375,
+    diceMaxDpr: 1.25,
+    diceShadows: true,
+    diceMinFrameMs: 0
   });
 
   const low = mod.resolveGraphicsProfile('low', { deviceMemory: 16 });
@@ -69,8 +75,11 @@ test('OPT-2: graphicsProfileModel normalizes, migrates, detects auto tier, and r
     weatherDensityScale: 0.35,
     weatherFpsScale: 0.6,
     lightAnimMinFrameMs: 125,
+    fogScale: 0.5,
+    fogSoftMaskScale: 0.25,
     diceMaxDpr: 1,
-    diceShadows: false
+    diceShadows: false,
+    diceMinFrameMs: 33
   });
 });
 

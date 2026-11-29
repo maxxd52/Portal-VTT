@@ -2,16 +2,16 @@
    TOKEN SERVICE: FICHAS, INVENTARIO, STATS, HABILIDADES Y VISIBILIDAD
    ========================================================================== */
 
-import { COMPENDIUM_ITEMS } from '../data/compendium.js?v=20261126a3';
+import { COMPENDIUM_ITEMS } from '../data/compendium.js?v=20261128a1';
 import { DriveUrlHelper } from '../utils/driveUrlHelper.js';
-import { Selector } from '../core/selector.js?v=20261126a3';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261126a3';
+import { Selector } from '../core/selector.js?v=20261128a1';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261128a1';
 import {
   DEFAULT_DARKVISION_METERS,
   formatDistance,
   legacyLightPxToMeters,
   resolveTokenDarkvisionMeters
-} from '../utils/lightingModel.js?v=20261126a3';
+} from '../utils/lightingModel.js?v=20261128a1';
 import {
   buildActorTemplateFromToken,
   clampTokenSize,
@@ -20,8 +20,8 @@ import {
   normalizeTemplateStats,
   resolveNextInstanceName,
   resolveStarterItemsInventory
-} from '../utils/tokenTemplateSync.js?v=20261126a3';
-import { resolveMovementAgainstWalls } from '../utils/wallGeometry.js?v=20261126a3';
+} from '../utils/tokenTemplateSync.js?v=20261128a1';
+import { resolveMovementAgainstWalls } from '../utils/wallGeometry.js?v=20261128a1';
 
 export const TokenServiceMethods = {
   selectToken(tokenId, openSheet = true) {
@@ -125,6 +125,30 @@ export const TokenServiceMethods = {
       this.notify({ tokensOnly: true, skipVaultSave: true });
     }
     return moved;
+  },
+
+  nudgeSelectedTokens(dxCells = 0, dyCells = 0) {
+    if (!dxCells && !dyCells) return 0;
+    const tokens = this.getSelectedControllableTokens();
+    if (tokens.length === 0) return 0;
+    const step = Number(this.state.grid?.cellSize) || 80;
+    const dx = dxCells * step;
+    const dy = dyCells * step;
+    const movable = [];
+    for (const tok of tokens) {
+      const target = this._resolveTokenMoveTarget(tok, tok.x + dx, tok.y + dy, true);
+      if (target.x !== tok.x || target.y !== tok.y) {
+        movable.push({ id: tok.id, x: target.x, y: target.y });
+      }
+    }
+    if (movable.length === 0) return 0;
+    if (movable.length === 1) {
+      this.moveToken(movable[0].id, movable[0].x, movable[0].y, true);
+    } else {
+      this.moveTokensGroup(movable, true);
+    }
+    this.notify({ redrawFog: true, skipPeerSync: true, skipVaultSave: true });
+    return movable.length;
   },
 
   adjustTokensHp(tokenIds = [], delta = 0) {

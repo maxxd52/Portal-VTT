@@ -3,7 +3,7 @@
    Soporta d4, d6, d8, d10 (trapezoedro pentagonal), d12, d20 y d100 (2×d10)
    ========================================================================== */
 
-import { TabletopAudio as DiceAudio } from './tabletopAudio.js?v=20261126a3';
+import { TabletopAudio as DiceAudio } from './tabletopAudio.js?v=20261128a1';
 
 export const Dice3DEngine = {
   renderer: null,
@@ -22,6 +22,9 @@ export const Dice3DEngine = {
   trayEl: null,
   isFlying: false,
   textureCache: new Map(),
+  atlasCache: new Map(),
+  geometryCache: new Map(),
+  _dieLayoutCache: new Map(),
   previewRenderer: null,
   previewScene: null,
   previewCamera: null,
@@ -91,6 +94,7 @@ export const Dice3DEngine = {
     if (!profile) return;
     this.maxDpr = Math.max(1, Number(profile.diceMaxDpr) || 2);
     this.shadowsEnabled = profile.diceShadows !== false;
+    this.minFrameMs = Math.max(0, Number(profile.diceMinFrameMs) || 0);
     const targetDpr = typeof window !== 'undefined'
       ? Math.min(window.devicePixelRatio || 1, this.maxDpr)
       : 1;
@@ -119,6 +123,15 @@ export const Dice3DEngine = {
       if (!this._resizeBound && typeof window !== 'undefined') {
         this._resizeBound = true;
         window.addEventListener('resize', () => this.handleResize());
+      }
+      if (!this._prewarmScheduled && typeof window !== 'undefined') {
+        this._prewarmScheduled = true;
+        const runPrewarm = () => this.prewarmStyle?.();
+        if (typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(runPrewarm, { timeout: 1200 });
+        } else {
+          setTimeout(runPrewarm, 600);
+        }
       }
     } catch (_) {}
   },
@@ -224,7 +237,7 @@ export const Dice3DEngine = {
     if (!group || !sceneObj) return;
     sceneObj.remove(group);
     group.traverse((obj) => {
-      if (obj.geometry) obj.geometry.dispose();
+      if (obj.geometry && !obj.geometry.userData?.cached) obj.geometry.dispose();
       if (Array.isArray(obj.material)) {
         obj.material.forEach((m) => m.dispose());
       } else if (obj.material) {
@@ -262,6 +275,7 @@ export const Dice3DEngine = {
 
       if (!this.previewAnimId) {
         const start = performance.now();
+        let lastPreviewDraw = 0;
         const wobbleQ = new THREE.Quaternion();
         const wobbleEuler = new THREE.Euler();
         const loop = (now) => {
@@ -269,11 +283,14 @@ export const Dice3DEngine = {
             this.previewAnimId = null;
             return;
           }
-          const elapsed = (now - start) * 0.001;
-          wobbleEuler.set(Math.sin(elapsed * 1.4) * 0.22, Math.sin(elapsed * 1.1) * 0.32, 0);
-          wobbleQ.setFromEuler(wobbleEuler);
-          this.previewDie.quaternion.copy(this.previewTargetQuat).premultiply(wobbleQ);
-          this.previewRenderer.render(this.previewScene, this.previewCamera);
+          if (!this.minFrameMs || !lastPreviewDraw || now - lastPreviewDraw >= this.minFrameMs) {
+            lastPreviewDraw = now;
+            const elapsed = (now - start) * 0.001;
+            wobbleEuler.set(Math.sin(elapsed * 1.4) * 0.22, Math.sin(elapsed * 1.1) * 0.32, 0);
+            wobbleQ.setFromEuler(wobbleEuler);
+            this.previewDie.quaternion.copy(this.previewTargetQuat).premultiply(wobbleQ);
+            this.previewRenderer.render(this.previewScene, this.previewCamera);
+          }
           this.previewAnimId = requestAnimationFrame(loop);
         };
         this.previewAnimId = requestAnimationFrame(loop);
@@ -636,7 +653,18 @@ export const Dice3DEngine = {
    * Agrupa triángulos coplanares, proyecta UVs por cara y calcula el quaternion
    * que orienta cada cara mirando directo a la cámara (+Z) con el número derecho (+Y).
    */
-  buildNumberedDie(sides, styleOrColor, targetFaceIndex, labelsList, applyCustomSymbols = true) {
+  computeAtlasGrid(faceCount) {
+    const count = Math.max(1, Math.trunc(Number(faceCount) || 1));
+    const cols = Math.ceil(Math.sqrt(count));
+    const rows = Math.ceil(count / cols);
+    return { cols, rows };
+  },
+
+  getDieBaseLayout(sides) {
+    if (!this._dieLayoutCache) this._dieLayoutCache = new Map();
+    const cached = this._dieLayoutCache.get(sides);
+    if (cached) return cached;
+
     const THREE = window.THREE;
     const rawGeom = this.createBaseGeometry(sides);
     const geom = rawGeom.index ? rawGeom.toNonIndexed() : rawGeom;
@@ -644,8 +672,6 @@ export const Dice3DEngine = {
 
     const posAttr = geom.getAttribute('position');
     const triCount = posAttr.count / 3;
-
-    // Agrupar triángulos por normal cuantizada (d6 tiene 2 tri/cara, d10 tiene 2 tri/cara, d12 tiene 3 tri/cara)
     const faceMap = new Map();
     const faces = [];
 
@@ -676,20 +702,17 @@ export const Dice3DEngine = {
       face.triIndices.push(t);
     }
 
-    const newPositions = new Float32Array(posAttr.count * 3);
-    const newUvs = new Float32Array(posAttr.count * 2);
-    geom.clearGroups();
-
+    const rawPositions = new Float32Array(posAttr.count * 3);
+    const rawUvs = new Float32Array(posAttr.count * 2);
+    const faceRanges = [];
     const faceOrientations = [];
     const facePerimeterUVs = [];
     let writeVertex = 0;
 
-    // Escala tipográfica por forma de cara (cuadrados y pentágonos admiten números más grandes)
     const fontScale = sides === 6 || sides === 12 ? 1.65 : sides === 10 || sides === 100 ? 0.95 : 1.12;
 
-    faces.forEach((face, faceIdx) => {
+    faces.forEach((face) => {
       const n = face.normal;
-
       const centroid = new THREE.Vector3();
       const seenVerts = new Set();
       let vertTotal = 0;
@@ -705,7 +728,6 @@ export const Dice3DEngine = {
       }
       centroid.divideScalar(Math.max(1, vertTotal));
 
-      // Alinear vAxis con la simetría propia de la cara (arista en d6, vértice/ápice en el resto)
       const vAxis = new THREE.Vector3();
       if (sides === 6) {
         const t0 = face.triIndices[0] * 3;
@@ -719,7 +741,6 @@ export const Dice3DEngine = {
         else if (dBC <= dAB && dBC <= dCA) vAxis.subVectors(vC, vB);
         else vAxis.subVectors(vA, vC);
       } else if (sides === 30) {
-        // En el d30, alinear vAxis con la diagonal corta del rombo (vértice más cercano al centroide)
         let bestDist = Infinity;
         for (const t of face.triIndices) {
           for (let k = 0; k < 3; k++) {
@@ -744,7 +765,6 @@ export const Dice3DEngine = {
           }
         }
       }
-      // Proyectar vAxis ortogonal a la normal y normalizar
       vAxis.addScaledVector(n, -vAxis.dot(n)).normalize();
       const uAxis = new THREE.Vector3().crossVectors(vAxis, n).normalize();
 
@@ -766,15 +786,15 @@ export const Dice3DEngine = {
         const triVerts = [];
         for (let k = 0; k < 3; k++) {
           vA.fromBufferAttribute(posAttr, t * 3 + k);
-          newPositions[writeVertex * 3] = vA.x;
-          newPositions[writeVertex * 3 + 1] = vA.y;
-          newPositions[writeVertex * 3 + 2] = vA.z;
+          rawPositions[writeVertex * 3] = vA.x;
+          rawPositions[writeVertex * 3 + 1] = vA.y;
+          rawPositions[writeVertex * 3 + 2] = vA.z;
 
           vB.copy(vA).sub(centroid);
           const u = 0.5 + vB.dot(uAxis) / (2 * span);
           const v = 0.5 + vB.dot(vAxis) / (2 * span);
-          newUvs[writeVertex * 2] = u;
-          newUvs[writeVertex * 2 + 1] = v;
+          rawUvs[writeVertex * 2] = u;
+          rawUvs[writeVertex * 2 + 1] = v;
           triVerts.push({
             key: `${vA.x.toFixed(3)},${vA.y.toFixed(3)},${vA.z.toFixed(3)}`,
             uv: [u, v]
@@ -800,52 +820,211 @@ export const Dice3DEngine = {
         if (val.count === 1) outerEdges.push(val.uvPair);
       });
       facePerimeterUVs.push(outerEdges);
-
-      geom.addGroup(startVertex, writeVertex - startVertex, faceIdx);
+      faceRanges.push({ start: startVertex, count: writeVertex - startVertex });
 
       const basis = new THREE.Matrix4().makeBasis(uAxis, vAxis, n);
       const targetQuat = new THREE.Quaternion().setFromRotationMatrix(basis.transpose());
       faceOrientations.push(targetQuat);
     });
 
-    geom.setAttribute('position', new THREE.BufferAttribute(newPositions, 3));
-    geom.setAttribute('uv', new THREE.BufferAttribute(newUvs, 2));
+    geom.dispose();
+
+    const layout = {
+      rawPositions,
+      rawUvs,
+      faceRanges,
+      faceOrientations,
+      facePerimeterUVs,
+      faceCount: faces.length,
+      fontScale
+    };
+    this._dieLayoutCache.set(sides, layout);
+    return layout;
+  },
+
+  getCachedDieGeometry(sides, targetFaceIndex) {
+    const THREE = window.THREE;
+    if (!this.geometryCache) this.geometryCache = new Map();
+    const layout = this.getDieBaseLayout(sides);
+    const safeIdx = Math.max(0, Math.min(layout.faceCount - 1, targetFaceIndex));
+    const cacheKey = `${sides}:${safeIdx}`;
+    const existing = this.geometryCache.get(cacheKey);
+    if (existing) {
+      return { geom: existing, layout, safeIdx };
+    }
+
+    const { cols, rows } = this.computeAtlasGrid(layout.faceCount);
+    const positions = new Float32Array(layout.rawPositions);
+    const atlasUvs = new Float32Array(layout.rawUvs.length);
+
+    for (let f = 0; f < layout.faceCount; f++) {
+      const col = f % cols;
+      const row = Math.floor(f / cols);
+      const { start, count } = layout.faceRanges[f];
+      for (let i = start; i < start + count; i++) {
+        const u = layout.rawUvs[i * 2];
+        const v = layout.rawUvs[i * 2 + 1];
+        atlasUvs[i * 2] = (col + u) / cols;
+        atlasUvs[i * 2 + 1] = (rows - 1 - row + v) / rows;
+      }
+    }
+
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geom.setAttribute('uv', new THREE.BufferAttribute(atlasUvs, 2));
     geom.computeVertexNormals();
+
+    const targetRange = layout.faceRanges[safeIdx];
+    const totalVerts = positions.length / 3;
+    if (targetRange.start > 0) {
+      geom.addGroup(0, targetRange.start, 1);
+    }
+    geom.addGroup(targetRange.start, targetRange.count, 0);
+    const afterStart = targetRange.start + targetRange.count;
+    if (afterStart < totalVerts) {
+      geom.addGroup(afterStart, totalVerts - afterStart, 1);
+    }
+    geom.userData = { cached: true };
+    this.geometryCache.set(cacheKey, geom);
+    return { geom, layout, safeIdx };
+  },
+
+  getDieFaceAtlas(sides, labels, styleObj, fontScale, facePerimeterUVs) {
+    const THREE = window.THREE;
+    if (!this.atlasCache) this.atlasCache = new Map();
+    const bevelSize = styleObj.bevelSize !== undefined ? Number(styleObj.bevelSize) : 1;
+    const atlasKey = [
+      sides,
+      labels.join(','),
+      styleObj.bodyColor || '#8b5cf6',
+      styleObj.numberColor || '#ffffff',
+      styleObj.bevelColor || '#0f172a',
+      bevelSize.toFixed(2),
+      fontScale.toFixed(2)
+    ].join('::');
+
+    const cached = this.atlasCache.get(atlasKey);
+    if (cached) {
+      this.atlasCache.delete(atlasKey);
+      this.atlasCache.set(atlasKey, cached);
+      return cached;
+    }
+
+    const tileSize = 128;
+    const { cols, rows } = this.computeAtlasGrid(labels.length);
+    const faceCanvas = document.createElement('canvas');
+    faceCanvas.width = cols * tileSize;
+    faceCanvas.height = rows * tileSize;
+    const fctx = faceCanvas.getContext('2d');
+
+    const bumpCanvas = document.createElement('canvas');
+    bumpCanvas.width = cols * tileSize;
+    bumpCanvas.height = rows * tileSize;
+    const bctx = bumpCanvas.getContext('2d');
+
+    for (let idx = 0; idx < labels.length; idx++) {
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const faceTex = this.getFaceTexture(labels[idx], styleObj, fontScale, facePerimeterUVs[idx], sides);
+      const bumpTex = this.getFaceBumpTexture(labels[idx], bevelSize, fontScale, facePerimeterUVs[idx], sides);
+      if (fctx && faceTex?.image) {
+        fctx.drawImage(faceTex.image, col * tileSize, row * tileSize, tileSize, tileSize);
+      }
+      if (bctx && bumpTex?.image) {
+        bctx.drawImage(bumpTex.image, col * tileSize, row * tileSize, tileSize, tileSize);
+      }
+    }
+
+    const faceAtlas = new THREE.CanvasTexture(faceCanvas);
+    faceAtlas.anisotropy = 4;
+    const bumpAtlas = new THREE.CanvasTexture(bumpCanvas);
+    bumpAtlas.anisotropy = 4;
+
+    if (this.atlasCache.size >= 24) {
+      const oldestKey = this.atlasCache.keys().next().value;
+      const oldest = this.atlasCache.get(oldestKey);
+      this.atlasCache.delete(oldestKey);
+      oldest?.faceAtlas?.dispose?.();
+      oldest?.bumpAtlas?.dispose?.();
+    }
+
+    const entry = { faceAtlas, bumpAtlas, cols, rows };
+    this.atlasCache.set(atlasKey, entry);
+    return entry;
+  },
+
+  prewarmStyle(style = null) {
+    if (typeof window === 'undefined' || typeof window.THREE === 'undefined' || typeof document === 'undefined') return;
+    const styleObj = style || { bodyColor: '#8b5cf6', numberColor: '#ffffff', bevelColor: '#0f172a', bevelSize: 1 };
+    const canCompile = Boolean(this.renderer?.compile && this.scene?.add && this.scene?.remove && this.camera);
+    let compiled = false;
+    for (const [sides, faceIdx] of [[20, 19], [6, 5]]) {
+      const built = this.buildNumberedDie(sides, styleObj, faceIdx, null, true);
+      if (!compiled && canCompile && built?.mesh) {
+        compiled = true;
+        try {
+          this.scene.add(built.mesh);
+          this.renderer.compile(this.scene, this.camera);
+        } catch (_) {}
+        try {
+          this.scene.remove(built.mesh);
+        } catch (_) {}
+      }
+      built?.targetMaterial?.dispose?.();
+      built?.otherMaterials?.forEach((m) => m?.dispose?.());
+    }
+  },
+
+  buildNumberedDie(sides, styleOrColor, targetFaceIndex, labelsList, applyCustomSymbols = true) {
+    const THREE = window.THREE;
+    const { geom, layout, safeIdx } = this.getCachedDieGeometry(sides, targetFaceIndex);
 
     const styleObj = typeof styleOrColor === 'string' ? { bodyColor: styleOrColor } : styleOrColor || {};
     const maxSym = applyCustomSymbols && styleObj.maxSymbol ? String(styleObj.maxSymbol).trim() : '';
     const minSym = applyCustomSymbols && styleObj.minSymbol ? String(styleObj.minSymbol).trim() : '';
 
-    const safeIdx = Math.max(0, Math.min(faces.length - 1, targetFaceIndex));
-    const bevelSize = styleObj.bevelSize !== undefined ? Number(styleObj.bevelSize) : 1;
-    const materials = faces.map((_, idx) => {
+    const labels = [];
+    for (let idx = 0; idx < layout.faceCount; idx++) {
       let label = labelsList ? labelsList[idx % labelsList.length] : idx + 1;
-      if (idx === faces.length - 1 && maxSym) label = maxSym;
+      if (idx === layout.faceCount - 1 && maxSym) label = maxSym;
       else if (idx === 0 && minSym) label = minSym;
-      const faceTexture = this.getFaceTexture(label, styleObj, fontScale, facePerimeterUVs[idx], sides);
-      const bumpTexture = this.getFaceBumpTexture(label, bevelSize, fontScale, facePerimeterUVs[idx], sides);
-      const isTargetFace = idx === safeIdx;
+      labels.push(label);
+    }
 
-      return new THREE.MeshStandardMaterial({
-        map: faceTexture,
-        bumpMap: bumpTexture,
-        bumpScale: 0.032,
-        emissiveMap: isTargetFace ? faceTexture : null,
-        emissive: new THREE.Color(0xffffff),
-        emissiveIntensity: 0,
-        roughness: 0.28,
-        metalness: 0.14
-      });
+    const { faceAtlas, bumpAtlas } = this.getDieFaceAtlas(
+      sides,
+      labels,
+      styleObj,
+      layout.fontScale,
+      layout.facePerimeterUVs
+    );
+
+    const targetMaterial = new THREE.MeshStandardMaterial({
+      map: faceAtlas,
+      bumpMap: bumpAtlas,
+      bumpScale: 0.032,
+      emissiveMap: faceAtlas,
+      emissive: new THREE.Color(0xffffff),
+      emissiveIntensity: 0,
+      roughness: 0.28,
+      metalness: 0.14
     });
 
-    const targetMaterial = materials[safeIdx] || null;
-    const otherMaterials = materials.filter((_, idx) => idx !== safeIdx);
+    const otherMaterial = new THREE.MeshStandardMaterial({
+      map: faceAtlas,
+      bumpMap: bumpAtlas,
+      bumpScale: 0.032,
+      emissive: new THREE.Color(0xffffff),
+      emissiveIntensity: 0,
+      roughness: 0.28,
+      metalness: 0.14
+    });
 
     return {
-      mesh: new THREE.Mesh(geom, materials),
-      targetQuat: faceOrientations[safeIdx],
+      mesh: new THREE.Mesh(geom, [targetMaterial, otherMaterial]),
+      targetQuat: layout.faceOrientations[safeIdx],
       targetMaterial,
-      otherMaterials
+      otherMaterials: [otherMaterial]
     };
   },
 
@@ -1637,6 +1816,16 @@ export const Dice3DEngine = {
   },
 
   tickFlights(now = performance.now()) {
+    if (this.minFrameMs > 0 && this._lastFlightDrawMs && now - this._lastFlightDrawMs < this.minFrameMs) {
+      if ((this.activeFlights || []).some((f) => !f.idle) || (this.pendingQueue || []).length > 0) {
+        this.animId = requestAnimationFrame((t) => this.tickFlights(t));
+      } else {
+        this.animId = null;
+        this._lastFlightDrawMs = 0;
+      }
+      return;
+    }
+    this._lastFlightDrawMs = now;
     let anyDirty = false;
     const flights = [...(this.activeFlights || [])];
     for (let i = 0; i < flights.length; i++) {
@@ -1670,6 +1859,7 @@ export const Dice3DEngine = {
       this.animId = requestAnimationFrame((t) => this.tickFlights(t));
     } else {
       this.animId = null;
+      this._lastFlightDrawMs = 0;
       if ((this.activeFlights || []).length === 0 && this.canvas) {
         this.canvas.classList.add('hidden');
         this.canvas.style.opacity = '';

@@ -1,8 +1,8 @@
-import { BrowserVault } from '../services/browserVault.js?v=20261126a3';
-import { CartridgePacker } from '../services/cartridgePacker.js?v=20261126a3';
-import { GmHostLock } from '../services/gmHostLock.js?v=20261126a3';
-import { RealtimeBridge } from '../services/realtimeBridge.js?v=20261126a3';
-import { Service } from '../core/service.js?v=20261126a3';
+import { BrowserVault } from '../services/browserVault.js?v=20261128a1';
+import { CartridgePacker } from '../services/cartridgePacker.js?v=20261128a1';
+import { GmHostLock } from '../services/gmHostLock.js?v=20261128a1';
+import { RealtimeBridge } from '../services/realtimeBridge.js?v=20261128a1';
+import { Service } from '../core/service.js?v=20261128a1';
 
 /**
  * Portal-VTT entry lobby: create a portal with ruleset/options, join by code/URL, or resume recent portals.

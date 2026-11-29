@@ -21,10 +21,10 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261126a3');
-const { Service } = await import('../js/core/service.js?v=20261126a3');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261126a3');
-const { resolveTokenDoubleClickAction } = await import('../js/utils/worldRedaction.js?v=20261126a3');
+const { createInitialState } = await import('../js/core/model.js?v=20261128a1');
+const { Service } = await import('../js/core/service.js?v=20261128a1');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261128a1');
+const { resolveTokenDoubleClickAction } = await import('../js/utils/worldRedaction.js?v=20261128a1');
 
 test('S4: saveCustomActor and spawnActorFromTemplate preserve publicDescription and dual-layer token notes enforce permissions', async () => {
   const origSend = RealtimeBridge.send;
@@ -152,7 +152,7 @@ test('S4: index.html includes public/private description fields and clean Inspec
 test('S5: compendium and GM screen actor thumbnails disable native image drag and board drop prioritizes dragSpec over files', () => {
   const compSrc = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'js/ui/compendiumView.js'), 'utf8');
   const gmSrc = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'js/ui/gmScreenView.js'), 'utf8');
-  const boardSrc = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'js/ui/boardView.js'), 'utf8');
+  const boardSrc = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'js/ui/boardInputView.js'), 'utf8');
 
   assert.ok(
     compSrc.includes('draggable="false"') && compSrc.includes('pointer-events-none'),

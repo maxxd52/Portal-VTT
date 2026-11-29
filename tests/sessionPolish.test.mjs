@@ -19,11 +19,11 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261126a3');
-const { Selector } = await import('../js/core/selector.js?v=20261126a3');
-const { Service } = await import('../js/core/service.js?v=20261126a3');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261126a3');
-const { Dice3DEngine } = await import('../js/services/dice3dEngine.js?v=20261126a3');
+const { createInitialState } = await import('../js/core/model.js?v=20261128a1');
+const { Selector } = await import('../js/core/selector.js?v=20261128a1');
+const { Service } = await import('../js/core/service.js?v=20261128a1');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261128a1');
+const { Dice3DEngine } = await import('../js/services/dice3dEngine.js?v=20261128a1');
 
 function resetState(role = 'gm', isHostGm = role === 'gm') {
   Service.cancelAllTokenGlides();

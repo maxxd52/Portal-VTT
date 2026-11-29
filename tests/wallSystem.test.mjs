@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 
 globalThis.window = {
   location: { search: '' },
@@ -49,12 +51,12 @@ const {
   computeDoorResizePoint,
   computeDoorSlideOffset,
   findMapLightsInRect
-} = await import('../js/utils/wallGeometry.js?v=20261126a3');
-const { buildWallMenuSpec } = await import('../js/utils/contextMenuModel.js?v=20261126a3');
-const { createInitialState } = await import('../js/core/model.js?v=20261126a3');
-const { Selector } = await import('../js/core/selector.js?v=20261126a3');
-const { Service } = await import('../js/core/service.js?v=20261126a3');
-const { hasWallOcclusion } = await import('../js/utils/tokenShadowModel.js?v=20261126a3');
+} = await import('../js/utils/wallGeometry.js?v=20261128a1');
+const { buildWallMenuSpec } = await import('../js/utils/contextMenuModel.js?v=20261128a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261128a1');
+const { Selector } = await import('../js/core/selector.js?v=20261128a1');
+const { Service } = await import('../js/core/service.js?v=20261128a1');
+const { hasWallOcclusion } = await import('../js/utils/tokenShadowModel.js?v=20261128a1');
 
 function makePillarWalls(cx, cy, half, kind = 'terrain') {
   return [
@@ -763,15 +765,13 @@ test('S11: computeDoorResizePoint and computeDoorSlideOffset constrain along wal
   assert.equal(slideClamp.dy, 0);
 });
 
-test('S12: Relief (terrain) walls stop innerPoly on 1st hit for subtle shading while poly reaches 2nd hit', () => {
+test('S12: Relief (terrain) walls use classic 2nd-hit blocking without 1st-hit innerPoly shading', () => {
   const segs = [
     { x1: 200, y1: 100, x2: 200, y2: 300, kind: 'terrain' },
     { x1: 300, y1: 100, x2: 300, y2: 300, kind: 'terrain' }
   ];
   const hitDefault = castVisibilityRay(100, 200, 1, 0, 500, segs);
-  const hitFirst = castVisibilityRay(100, 200, 1, 0, 500, segs, { terrainBlocksOnFirstHit: true });
   assert.equal(Math.round(hitDefault.x), 300, 'Default 2nd-hit ray passes front face and blocks on back face');
-  assert.equal(Math.round(hitFirst.x), 200, '1st-hit ray stops on front face of Relief obstacle');
 
   const st = createInitialState();
   st.role = 'gm';
@@ -783,13 +783,12 @@ test('S12: Relief (terrain) walls stop innerPoly on 1st hit for subtle shading w
   ];
   const sourcesWithRelief = Selector.getAlliedVisibilityPolygons(st);
   assert.equal(sourcesWithRelief.length, 1);
-  assert.ok(Array.isArray(sourcesWithRelief[0].innerPoly) && sourcesWithRelief[0].innerPoly.length >= 3);
-  assert.equal(Selector.isPointInPolygon({ x: 250, y: 200 }, sourcesWithRelief[0].poly), true, 'Interior is inside outer poly');
-  assert.equal(Selector.isPointInPolygon({ x: 250, y: 200 }, sourcesWithRelief[0].innerPoly), false, 'Interior is outside 1st-hit innerPoly');
+  assert.equal(sourcesWithRelief[0].innerPoly, undefined, 'Classic terrain walls do not emit innerPoly');
+  assert.equal(Selector.isPointInPolygon({ x: 250, y: 200 }, sourcesWithRelief[0].poly), true, 'Interior is visible past 1st terrain wall');
+  assert.equal(Selector.isPointInPolygon({ x: 350, y: 200 }, sourcesWithRelief[0].poly), false, 'Behind 2nd terrain wall is blocked');
 
-  st.walls = [{ id: 'w-solid', x1: 200, y1: 100, x2: 200, y2: 300, kind: 'wall', door: 'none' }];
-  const sourcesNoRelief = Selector.getAlliedVisibilityPolygons(st);
-  assert.equal(sourcesNoRelief[0].innerPoly, null, 'No Relief walls -> innerPoly is null');
+  const canvasSrc = fs.readFileSync(path.resolve('js/ui/canvasView.js'), 'utf8');
+  assert.doesNotMatch(canvasSrc, /_reliefShadeCanvas/);
 });
 
 test('S13: Seleccionar filter (all/walls/lights), marquee light selection, light toggle, and unified scenery delete with undo', () => {

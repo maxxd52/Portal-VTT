@@ -43,14 +43,14 @@ const {
   NIGHT_DETECTION_METERS,
   resolveAmbientShadowVector,
   resolveTokenDarkvisionMeters
-} = await import('../js/utils/lightingModel.js?v=20261126a3');
-const { createInitialState } = await import('../js/core/model.js?v=20261126a3');
-const { Selector } = await import('../js/core/selector.js?v=20261126a3');
-const { Service } = await import('../js/core/service.js?v=20261126a3');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261126a3');
-const { buildMapMenuSpec, buildMapLightMenuSpec } = await import('../js/utils/contextMenuModel.js?v=20261126a3');
-const { hasUiLineIcon } = await import('../js/utils/uiIcons.js?v=20261126a3');
-const { clipSegmentToRect, isDoorVisibleToSeat, shouldShowWallBlueprint } = await import('../js/utils/wallGeometry.js?v=20261126a3');
+} = await import('../js/utils/lightingModel.js?v=20261128a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261128a1');
+const { Selector } = await import('../js/core/selector.js?v=20261128a1');
+const { Service } = await import('../js/core/service.js?v=20261128a1');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261128a1');
+const { buildMapMenuSpec, buildMapLightMenuSpec } = await import('../js/utils/contextMenuModel.js?v=20261128a1');
+const { hasUiLineIcon } = await import('../js/utils/uiIcons.js?v=20261128a1');
+const { clipSegmentToRect, isDoorVisibleToSeat, shouldShowWallBlueprint } = await import('../js/utils/wallGeometry.js?v=20261128a1');
 
 test('S1-RED: ambient light, map light normalization, and sceneLighting ambient default', () => {
   assert.deepEqual(AMBIENT_LIGHT_MODES, ['day', 'night', 'darkness']);
@@ -313,7 +313,10 @@ test('S2-RED: resolveCanvasLightingPlan computes darknessAlpha, useDarknessMask,
 });
 
 test('S2-RED: canvasView composites ambient/light offscreen behind fog (destination-over) and styles.css grades narrativeBackdropLayer', () => {
-  const canvasSrc = fs.readFileSync(path.resolve('js/ui/canvasView.js'), 'utf8');
+  const canvasSrc =
+    fs.readFileSync(path.resolve('js/ui/canvasView.js'), 'utf8') +
+    '\n' +
+    fs.readFileSync(path.resolve('js/ui/canvasLightingView.js'), 'utf8');
   assert.match(canvasSrc, /Selector\.getActiveAmbientLight\(state\)/);
   assert.match(canvasSrc, /Selector\.getActiveLightPolygons\(state\)/);
   assert.match(canvasSrc, /destination-over/);
@@ -357,12 +360,15 @@ test('S3-RED: contextMenuModel, uiIcons, index.html, domCache, contextMenuView, 
   const domCacheSrc = fs.readFileSync(path.resolve('js/ui/domCache.js'), 'utf8');
   assert.match(domCacheSrc, /mapLightsLayer:\s*byId\('mapLightsLayer'\)/);
 
-  const ctxViewSrc = fs.readFileSync(path.resolve('js/ui/contextMenuView.js'), 'utf8');
+  const ctxViewSrc =
+    fs.readFileSync(path.resolve('js/ui/contextMenuView.js'), 'utf8') +
+    '\n' +
+    fs.readFileSync(path.resolve('js/ui/tokenContextMenuView.js'), 'utf8');
   assert.match(ctxViewSrc, /data-ctx-ambient/);
   assert.match(ctxViewSrc, /renderStepper\('darkvision'/);
   assert.match(ctxViewSrc, /openMapLightContextMenu\s*\(/);
 
-  const canvasSrc = fs.readFileSync(path.resolve('js/ui/canvasView.js'), 'utf8');
+  const canvasSrc = fs.readFileSync(path.resolve('js/ui/canvasPinsAndDoorsView.js'), 'utf8');
   assert.match(canvasSrc, /renderMapLights\s*\(state\)/);
   assert.match(canvasSrc, /state\.role !== 'gm'/);
 
@@ -381,7 +387,10 @@ test('S4-RED: stepDistanceMeters steps by ±1 (Shift ±5) in m/ft with clamping,
   assert.equal(stepDistanceMeters(3, 1, { unit: 'ft', shiftKey: false, min: 0, max: 60 }), 3.3);
   assert.equal(stepDistanceMeters(3, 1, { unit: 'ft', shiftKey: true, min: 0, max: 60 }), 4.5);
 
-  const ctxViewSrc = fs.readFileSync(path.resolve('js/ui/contextMenuView.js'), 'utf8');
+  const ctxViewSrc =
+    fs.readFileSync(path.resolve('js/ui/contextMenuView.js'), 'utf8') +
+    '\n' +
+    fs.readFileSync(path.resolve('js/ui/tokenContextMenuView.js'), 'utf8');
   assert.match(ctxViewSrc, /stepDistanceMeters\s*\(/);
   assert.match(ctxViewSrc, /resolveTokenDarkvisionMeters\s*\(/);
   assert.doesNotMatch(ctxViewSrc, /curVis === null \? 'Base'/);
@@ -432,11 +441,11 @@ test('S5-RED: Escenografía mode keeps walls visible across Muros/Luces/Seleccio
   assert.match(htmlSrc, /id="stageLightsControls"/);
   assert.match(htmlSrc, /id="btnStageToggleAllLights"/);
 
-  const canvasSrc = fs.readFileSync(path.resolve('js/ui/canvasView.js'), 'utf8');
+  const canvasSrc = fs.readFileSync(path.resolve('js/ui/canvasPinsAndDoorsView.js'), 'utf8');
   assert.match(canvasSrc, /state\.tool !== 'wall'/);
   assert.match(canvasSrc, /state\.stageSelectFilter === 'walls'/);
 
-  const boardSrc = fs.readFileSync(path.resolve('js/ui/boardView.js'), 'utf8');
+  const boardSrc = fs.readFileSync(path.resolve('js/ui/boardStagePointerView.js'), 'utf8');
   assert.match(boardSrc, /Service\.state\.stageLayer === 'lights'/);
 });
 
@@ -454,12 +463,18 @@ test('S6-RED: Full-map LoS + single Visión oscura stepper + update-vision-on-dr
   assert.equal(polys[0].fullMapSight, true);
   assert.equal(polys[0].radius, FULL_MAP_LOS_PX);
 
-  const ctxViewSrc = fs.readFileSync(path.resolve('js/ui/contextMenuView.js'), 'utf8');
+  const ctxViewSrc =
+    fs.readFileSync(path.resolve('js/ui/contextMenuView.js'), 'utf8') +
+    '\n' +
+    fs.readFileSync(path.resolve('js/ui/tokenContextMenuView.js'), 'utf8');
   assert.doesNotMatch(ctxViewSrc, /renderStepper\('vision'/);
   assert.doesNotMatch(ctxViewSrc, /data-ctx-darkvision/);
   assert.match(ctxViewSrc, /setTokenDarkvisionMeters\s*\(/);
 
-  const boardSrc = fs.readFileSync(path.resolve('js/ui/boardView.js'), 'utf8');
+  const boardSrc =
+    fs.readFileSync(path.resolve('js/ui/boardView.js'), 'utf8') +
+    '\n' +
+    fs.readFileSync(path.resolve('js/ui/tokenLayerView.js'), 'utf8');
   const dragBlockMatch = boardSrc.match(/if \(activePointerMode === 'token' && draggingTokenId\)[\s\S]*?\} else if \(activePointerMode === 'areaSelect'/);
   assert.ok(dragBlockMatch, 'Could not locate token drag pointermove block');
   assert.doesNotMatch(dragBlockMatch[0], /scheduleFogRedraw/);
@@ -522,9 +537,14 @@ test('S7-RED: darkness uses seamless baseFog mist and hides unlit doors from pla
     true
   );
 
-  const canvasSrc = fs.readFileSync(path.resolve('js/ui/canvasView.js'), 'utf8');
+  const canvasSrc =
+    fs.readFileSync(path.resolve('js/ui/canvasView.js'), 'utf8') +
+    '\n' +
+    fs.readFileSync(path.resolve('js/ui/canvasLightingView.js'), 'utf8') +
+    '\n' +
+    fs.readFileSync(path.resolve('js/ui/boardOverlayView.js'), 'utf8');
   assert.match(canvasSrc, /plan\.ambientId === 'darkness'[\s\S]*?getFogBaseCanvas/);
-  assert.match(canvasSrc, /isDoorVisibleToSeat\([\s\S]*?ambient:\s*ambientId,\s*lightPolys/);
+  assert.match(canvasSrc, /isDoorVisibleToSeat\([\s\S]*?ambient(?::\s*ambientId)?,\s*lightPolys/);
 });
 
 test('S8-RED: clipSegmentToRect prevents diagonal light cuts near long walls, and darkness hides explored-but-unlit doors', () => {
@@ -691,22 +711,32 @@ test('S11-RED: darkness unlit self-aura scales to occupied grid cells (occupiedH
   state.systemConfig.vision.nightDetectionMeters = 0;
   assert.deepEqual(Selector.getVisibleTokensForSeat(state).map((t) => t.id), ['a4']);
 
-  const canvasSrc = fs.readFileSync(path.resolve('js/ui/canvasView.js'), 'utf8');
+  const canvasSrc =
+    fs.readFileSync(path.resolve('js/ui/canvasView.js'), 'utf8') +
+    '\n' +
+    fs.readFileSync(path.resolve('js/ui/canvasLightingView.js'), 'utf8');
   assert.match(canvasSrc, /punchRadial\([\s\S]{0,120}src\.clearRadiusPx[\s\S]{0,80}src\.occupiedHalfPx/);
   assert.match(canvasSrc, /effR\s*=\s*Math\.max\(10,\s*lp\.radiusPx[\s\S]{0,200}punchRadial\([\s\S]{0,120}effR[\s\S]{0,60}lp\.occupiedHalfPx/);
   assert.match(canvasSrc, /punchRadial\([\s\S]{0,160}src\.darkvisionRadiusPx[\s\S]{0,120}src\.occupiedHalfPx/);
 });
 
-test('S12-RED: canvasView softens fog-of-war, explored mask, and dynamic light shadow edges with 0.5x soft mask blur', () => {
-  const canvasSrc = fs.readFileSync(path.resolve('js/ui/canvasView.js'), 'utf8');
+test('S12-RED: canvasView uses profile-driven fog resolution and soft mask for balanced/low tiers', () => {
+  const canvasSrc =
+    fs.readFileSync(path.resolve('js/ui/canvasView.js'), 'utf8') +
+    '\n' +
+    fs.readFileSync(path.resolve('js/ui/canvasLightingView.js'), 'utf8');
+  assert.match(canvasSrc, /getFogResolution\s*\(\)/);
   assert.match(canvasSrc, /getSoftMaskCanvas\s*\(\)/);
-  assert.match(canvasSrc, /width\s*=\s*1200[\s\S]{0,40}height\s*=\s*800/);
-  assert.match(canvasSrc, /fillTarget\.filter\s*=\s*['"]blur\(/);
-  assert.match(canvasSrc, /fogTarget\.filter\s*=\s*['"]blur\(/);
+  assert.match(canvasSrc, /softMaskWidth/);
+  assert.match(canvasSrc, /fillTarget\.imageSmoothingEnabled\s*=\s*true/);
+  assert.match(canvasSrc, /fogTarget\.imageSmoothingEnabled\s*=\s*true/);
 });
 
 test('S13-RED: unlit darkness aura uses dim night-like alpha, and protagonist darkvision/light updates persist across sceneLayers, P2P player patches, and templates', async () => {
-  const canvasSrc = fs.readFileSync(path.resolve('js/ui/canvasView.js'), 'utf8');
+  const canvasSrc =
+    fs.readFileSync(path.resolve('js/ui/canvasView.js'), 'utf8') +
+    '\n' +
+    fs.readFileSync(path.resolve('js/ui/canvasLightingView.js'), 'utf8');
   assert.match(canvasSrc, /src\.lightRadiusPx\s*>\s*0\s*\?\s*1\s*:\s*0\.38/);
 
   const state = createInitialState();
@@ -791,7 +821,10 @@ test('S14-RED: night mode computes nightDetectRadiusPx from occupied edge and ca
   const polysDay = Selector.getAlliedVisibilityPolygons(state);
   assert.equal(polysDay.find((p) => p.token.id === 'n1')?.nightDetectRadiusPx, 0);
 
-  const canvasSrc = fs.readFileSync(path.resolve('js/ui/canvasView.js'), 'utf8');
+  const canvasSrc =
+    fs.readFileSync(path.resolve('js/ui/canvasView.js'), 'utf8') +
+    '\n' +
+    fs.readFileSync(path.resolve('js/ui/canvasLightingView.js'), 'utf8');
   assert.match(canvasSrc, /src\.nightDetectRadiusPx/);
   assert.match(canvasSrc, /plan\.ambientId === 'night' \|\| plan\.ambientId === 'darkness'/);
   assert.match(canvasSrc, /rgba\(165,\s*196,\s*245,\s*0\.09\)/);
@@ -841,7 +874,10 @@ test('S15-RED: map lights support 5 tones with hotspotRgba, 4 animations (steady
     assert.ok(span >= 0.2, `${anim} must produce perceptible alpha span (>= 0.20), got ${span}`);
   }
 
-  const canvasSrc = fs.readFileSync(path.resolve('js/ui/canvasView.js'), 'utf8');
+  const canvasSrc =
+    fs.readFileSync(path.resolve('js/ui/canvasView.js'), 'utf8') +
+    '\n' +
+    fs.readFileSync(path.resolve('js/ui/canvasLightingView.js'), 'utf8');
   assert.match(canvasSrc, /fromAnimLoop/);
   assert.match(canvasSrc, /isDraggingToken[\s\S]{0,80}activeDragTokenId/);
   assert.doesNotMatch(canvasSrc, /_syncLightAnimationLoop[\s\S]{0,400}prefers-reduced-motion/);
@@ -856,11 +892,71 @@ test('S15-RED: map lights support 5 tones with hotspotRgba, 4 animations (steady
   assert.equal(polys[0].tone, 'neutral');
 });
 
-test('S16-RED: canvasView caches static fog/darkness layers, uses 0.5x ambient light buffer, and throttles animation to ~16 FPS with hidden-tab pause', () => {
-  const canvasSrc = fs.readFileSync(path.resolve('js/ui/canvasView.js'), 'utf8');
+test('S16-RED: canvasView caches static fog/darkness layers, sizes ambient light buffer per profile, and throttles animation to ~16 FPS with hidden-tab pause', () => {
+  const canvasSrc =
+    fs.readFileSync(path.resolve('js/ui/canvasView.js'), 'utf8') +
+    '\n' +
+    fs.readFileSync(path.resolve('js/ui/canvasLightingView.js'), 'utf8');
   assert.match(canvasSrc, /getStaticFogCanvas\s*\(/);
   assert.match(canvasSrc, /getStaticDarknessCanvas\s*\(/);
-  assert.match(canvasSrc, /getAmbientLightCanvas[\s\S]{0,260}width\s*=\s*1200[\s\S]{0,40}height\s*=\s*800/);
+  assert.match(canvasSrc, /getAmbientLightCanvas[\s\S]{0,360}res\.width[\s\S]{0,40}res\.height/);
   assert.match(canvasSrc, /document\.hidden/);
   assert.match(canvasSrc, /now\s*-\s*lastDraw\s*>=\s*62/);
+});
+
+test('OPT-FOG-RES: CanvasLightingViewMethods.getFogResolution and getSoftMaskCanvas scale by graphics profile', async () => {
+  const { CanvasLightingViewMethods } = await import('../js/ui/canvasLightingView.js?v=20261128a1');
+  const { resolveGraphicsProfile } = await import('../js/utils/graphicsProfileModel.js?v=20261128a1');
+  const prevDocument = globalThis.document;
+  globalThis.document = {
+    createElement: (tag) => (tag === 'canvas' ? { width: 0, height: 0 } : null)
+  };
+  try {
+    let activeTier = 'high';
+    const fakeView = {
+      ...CanvasLightingViewMethods,
+      getGraphicsProfile: () => resolveGraphicsProfile(activeTier)
+    };
+
+    assert.deepEqual(fakeView.getFogResolution(), {
+      scale: 1,
+      width: 2400,
+      height: 1600,
+      softMaskScale: 0,
+      softMaskWidth: 0,
+      softMaskHeight: 0
+    });
+    assert.equal(fakeView.getSoftMaskCanvas(), null);
+
+    activeTier = 'balanced';
+    assert.deepEqual(fakeView.getFogResolution(), {
+      scale: 0.75,
+      width: 1800,
+      height: 1200,
+      softMaskScale: 0.375,
+      softMaskWidth: 900,
+      softMaskHeight: 600
+    });
+    const balancedMask = fakeView.getSoftMaskCanvas();
+    assert.equal(balancedMask.width, 900);
+    assert.equal(balancedMask.height, 600);
+
+    activeTier = 'low';
+    assert.deepEqual(fakeView.getFogResolution(), {
+      scale: 0.5,
+      width: 1200,
+      height: 800,
+      softMaskScale: 0.25,
+      softMaskWidth: 600,
+      softMaskHeight: 400
+    });
+    const lowMask = fakeView.getSoftMaskCanvas();
+    assert.equal(lowMask.width, 600);
+    assert.equal(lowMask.height, 400);
+
+    activeTier = 'high';
+    assert.equal(fakeView.getSoftMaskCanvas(), null);
+  } finally {
+    globalThis.document = prevDocument;
+  }
 });

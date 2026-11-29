@@ -2,9 +2,9 @@
    SELECTOR: CONSULTAS PURAS DE COORDENADAS, RAYCASTING 2D Y SERIALIZACIÓN
    ========================================================================== */
 
-import { createDefaultGmScreen } from '../data/gmScreenPresets.js?v=20261126a3';
-import { normalizeGridConfig, snapToGrid } from '../utils/gridGeometry.js?v=20261126a3';
-import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261126a3';
+import { createDefaultGmScreen } from '../data/gmScreenPresets.js?v=20261128a1';
+import { normalizeGridConfig, snapToGrid } from '../utils/gridGeometry.js?v=20261128a1';
+import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261128a1';
 import {
   castVisibilityRay,
   clipSegmentToRect,
@@ -14,7 +14,7 @@ import {
   isWallOpenDoor,
   normalizeWallKind,
   redactWallsForPlayer
-} from '../utils/wallGeometry.js?v=20261126a3';
+} from '../utils/wallGeometry.js?v=20261128a1';
 import {
   FULL_MAP_LOS_PX,
   NIGHT_DETECTION_METERS,
@@ -26,7 +26,7 @@ import {
   resolveTokenVisionMeters,
   resolveTokenLightMeters,
   metersToPixels
-} from '../utils/lightingModel.js?v=20261126a3';
+} from '../utils/lightingModel.js?v=20261128a1';
 import {
   canSeatSeeJournalBlock,
   collectPlayerAuthorizedMedia,
@@ -39,11 +39,11 @@ import {
   normalizeMediaAssets,
   redactCombatForSeat,
   redactTokenForNonOwner
-} from '../utils/worldRedaction.js?v=20261126a3';
-import { normalizeMapZone } from '../utils/mapZoneModel.js?v=20261126a3';
-import { FormulaSelectorMethods } from '../utils/formulaSelector.js?v=20261126a3';
-import { SheetSchemaSelectorMethods } from '../utils/sheetSchemaSelector.js?v=20261126a3';
-import { TokenPathGeometryMethods } from '../utils/tokenPathGeometry.js?v=20261126a3';
+} from '../utils/worldRedaction.js?v=20261128a1';
+import { normalizeMapZone } from '../utils/mapZoneModel.js?v=20261128a1';
+import { FormulaSelectorMethods } from '../utils/formulaSelector.js?v=20261128a1';
+import { SheetSchemaSelectorMethods } from '../utils/sheetSchemaSelector.js?v=20261128a1';
+import { TokenPathGeometryMethods } from '../utils/tokenPathGeometry.js?v=20261128a1';
 
 export const Selector = {
   ...FormulaSelectorMethods,
@@ -185,7 +185,7 @@ export const Selector = {
   },
 
   // Raycasting 2D: calcula el polígono de visibilidad alrededor de (ox, oy) hasta radius
-  computeVisibilityPolygon(origin, radius, walls, { terrainBlocksOnFirstHit = false } = {}) {
+  computeVisibilityPolygon(origin, radius, walls) {
     const ox = origin.x;
     const oy = origin.y;
     const R = Math.max(16, Number(radius) || 520);
@@ -218,9 +218,7 @@ export const Selector = {
     const hits = [];
     for (let i = 0; i < angles.length; i++) {
       const angle = angles[i];
-      const hit = castVisibilityRay(ox, oy, Math.cos(angle), Math.sin(angle), maxT, segments, {
-        terrainBlocksOnFirstHit
-      });
+      const hit = castVisibilityRay(ox, oy, Math.cos(angle), Math.sin(angle), maxT, segments);
       hits.push({ angle, x: hit.x, y: hit.y });
     }
 
@@ -307,16 +305,15 @@ export const Selector = {
     return list;
   },
 
-  _getCachedVisPoly(cacheKey, origin, radius, walls, opts = null) {
-    const fullKey = opts?.terrainBlocksOnFirstHit ? `${cacheKey}|t1` : cacheKey;
-    let poly = this._visPolyCache.get(fullKey);
+  _getCachedVisPoly(cacheKey, origin, radius, walls) {
+    let poly = this._visPolyCache.get(cacheKey);
     if (!poly) {
-      poly = this.computeVisibilityPolygon(origin, radius, walls, opts || undefined);
+      poly = this.computeVisibilityPolygon(origin, radius, walls);
       if (this._visPolyCache.size > 96) {
         const oldest = this._visPolyCache.keys().next().value;
         if (oldest !== undefined) this._visPolyCache.delete(oldest);
       }
-      this._visPolyCache.set(fullKey, poly);
+      this._visPolyCache.set(cacheKey, poly);
     }
     return poly;
   },
@@ -324,9 +321,32 @@ export const Selector = {
   getActiveLightPolygons(state) {
     const grid = normalizeGridConfig(state?.grid);
     const walls = this._ensureVisPolyCache(state?.walls);
+    const mapLights = this.getActiveMapLights(state, { includeDisabled: false });
+    const tokens = Array.isArray(state?.tokens) ? state.tokens : [];
+    const sceneKey = state?.activeMapKey || state?.mapId || 'bastion';
+
+    let sig = `${sceneKey}|${grid.cellSize}|${grid.metersPerUnit}|${this._visPolyCacheWallsSig || ''}`;
+    for (let i = 0; i < mapLights.length; i++) {
+      const ml = mapLights[i];
+      sig += `;ml:${ml.id},${Math.round(ml.x * 2)},${Math.round(ml.y * 2)},${ml.radiusMeters},${ml.tone},${ml.animation}`;
+    }
+    const litTokens = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const tok = tokens[i];
+      if (!tok || tok.hidden) continue;
+      const lightMeters = resolveTokenLightMeters(tok);
+      if (lightMeters <= 0) continue;
+      litTokens.push({ tok, lightMeters });
+      sig += `;tl:${tok.id},${Math.round(tok.x * 2)},${Math.round(tok.y * 2)},${tok.size || 1},${lightMeters}`;
+    }
+
+    if (this._activeLightPolysSig === sig && Array.isArray(this._activeLightPolysCache)) {
+      return this._activeLightPolysCache;
+    }
+
     const out = [];
 
-    for (const ml of this.getActiveMapLights(state, { includeDisabled: false })) {
+    for (const ml of mapLights) {
       const radiusPx = metersToPixels(ml.radiusMeters, grid);
       if (radiusPx <= 0) continue;
       const cacheKey = `ml|${ml.id}|${Math.round(ml.x * 2)}|${Math.round(ml.y * 2)}|${Math.round(radiusPx * 2)}`;
@@ -345,10 +365,7 @@ export const Selector = {
       });
     }
 
-    for (const tok of Array.isArray(state?.tokens) ? state.tokens : []) {
-      if (!tok || tok.hidden) continue;
-      const lightMeters = resolveTokenLightMeters(tok);
-      if (lightMeters <= 0) continue;
+    for (const { tok, lightMeters } of litTokens) {
       const occupiedHalfPx = Math.max(1, Number(tok.size) || 1) * grid.cellSize * 0.5;
       const radiusPx = occupiedHalfPx + metersToPixels(lightMeters, grid);
       if (radiusPx <= 0) continue;
@@ -368,6 +385,8 @@ export const Selector = {
       });
     }
 
+    this._activeLightPolysSig = sig;
+    this._activeLightPolysCache = out;
     return out;
   },
 
@@ -386,7 +405,6 @@ export const Selector = {
     }
 
     const walls = this._ensureVisPolyCache(state?.walls);
-    const hasReliefWalls = walls.some((w) => w && w.kind === 'terrain' && isWallBlockingSight(w));
     const out = [];
     for (const tok of viewers) {
       const visionMeters = resolveTokenVisionMeters(tok, visionCfg);
@@ -406,9 +424,6 @@ export const Selector = {
           : 0;
       const cacheKey = `${tok.id}|${Math.round(tok.x * 2)}|${Math.round(tok.y * 2)}|${Math.round(radius * 2)}`;
       const poly = this._getCachedVisPoly(cacheKey, { x: tok.x, y: tok.y }, radius, walls);
-      const innerPoly = hasReliefWalls
-        ? this._getCachedVisPoly(cacheKey, { x: tok.x, y: tok.y }, radius, walls, { terrainBlocksOnFirstHit: true })
-        : null;
       out.push({
         token: tok,
         radius,
@@ -423,8 +438,7 @@ export const Selector = {
             : Math.max(lightRadiusPx, minSelfClearPx),
         darkvisionRadiusPx,
         darkvision: eff.darkvisionMeters > 0,
-        poly,
-        innerPoly
+        poly
       });
     }
     return out;

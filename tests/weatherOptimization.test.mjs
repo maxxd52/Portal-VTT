@@ -7,10 +7,10 @@ globalThis.window = globalThis.window || {
   location: { search: '', origin: 'http://localhost', pathname: '/' }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261126a3');
-const { Selector } = await import('../js/core/selector.js?v=20261126a3');
-const weatherMod = await import('../js/utils/weatherEngine.js?v=20261126a3');
-const { CanvasViewMethods } = await import('../js/ui/canvasView.js?v=20261126a3');
+const { createInitialState } = await import('../js/core/model.js?v=20261128a1');
+const { Selector } = await import('../js/core/selector.js?v=20261128a1');
+const weatherMod = await import('../js/utils/weatherEngine.js?v=20261128a1');
+const { CanvasViewMethods } = await import('../js/ui/canvasView.js?v=20261128a1');
 
 function createMockCtx() {
   const counts = {
@@ -163,6 +163,6 @@ test('drawFogCanvas reuses precomputedLightPolys on animation ticks without call
     Selector.getActiveLightPolygons = prevGetLights;
   }
 
-  const canvasSrc = fs.readFileSync(path.resolve(import.meta.dirname, '../js/ui/canvasView.js'), 'utf8');
+  const canvasSrc = fs.readFileSync(path.resolve(import.meta.dirname, '../js/ui/canvasLightingView.js'), 'utf8');
   assert.match(canvasSrc, /drawFogCanvas\(Service\.state,\s*now,\s*\{\s*fromAnimLoop:\s*true,\s*precomputedLightPolys:\s*curLights\s*\}\)/);
 });

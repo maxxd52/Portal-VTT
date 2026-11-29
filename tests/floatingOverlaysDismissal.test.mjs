@@ -8,10 +8,10 @@ globalThis.window = globalThis.window || {
 };
 globalThis.document = globalThis.document || { activeElement: null };
 
-const { Service } = await import('../js/core/service.js?v=20261126a3');
-const { View } = await import('../js/core/view.js?v=20261126a3');
-const { createInitialState } = await import('../js/core/model.js?v=20261126a3');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261126a3');
+const { Service } = await import('../js/core/service.js?v=20261128a1');
+const { View } = await import('../js/core/view.js?v=20261128a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261128a1');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261128a1');
 
 function makeClassList(initial = []) {
   const set = new Set(initial);
@@ -236,7 +236,7 @@ test('dismissFloatingOverlaysForTarget keeps optionsPopover open when interactin
 
 test('global dismissal listeners use capture phase pointerdown and remove duplicate presence click listener', () => {
   const root = path.resolve(import.meta.dirname, '..');
-  const viewSrc = fs.readFileSync(path.join(root, 'js/core/view.js'), 'utf8');
+  const viewSrc = fs.readFileSync(path.join(root, 'js/ui/viewEvents.js'), 'utf8');
   const presenceSrc = fs.readFileSync(path.join(root, 'js/ui/presenceView.js'), 'utf8');
   const ctxSrc = fs.readFileSync(path.join(root, 'js/ui/contextMenuView.js'), 'utf8');
   const selectSrc = fs.readFileSync(path.join(root, 'js/ui/portalSelectView.js'), 'utf8');

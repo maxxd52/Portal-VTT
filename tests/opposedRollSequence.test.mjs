@@ -5,8 +5,8 @@ globalThis.window = globalThis.window || {
   location: { search: '', origin: 'http://localhost', pathname: '/' }
 };
 
-const { Selector } = await import('../js/core/selector.js?v=20261126a3');
-const { Service } = await import('../js/core/service.js?v=20261126a3');
+const { Selector } = await import('../js/core/selector.js?v=20261128a1');
+const { Service } = await import('../js/core/service.js?v=20261128a1');
 
 test('normalizeItemSchema preserves rollKind:"opposed" with opposedStatKey and opposedFormula', () => {
   const norm = Selector.normalizeItemSchema({

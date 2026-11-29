@@ -2,8 +2,8 @@
    TABLETOP MATERIAL: PROCEDURAL SURFACE GRAIN & INTEGRATED GRID INK (PURE)
    ========================================================================== */
 
-import { normalizeGridConfig } from './gridGeometry.js?v=20261126a3';
-import { getWallDoorMode, isWallOpenDoor, normalizeWallKind } from './wallGeometry.js?v=20261126a3';
+import { normalizeGridConfig } from './gridGeometry.js?v=20261128a1';
+import { getWallDoorMode, isWallOpenDoor, normalizeWallKind } from './wallGeometry.js?v=20261128a1';
 
 let _cachedGrainUrl = '';
 let _cachedGrainSize = 0;
@@ -116,7 +116,7 @@ export function resolveGridBlendConfig(grid, theme = 'slate') {
     return {
       mixBlendMode: 'multiply',
       dualInk: false,
-      darkStroke: `rgba(15, 23, 42, ${Math.min(0.85, Number((op * 1.05).toFixed(3)))})`,
+      darkStroke: `rgba(15, 23, 42, ${Math.min(1, Number((op * 1.05).toFixed(3)))})`,
       lightStroke: ''
     };
   }
@@ -126,13 +126,13 @@ export function resolveGridBlendConfig(grid, theme = 'slate') {
       mixBlendMode: 'screen',
       dualInk: false,
       darkStroke: '',
-      lightStroke: `rgba(226, 232, 240, ${Math.min(0.85, Number((op * 0.92).toFixed(3)))})`
+      lightStroke: `rgba(226, 232, 240, ${Math.min(1, Number((op * 0.92).toFixed(3)))})`
     };
   }
 
   const isLightTheme = theme === 'parchment' || theme === 'light';
-  const darkAlpha = Number(Math.min(0.82, op * (isLightTheme ? 1.15 : 0.95)).toFixed(3));
-  const lightAlpha = Number(Math.min(0.75, op * (isLightTheme ? 0.55 : 0.85)).toFixed(3));
+  const darkAlpha = Number(Math.min(1, op * (isLightTheme ? 1.15 : 0.95)).toFixed(3));
+  const lightAlpha = Number(Math.min(0.95, op * (isLightTheme ? 0.55 : 0.85)).toFixed(3));
   return {
     mixBlendMode: isLightTheme ? 'soft-light' : 'overlay',
     dualInk: true,

@@ -1,26 +1,16 @@
-import { Selector } from '../core/selector.js?v=20261126a3';
-import { Service } from '../core/service.js?v=20261126a3';
-import { fillFogMist, getFogMistCanvas } from '../utils/fogShader.js?v=20261126a3';
-import { COMPENDIUM_MAPS } from '../data/compendium.js?v=20261126a3';
+import { Selector } from '../core/selector.js?v=20261128a1';
+import { CanvasAtmosphereViewMethods } from './canvasAtmosphereView.js?v=20261128a1';
+import { CanvasLightingViewMethods } from './canvasLightingView.js?v=20261128a1';
+import { CanvasPinsAndDoorsViewMethods } from './canvasPinsAndDoorsView.js?v=20261128a1';
+import { Service } from '../core/service.js?v=20261128a1';
+import { fillFogMist } from '../utils/fogShader.js?v=20261128a1';
+
+import { drawGridOverlay } from '../utils/gridGeometry.js?v=20261128a1';
 import {
-  resolveSceneTransitionMeta,
-  computeTransitionTimings
-} from '../utils/sceneTransitionModel.js?v=20261126a3';
-import { drawGridOverlay, normalizeGridConfig } from '../utils/gridGeometry.js?v=20261126a3';
-import {
-  computeLightAnimationSample,
-  MAP_LIGHT_TONE_META,
   resolveAmbientShadowVector,
   resolveCanvasLightingPlan
-} from '../utils/lightingModel.js?v=20261126a3';
-import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261126a3';
-import {
-  createWeatherSimulation,
-  drawWeatherSimulation,
-  normalizeWeatherType,
-  resolveWeatherFrameBudget,
-  stepWeatherSimulation
-} from '../utils/weatherEngine.js?v=20261126a3';
+} from '../utils/lightingModel.js?v=20261128a1';
+
 import {
   buildWallShadowCacheKey,
   collectWallShadowSegments,
@@ -28,16 +18,12 @@ import {
   getLightingTemperaturePalette,
   getSurfaceGrainDataUrl,
   resolveGridBlendConfig
-} from '../utils/tabletopMaterial.js?v=20261126a3';
+} from '../utils/tabletopMaterial.js?v=20261128a1';
 import {
-  getWallDoorMode,
-  isDoorVisibleToSeat,
   isWallDoor,
   isWallSecretDoor,
-  normalizeWallKind,
-  resolveDoorVisualState,
   shouldShowWallBlueprint
-} from '../utils/wallGeometry.js?v=20261126a3';
+} from '../utils/wallGeometry.js?v=20261128a1';
 
 const EXPLORED_W = 600;
 const EXPLORED_H = 400;
@@ -68,6 +54,9 @@ export function drawPresetMapBackground(ctx, _mapId) {
  * Canvas, Fog of War, Map Notes & Vector Overlay rendering methods mixed into View.
  */
 export const CanvasViewMethods = {
+  ...CanvasAtmosphereViewMethods,
+  ...CanvasLightingViewMethods,
+  ...CanvasPinsAndDoorsViewMethods,
   getExploredContext() {
     if (!this.exploredCanvas && typeof document !== 'undefined') {
       this.exploredCanvas = document.createElement('canvas');
@@ -77,29 +66,66 @@ export const CanvasViewMethods = {
     return this.exploredCanvas ? this.exploredCanvas.getContext('2d', { willReadFrequently: true }) : null;
   },
 
+  _setCanvasActive(canvas, active, w = 2400, h = 1600) {
+    if (!canvas) return false;
+    if (!active) {
+      canvas.classList?.add('hidden');
+      if (canvas.width !== 1 || canvas.height !== 1) {
+        canvas.width = 1;
+        canvas.height = 1;
+      }
+      return false;
+    }
+    canvas.classList?.remove('hidden');
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    return true;
+  },
+
+  syncFogCanvasResolution() {
+    const res = this.getFogResolution();
+    const fogCanvas = this.els?.fogCanvas;
+    if (fogCanvas && (fogCanvas.width !== res.width || fogCanvas.height !== res.height)) {
+      fogCanvas.width = res.width;
+      fogCanvas.height = res.height;
+      this._fogBaseCacheKey = null;
+      this._fogStaticReady = false;
+      this._darknessStaticReady = false;
+    }
+    return res;
+  },
+
   /**
-   * Pre-caches the 2400x1600 base fog mist + cool night glaze per (theme, opacity)
+   * Pre-caches the profile-sized base fog mist + cool night glaze per (theme, opacity, resolution)
    * so drawFogCanvas blits it in one drawImage instead of 2 full-canvas passes every frame.
    */
   getFogBaseCanvas(theme, opacity) {
     if (typeof document === 'undefined') return null;
-    const key = `${theme || 'slate'}|${Number(opacity).toFixed(2)}`;
+    const res = this.getFogResolution();
+    const key = `${theme || 'slate'}|${Number(opacity).toFixed(2)}|${res.width}x${res.height}`;
     if (this._fogBaseCanvas && this._fogBaseCacheKey === key) {
       return this._fogBaseCanvas;
     }
     if (!this._fogBaseCanvas) {
       this._fogBaseCanvas = document.createElement('canvas');
-      this._fogBaseCanvas.width = 2400;
-      this._fogBaseCanvas.height = 1600;
+    }
+    if (this._fogBaseCanvas.width !== res.width || this._fogBaseCanvas.height !== res.height) {
+      this._fogBaseCanvas.width = res.width;
+      this._fogBaseCanvas.height = res.height;
     }
     const bctx = this._fogBaseCanvas.getContext('2d');
-    bctx.clearRect(0, 0, 2400, 1600);
+    bctx.clearRect(0, 0, res.width, res.height);
+    bctx.save();
+    bctx.scale(res.scale, res.scale);
     fillFogMist(bctx, 2400, 1600, { opacity });
+    bctx.restore();
     const tempPalette = getLightingTemperaturePalette(theme);
     bctx.save();
     bctx.globalCompositeOperation = 'source-atop';
     bctx.fillStyle = tempPalette.coolGlazeColor;
-    bctx.fillRect(0, 0, 2400, 1600);
+    bctx.fillRect(0, 0, res.width, res.height);
     bctx.restore();
     this._fogBaseCacheKey = key;
     return this._fogBaseCanvas;
@@ -213,238 +239,6 @@ export const CanvasViewMethods = {
     }, 450);
   },
 
-  openNoteModal(note, wx = 0, wy = 0) {
-    this.editingNoteCtx = note ? { id: note.id } : { x: wx, y: wy };
-    this.els.inpNoteTitle.value = note ? note.title : '';
-    this.els.inpNoteBody.value = note ? note.body || '' : '';
-    this.els.chkNoteGmOnly.checked = note ? Boolean(note.gmOnly) : false;
-    this.els.btnDeleteNote.classList.toggle('hidden', !note);
-    this.els.noteEditorModal.classList.remove('hidden');
-    this.els.noteEditorModal.classList.add('flex');
-    this.els.inpNoteTitle.focus();
-  },
-
-  closeNoteModal() {
-    this.editingNoteCtx = null;
-    this.els.noteEditorModal.classList.add('hidden');
-    this.els.noteEditorModal.classList.remove('flex');
-  },
-
-  renderMapNotes(state) {
-    const layer = this.els.mapNotesLayer;
-    if (!layer) return;
-    const sceneKey = Service.getActiveSceneKey();
-    const notes = (state.notes || []).filter(
-      (n) => n.sceneKey === sceneKey && (!n.gmOnly || state.role === 'gm')
-    );
-    const sig = `${sceneKey}|${state.role}|` + notes
-      .map((n) => `${n.id}:${n.x},${n.y},${n.gmOnly ? 1 : 0},${n.title || ''},${n.body || ''}`)
-      .join(';');
-    if (this._lastMapNotesSig === sig) return;
-    this._lastMapNotesSig = sig;
-    layer.innerHTML = notes
-      .map(
-        (n) => `
-        <button
-          type="button"
-          data-map-note="${n.id}"
-          class="portal-panel pointer-events-auto absolute -translate-x-1/2 -translate-y-full px-2 py-1 rounded-full flex items-center gap-1 text-[11px] font-semibold shadow-md hover:scale-105 transition-transform"
-          style="left:${n.x}px; top:${n.y}px;"
-          title="${n.body || n.title}"
-        >
-          <span class="w-2 h-2 rounded-full flex-shrink-0" style="background:${n.gmOnly ? '#f59e0b' : 'var(--accent-primary)'};"></span>
-          <span class="max-w-[120px] truncate">${n.title}</span>
-        </button>
-      `
-      )
-      .join('');
-    layer.querySelectorAll('[data-map-note]').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const found = (Service.state.notes || []).find((n) => n.id === btn.dataset.mapNote);
-        if (found) this.openNoteModal(found);
-      });
-    });
-  },
-
-  renderMapLights(state) {
-    const layer = this.els?.mapLightsLayer;
-    if (!layer) return;
-    if (
-      state.role !== 'gm' ||
-      Selector.isNarrativeScene(state) ||
-      state.tool !== 'wall'
-    ) {
-      if (this._lastMapLightsSig === '__empty__') return;
-      this._lastMapLightsSig = '__empty__';
-      layer.innerHTML = '';
-      return;
-    }
-    const lights = Selector.getActiveMapLights(state, { includeDisabled: true });
-    if (lights.length === 0) {
-      if (this._lastMapLightsSig === '__empty__') return;
-      this._lastMapLightsSig = '__empty__';
-      layer.innerHTML = '';
-      return;
-    }
-    const isPassive =
-      state.stageLayer === 'walls' ||
-      (state.stageLayer === 'select' && state.stageSelectFilter === 'walls');
-    const selectedLightSet = new Set(Array.isArray(state.selectedMapLightIds) ? state.selectedMapLightIds : []);
-    const sig = `${isPassive ? 1 : 0}|${[...selectedLightSet].sort().join(',')}|` + lights
-      .map((l) => `${l.id}:${l.x},${l.y},${l.radiusMeters},${l.tone || ''},${l.enabled !== false ? 1 : 0}`)
-      .join(';');
-    if (this._lastMapLightsSig === sig) return;
-    this._lastMapLightsSig = sig;
-    layer.innerHTML = lights
-      .map((l) => {
-        const tone = MAP_LIGHT_TONE_META[l.tone] || MAP_LIGHT_TONE_META.warm;
-        const enabled = l.enabled !== false;
-        const isSelected = !isPassive && selectedLightSet.has(l.id);
-        const ringStyle = enabled
-          ? `color:${tone.color}; border-color:${tone.color};`
-          : 'color:rgba(148,163,184,0.75); border-style:dashed; opacity:0.55;';
-        const selectedStyle = isSelected
-          ? 'box-shadow: 0 0 0 2.5px #8b5cf6, 0 0 12px rgba(139,92,246,0.45);'
-          : '';
-        const passiveStyle = isPassive ? 'opacity:0.45;' : '';
-        const interCls = isPassive
-          ? 'pointer-events-none'
-          : 'pointer-events-auto hover:scale-110 transition-transform cursor-grab';
-        return `
-          <button
-            type="button"
-            data-map-light-id="${this.escapeHtml(l.id)}"
-            class="portal-panel ${interCls} absolute w-7 h-7 rounded-full flex items-center justify-center shadow-md"
-            style="left:${l.x}px; top:${l.y}px; transform:translate(-50%,-50%); ${ringStyle} ${selectedStyle} ${passiveStyle}"
-            title="Luz de escenario (${l.radiusMeters} m · ${tone.label}) — Arrastrar o clic para editar"
-          >${renderUiLineIcon('bulb', 'w-3.5 h-3.5')}</button>
-        `;
-      })
-      .join('');
-    if (isPassive) return;
-
-    layer.querySelectorAll('[data-map-light-id]').forEach((btn) => {
-      const lightId = btn.dataset.mapLightId;
-      btn.addEventListener('contextmenu', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const found = (Service.state.mapLights || []).find((ml) => ml && ml.id === lightId);
-        if (found) this.openMapLightContextMenu(e.clientX, e.clientY, found);
-      });
-      btn.addEventListener('pointerdown', (e) => {
-        if (e.button !== 0) return;
-        e.preventDefault();
-        e.stopPropagation();
-        const found = (Service.state.mapLights || []).find((ml) => ml && ml.id === lightId);
-        if (!found) return;
-        const inSelectMode = Service.state.stageLayer === 'select';
-        const curLightIds = Array.isArray(Service.state.selectedMapLightIds) ? [...Service.state.selectedMapLightIds] : [];
-        const curWallIds = Array.isArray(Service.state.selectedWallIds) ? [...Service.state.selectedWallIds] : [];
-        if (inSelectMode && e.shiftKey) {
-          const idx = curLightIds.indexOf(lightId);
-          if (idx >= 0) curLightIds.splice(idx, 1);
-          else curLightIds.push(lightId);
-          Service.setSelectedMapLightIds(curLightIds);
-          return;
-        }
-        const isGroupSelected = inSelectMode && curLightIds.includes(lightId) && (curLightIds.length + curWallIds.length > 1);
-        if (inSelectMode && !isGroupSelected) {
-          if (curWallIds.length > 0) Service.setSelectedWallIds([]);
-          Service.setSelectedMapLightIds([lightId]);
-        }
-        const startX = e.clientX;
-        const startY = e.clientY;
-        const origX = Number(found.x) || 0;
-        const origY = Number(found.y) || 0;
-        const groupLights = isGroupSelected
-          ? (Service.state.mapLights || [])
-              .filter((ml) => ml && curLightIds.includes(ml.id))
-              .map((ml) => ({ id: ml.id, x: Number(ml.x) || 0, y: Number(ml.y) || 0 }))
-          : [{ id: lightId, x: origX, y: origY }];
-        const groupWalls = isGroupSelected
-          ? (Service.state.walls || [])
-              .filter((w) => w && curWallIds.includes(w.id))
-              .map((w) => ({ id: w.id, x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2 }))
-          : [];
-        let moved = false;
-        let curX = origX;
-        let curY = origY;
-        let lastDx = 0;
-        let lastDy = 0;
-        try {
-          btn.setPointerCapture(e.pointerId);
-        } catch (_) {}
-
-        const onMove = (ev) => {
-          const dx = ev.clientX - startX;
-          const dy = ev.clientY - startY;
-          if (!moved && Math.hypot(dx, dy) > 4) moved = true;
-          if (moved) {
-            const zoom = Math.max(0.1, Number(Service.state.camera?.zoom) || 1);
-            lastDx = Math.round(dx / zoom);
-            lastDy = Math.round(dy / zoom);
-            curX = Math.max(0, Math.min(2400, origX + lastDx));
-            curY = Math.max(0, Math.min(1600, origY + lastDy));
-            btn.style.left = `${curX}px`;
-            btn.style.top = `${curY}px`;
-            if (isGroupSelected) {
-              for (const gl of groupLights) {
-                if (gl.id === lightId) continue;
-                const el = layer.querySelector(`[data-map-light-id="${gl.id}"]`);
-                if (el) {
-                  el.style.left = `${Math.max(0, Math.min(2400, gl.x + lastDx))}px`;
-                  el.style.top = `${Math.max(0, Math.min(1600, gl.y + lastDy))}px`;
-                }
-              }
-              const byId = new Map((Service.state.walls || []).filter(Boolean).map((w) => [w.id, w]));
-              for (const gw of groupWalls) {
-                const live = byId.get(gw.id);
-                if (!live) continue;
-                live.x1 = Math.max(0, Math.min(2400, gw.x1 + lastDx));
-                live.y1 = Math.max(0, Math.min(1600, gw.y1 + lastDy));
-                live.x2 = Math.max(0, Math.min(2400, gw.x2 + lastDx));
-                live.y2 = Math.max(0, Math.min(1600, gw.y2 + lastDy));
-              }
-              this.scheduleFogRedraw(Service.state);
-              this.renderVectorOverlay(Service.state);
-            }
-          }
-        };
-        const onUp = (ev) => {
-          btn.removeEventListener('pointermove', onMove);
-          btn.removeEventListener('pointerup', onUp);
-          btn.removeEventListener('pointercancel', onUp);
-          try {
-            btn.releasePointerCapture(ev.pointerId);
-          } catch (_) {}
-          if (moved) {
-            if (isGroupSelected) {
-              Service.pushUndoSnapshot();
-              for (const gl of groupLights) {
-                const liveL = (Service.state.mapLights || []).find((ml) => ml && ml.id === gl.id);
-                if (liveL) {
-                  liveL.x = Math.max(0, Math.min(2400, gl.x + lastDx));
-                  liveL.y = Math.max(0, Math.min(1600, gl.y + lastDy));
-                }
-              }
-              Service.syncWorldToPeers();
-              Service.notify({ redrawFog: true });
-            } else {
-              Service.updateMapLight(lightId, { x: curX, y: curY });
-            }
-          } else {
-            const latest = (Service.state.mapLights || []).find((ml) => ml && ml.id === lightId);
-            if (latest) this.openMapLightContextMenu(ev.clientX, ev.clientY, latest);
-          }
-        };
-        btn.addEventListener('pointermove', onMove);
-        btn.addEventListener('pointerup', onUp);
-        btn.addEventListener('pointercancel', onUp);
-      });
-    });
-  },
-
   ensureBoardGrainLayer() {
     const el = this.els?.boardGrainLayer;
     if (!el || this._boardGrainReady) return;
@@ -509,6 +303,7 @@ export const CanvasViewMethods = {
         this.els.customMapImg.classList.add('hidden');
         this.els.customMapImg.removeAttribute('src');
       }
+      this._setCanvasActive(this.els.mapCanvas, false);
       this.syncSceneAtmosphere?.(state);
       this.syncWeatherOverlay?.(state);
       return;
@@ -519,10 +314,8 @@ export const CanvasViewMethods = {
       this.els.narrativeBackdropLayer.dataset.ambient = 'day';
     }
 
-    const ctx = this.els.mapCanvas.getContext('2d');
-    ctx.clearRect(0, 0, 2400, 1600);
-
     if (customSrc && this.els.customMapImg) {
+      this._setCanvasActive(this.els.mapCanvas, false);
       if (!this._customMapAtmoBound) {
         this._customMapAtmoBound = true;
         this.els.customMapImg.addEventListener('load', () => {
@@ -550,390 +343,12 @@ export const CanvasViewMethods = {
       this.els.customMapImg.removeAttribute('src');
     }
 
+    this._setCanvasActive(this.els.mapCanvas, true, 2400, 1600);
+    const ctx = this.els.mapCanvas.getContext('2d');
     drawPresetMapBackground(ctx, state.mapId);
     this.syncBoardBoundsToDom(state);
     this.syncSceneAtmosphere?.(state);
     this.syncWeatherOverlay?.(state);
-  },
-
-  async prewarmActiveScene(state, decodeTimeoutMs = 700) {
-    if (!state) return;
-    const isNarrative = Selector.isNarrativeScene(state);
-    const raceTimeout = (promise, ms) =>
-      Promise.race([promise, new Promise((resolve) => setTimeout(resolve, ms))]);
-
-    const decodeImgElement = (imgEl) => {
-      if (!imgEl || !imgEl.getAttribute('src')) return Promise.resolve();
-      if (typeof imgEl.decode === 'function') {
-        return raceTimeout(imgEl.decode().catch(() => {}), decodeTimeoutMs);
-      }
-      return Promise.resolve();
-    };
-
-    if (this._visPolyCache instanceof Map) {
-      this._visPolyCache.clear();
-    }
-
-    const mapImg = isNarrative ? this.els?.narrativeBackdropImg : this.els?.customMapImg;
-    const mapDecodePromise = state.mapId === 'custom' ? decodeImgElement(mapImg) : Promise.resolve();
-    const fadeInPrewarmPromise =
-      state.mapId === 'custom' &&
-      this._prewarmMapDecodeUrl === state.customMapUrl &&
-      this._prewarmMapDecodePromise
-        ? raceTimeout(this._prewarmMapDecodePromise, decodeTimeoutMs)
-        : Promise.resolve();
-    const exploredMaskPromise = this._exploredLoadPromise
-      ? raceTimeout(this._exploredLoadPromise, decodeTimeoutMs)
-      : Promise.resolve();
-
-    // Pre-decode unique token portraits in parallel (capped at 16 for low-spec CPUs)
-    const uniqueTokenUrls = [];
-    const seen = new Set();
-    for (const tok of Array.isArray(state.tokens) ? state.tokens : []) {
-      const url = String(tok?.imageUrl || '').trim();
-      if (!url || seen.has(url)) continue;
-      seen.add(url);
-      uniqueTokenUrls.push(url);
-      if (uniqueTokenUrls.length >= 16) break;
-    }
-
-    const tokenDecodes =
-      typeof Image !== 'undefined'
-        ? uniqueTokenUrls.map((url) =>
-            raceTimeout(
-              new Promise((resolve) => {
-                const im = new Image();
-                im.onload = () => (typeof im.decode === 'function' ? im.decode().then(resolve, resolve) : resolve());
-                im.onerror = resolve;
-                im.src = url;
-              }),
-              decodeTimeoutMs
-            )
-          )
-        : [];
-
-    await Promise.all([mapDecodePromise, fadeInPrewarmPromise, exploredMaskPromise, ...tokenDecodes]);
-
-    if (
-      state.mapId === 'custom' &&
-      this._prewarmMapDecodeUrl === state.customMapUrl &&
-      this._prewarmMapImg?.naturalWidth > 0 &&
-      !Service.loadedMapImage?.naturalWidth
-    ) {
-      Service.loadedMapImage = this._prewarmMapImg;
-    }
-
-    // Single consolidated offscreen & tactical layer draw pass behind the curtain
-    this.ensureBoardGrainLayer?.();
-    if (!isNarrative) {
-      getFogMistCanvas(512);
-      const baseOpacity = state.role === 'gm' ? 0.45 : 0.85;
-      this.getFogBaseCanvas?.(state.theme || 'slate', baseOpacity);
-      this.syncBoardBoundsToDom?.(state);
-      this.drawWallShadowCanvas?.(state);
-      this.drawGridCanvas?.(state);
-      this.drawFogCanvas?.(state);
-    }
-    this.drawZoneCanvas?.(state, { force: true });
-    this.syncSceneAtmosphere?.(state);
-    this.syncWeatherOverlay?.(state, { prewarmSteps: 45 });
-  },
-
-  _getTransitionTimings(isInitialLoad = false) {
-    const reducedMotion =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    return computeTransitionTimings({ reducedMotion, isInitialLoad });
-  },
-
-  _prepareTransitionTitle(curtain, stateMetaSource) {
-    const meta = resolveSceneTransitionMeta(stateMetaSource, COMPENDIUM_MAPS);
-    if (this.els.sceneTransitionTitle) {
-      this.els.sceneTransitionTitle.textContent = meta.title;
-    }
-    if (this.els.sceneTransitionSubtitle) {
-      this.els.sceneTransitionSubtitle.textContent = meta.subtitle;
-    }
-    curtain.classList.remove('is-title-in', 'is-title-out');
-    curtain.classList.add('is-title-reset');
-    void curtain.offsetWidth;
-    curtain.classList.remove('is-title-reset');
-  },
-
-  async beginSceneDarken(nextStatePreview) {
-    const curtain = this.els?.sceneTransitionCurtain;
-    if (!curtain) return;
-
-    if (this._sceneTransitionWatchdog) {
-      clearTimeout(this._sceneTransitionWatchdog);
-      this._sceneTransitionWatchdog = null;
-    }
-    if (this._prewarmMapTimer) {
-      clearTimeout(this._prewarmMapTimer);
-      this._prewarmMapTimer = null;
-    }
-
-    const seq = (this._sceneTransitionSeq = (this._sceneTransitionSeq || 0) + 1);
-    this._pendingTransitionSeq = seq;
-    const timings = this._getTransitionTimings(false);
-    this._prepareTransitionTitle(curtain, nextStatePreview);
-
-    if (
-      nextStatePreview?.mapId === 'custom' &&
-      nextStatePreview?.customMapUrl &&
-      typeof Image !== 'undefined'
-    ) {
-      const targetUrl = nextStatePreview.customMapUrl;
-      this._prewarmMapDecodeUrl = targetUrl;
-      this._prewarmMapDecodePromise = new Promise((resolve) => {
-        this._prewarmMapTimer = setTimeout(() => {
-          this._prewarmMapTimer = null;
-          if (seq !== this._sceneTransitionSeq) {
-            resolve();
-            return;
-          }
-          const im = new Image();
-          this._prewarmMapImg = im;
-          im.onload = () => (typeof im.decode === 'function' ? im.decode().then(resolve, resolve) : resolve());
-          im.onerror = resolve;
-          im.src = targetUrl;
-        }, 90);
-      });
-    } else {
-      this._prewarmMapDecodeUrl = '';
-      this._prewarmMapDecodePromise = null;
-      this._prewarmMapImg = null;
-    }
-
-    curtain.classList.add('is-backdrop-visible');
-    const titleDelay = Math.round(timings.fadeInMs * 0.35);
-    setTimeout(() => {
-      if (seq === this._sceneTransitionSeq) {
-        curtain.classList.add('is-title-in');
-      }
-    }, titleDelay);
-
-    // Safety watchdog: never allow the curtain to remain stuck if render doesn't follow
-    this._sceneTransitionWatchdog = setTimeout(() => {
-      if (seq === this._sceneTransitionSeq) {
-        this._pendingTransitionSeq = 0;
-        curtain.classList.remove('is-backdrop-visible', 'is-title-in', 'is-title-out');
-      }
-    }, timings.fadeInMs + 1500);
-
-    await new Promise((resolve) => setTimeout(resolve, timings.fadeInMs));
-  },
-
-  async triggerSceneTransition(state, { isInitialLoad = false } = {}) {
-    const curtain = this.els?.sceneTransitionCurtain;
-    if (!curtain) return;
-
-    if (this._sceneTransitionWatchdog) {
-      clearTimeout(this._sceneTransitionWatchdog);
-      this._sceneTransitionWatchdog = null;
-    }
-
-    const timings = this._getTransitionTimings(isInitialLoad);
-    const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-    let seq = 0;
-    if (this._pendingTransitionSeq && this._pendingTransitionSeq === this._sceneTransitionSeq) {
-      seq = this._pendingTransitionSeq;
-      this._pendingTransitionSeq = 0;
-    } else {
-      seq = (this._sceneTransitionSeq = (this._sceneTransitionSeq || 0) + 1);
-      this._pendingTransitionSeq = 0;
-      this._prepareTransitionTitle(curtain, state);
-      if (isInitialLoad) {
-        curtain.classList.add('is-backdrop-instant', 'is-backdrop-visible');
-      } else {
-        curtain.classList.add('is-backdrop-visible');
-      }
-      if (typeof requestAnimationFrame === 'function') {
-        requestAnimationFrame(() => {
-          if (seq === this._sceneTransitionSeq) {
-            curtain.classList.add('is-title-in');
-          }
-        });
-      } else {
-        curtain.classList.add('is-title-in');
-      }
-    }
-
-    await Promise.all([this.prewarmActiveScene(state, timings.decodeTimeoutMs), delay(timings.minHoldMs)]);
-
-    if (typeof requestAnimationFrame === 'function') {
-      await new Promise((resolve) => requestAnimationFrame(() => resolve()));
-    }
-    if (seq !== this._sceneTransitionSeq) return;
-
-    if (curtain.classList.contains('is-backdrop-instant')) {
-      curtain.classList.remove('is-backdrop-instant');
-      const backdrop = curtain.querySelector?.('.portal-scene-curtain-backdrop');
-      void (backdrop || curtain).offsetWidth;
-    }
-    curtain.classList.remove('is-backdrop-visible');
-    await delay(timings.backdropFadeOutMs + timings.titleLingerMs);
-
-    if (seq !== this._sceneTransitionSeq) return;
-    curtain.classList.remove('is-title-in');
-    curtain.classList.add('is-title-out');
-
-    await delay(timings.titleFadeOutMs + 40);
-    if (seq === this._sceneTransitionSeq) {
-      curtain.classList.remove('is-title-out');
-    }
-  },
-
-  getWeatherSprites() {
-    if (typeof document === 'undefined') return null;
-    if (this._weatherSprites) return this._weatherSprites;
-
-    const mistWisp = document.createElement('canvas');
-    mistWisp.width = 128;
-    mistWisp.height = 128;
-    const mwCtx = mistWisp.getContext('2d');
-    if (mwCtx) {
-      const grad = mwCtx.createRadialGradient(64, 64, 0, 64, 64, 64);
-      grad.addColorStop(0, 'rgba(203, 213, 225, 1)');
-      grad.addColorStop(1, 'rgba(203, 213, 225, 0)');
-      mwCtx.fillStyle = grad;
-      mwCtx.fillRect(0, 0, 128, 128);
-    }
-
-    const mistGust = document.createElement('canvas');
-    mistGust.width = 128;
-    mistGust.height = 8;
-    const mgCtx = mistGust.getContext('2d');
-    if (mgCtx) {
-      const grad = mgCtx.createLinearGradient(0, 0, 128, 0);
-      grad.addColorStop(0, 'rgba(226, 232, 240, 0)');
-      grad.addColorStop(0.5, 'rgba(226, 232, 240, 1)');
-      grad.addColorStop(1, 'rgba(226, 232, 240, 0)');
-      mgCtx.strokeStyle = grad;
-      mgCtx.lineWidth = 4;
-      mgCtx.lineCap = 'round';
-      mgCtx.beginPath();
-      mgCtx.moveTo(4, 4);
-      mgCtx.lineTo(124, 4);
-      mgCtx.stroke();
-    }
-
-    const makeEmberSprite = (rgb) => {
-      const c = document.createElement('canvas');
-      c.width = 32;
-      c.height = 32;
-      const ectx = c.getContext('2d');
-      if (ectx) {
-        ectx.fillStyle = `rgba(${rgb}, 0.28)`;
-        ectx.beginPath();
-        ectx.arc(16, 16, 16, 0, Math.PI * 2);
-        ectx.fill();
-        ectx.fillStyle = `rgba(${rgb}, 1)`;
-        ectx.beginPath();
-        ectx.arc(16, 16, 6.15, 0, Math.PI * 2);
-        ectx.fill();
-      }
-      return c;
-    };
-
-    this._weatherSprites = {
-      mistWisp,
-      mistGust,
-      emberWarm: makeEmberSprite('251, 146, 60'),
-      emberGold: makeEmberSprite('253, 224, 71')
-    };
-    return this._weatherSprites;
-  },
-
-  syncWeatherOverlay(state, { prewarmSteps = 0 } = {}) {
-    const canvas = this.els?.weatherCanvas;
-    if (!canvas || typeof window === 'undefined') return;
-    const weather = normalizeWeatherType(state?.sceneWeather);
-    const mode = Selector.isNarrativeScene(state) ? 'narrative' : 'tactical';
-
-    if (weather === 'none') {
-      if (this._weatherRafId) {
-        cancelAnimationFrame(this._weatherRafId);
-        this._weatherRafId = 0;
-      }
-      this._weatherSim = null;
-      this._weatherSimKey = '';
-      canvas.classList.add('hidden');
-      const ctx = canvas.getContext('2d');
-      if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
-      return;
-    }
-
-    if (!this._weatherResizeBound) {
-      this._weatherResizeBound = true;
-      window.addEventListener('resize', () => {
-        if (Service.state && normalizeWeatherType(Service.state.sceneWeather) !== 'none') {
-          this.syncWeatherOverlay(Service.state);
-        }
-      });
-    }
-
-    const gfx = this.getGraphicsProfile?.() || null;
-    const budget = resolveWeatherFrameBudget(weather, { fpsScale: gfx?.weatherFpsScale ?? 1 });
-    this._weatherMinFrameMs = budget.minFrameMs || 22;
-
-    const w = Math.max(320, window.innerWidth || 1280);
-    const h = Math.max(240, window.innerHeight || 800);
-    const dpr = Math.min(window.devicePixelRatio || 1, budget.maxDpr || 1);
-    this._weatherDpr = dpr;
-    const targetW = Math.round(w * dpr);
-    const targetH = Math.round(h * dpr);
-    if (canvas.width !== targetW || canvas.height !== targetH) {
-      canvas.width = targetW;
-      canvas.height = targetH;
-    }
-    canvas.classList.remove('hidden');
-
-    const simKey = `${weather}|${mode}|${w}x${h}|${gfx?.tier || 'high'}`;
-    if (this._weatherSimKey !== simKey || !this._weatherSim) {
-      this._weatherSimKey = simKey;
-      this._weatherSim = createWeatherSimulation({
-        weather,
-        mode,
-        width: w,
-        height: h,
-        densityScale: gfx?.weatherDensityScale ?? 1
-      });
-      if (prewarmSteps > 0) {
-        const steps = Math.min(60, Math.max(0, Math.trunc(prewarmSteps)));
-        for (let i = 0; i < steps; i += 1) {
-          stepWeatherSimulation(this._weatherSim, 1 / 30);
-        }
-      }
-    }
-
-    if (!this._weatherRafId) {
-      let lastDrawTs = 0;
-      const tick = (now) => {
-        if (!this._weatherSim) {
-          this._weatherRafId = 0;
-          return;
-        }
-        const minFrameMs = this._weatherMinFrameMs || 22;
-        if (!document.hidden && (lastDrawTs === 0 || now - lastDrawTs >= minFrameMs)) {
-          const dt = lastDrawTs === 0 ? 1 / 60 : Math.min(0.05, Math.max(0.001, (now - lastDrawTs) / 1000));
-          lastDrawTs = now;
-          stepWeatherSimulation(this._weatherSim, dt);
-          const ctx = canvas.getContext('2d');
-          if (ctx) {
-            const curDpr = this._weatherDpr || 1;
-            ctx.save();
-            ctx.setTransform(curDpr, 0, 0, curDpr, 0, 0);
-            drawWeatherSimulation(ctx, this._weatherSim, { sprites: this.getWeatherSprites() });
-            ctx.restore();
-          }
-        }
-        this._weatherRafId = requestAnimationFrame(tick);
-      };
-      this._weatherRafId = requestAnimationFrame(tick);
-    }
   },
 
   drawWallShadowCanvas(state) {
@@ -946,13 +361,16 @@ export const CanvasViewMethods = {
     if (this._lastWallShadowKey === cacheKey) return;
     this._lastWallShadowKey = cacheKey;
 
+    const segments = enabled ? collectWallShadowSegments(state.walls) : [];
+    if (!enabled || segments.length === 0) {
+      this._setCanvasActive(canvas, false);
+      return;
+    }
+    this._setCanvasActive(canvas, true, 2400, 1600);
+
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.clearRect(0, 0, 2400, 1600);
-    if (!enabled) return;
-
-    const segments = collectWallShadowSegments(state.walls);
-    if (segments.length === 0) return;
 
     const ox = Math.round((Number(ambientDir.x) || -0.28) * 14 * 10) / 10;
     const oy = Math.round((Number(ambientDir.y) || 0.36) * 14 * 10) / 10;
@@ -1000,9 +418,24 @@ export const CanvasViewMethods = {
 
   drawGridCanvas(state) {
     const canvas = this.els.gridCanvas;
+    if (!canvas) return;
+    const g = state.grid || {};
+    const bounds = this.getActiveMapBounds(state);
+    const isOff = g.type === 'none' || Number(g.opacity) <= 0;
+    const gridKey = isOff
+      ? 'off'
+      : `${g.type}|${g.cellSize}|${g.offsetX}|${g.offsetY}|${g.opacity}|${g.color}|${state.theme}|${bounds.x},${bounds.y},${bounds.width},${bounds.height}`;
+    if (this._lastGridCacheKey === gridKey) return;
+    this._lastGridCacheKey = gridKey;
+
+    if (isOff) {
+      this._setCanvasActive(canvas, false);
+      return;
+    }
+    this._setCanvasActive(canvas, true, 2400, 1600);
+
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, 2400, 1600);
-    const bounds = this.getActiveMapBounds(state);
     const blend = resolveGridBlendConfig(state.grid, state.theme);
     if (canvas.style) {
       canvas.style.mixBlendMode = blend.mixBlendMode;
@@ -1021,13 +454,21 @@ export const CanvasViewMethods = {
   },
 
   drawStrokesCanvas(state) {
-    const ctx = this.els.drawCanvas.getContext('2d');
+    const canvas = this.els.drawCanvas;
+    if (!canvas) return;
+    const strokes = Array.isArray(state.strokes) ? state.strokes : [];
+    if (strokes.length === 0) {
+      this._setCanvasActive(canvas, false);
+      return;
+    }
+    this._setCanvasActive(canvas, true, 2400, 1600);
+    const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, 2400, 1600);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.lineWidth = 6;
 
-    for (const stroke of state.strokes) {
+    for (const stroke of strokes) {
       if (!stroke.points || stroke.points.length < 2) continue;
       ctx.strokeStyle = stroke.color || '#ef4444';
       ctx.beginPath();
@@ -1062,488 +503,22 @@ export const CanvasViewMethods = {
     }
   },
 
-  isDoorVisibleOnBoard(door, state) {
-    if (!door || !isWallDoor(door)) return false;
-    const useDynamic = Boolean(state?.dynamicLighting);
-    const rememberExplored = state?.rememberExplored !== false;
-    const visSources = useDynamic && state?.role !== 'gm' ? Selector.getAlliedVisibilityPolygons(state) : [];
-    const ambientId = Selector.getActiveAmbientLight(state);
-    const lightPolys = useDynamic && state?.role !== 'gm' ? Selector.getActiveLightPolygons(state) : [];
-    return isDoorVisibleToSeat(door, {
-      role: state?.role || 'gm',
-      dynamicLighting: useDynamic,
-      visSources,
-      isExploredFn: rememberExplored ? (x, y) => this.isPointExplored(x, y) : null,
-      ambient: ambientId,
-      lightPolys
-    });
-  },
-
-  _renderDoorIconGlyph(ctx, visualState, isSecret) {
-    const isOpen = visualState === 'open';
-    const isLocked = visualState === 'locked';
-
-    // Subtle frosted dark medallion for crisp legibility over any map art
-    ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.52)';
-    ctx.shadowBlur = 6;
-    ctx.shadowOffsetY = 1.5;
-    ctx.fillStyle = isSecret
-      ? 'rgba(38, 18, 62, 0.84)'
-      : isLocked
-        ? 'rgba(42, 24, 10, 0.82)'
-        : isOpen
-          ? 'rgba(15, 23, 42, 0.56)'
-          : 'rgba(15, 23, 42, 0.78)';
-    ctx.beginPath();
-    ctx.arc(0, 0, 13.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // Hairline ring (white for normal closed, amber for locked, emerald for open, dashed violet for GM secret door)
-    ctx.lineWidth = isSecret || isLocked ? 1.5 : 1.3;
-    ctx.strokeStyle = isSecret
-      ? 'rgba(192, 132, 252, 0.92)'
-      : isLocked
-        ? 'rgba(251, 191, 36, 0.88)'
-        : isOpen
-          ? 'rgba(52, 211, 153, 0.85)'
-          : 'rgba(255, 255, 255, 0.65)';
-    if (isSecret) ctx.setLineDash([3, 2]);
-    ctx.beginPath();
-    ctx.arc(0, 0, 13.5, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Minimalist white line-art glyph
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = 1.65;
-    const lineColor = isSecret ? '#f3e8ff' : isLocked ? '#fef3c7' : '#ffffff';
-
-    if (isLocked) {
-      ctx.strokeStyle = lineColor;
-      ctx.globalAlpha = 1;
-      ctx.beginPath();
-      ctx.arc(0, -2.1, 3.0, Math.PI, 0, false);
-      ctx.lineTo(3.0, -0.3);
-      ctx.moveTo(-3.0, -2.1);
-      ctx.lineTo(-3.0, -0.3);
-      ctx.stroke();
-      ctx.beginPath();
-      if (typeof ctx.roundRect === 'function') {
-        ctx.roundRect(-4.8, -0.3, 9.6, 6.6, 1.8);
-      } else {
-        ctx.rect(-4.8, -0.3, 9.6, 6.6);
-      }
-      ctx.stroke();
-      ctx.fillStyle = lineColor;
-      ctx.beginPath();
-      ctx.arc(0, 3.0, 1.1, 0, Math.PI * 2);
-      ctx.fill();
-      return;
-    }
-
-    ctx.strokeStyle = lineColor;
-    ctx.globalAlpha = isOpen ? 0.7 : 0.95;
-    ctx.beginPath();
-    ctx.moveTo(-6.5, 5.5);
-    ctx.lineTo(6.5, 5.5);
-    ctx.stroke();
-
-    if (!isOpen) {
-      ctx.globalAlpha = 1;
-      ctx.beginPath();
-      ctx.moveTo(-4.5, 5.5);
-      ctx.lineTo(-4.5, -5.5);
-      ctx.lineTo(4.5, -5.5);
-      ctx.lineTo(4.5, 5.5);
-      ctx.stroke();
-      ctx.fillStyle = lineColor;
-      ctx.beginPath();
-      ctx.arc(2.1, 0.5, 1.15, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      ctx.globalAlpha = 0.45;
-      ctx.beginPath();
-      ctx.moveTo(-4.5, 5.5);
-      ctx.lineTo(-4.5, -5.5);
-      ctx.lineTo(4.5, -5.5);
-      ctx.lineTo(4.5, 5.5);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-      ctx.strokeStyle = isSecret ? '#e9d5ff' : '#ecfdf5';
-      ctx.beginPath();
-      ctx.moveTo(-4.5, 5.5);
-      ctx.lineTo(-4.5, -5.5);
-      ctx.lineTo(1.8, -3.2);
-      ctx.lineTo(1.8, 7.2);
-      ctx.closePath();
-      ctx.stroke();
-      ctx.fillStyle = isSecret ? '#e9d5ff' : '#a7f3d0';
-      ctx.beginPath();
-      ctx.arc(-0.2, 1.6, 1.05, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  },
-
-  getDoorIconSprite(visualState, isSecret) {
-    if (typeof document === 'undefined') return null;
-    if (!this._doorIconSprites) this._doorIconSprites = new Map();
-    const key = `${visualState}|${isSecret ? 1 : 0}`;
-    const cached = this._doorIconSprites.get(key);
-    if (cached) return cached;
-
-    const c = document.createElement('canvas');
-    c.width = 44;
-    c.height = 44;
-    const dctx = c.getContext('2d');
-    if (dctx) {
-      dctx.save();
-      dctx.translate(22, 22);
-      this._renderDoorIconGlyph(dctx, visualState, isSecret);
-      dctx.restore();
-    }
-    this._doorIconSprites.set(key, c);
-    return c;
-  },
-
-  drawMinimalistDoorIcon(ctx, door, { role = 'gm' } = {}) {
-    if (!ctx || !door) return;
-    const mx = (Number(door.x1) + Number(door.x2)) / 2;
-    const my = (Number(door.y1) + Number(door.y2)) / 2;
-    const isSecret = isWallSecretDoor(door);
-    const visualState = resolveDoorVisualState(door, { role });
-
-    const sprite = this.getDoorIconSprite?.(visualState, isSecret);
-    if (sprite) {
-      ctx.drawImage(sprite, mx - 22, my - 22);
-      return;
-    }
-
-    ctx.save();
-    ctx.translate(mx, my);
-    this._renderDoorIconGlyph(ctx, visualState, isSecret);
-    ctx.restore();
-  },
-
-  getAmbientLightCanvas() {
-    if (typeof document === 'undefined') return null;
-    if (!this._ambientLightCanvas) {
-      this._ambientLightCanvas = document.createElement('canvas');
-      this._ambientLightCanvas.width = 1200;
-      this._ambientLightCanvas.height = 800;
-    }
-    return this._ambientLightCanvas;
-  },
-
-  getStaticFogCanvas() {
-    if (typeof document === 'undefined') return null;
-    if (!this._staticFogCanvas) {
-      this._staticFogCanvas = document.createElement('canvas');
-      this._staticFogCanvas.width = 2400;
-      this._staticFogCanvas.height = 1600;
-    }
-    return this._staticFogCanvas;
-  },
-
-  getStaticDarknessCanvas() {
-    if (typeof document === 'undefined') return null;
-    if (!this._staticDarknessCanvas) {
-      this._staticDarknessCanvas = document.createElement('canvas');
-      this._staticDarknessCanvas.width = 1200;
-      this._staticDarknessCanvas.height = 800;
-    }
-    return this._staticDarknessCanvas;
-  },
-
-  getSoftMaskCanvas() {
-    if (typeof document === 'undefined') return null;
-    if (!this._softMaskCanvas) {
-      const c = document.createElement('canvas');
-      c.width = 1200;
-      c.height = 800;
-      this._softMaskCanvas = c;
-    }
-    return this._softMaskCanvas;
-  },
-
-  _tracePolyPath(ctx, poly) {
-    if (!ctx || !Array.isArray(poly) || poly.length < 3) return false;
-    ctx.beginPath();
-    ctx.moveTo(poly[0].x, poly[0].y);
-    for (let i = 1; i < poly.length; i++) {
-      ctx.lineTo(poly[i].x, poly[i].y);
-    }
-    ctx.closePath();
-    return true;
-  },
-
-  _getLightSeed(id) {
-    const s = String(id || '');
-    let h = 0;
-    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 997;
-    return h;
-  },
-
-  _syncLightAnimationLoop(state, lightPolys = [], { fromAnimLoop = false } = {}) {
-    const hasAnimated =
-      !Selector.isNarrativeScene(state) &&
-      lightPolys.some((lp) => lp.kind === 'map' && lp.animation && lp.animation !== 'steady');
-
-    if (!hasAnimated) {
-      if (this._lightAnimRafId && typeof cancelAnimationFrame === 'function') {
-        cancelAnimationFrame(this._lightAnimRafId);
-      }
-      this._lightAnimRafId = null;
-      return;
-    }
-
-    if (fromAnimLoop || this._lightAnimRafId || typeof requestAnimationFrame !== 'function') return;
-    let lastDraw = 0;
-    const tick = (now) => {
-      this._lightAnimRafId = null;
-      const curLights = Selector.getActiveLightPolygons(Service.state);
-      const stillActive =
-        !Selector.isNarrativeScene(Service.state) &&
-        curLights.some((lp) => lp.kind === 'map' && lp.animation && lp.animation !== 'steady');
-      if (!stillActive) return;
-      const isHidden = typeof document !== 'undefined' && document.hidden;
-      const isDraggingToken = Boolean(this.draggingTokenId || Service.activeDragTokenId);
-      const minFrameMs = Math.max(62, this.getGraphicsProfile?.()?.lightAnimMinFrameMs || 62);
-      if (!isHidden && !isDraggingToken && now - lastDraw >= 62 && now - lastDraw >= minFrameMs) {
-        lastDraw = now;
-        this.drawFogCanvas(Service.state, now, { fromAnimLoop: true, precomputedLightPolys: curLights });
-      }
-      this._lightAnimRafId = requestAnimationFrame(tick);
-    };
-    this._lightAnimRafId = requestAnimationFrame(tick);
-  },
-
-  _renderAmbientLightLayer(state, plan, visSources = [], lightPolys = [], nowMs = 0, { fromAnimLoop = false } = {}) {
-    const canvas = this.getAmbientLightCanvas();
-    if (!canvas) return null;
-    const actx = canvas.getContext('2d');
-    if (!actx) return null;
-
-    actx.clearRect(0, 0, 1200, 800);
-
-    if (plan.useDarknessMask) {
-      const staticDarkness = this.getStaticDarknessCanvas();
-      const dctx = staticDarkness?.getContext?.('2d') || null;
-      const hasFaulty = lightPolys.some((lp) => lp.animation === 'faulty');
-      if (!dctx || !fromAnimLoop || hasFaulty || !this._darknessStaticReady) {
-        const fillTarget = dctx || actx;
-        if (dctx) dctx.clearRect(0, 0, 1200, 800);
-        fillTarget.save();
-        fillTarget.scale(0.5, 0.5);
-        if (plan.ambientId === 'darkness') {
-          const fogOpacity = state.role === 'gm' ? 0.60 : 1;
-          const baseFog = this.getFogBaseCanvas(state.theme, fogOpacity);
-          if (baseFog) {
-            fillTarget.drawImage(baseFog, 0, 0);
-          } else {
-            fillFogMist(fillTarget, 2400, 1600, { opacity: fogOpacity });
-          }
-        } else {
-          if (plan.darknessAlpha > 0) {
-            fillTarget.fillStyle = `rgba(4, 7, 16, ${plan.darknessAlpha})`;
-            fillTarget.fillRect(0, 0, 2400, 1600);
-          }
-          if (plan.meta?.tintColor) {
-            fillTarget.fillStyle = plan.meta.tintColor;
-            fillTarget.fillRect(0, 0, 2400, 1600);
-          }
-        }
-        fillTarget.restore();
-
-        const softMask = this.getSoftMaskCanvas();
-        const mctx = softMask?.getContext?.('2d') || null;
-        const targetCtx = mctx || fillTarget;
-
-        if (mctx) {
-          mctx.clearRect(0, 0, 1200, 800);
-          mctx.save();
-          mctx.scale(0.5, 0.5);
-        } else {
-          fillTarget.save();
-          fillTarget.scale(0.5, 0.5);
-          fillTarget.globalCompositeOperation = 'destination-out';
-        }
-
-        const punchRadial = (x, y, radius, poly, alpha = 1, innerRadius = null) => {
-          if (!(radius > 0) || !this._tracePolyPath(targetCtx, poly)) return;
-          targetCtx.save();
-          targetCtx.globalAlpha = alpha;
-          targetCtx.clip();
-          const r0 = innerRadius !== null ? Math.max(0, Math.min(radius * 0.92, innerRadius)) : radius * 0.14;
-          const grad = targetCtx.createRadialGradient(x, y, r0, x, y, radius);
-          grad.addColorStop(0, 'rgba(0, 0, 0, 1)');
-          grad.addColorStop(0.55, 'rgba(0, 0, 0, 0.94)');
-          grad.addColorStop(0.84, 'rgba(0, 0, 0, 0.45)');
-          grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-          targetCtx.fillStyle = grad;
-          targetCtx.beginPath();
-          targetCtx.arc(x, y, radius, 0, Math.PI * 2);
-          targetCtx.fill();
-          targetCtx.restore();
-        };
-
-        for (const lp of lightPolys) {
-          const sample = computeLightAnimationSample(lp.animation || 'steady', nowMs, this._getLightSeed(lp.id));
-          const effR = Math.max(10, lp.radiusPx * sample.radiusScale);
-          const punchAlpha = lp.animation === 'faulty' ? Math.min(1, sample.alphaScale) : 1;
-          punchRadial(lp.x, lp.y, effR, lp.poly, punchAlpha, lp.occupiedHalfPx || null);
-        }
-
-        if ((plan.ambientId === 'darkness' || plan.ambientId === 'night') && visSources.length > 0) {
-          for (const src of visSources) {
-            if (plan.ambientId === 'darkness' && src.clearRadiusPx > 0) {
-              const selfAlpha = src.lightRadiusPx > 0 ? 1 : 0.38;
-              punchRadial(src.token.x, src.token.y, src.clearRadiusPx, src.poly, selfAlpha, src.occupiedHalfPx || null);
-            } else if (plan.ambientId === 'night' && src.nightDetectRadiusPx > 0) {
-              punchRadial(src.token.x, src.token.y, src.nightDetectRadiusPx, src.poly, 0.38, src.occupiedHalfPx || null);
-            }
-            if (src.darkvisionRadiusPx > 0) {
-              punchRadial(
-                src.token.x,
-                src.token.y,
-                src.darkvisionRadiusPx,
-                src.poly,
-                plan.ambientId === 'darkness' ? 0.72 : 0.45,
-                src.occupiedHalfPx || null
-              );
-            }
-          }
-        }
-
-        if (mctx) {
-          mctx.restore();
-          fillTarget.save();
-          fillTarget.globalCompositeOperation = 'destination-out';
-          fillTarget.filter = 'blur(2.5px)';
-          fillTarget.drawImage(softMask, 0, 0, 1200, 800);
-          fillTarget.restore();
-        } else {
-          fillTarget.restore();
-        }
-        if (dctx) this._darknessStaticReady = true;
-      }
-      if (dctx) {
-        actx.drawImage(staticDarkness, 0, 0, 1200, 800);
-      }
-    }
-
-    actx.save();
-    actx.scale(0.5, 0.5);
-
-    // Colored light glows + bright central luminous hotspot clipped by each light's wall polygon
-    for (const lp of lightPolys) {
-      if (!(lp.radiusPx > 0) || !this._tracePolyPath(actx, lp.poly)) continue;
-      const tone = MAP_LIGHT_TONE_META[lp.tone] || MAP_LIGHT_TONE_META.warm;
-      const sample = computeLightAnimationSample(lp.animation || 'steady', nowMs, this._getLightSeed(lp.id));
-      const effR = Math.max(10, lp.radiusPx * sample.radiusScale);
-      actx.save();
-      actx.clip();
-      actx.globalAlpha = Math.max(0.15, Math.min(1, sample.alphaScale));
-      const grad = actx.createRadialGradient(lp.x, lp.y, effR * 0.04, lp.x, lp.y, effR);
-      grad.addColorStop(0, tone.coreRgba);
-      grad.addColorStop(0.48, tone.midRgba);
-      grad.addColorStop(1, tone.outerRgba);
-      actx.fillStyle = grad;
-      actx.beginPath();
-      actx.arc(lp.x, lp.y, effR, 0, Math.PI * 2);
-      actx.fill();
-
-      if (lp.kind === 'map' && tone.hotspotRgba) {
-        const hx = lp.x + (sample.coreOffsetX || 0);
-        const hy = lp.y + (sample.coreOffsetY || 0);
-        const hotR = Math.max(14, Math.min(48, effR * 0.22)) * sample.coreScale;
-        const hotGrad = actx.createRadialGradient(hx, hy, 0, hx, hy, hotR);
-        hotGrad.addColorStop(0, tone.hotspotRgba);
-        hotGrad.addColorStop(0.45, tone.coreRgba);
-        hotGrad.addColorStop(1, tone.outerRgba);
-        actx.fillStyle = hotGrad;
-        actx.beginPath();
-        actx.arc(hx, hy, hotR, 0, Math.PI * 2);
-        actx.fill();
-      }
-      actx.restore();
-    }
-
-    // Cool moonlit penumbra tint for darkvision in total darkness
-    if (plan.ambientId === 'darkness' && visSources.length > 0) {
-      for (const src of visSources) {
-        if (!src.darkvision || !(src.darkvisionRadiusPx > 0) || !this._tracePolyPath(actx, src.poly)) continue;
-        actx.save();
-        actx.clip();
-        const dvGrad = actx.createRadialGradient(
-          src.token.x,
-          src.token.y,
-          src.darkvisionRadiusPx * 0.1,
-          src.token.x,
-          src.token.y,
-          src.darkvisionRadiusPx
-        );
-        dvGrad.addColorStop(0, 'rgba(148, 197, 255, 0.08)');
-        dvGrad.addColorStop(0.75, 'rgba(100, 149, 237, 0.05)');
-        dvGrad.addColorStop(1, 'rgba(100, 149, 237, 0)');
-        actx.fillStyle = dvGrad;
-        actx.beginPath();
-        actx.arc(src.token.x, src.token.y, src.darkvisionRadiusPx, 0, Math.PI * 2);
-        actx.fill();
-        actx.restore();
-      }
-    }
-
-    // Subtle silver-blue moonlit halo for Night detection radius and unlit Darkness personal aura
-    if ((plan.ambientId === 'night' || plan.ambientId === 'darkness') && visSources.length > 0) {
-      for (const src of visSources) {
-        const haloRadius =
-          plan.ambientId === 'night'
-            ? src.nightDetectRadiusPx
-            : !(src.lightRadiusPx > 0)
-              ? src.clearRadiusPx
-              : 0;
-        if (!(haloRadius > 0) || !this._tracePolyPath(actx, src.poly)) continue;
-        actx.save();
-        actx.clip();
-        const r0 = Math.max(0, Math.min(haloRadius * 0.9, src.occupiedHalfPx || 0));
-        const grad = actx.createRadialGradient(
-          src.token.x,
-          src.token.y,
-          r0,
-          src.token.x,
-          src.token.y,
-          haloRadius
-        );
-        grad.addColorStop(0, 'rgba(165, 196, 245, 0.09)');
-        grad.addColorStop(0.55, 'rgba(148, 179, 235, 0.04)');
-        grad.addColorStop(1, 'rgba(148, 179, 235, 0)');
-        actx.fillStyle = grad;
-        actx.beginPath();
-        actx.arc(src.token.x, src.token.y, haloRadius, 0, Math.PI * 2);
-        actx.fill();
-        actx.restore();
-      }
-    }
-
-    actx.restore();
-    return canvas;
-  },
-
   drawFogCanvas(
     state,
     nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now(),
     { fromAnimLoop = false, precomputedLightPolys = null } = {}
   ) {
-    const ctx = this.els.fogCanvas.getContext('2d');
-    ctx.clearRect(0, 0, 2400, 1600);
+    const res = this.syncFogCanvasResolution();
+    const fogCanvas = this.els?.fogCanvas;
+    if (!fogCanvas) return;
+    const ctx = fogCanvas.getContext?.('2d');
+    if (!ctx) return;
+    const fogW = fogCanvas.width || res.width;
+    const fogH = fogCanvas.height || res.height;
+    ctx.clearRect(0, 0, fogW, fogH);
 
     const useDynamic = Boolean(state.dynamicLighting);
     const rememberExplored = state.rememberExplored !== false;
-    const showBlueprint = shouldShowWallBlueprint(state);
-    const hasAnyDoors = (state.walls || []).some((w) => w && isWallDoor(w));
     const ambientId = Selector.getActiveAmbientLight(state);
     const lightPolys = Array.isArray(precomputedLightPolys)
       ? precomputedLightPolys
@@ -1554,14 +529,15 @@ export const CanvasViewMethods = {
       ambient: ambientId,
       role: state.role,
       hasActiveLights: lightPolys.length > 0,
-      showBlueprint,
-      hasAnyDoors
+      showBlueprint: false,
+      hasAnyDoors: false
     });
 
     if (!plan.shouldRender) return;
 
     const bounds = this.getActiveMapBounds(state);
     ctx.save();
+    ctx.scale(fogW / 2400, fogH / 1600);
     clipToActiveMapBounds(ctx, bounds);
 
     let visSources = [];
@@ -1572,7 +548,7 @@ export const CanvasViewMethods = {
       const fogTarget = fctx || ctx;
 
       if (!fctx || !fromAnimLoop || !this._fogStaticReady) {
-        if (fctx) fctx.clearRect(0, 0, 2400, 1600);
+        if (fctx) fctx.clearRect(0, 0, res.width, res.height);
 
         // 1. Actualizar capa persistente de memoria explorada (omitida en ticks de animación)
         if (!fromAnimLoop && rememberExplored && this.exploredCanvas && visSources.length > 0) {
@@ -1623,32 +599,37 @@ export const CanvasViewMethods = {
         const fogOpacity = state.role === 'gm' ? 0.60 : 1;
         const baseFog = this.getFogBaseCanvas(state.theme, fogOpacity);
         if (baseFog) {
-          fogTarget.drawImage(baseFog, 0, 0);
+          fogTarget.drawImage(baseFog, 0, 0, fctx ? res.width : 2400, fctx ? res.height : 1600);
         } else {
+          fogTarget.save();
+          if (fctx) fogTarget.scale(res.scale, res.scale);
           fillFogMist(fogTarget, 2400, 1600, { opacity: fogOpacity });
+          fogTarget.restore();
         }
 
-        // 3. Revelar en penumbra las zonas previamente exploradas
+        // 3. Revelar en penumbra las zonas previamente exploradas (upscale bilineal 600x400 -> res.width x res.height)
         if (rememberExplored && this.exploredCanvas && this._exploredHasPixels) {
           fogTarget.save();
           fogTarget.globalCompositeOperation = 'destination-out';
           fogTarget.globalAlpha = state.role === 'gm' ? 0.36 : 0.26;
-          fogTarget.filter = 'blur(4px)';
-          fogTarget.drawImage(this.exploredCanvas, 0, 0, 2400, 1600);
+          fogTarget.imageSmoothingEnabled = true;
+          fogTarget.imageSmoothingQuality = 'low';
+          fogTarget.drawImage(this.exploredCanvas, 0, 0, fctx ? res.width : 2400, fctx ? res.height : 1600);
           fogTarget.restore();
         }
 
-        // 4. Recortar visión/luz dinámica activa con penumbra suave (offscreen 0.5x + blur)
+        // 4. Recortar visión/luz dinámica activa (directo en Alto, o con softMask offscreen en Equilibrado/Ligero)
         if (visSources.length > 0) {
           const softMask = this.getSoftMaskCanvas();
           const mctx = softMask?.getContext?.('2d') || null;
           const cutCtx = mctx || fogTarget;
           if (mctx) {
-            mctx.clearRect(0, 0, 1200, 800);
+            mctx.clearRect(0, 0, res.softMaskWidth, res.softMaskHeight);
             mctx.save();
-            mctx.scale(0.5, 0.5);
+            mctx.scale(res.softMaskScale, res.softMaskScale);
           } else {
             fogTarget.save();
+            if (fctx) fogTarget.scale(res.scale, res.scale);
             fogTarget.globalCompositeOperation = 'destination-out';
           }
           for (const src of visSources) {
@@ -1684,42 +665,11 @@ export const CanvasViewMethods = {
             mctx.restore();
             fogTarget.save();
             fogTarget.globalCompositeOperation = 'destination-out';
-            fogTarget.filter = 'blur(6px)';
-            fogTarget.drawImage(softMask, 0, 0, 2400, 1600);
+            fogTarget.imageSmoothingEnabled = true;
+            fogTarget.imageSmoothingQuality = 'low';
+            fogTarget.drawImage(softMask, 0, 0, fctx ? res.width : 2400, fctx ? res.height : 1600);
             fogTarget.restore();
           } else {
-            fogTarget.restore();
-          }
-        }
-
-        // 4b. Atenuación sutil en 1.er impacto de muros Relieve (0.5x buffer)
-        if (visSources.some((s) => Array.isArray(s.innerPoly) && s.innerPoly.length >= 3)) {
-          if (!this._reliefShadeCanvas && typeof document !== 'undefined') {
-            this._reliefShadeCanvas = document.createElement('canvas');
-            this._reliefShadeCanvas.width = 1200;
-            this._reliefShadeCanvas.height = 800;
-          }
-          const rctx = this._reliefShadeCanvas?.getContext?.('2d') || null;
-          if (rctx) {
-            rctx.clearRect(0, 0, 1200, 800);
-            rctx.save();
-            rctx.scale(0.5, 0.5);
-            rctx.fillStyle = 'rgba(6, 10, 22, 0.28)';
-            for (const src of visSources) {
-              if (!src.poly || src.poly.length < 3 || !src.innerPoly || src.innerPoly.length < 3) continue;
-              this._tracePolyPath(rctx, src.poly);
-              rctx.fill();
-            }
-            rctx.globalCompositeOperation = 'destination-out';
-            rctx.fillStyle = '#000000';
-            for (const src of visSources) {
-              if (!src.innerPoly || src.innerPoly.length < 3) continue;
-              this._tracePolyPath(rctx, src.innerPoly);
-              rctx.fill();
-            }
-            rctx.restore();
-            fogTarget.save();
-            fogTarget.drawImage(this._reliefShadeCanvas, 0, 0, 2400, 1600);
             fogTarget.restore();
           }
         }
@@ -1749,74 +699,10 @@ export const CanvasViewMethods = {
       }
     }
 
-    // 6. Plano técnico de muros (visible en Escenografía; atenuado en Luces o filtro solo Luces)
-    if (showBlueprint) {
-      ctx.save();
-      if (state.stageLayer === 'lights' || (state.stageLayer === 'select' && state.stageSelectFilter === 'lights')) {
-        ctx.globalAlpha = 0.42;
-      }
-      for (const w of state.walls || []) {
-        if (!w) continue;
-        ctx.save();
-        ctx.lineCap = 'round';
-        const kind = normalizeWallKind(w.kind);
-        if (isWallDoor(w)) {
-          const isSecret = isWallSecretDoor(w);
-          ctx.strokeStyle = w.open ? '#10b981' : (isSecret ? '#a855f7' : '#f59e0b');
-          ctx.lineWidth = 5;
-          if (w.open) ctx.setLineDash([8, 8]);
-          else if (isSecret) ctx.setLineDash([6, 4]);
-          else if (kind === 'invisible') ctx.setLineDash([4, 4]);
-          ctx.beginPath();
-          ctx.moveTo(w.x1, w.y1);
-          ctx.lineTo(w.x2, w.y2);
-          ctx.stroke();
-        } else if (kind === 'terrain') {
-          ctx.strokeStyle = '#34d399';
-          ctx.lineWidth = 4;
-          ctx.beginPath();
-          ctx.moveTo(w.x1, w.y1);
-          ctx.lineTo(w.x2, w.y2);
-          ctx.stroke();
-        } else if (kind === 'invisible') {
-          ctx.strokeStyle = '#22d3ee';
-          ctx.lineWidth = 3.5;
-          ctx.setLineDash([6, 5]);
-          ctx.beginPath();
-          ctx.moveTo(w.x1, w.y1);
-          ctx.lineTo(w.x2, w.y2);
-          ctx.stroke();
-        } else {
-          ctx.strokeStyle = '#38bdf8';
-          ctx.lineWidth = 4;
-          ctx.beginPath();
-          ctx.moveTo(w.x1, w.y1);
-          ctx.lineTo(w.x2, w.y2);
-          ctx.stroke();
-        }
-        ctx.restore();
-      }
-      ctx.restore();
-    }
-
-    const isExploredFn = rememberExplored ? (x, y) => this.isPointExplored(x, y) : null;
-    for (const w of state.walls || []) {
-      if (!w || !isWallDoor(w)) continue;
-      if (
-        !isDoorVisibleToSeat(w, {
-          role: state.role,
-          dynamicLighting: useDynamic,
-          visSources,
-          isExploredFn,
-          ambient: ambientId,
-          lightPolys
-        })
-      ) {
-        continue;
-      }
-      this.drawMinimalistDoorIcon(ctx, w, { role: state.role });
-    }
     ctx.restore();
+    if (!fromAnimLoop && useDynamic) {
+      this.renderVectorOverlay?.(state);
+    }
   },
 
   /**
@@ -1856,12 +742,18 @@ export const CanvasViewMethods = {
       if (hasCustomMap && (allowExternalImgs || isDataUrl(customImg.src))) {
         const mb = this.getActiveMapBounds(state);
         ctx.drawImage(customImg, mb.x, mb.y, mb.width, mb.height);
-      } else if (this.els.mapCanvas) {
+      } else if (this.els.mapCanvas && !this.els.mapCanvas.classList?.contains('hidden') && this.els.mapCanvas.width > 1) {
         ctx.drawImage(this.els.mapCanvas, 0, 0, 2400, 1600);
       }
-      if (this.els.wallShadowCanvas) ctx.drawImage(this.els.wallShadowCanvas, 0, 0, 2400, 1600);
-      if (this.els.gridCanvas) ctx.drawImage(this.els.gridCanvas, 0, 0, 2400, 1600);
-      if (this.els.drawCanvas) ctx.drawImage(this.els.drawCanvas, 0, 0, 2400, 1600);
+      if (this.els.wallShadowCanvas && !this.els.wallShadowCanvas.classList?.contains('hidden') && this.els.wallShadowCanvas.width > 1) {
+        ctx.drawImage(this.els.wallShadowCanvas, 0, 0, 2400, 1600);
+      }
+      if (this.els.gridCanvas && !this.els.gridCanvas.classList?.contains('hidden') && this.els.gridCanvas.width > 1) {
+        ctx.drawImage(this.els.gridCanvas, 0, 0, 2400, 1600);
+      }
+      if (this.els.drawCanvas && !this.els.drawCanvas.classList?.contains('hidden') && this.els.drawCanvas.width > 1) {
+        ctx.drawImage(this.els.drawCanvas, 0, 0, 2400, 1600);
+      }
 
       if (shouldShowWallBlueprint(state)) {
         for (const w of state.walls || []) {

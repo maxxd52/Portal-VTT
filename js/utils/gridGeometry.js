@@ -19,7 +19,7 @@ export function normalizeGridConfig(raw = {}) {
     metersPerUnit: Math.round(Math.max(0.5, Math.min(50, Number.isFinite(rawMpu) && rawMpu > 0 ? rawMpu : 1.5)) * 100) / 100,
     offsetX: Math.round(Math.max(-300, Math.min(300, Number.isFinite(rawOffX) ? rawOffX : 0)) * 100) / 100,
     offsetY: Math.round(Math.max(-300, Math.min(300, Number.isFinite(rawOffY) ? rawOffY : 0)) * 100) / 100,
-    opacity: Number.isFinite(rawOp) ? Math.max(0, Math.min(0.85, rawOp)) : 0.28,
+    opacity: Number.isFinite(rawOp) ? Math.max(0, Math.min(1, rawOp)) : 0.28,
     snap: raw?.snap !== undefined ? Boolean(raw.snap) : true,
     color: GRID_COLORS.includes(raw?.color) ? raw.color : 'auto'
   };

@@ -2,8 +2,8 @@
    PRESENCE VIEW: ASIENTOS SUPERIORES (GM/JUGADORES), SUB-TOKENS Y TURNOS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261126a3';
-import { Service } from '../core/service.js?v=20261126a3';
+import { Selector } from '../core/selector.js?v=20261128a1';
+import { Service } from '../core/service.js?v=20261128a1';
 import { WebPConverter } from '../utils/webpConverter.js';
 
 export const PresenceViewMethods = {
@@ -669,8 +669,26 @@ export const PresenceViewMethods = {
         const rollHtml = this.renderSeatRollCardHtml(seat.seatKey, state, seat);
         const hasFloating = Boolean(bubbleHtml || rollHtml);
 
+        const voiceSnap = seat.isSelf ? Service.getVoiceSnapshot?.() : null;
+        let voicePeer = null;
+        if (!seat.isSelf && Service.voicePeers instanceof Map) {
+          for (const vp of Service.voicePeers.values()) {
+            if (!vp) continue;
+            if ((seat.clientId && vp.clientId === seat.clientId) || (seat.seatKey && vp.seatKey === seat.seatKey)) {
+              voicePeer = vp;
+              break;
+            }
+          }
+        }
+        const isVoiceJoined = Boolean(seat.isSelf ? voiceSnap?.joined : voicePeer?.joined);
+        const isVoiceMuted = Boolean(seat.isSelf ? voiceSnap?.muted : voicePeer?.muted);
+        const isVoiceSpeaking = Boolean(isVoiceJoined && !isVoiceMuted && (seat.isSelf ? voiceSnap?.speaking : voicePeer?.speaking));
+        const voiceMutedTag = isVoiceJoined && isVoiceMuted
+          ? `<span class="table-seat-voice-muted" title="Micrófono silenciado"><svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/></svg></span>`
+          : '';
+
         return `
-          <div class="table-seat ${seat.hasTurn ? 'is-turn' : ''} ${isChatActive ? 'is-chat-active' : ''} ${seat.online ? 'is-online' : 'is-offline'}" data-seat-key="${esc(seat.seatKey)}">
+          <div class="table-seat ${seat.hasTurn ? 'is-turn' : ''} ${isVoiceSpeaking ? 'is-voice-speaking' : ''} ${isChatActive ? 'is-chat-active' : ''} ${seat.online ? 'is-online' : 'is-offline'}" data-seat-key="${esc(seat.seatKey)}">
             <button
               type="button"
               data-seat-avatar="${esc(seat.seatKey)}"
@@ -685,6 +703,7 @@ export const PresenceViewMethods = {
               <span class="table-seat-avatar${seat.avatarUrl ? ' has-image' : ''}" style="background:${seat.avatarUrl ? 'transparent' : esc(seat.color)};">
                 ${avatarInner}
                 <span class="table-seat-status ${seat.online ? 'is-online' : 'is-offline'}"></span>
+                ${voiceMutedTag}
                 ${roleTag}
                 ${multiTag}
                 ${unreadTag}

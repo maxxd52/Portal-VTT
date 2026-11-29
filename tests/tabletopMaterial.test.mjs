@@ -10,7 +10,7 @@ const {
   buildWallShadowCacheKey,
   getLightingTemperaturePalette,
   computeActiveMapBounds
-} = await import('../js/utils/tabletopMaterial.js?v=20261126a3');
+} = await import('../js/utils/tabletopMaterial.js?v=20261128a1');
 
 test('S1: generateSurfaceGrainPixels produces deterministic, neutral-mean, seamless periodic grain', () => {
   const size = 64;
@@ -124,7 +124,7 @@ test('S2: wall contact shadow canvas stays strictly underneath fogCanvas and dyn
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const css = fs.readFileSync(path.join(root, 'css', 'styles.css'), 'utf8');
   const canvasSrc = fs.readFileSync(path.join(root, 'js', 'ui', 'canvasView.js'), 'utf8');
-  const boardSrc = fs.readFileSync(path.join(root, 'js', 'ui', 'boardView.js'), 'utf8');
+  const boardSrc = fs.readFileSync(path.join(root, 'js', 'ui', 'tokenLayerView.js'), 'utf8');
 
   const wallIdx = html.indexOf('id="wallShadowCanvas"');
   const fogIdx = html.indexOf('id="fogCanvas"');

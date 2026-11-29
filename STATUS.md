@@ -1,13 +1,16 @@
 # Project Status — Portal-VTT
-- **Goal:** Client-side minimalist 2.5D hybrid VTT (Tactical + Narrative) with unified sheets, dynamic ambient lighting, 3D dice, weather FX, GM screen, combat tracker, map zones, and zero-leak journal (`?v=20261126a3`).
+- **Goal:** Client-side minimalist 2.5D hybrid VTT (Tactical + Narrative) with unified sheets, dynamic ambient lighting, 3D dice, weather FX, GM screen, combat tracker, map zones, zero-leak journal, and P2P voice + music (`?v=20261128a1`).
 - **Completed:**
-  - Map Zones (`js/utils/mapZoneModel.js`, `js/utils/zoneFxEngine.js`, `tests/mapZones*.test.mjs`): `Tono × Comportamiento` authoring, FX rendering, and P2P sync.
-  - Ephemeral token drag distance capsule (`js/utils/dragMeasureModel.js`, `tests/dragMeasureModel.test.mjs`): `1-2-1-2` square-grid diagonals, Euclidean gridless mode, scale-invariant token glide (`Selector.computeTokenGlideDuration`), and unified floating overlay dismissal (`tests/floatingOverlaysDismissal.test.mjs`).
-  - Review fixes (Slice 1, +6 regression tests, **290/290** passing): viewport zone culling on pan/zoom & `prewarmActiveScene`, `duplicateCustomMap` zone cloning, polygon vertex deduplication, `translateMapZonesBatch`, and GM guard on `deleteSelectedScenery`.
-  - Modularization (Slices 2–11): extracted `sceneryService.js`, `wallService.js`, `sceneService.js`, `tokenSheetService.js`, `boardOverlayView.js`, `combatTrackerView.js`, `sheetSchemaSelector.js`, `formulaSelector.js`, `tokenPathGeometry.js`, and consolidated form helpers into `compendiumFormsView.js`.
+  - Modularization (Slices 12–24), `#vaultSaveBadge`, 4-way arrow-key movement, Audio S1–S4 (P2P voice mesh, Control Center popover, GM Music Deck), and 3D Dice GPU Texture Atlas (`dice3dEngine.js`).
+  - Render Perf & Vector Overlays (`?v=20261128a1`): SVG door icons & wall blueprints (`#overlayVectorSvg`), empty canvas collapsing, `100%` grid opacity, `Selector.getActiveLightPolygons` memoization, `drawGridCanvas` cache, `drawZoneCanvas` dirty-rect `ctx.clip()`, and `renderTokensLayer` dirty-check.
+  - Per-Tier Dynamic Fog/Lighting & 3D Dice Polish: `Alto` renders crisp `2400×1600` direct cutouts (no `softMask`) + `diceMaxDpr: 2`; `Equilibrado` renders `1800×1200` + `900×600` `softMask`; `Ligero` preserves `1200×800` + `600×400` `softMask` + 30 fps dice cap (`#customMapImg` untouched across all tiers).
+  - Classic Terrain Walls & `/revision` Hardening: removed 1st-hit `_reliefShadeCanvas` tint, duplicate `innerPoly` raycast, and unused `terrainBlocksOnFirstHit`; added `fogCanvas`/`ctx` null guard in `drawFogCanvas`.
+  - Verified: **328/328** unit tests passing (`node --test tests/*.test.mjs`) and live browser checks clean (`http://localhost:8080`, `2400×1600` / `1800×1200` / `1200×800`, 0 console errors).
 - **Closed Decisions:**
-  - Applied `1-2-1-2` diagonal counting only to token drag (`dragMeasureModel.js`); kept Ruler/AoE `measureGridDistance` Euclidean (`gridGeometry.js`).
-  - Preserved all public `Service.*`, `View.*`, and `Selector.*` facade entry points via mixin composition.
+  - Scale `#fogCanvas` and lighting offscreens per graphics tier (`2400×1600` direct in `Alto`, `1800×1200` in `Equilibrado`, `1200×800` in `Ligero`) while keeping map image (`#customMapImg`) and vector overlays at full fidelity in all tiers.
+  - Use classic 2nd-hit Terrain Wall blocking (1st wall transparent, 2nd blocks) with no 1st-hit shading overlay.
+  - Keep 3 quality tiers (`Ligero`/`Equilibrado`/`Alto` + `Auto`), host-only `MUSIC_STATE` authority, and opt-in WebRTC voice mesh.
 - **Open Risks / Gotchas:**
-  - Remaining `>900L` hotspots: `canvasView.js`, `boardView.js`, `service.js`, `view.js`, `compendiumView.js`, `contextMenuView.js`, `wallGeometry.js` (plus `selector.js` at `771L`).
-- **Next Step:** Continue modularizing remaining `>900L` hotspots (~10–12 slices) in a clean session.
+  - Worktree holds uncommitted Slices 12–24, Audio S1–S4, Render Perf, Vector Overlays, 3D Dice Atlas, Per-Tier Fog Resolution, and Classic Terrain Walls (`?v=20261128a1`).
+  - Non-HTTPS LAN origins (`http://192.168.x.x`) disable `navigator.mediaDevices` and `navigator.clipboard` in Chrome (works on `localhost` and HTTPS).
+- **Next Step:** Discuss Core vs. Pro deployment strategy (single build with feature flags vs. dual builds) for real-user testing, plan Audio SFX completion, and commit pending work in logical units (`work-unit-commits`).

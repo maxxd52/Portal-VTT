@@ -7,12 +7,12 @@ if (!globalThis.window) {
   globalThis.window = { location: { search: '' }, innerWidth: 1280, innerHeight: 720 };
 }
 
-const { Service } = await import('../js/core/service.js?v=20261126a3');
+const { Service } = await import('../js/core/service.js?v=20261128a1');
 const {
   buildSceneTransitionSignature,
   resolveSceneTransitionMeta,
   computeTransitionTimings
-} = await import('../js/utils/sceneTransitionModel.js?v=20261126a3');
+} = await import('../js/utils/sceneTransitionModel.js?v=20261128a1');
 
 test('buildSceneTransitionSignature changes only on scene identity or mode changes', () => {
   const base = {
@@ -165,7 +165,7 @@ test('S1-OPT: Service.changeMap passes customMapUrl to onBeforeSceneChange for s
 });
 
 test('S1-OPT: canvasView prewarmActiveScene caps token decode at 16, awaits exploredMask, pre-simulates weather, and view.js avoids duplicate redraws on scene transitions', () => {
-  const canvasSrc = readFileSync(path.resolve('js/ui/canvasView.js'), 'utf8');
+  const canvasSrc = readFileSync(path.resolve('js/ui/canvasAtmosphereView.js'), 'utf8');
   const viewSrc = readFileSync(path.resolve('js/core/view.js'), 'utf8');
 
   assert.match(canvasSrc, /uniqueTokenUrls\.length >= 16/);
@@ -179,7 +179,7 @@ test('S1-OPT: canvasView prewarmActiveScene caps token decode at 16, awaits expl
 test('S2-OPT-RED: initial reload snaps curtain opaque before drawMapCanvas without map->darken->lighten flash', () => {
   const cssSrc = readFileSync(path.resolve('css/styles.css'), 'utf8');
   const viewSrc = readFileSync(path.resolve('js/core/view.js'), 'utf8');
-  const canvasSrc = readFileSync(path.resolve('js/ui/canvasView.js'), 'utf8');
+  const canvasSrc = readFileSync(path.resolve('js/ui/canvasAtmosphereView.js'), 'utf8');
 
   assert.match(cssSrc, /\.portal-scene-curtain\.is-backdrop-instant\s+\.portal-scene-curtain-backdrop[\s\S]*?transition:\s*none\s*!important/);
   const instantIdx = viewSrc.indexOf('is-backdrop-instant');
@@ -190,7 +190,7 @@ test('S2-OPT-RED: initial reload snaps curtain opaque before drawMapCanvas witho
 
 test('S1-FIX-RED: index.html starts curtain opaque and initial load keeps is-backdrop-instant until fade-out', () => {
   const htmlSrc = readFileSync(path.resolve('index.html'), 'utf8');
-  const canvasSrc = readFileSync(path.resolve('js/ui/canvasView.js'), 'utf8');
+  const canvasSrc = readFileSync(path.resolve('js/ui/canvasAtmosphereView.js'), 'utf8');
   const viewSrc = readFileSync(path.resolve('js/core/view.js'), 'utf8');
   const lobbySrc = readFileSync(path.resolve('js/ui/portalLobbyView.js'), 'utf8');
   const serviceSrc = readFileSync(path.resolve('js/services/sceneService.js'), 'utf8');

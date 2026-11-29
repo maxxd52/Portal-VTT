@@ -21,11 +21,11 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261126a3');
-const { Selector } = await import('../js/core/selector.js?v=20261126a3');
-const { Service } = await import('../js/core/service.js?v=20261126a3');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261126a3');
-const { PresenceViewMethods } = await import('../js/ui/presenceView.js?v=20261126a3');
+const { createInitialState } = await import('../js/core/model.js?v=20261128a1');
+const { Selector } = await import('../js/core/selector.js?v=20261128a1');
+const { Service } = await import('../js/core/service.js?v=20261128a1');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261128a1');
+const { PresenceViewMethods } = await import('../js/ui/presenceView.js?v=20261128a1');
 
 function resetService(role = 'gm', isHostGm = role === 'gm') {
   Service.cancelAllTokenGlides();
@@ -196,7 +196,10 @@ test('P2P-4: applyFullWorldState protects actively dragged & freshly moved local
 
 test('PERF-1: exploredCanvas uses willReadFrequently and token drag throttles drawFogCanvas via rAF scheduler', () => {
   const canvasJs = fs.readFileSync(path.resolve('js/ui/canvasView.js'), 'utf8');
-  const boardJs = fs.readFileSync(path.resolve('js/ui/boardView.js'), 'utf8');
+  const boardJs =
+    fs.readFileSync(path.resolve('js/ui/boardView.js'), 'utf8') +
+    '\n' +
+    fs.readFileSync(path.resolve('js/ui/boardStagePointerView.js'), 'utf8');
   assert.match(canvasJs, /willReadFrequently:\s*true/, 'exploredCanvas must avoid GPU->CPU readback stalls');
   assert.match(canvasJs, /scheduleFogRedraw\s*\(/, 'canvasView must provide rAF-throttled scheduleFogRedraw');
   assert.match(boardJs, /this\.scheduleFogRedraw\(/, 'boardView pointermove must use scheduleFogRedraw instead of sync drawFogCanvas');

@@ -2,7 +2,7 @@
    TOKEN TEMPLATE SYNC: PURE LINKED-PROTAGONIST & SECONDARY-MOLD HELPERS
    ========================================================================== */
 
-import { resolveTokenDarkvisionMeters } from './lightingModel.js?v=20261126a3';
+import { resolveTokenDarkvisionMeters } from './lightingModel.js?v=20261128a1';
 
 export function clampTokenSize(size, fallback = 1) {
   if (size === null || size === undefined || size === '') {

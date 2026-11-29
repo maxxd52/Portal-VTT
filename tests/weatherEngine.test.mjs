@@ -5,16 +5,16 @@ globalThis.window = globalThis.window || {
   location: { search: '', origin: 'http://localhost', pathname: '/' }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261126a3');
-const { Selector } = await import('../js/core/selector.js?v=20261126a3');
-const { Service } = await import('../js/core/service.js?v=20261126a3');
-const { buildMapMenuSpec } = await import('../js/utils/contextMenuModel.js?v=20261126a3');
+const { createInitialState } = await import('../js/core/model.js?v=20261128a1');
+const { Selector } = await import('../js/core/selector.js?v=20261128a1');
+const { Service } = await import('../js/core/service.js?v=20261128a1');
+const { buildMapMenuSpec } = await import('../js/utils/contextMenuModel.js?v=20261128a1');
 const {
   WEATHER_PRESETS,
   normalizeWeatherType,
   createWeatherSimulation,
   stepWeatherSimulation
-} = await import('../js/utils/weatherEngine.js?v=20261126a3');
+} = await import('../js/utils/weatherEngine.js?v=20261128a1');
 
 test('normalizeWeatherType accepts valid presets and falls back to none', () => {
   for (const w of WEATHER_PRESETS) {
@@ -106,7 +106,7 @@ test('buildMapMenuSpec hides tactical tools when isNarrative is true', () => {
 test('syncWeatherOverlay does not freeze explicitly enabled weather on prefers-reduced-motion', async () => {
   const fs = await import('node:fs');
   const path = await import('node:path');
-  const src = fs.readFileSync(path.resolve(import.meta.dirname, '../js/ui/canvasView.js'), 'utf8');
+  const src = fs.readFileSync(path.resolve(import.meta.dirname, '../js/ui/canvasAtmosphereView.js'), 'utf8');
   const match = src.match(/syncWeatherOverlay\(state[^)]*\)\s*\{[\s\S]*?\n  \},/);
   assert.ok(match, 'syncWeatherOverlay must exist in canvasView.js');
   assert.doesNotMatch(match[0], /prefers-reduced-motion/);

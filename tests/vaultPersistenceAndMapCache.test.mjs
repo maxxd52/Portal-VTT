@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 
 globalThis.window = {
   location: { search: '' },
@@ -19,14 +21,14 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261126a3');
-const { Selector } = await import('../js/core/selector.js?v=20261126a3');
-const { Service } = await import('../js/core/service.js?v=20261126a3');
-const { BrowserVault } = await import('../js/services/browserVault.js?v=20261126a3');
-const { CartridgePacker } = await import('../js/services/cartridgePacker.js?v=20261126a3');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261126a3');
-const { WebPConverter } = await import('../js/utils/webpConverter.js?v=20261126a3');
-const TabletopMaterial = await import('../js/utils/tabletopMaterial.js?v=20261126a3');
+const { createInitialState } = await import('../js/core/model.js?v=20261128a1');
+const { Selector } = await import('../js/core/selector.js?v=20261128a1');
+const { Service } = await import('../js/core/service.js?v=20261128a1');
+const { BrowserVault } = await import('../js/services/browserVault.js?v=20261128a1');
+const { CartridgePacker } = await import('../js/services/cartridgePacker.js?v=20261128a1');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261128a1');
+const { WebPConverter } = await import('../js/utils/webpConverter.js?v=20261128a1');
+const TabletopMaterial = await import('../js/utils/tabletopMaterial.js?v=20261128a1');
 
 function resetGmService() {
   Service.cancelAllTokenGlides();
@@ -360,4 +362,42 @@ test('VAULT-6: BrowserVault.onSaveStateChange fires once on idle->saving->idle t
   const maskBlock = serviceSrc.slice(maskFnStart, maskFnEnd);
   assert.match(maskBlock, /BrowserVault\.scheduleRoomSave\(/);
   assert.doesNotMatch(maskBlock, /BrowserVault\.saveRoom\(/);
+});
+
+test('vaultSaveBadge renders as a fixed-slot micro-indicator inside #btnOpenRoomModal with idle -> saving -> saved/error cloud states', () => {
+  const htmlSrc = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'index.html'), 'utf8');
+  const cssSrc = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'css', 'styles.css'), 'utf8');
+  const viewSrc = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'js', 'core', 'view.js'), 'utf8');
+
+  assert.match(htmlSrc, /css\/styles\.css\?v=20261128a1/);
+  assert.doesNotMatch(htmlSrc, /id="systemFeedbackStack"/);
+  assert.match(htmlSrc, /id="vttActionToast"[\s\S]*?fixed bottom-16/);
+
+  const roomBtnMatch = htmlSrc.match(/id="btnOpenRoomModal"[\s\S]*?<\/button>/);
+  assert.ok(roomBtnMatch, '#btnOpenRoomModal must exist');
+  assert.match(roomBtnMatch[0], /id="vaultSaveBadge"/);
+  assert.match(roomBtnMatch[0], /data-save-state="idle"/);
+  assert.match(roomBtnMatch[0], /w-3\.5 h-3\.5/);
+  assert.match(roomBtnMatch[0], /vault-save-cloud[^>]*width="14" height="14"/);
+  assert.match(roomBtnMatch[0], /vault-save-spinner[^>]*width="14" height="14"/);
+  assert.doesNotMatch(roomBtnMatch[0], /vault-save-check/);
+
+  assert.doesNotMatch(cssSrc, /\.portal-feedback-stack/);
+  assert.doesNotMatch(cssSrc, /\.vault-save-check/);
+  assert.match(cssSrc, /\.portal-toast\s*\{[\s\S]*?left:\s*min\(calc\(50%\s*\+\s*144px\),\s*calc\(100vw\s*-\s*262px\)\)/);
+  assert.match(cssSrc, /\.vault-save-indicator\s*\{[\s\S]*?width:\s*14px;[\s\S]*?height:\s*14px/);
+  assert.match(cssSrc, /\.vault-save-icon\s*\{[\s\S]*?position:\s*absolute/);
+  assert.match(cssSrc, /\[data-save-state="idle"\]\s+\.vault-save-cloud/);
+  assert.match(cssSrc, /\[data-save-state="saving"\]\s+\.vault-save-spinner/);
+  assert.match(cssSrc, /\[data-save-state="saved"\]\s+\.vault-save-cloud[\s\S]*?#34d399/);
+  assert.match(cssSrc, /\[data-save-state="error"\]\s+\.vault-save-cloud[\s\S]*?#f87171/);
+
+  assert.match(viewSrc, /badge\.dataset\.saveState\s*=\s*state/);
+  assert.match(viewSrc, /_vaultSaveHasError\s*=\s*true/);
+  assert.match(viewSrc, /'error',\s*'Error al guardar localmente — Exporta tu \.portal'/);
+  assert.match(viewSrc, /'saving',\s*'Guardando…'/);
+  assert.match(viewSrc, /'saved',\s*'Guardado'/);
+  assert.match(viewSrc, /'idle',\s*'Guardado localmente'/);
+  assert.match(viewSrc, /badge\.title\s*=\s*label/);
+  assert.match(viewSrc, /badge\.setAttribute\('aria-label',\s*label\)/);
 });
