@@ -4,6 +4,14 @@
 
 export const DEFAULT_TURN_ENDPOINT = 'https://vtt-turn.matias-kindermann.workers.dev/';
 export const DEFAULT_ICE_TIMEOUT_MS = 2500;
+export const DEFAULT_FIREBASE_CONFIG = Object.freeze({
+  apiKey: 'AIzaSyB5z3QOAdLLS9it6GwSdnNvsXsCTEvR-hA',
+  authDomain: 'portal-vtt-mk.firebaseapp.com',
+  projectId: 'portal-vtt-mk',
+  storageBucket: 'portal-vtt-mk.firebasestorage.app',
+  messagingSenderId: '891493184981',
+  appId: '1:891493184981:web:ff159c31625c397cafb95c'
+});
 
 function trimNonEmpty(value) {
   return typeof value === 'string' ? value.trim() : '';
@@ -66,7 +74,10 @@ export function resolveRuntimeConfig(envGlobal = (typeof window !== 'undefined' 
   const iceTimeoutMs =
     Number.isFinite(parsedTimeout) && parsedTimeout > 0 ? parsedTimeout : DEFAULT_ICE_TIMEOUT_MS;
 
-  const firebase = normalizeFirebaseConfig(overrides.firebase);
+  const firebaseDisabled = overrides.authDisabled === true || overrides.firebase === null;
+  const firebase = firebaseDisabled
+    ? null
+    : normalizeFirebaseConfig(overrides.firebase ?? DEFAULT_FIREBASE_CONFIG);
   const peerJs = normalizePeerJsConfig(overrides.peerJs);
 
   return {

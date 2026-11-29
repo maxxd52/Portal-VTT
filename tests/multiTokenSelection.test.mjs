@@ -19,9 +19,9 @@ globalThis.localStorage = {
   }
 };
 
-const { findTokensInRect, buildMultiTokenMenuSpec } = await import('../js/utils/contextMenuModel.js?v=20261129a4');
-const { createInitialState } = await import('../js/core/model.js?v=20261129a4');
-const { Service } = await import('../js/core/service.js?v=20261129a4');
+const { findTokensInRect, buildMultiTokenMenuSpec } = await import('../js/utils/contextMenuModel.js?v=20261129a5');
+const { createInitialState } = await import('../js/core/model.js?v=20261129a5');
+const { Service } = await import('../js/core/service.js?v=20261129a5');
 
 const flattenIds = (spec) => [
   ...(spec.quickActions || []).map((q) => q.id),

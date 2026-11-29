@@ -1,15 +1,15 @@
 # Project Status — Portal-VTT
-- **Goal:** Client-side minimalist 2.5D hybrid VTT (Tactical + Narrative) with unified sheets, dynamic lighting, 3D dice, weather FX, GM screen, combat tracker, map zones, zero-leak journal, theme SFX, and P2P voice + music (`?v=20261129a4`).
+- **Goal:** Client-side minimalist 2.5D hybrid VTT (Tactical + Narrative) with unified sheets, dynamic lighting, 3D dice, weather FX, GM screen, combat tracker, map zones, zero-leak journal, theme SFX, and P2P voice + music (`?v=20261129a5`).
 - **Completed:**
-  - GitHub backup & sync (`6dd71e4`, `eb71720`): modularization, render perf, per-tier lighting, audio deck, Slice A (sound packs + door SFX), and Slice B (Opus DTX + `vtt-turn` Cloudflare Worker).
-  - Deploy Slices 1–4: `_headers`, `runtimeConfig.js`, jsDelivr PeerJS, opt-in Firebase Auth/Firestore (`entitlementModel.js`, `authService.js`, `firestore.rules`), Host-Pro table audio gating (`resolveTableAudioAccess`), and `docs/DEPLOY.md`.
-  - Landing Slice 5: lightweight Apple Glass product landing at `/` (`index.html`, `css/landing.css`, `js/landing.js`) with opt-in Google Auth, quick room join, Core vs. Pro plan breakdown, and `?room=` redirect to `/app.html`.
-  - Verified: **353/353** unit tests passing (`node --test tests/*.test.mjs`, `?v=20261129a4` synced) and live browser check clean on `http://localhost:8080/`.
+  - GitHub backup & sync (`6dd71e4`, `eb71720`, `7e4544d`): modularization, render perf, per-tier lighting, audio deck, Slice A/B, and Deploy Slices 1–5.
+  - Cloudflare Production: deployed to `https://portal-vtt.pages.dev` with `ALLOWED_ORIGINS` + `Authorization` header enabled on `vtt-turn` Worker.
+  - Firebase Provisioning (`portal-vtt-mk`): Web app registered, Firestore `(default)` database created, `firestore.rules` deployed, and `DEFAULT_FIREBASE_CONFIG` wired in `js/config/runtimeConfig.js`.
+  - Verified: **353/353** unit tests passing (`node --test tests/*.test.mjs`, `?v=20261129a5` synced) and live browser check clean on `http://localhost:8080/`.
 - **Closed Decisions:**
-  - Hybrid Core/Pro infrastructure: Cloudflare (Pages static hosting + TURN 1 TB free + Workers + future R2 zero-egress) + Google (Firebase Auth/Firestore Spark for opt-in accounts/entitlements).
+  - Hybrid Core/Pro infrastructure: Cloudflare (Pages + TURN 1 TB free + Workers + future R2) + Google (Firebase Auth/Firestore Spark `portal-vtt-mk`).
   - Inter-player table audio (voice + shared music) and TURN require a monthly Pro GM; invited players inherit table audio free during that GM's session.
   - `/` serves the product landing page and `/app.html` serves the VTT; `/?room=...` redirects automatically to `/app.html?room=...`.
 - **Open Risks / Gotchas:**
-  - Add final `https://<project>.pages.dev` origin to `vtt-turn` `ALLOWED_ORIGINS` and Firebase Auth Authorized domains upon deploy; enforce Firebase ID Token verification in `vtt-turn` when Firebase is activated.
-  - Non-HTTPS LAN origins (`http://192.168.x.x`) disable `navigator.mediaDevices` and `navigator.clipboard` in Chrome.
-- **Next Step:** Connect repo to Cloudflare Pages (`*.pages.dev`), add its origin to `vtt-turn` `ALLOWED_ORIGINS`, run a real PC (Wi-Fi) + mobile (4G/5G) NAT test, and drop initial CC0 clips into `assets/audio/packs/`.
+  - Enable Google Sign-In provider and add `portal-vtt.pages.dev` under Authorized domains in Firebase Console (`portal-vtt-mk`).
+  - Enforce Firebase ID Token verification in `vtt-turn` once login is verified live.
+- **Next Step:** Enable Google provider + `portal-vtt.pages.dev` authorized domain in Firebase Auth Console, then run a real PC (Wi-Fi) + mobile (4G/5G) NAT test.

@@ -2,14 +2,14 @@
    MEDIA REGISTRY SERVICE: POOL DEDUPLICADO Y RETENCIÓN DE IMÁGENES
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261129a4';
-import { DriveUrlHelper } from '../utils/driveUrlHelper.js?v=20261129a4';
+import { Selector } from '../core/selector.js?v=20261129a5';
+import { DriveUrlHelper } from '../utils/driveUrlHelper.js?v=20261129a5';
 import {
   collectPlayerAuthorizedMedia,
   collectReferencedMediaIds,
   hashMediaSource,
   normalizeMediaAssets
-} from '../utils/worldRedaction.js?v=20261129a4';
+} from '../utils/worldRedaction.js?v=20261129a5';
 
 export const MediaRegistryServiceMethods = {
   ensureMediaAssets() {

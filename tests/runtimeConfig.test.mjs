@@ -10,19 +10,28 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 const {
   DEFAULT_TURN_ENDPOINT,
   DEFAULT_ICE_TIMEOUT_MS,
+  DEFAULT_FIREBASE_CONFIG,
   normalizeFirebaseConfig,
   normalizePeerJsConfig,
   resolveRuntimeConfig
-} = await import('../js/config/runtimeConfig.js?v=20261129a4');
+} = await import('../js/config/runtimeConfig.js?v=20261129a5');
 
 test('resolveRuntimeConfig({}) returns defaults for local environment', () => {
   const cfg = resolveRuntimeConfig({});
   assert.equal(cfg.turnEndpoint, DEFAULT_TURN_ENDPOINT);
   assert.equal(cfg.iceTimeoutMs, DEFAULT_ICE_TIMEOUT_MS);
-  assert.equal(cfg.firebase, null);
-  assert.equal(cfg.authEnabled, false);
+  assert.deepEqual(cfg.firebase, DEFAULT_FIREBASE_CONFIG);
+  assert.equal(cfg.authEnabled, true);
   assert.equal(cfg.peerJs, null);
   assert.equal(cfg.environment, 'local');
+
+  const disabledAuth = resolveRuntimeConfig({ PORTAL_RUNTIME_CONFIG: { authDisabled: true } });
+  assert.equal(disabledAuth.firebase, null);
+  assert.equal(disabledAuth.authEnabled, false);
+
+  const nullFirebase = resolveRuntimeConfig({ PORTAL_RUNTIME_CONFIG: { firebase: null } });
+  assert.equal(nullFirebase.firebase, null);
+  assert.equal(nullFirebase.authEnabled, false);
 });
 
 test('turnEndpoint respects legacy PORTAL_TURN_ENDPOINT, PORTAL_RUNTIME_CONFIG override, and turnDisabled', () => {

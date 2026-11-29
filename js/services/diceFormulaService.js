@@ -1,6 +1,6 @@
-import { Dice3DEngine } from './dice3dEngine.js?v=20261129a4';
-import { DEFAULT_DICE_STYLE } from '../core/model.js?v=20261129a4';
-import { Selector } from '../core/selector.js?v=20261129a4';
+import { Dice3DEngine } from './dice3dEngine.js?v=20261129a5';
+import { DEFAULT_DICE_STYLE } from '../core/model.js?v=20261129a5';
+import { Selector } from '../core/selector.js?v=20261129a5';
 
 /**
  * Deck management, arithmetic & formula evaluation, and roll summary methods mixed into DiceServiceMethods.

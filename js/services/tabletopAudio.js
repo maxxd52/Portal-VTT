@@ -8,7 +8,7 @@ import {
   getThemeProceduralDoorProfile,
   normalizeSoundTheme,
   resolveSoundAssetCandidates
-} from '../utils/soundPackModel.js?v=20261129a4';
+} from '../utils/soundPackModel.js?v=20261129a5';
 
 const AUDIO_PREFS_STORAGE_KEY = 'portal_audio_prefs_v1';
 

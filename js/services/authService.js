@@ -2,8 +2,8 @@
    AUTH & ENTITLEMENTS SERVICE (FIREBASE AUTH + FIRESTORE OPT-IN)
    ========================================================================== */
 
-import { resolveRuntimeConfig } from '../config/runtimeConfig.js?v=20261129a4';
-import { resolveEntitlements } from '../utils/entitlementModel.js?v=20261129a4';
+import { resolveRuntimeConfig } from '../config/runtimeConfig.js?v=20261129a5';
+import { resolveEntitlements } from '../utils/entitlementModel.js?v=20261129a5';
 
 const FIREBASE_CDN_BASE = 'https://www.gstatic.com/firebasejs/11.0.2';
 

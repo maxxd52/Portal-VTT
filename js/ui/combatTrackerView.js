@@ -2,8 +2,8 @@
    COMBAT TRACKER VIEW: POPOVER DE INICIATIVA, TURNOS Y ANILLOS DE HP
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261129a4';
-import { Service } from '../core/service.js?v=20261129a4';
+import { Selector } from '../core/selector.js?v=20261129a5';
+import { Service } from '../core/service.js?v=20261129a5';
 
 export const CombatTrackerViewMethods = {
   setCombatPopoverOpen(open) {

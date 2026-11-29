@@ -20,11 +20,11 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261129a4');
-const { Service } = await import('../js/core/service.js?v=20261129a4');
-const { JournalViewMethods } = await import('../js/ui/journalView.js?v=20261129a4');
-const { JournalShareViewMethods } = await import('../js/ui/journalShareView.js?v=20261129a4');
-const { JournalPresentationViewMethods } = await import('../js/ui/journalPresentationView.js?v=20261129a4');
+const { createInitialState } = await import('../js/core/model.js?v=20261129a5');
+const { Service } = await import('../js/core/service.js?v=20261129a5');
+const { JournalViewMethods } = await import('../js/ui/journalView.js?v=20261129a5');
+const { JournalShareViewMethods } = await import('../js/ui/journalShareView.js?v=20261129a5');
+const { JournalPresentationViewMethods } = await import('../js/ui/journalPresentationView.js?v=20261129a5');
 
 function makeClassList() {
   const set = new Set();

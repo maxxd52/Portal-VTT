@@ -2,8 +2,8 @@
    SHEET BLOCKS VIEW: RENDERIZADO POLIMÓRFICO DE 3 BLOQUES (NÚMERO, RECURSO, TEXTO)
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261129a4';
-import { Service } from '../core/service.js?v=20261129a4';
+import { Selector } from '../core/selector.js?v=20261129a5';
+import { Service } from '../core/service.js?v=20261129a5';
 
 export const SheetBlocksViewMethods = {
   renderSheetBlocksInto(containerEl, rawBlocks, tok, sysCfg, { sumTotal = false } = {}) {

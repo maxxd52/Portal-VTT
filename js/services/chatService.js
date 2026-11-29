@@ -2,7 +2,7 @@
    CHAT SERVICE: MENSAJES DE MESA, SUSURROS POR AVATAR Y BURBUJAS EFÍMERAS
    ========================================================================== */
 
-import { RealtimeBridge } from './realtimeBridge.js?v=20261129a4';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261129a5';
 
 export const ChatServiceMethods = {
   getSelfSeatKey() {

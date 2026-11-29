@@ -1,23 +1,23 @@
 
 
-import { TabletopAudio } from '../services/tabletopAudio.js?v=20261129a4';
+import { TabletopAudio } from '../services/tabletopAudio.js?v=20261129a5';
 
 import {
   findMapZoneAtPoint,
   isZoneFxAnimated
-} from '../utils/mapZoneModel.js?v=20261129a4';
-import { findTokensInRect } from '../utils/contextMenuModel.js?v=20261129a4';
+} from '../utils/mapZoneModel.js?v=20261129a5';
+import { findTokensInRect } from '../utils/contextMenuModel.js?v=20261129a5';
 
 import {
   clampMeasureBadgePosition,
   createDragMeasureSession,
   updateDragMeasureSession
-} from '../utils/dragMeasureModel.js?v=20261129a4';
-import { Selector } from '../core/selector.js?v=20261129a4';
-import { Service } from '../core/service.js?v=20261129a4';
-import { BoardInputViewMethods } from './boardInputView.js?v=20261129a4';
-import { BoardStagePointerViewMethods } from './boardStagePointerView.js?v=20261129a4';
-import { TokenLayerViewMethods } from './tokenLayerView.js?v=20261129a4';
+} from '../utils/dragMeasureModel.js?v=20261129a5';
+import { Selector } from '../core/selector.js?v=20261129a5';
+import { Service } from '../core/service.js?v=20261129a5';
+import { BoardInputViewMethods } from './boardInputView.js?v=20261129a5';
+import { BoardStagePointerViewMethods } from './boardStagePointerView.js?v=20261129a5';
+import { TokenLayerViewMethods } from './tokenLayerView.js?v=20261129a5';
 
 /**
  * Board pointer interactions, global drag-and-drop, keyboard shortcuts, context menu & tokens layer.

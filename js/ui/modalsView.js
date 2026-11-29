@@ -1,11 +1,11 @@
-import { BrowserVault } from '../services/browserVault.js?v=20261129a4';
-import { CartridgePacker } from '../services/cartridgePacker.js?v=20261129a4';
-import { RealtimeBridge } from '../services/realtimeBridge.js?v=20261129a4';
+import { BrowserVault } from '../services/browserVault.js?v=20261129a5';
+import { CartridgePacker } from '../services/cartridgePacker.js?v=20261129a5';
+import { RealtimeBridge } from '../services/realtimeBridge.js?v=20261129a5';
 import { DriveUrlHelper } from '../utils/driveUrlHelper.js';
-import { WebPConverter } from '../utils/webpConverter.js?v=20261129a4';
-import { createInitialState, generateRoomCode } from '../core/model.js?v=20261129a4';
-import { Selector } from '../core/selector.js?v=20261129a4';
-import { Service } from '../core/service.js?v=20261129a4';
+import { WebPConverter } from '../utils/webpConverter.js?v=20261129a5';
+import { createInitialState, generateRoomCode } from '../core/model.js?v=20261129a5';
+import { Selector } from '../core/selector.js?v=20261129a5';
+import { Service } from '../core/service.js?v=20261129a5';
 
 /**
  * Room/Cartridge/Shelf modal, Google Drive modal, Sync/Event Log modal & Handouts modal.

@@ -2,8 +2,8 @@
    TOKEN SHEET SERVICE: INVENTORY, PASSIVE BONUSES & SHEET RESOURCES
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261129a4';
-import { normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261129a4';
+import { Selector } from '../core/selector.js?v=20261129a5';
+import { normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261129a5';
 
 export const TokenSheetServiceMethods = {
   applyTokenPassiveBonus(tok, item, sign = 1) {

@@ -2,20 +2,20 @@
    BOARD OVERLAY VIEW: ZONES CANVAS, FX LOOP & VECTOR OVERLAY SVG
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261129a4';
-import { Service } from '../core/service.js?v=20261129a4';
-import { measureGridDistance, normalizeGridConfig } from '../utils/gridGeometry.js?v=20261129a4';
-import { formatDistance } from '../utils/lightingModel.js?v=20261129a4';
+import { Selector } from '../core/selector.js?v=20261129a5';
+import { Service } from '../core/service.js?v=20261129a5';
+import { measureGridDistance, normalizeGridConfig } from '../utils/gridGeometry.js?v=20261129a5';
+import { formatDistance } from '../utils/lightingModel.js?v=20261129a5';
 import {
   MAP_ZONE_TONE_META,
   getMapZoneBounds,
   getMapZonePolygon,
   isZoneFxAnimated
-} from '../utils/mapZoneModel.js?v=20261129a4';
+} from '../utils/mapZoneModel.js?v=20261129a5';
 import {
   drawZoneFxInBounds,
   resolveZoneFxFrameBudget
-} from '../utils/zoneFxEngine.js?v=20261129a4';
+} from '../utils/zoneFxEngine.js?v=20261129a5';
 import {
   computeDoorPlacementOnWall,
   findWallEndpointNearPoint,
@@ -27,7 +27,7 @@ import {
   normalizeWallKind,
   resolveWallDrawPoint,
   shouldShowWallBlueprint
-} from '../utils/wallGeometry.js?v=20261129a4';
+} from '../utils/wallGeometry.js?v=20261129a5';
 
 export const BoardOverlayViewMethods = {
   drawZoneCanvas(state, { nowMs = null, force = false, fromLoop = false, precomputedZones = null } = {}) {

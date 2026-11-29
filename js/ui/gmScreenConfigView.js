@@ -2,9 +2,9 @@
    GM SCREEN CONFIG VIEW: OPCIONES DE PANTALLA EN SISTEMA Y REGLAS
    ========================================================================== */
 
-import { GM_WIDGET_TYPES } from '../data/gmScreenPresets.js?v=20261129a4';
-import { Selector } from '../core/selector.js?v=20261129a4';
-import { Service } from '../core/service.js?v=20261129a4';
+import { GM_WIDGET_TYPES } from '../data/gmScreenPresets.js?v=20261129a5';
+import { Selector } from '../core/selector.js?v=20261129a5';
+import { Service } from '../core/service.js?v=20261129a5';
 
 export const GmScreenConfigViewMethods = {
   renderGmScreenConfigPane(state) {
