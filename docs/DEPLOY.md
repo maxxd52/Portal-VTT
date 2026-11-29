@@ -15,8 +15,8 @@
 2. Select this repository and branch `main`.
 3. Build settings:
    - **Framework preset:** `None`
-   - **Build command:** *(leave empty)*
-   - **Build output directory:** `.` (repository root)
+   - **Build command:** `npm run build`
+   - **Build output directory:** `dist`
 4. Deploy and verify `_headers` is active:
    - `/` and `/index.html` return `Cache-Control: no-cache, must-revalidate`.
    - `/js/*` and `/css/*` return `Cache-Control: public, max-age=31536000, immutable`.

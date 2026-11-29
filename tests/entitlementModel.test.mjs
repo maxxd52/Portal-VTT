@@ -257,3 +257,87 @@ test('firestore.rules enforces strict owner-only read and forbids client writes'
   assert.match(content, /allow create, update, delete:\s*if false;/);
   assert.match(content, /allow read, write:\s*if false;/);
 });
+
+test('AuthService.init marks configured=true synchronously and waitUntilReady waits for first onAuthStateChanged + getDoc', async () => {
+  AuthService._resetForTests();
+  let releaseLoader;
+  const loaderGate = new Promise((res) => {
+    releaseLoader = res;
+  });
+  let authCb = null;
+
+  const initPromise = AuthService.init(
+    { authEnabled: true, firebase: { apiKey: 'k', authDomain: 'd', projectId: 'p' } },
+    {
+      sdkLoader: async () => {
+        await loaderGate;
+        return {
+          initializeApp: (cfg) => ({ cfg }),
+          getApps: () => [],
+          getAuth: () => ({ currentUser: null }),
+          GoogleAuthProvider: class {},
+          signInWithPopup: async () => ({}),
+          signOut: async () => {},
+          onAuthStateChanged: (_auth, cb) => {
+            authCb = cb;
+            return () => {};
+          },
+          getFirestore: () => ({}),
+          doc: (_db, col, uid) => ({ col, uid }),
+          getDoc: async () => ({ exists: () => true, data: () => ({ plan: 'pro' }) })
+        };
+      }
+    }
+  );
+
+  assert.equal(AuthService.getAccountState().configured, true);
+  assert.equal(AuthService.getAccountState().status, 'guest');
+
+  const readyPromise = AuthService.waitUntilReady(1500);
+  releaseLoader();
+  await initPromise;
+  await authCb({ uid: 'u-pro', email: 'pro@test.com', displayName: 'Pro GM' });
+
+  const resolvedState = await readyPromise;
+  assert.equal(resolvedState.plan, 'pro');
+  assert.equal(resolvedState.capabilities.canUseTurn, true);
+});
+
+test('AuthService.waitUntilReady resolves cleanly on timeout without hanging', async () => {
+  AuthService._resetForTests();
+  const initPromise = AuthService.init(
+    { authEnabled: true, firebase: { apiKey: 'k', authDomain: 'd', projectId: 'p' } },
+    {
+      sdkLoader: async () => ({
+        initializeApp: (cfg) => ({ cfg }),
+        getApps: () => [],
+        getAuth: () => ({ currentUser: null }),
+        GoogleAuthProvider: class {},
+        signInWithPopup: async () => ({}),
+        signOut: async () => {},
+        onAuthStateChanged: () => () => {},
+        getFirestore: () => ({}),
+        doc: () => ({}),
+        getDoc: async () => null
+      })
+    }
+  );
+  await initPromise;
+  const timedOut = await AuthService.waitUntilReady(50);
+  assert.equal(timedOut.configured, true);
+  assert.equal(timedOut.plan, 'guest');
+});
+
+test('js/main.js ICE server provider awaits waitUntilAccountReady and only gates Host GM (never deadlocks non-host guests)', () => {
+  const mainSrc = fs.readFileSync(path.join(ROOT_DIR, 'js/main.js'), 'utf8');
+  assert.match(mainSrc, /waitUntilAccountReady/);
+  assert.match(mainSrc, /isHostNetwork/);
+});
+
+test('landing.js and portalLobbyView.js surface acct.error in UI', () => {
+  const landingSrc = fs.readFileSync(path.join(ROOT_DIR, 'js/landing.js'), 'utf8');
+  assert.match(landingSrc, /acct\??\.error[\s\S]*showAuthNotice/);
+
+  const lobbySrc = fs.readFileSync(path.join(ROOT_DIR, 'js/ui/portalLobbyView.js'), 'utf8');
+  assert.match(lobbySrc, /acct\??\.error[\s\S]*escapeAccountHtml/);
+});

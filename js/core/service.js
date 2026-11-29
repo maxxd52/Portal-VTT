@@ -662,5 +662,9 @@ export const Service = {
 
   getAuthIdToken(forceRefresh = false) {
     return AuthService.getIdToken(forceRefresh);
+  },
+
+  waitUntilAccountReady(timeoutMs = 1500) {
+    return AuthService.waitUntilReady(timeoutMs);
   }
 };

@@ -35,6 +35,8 @@ export const AuthService = {
   _db: null,
   _unsubAuth: null,
   _initPromise: null,
+  _readyPromise: null,
+  _resolveReady: null,
 
   getAccountState() {
     return this._state;
@@ -63,8 +65,24 @@ export const AuthService = {
   async init(runtimeConfig = resolveRuntimeConfig(), { sdkLoader = defaultSdkLoader } = {}) {
     if (this._initPromise) return this._initPromise;
     if (!runtimeConfig?.authEnabled || !runtimeConfig?.firebase) {
-      return this._setState(resolveEntitlements({ configured: false }));
+      const localState = this._setState(resolveEntitlements({ configured: false }));
+      this._readyPromise = Promise.resolve(localState);
+      this._resolveReady = null;
+      return localState;
     }
+
+    this._setState(resolveEntitlements({ configured: true, user: null }));
+    this._readyPromise = new Promise((resolve) => {
+      this._resolveReady = resolve;
+    });
+
+    const settleReady = (state) => {
+      if (typeof this._resolveReady === 'function') {
+        const res = this._resolveReady;
+        this._resolveReady = null;
+        res(state);
+      }
+    };
 
     this._initPromise = (async () => {
       try {
@@ -82,7 +100,8 @@ export const AuthService = {
         if (typeof sdk.onAuthStateChanged === 'function') {
           this._unsubAuth = sdk.onAuthStateChanged(auth, async (user) => {
             if (!user) {
-              this._setState(resolveEntitlements({ configured: true, user: null }));
+              const guestState = this._setState(resolveEntitlements({ configured: true, user: null }));
+              settleReady(guestState);
               return;
             }
             let userDoc = null;
@@ -94,23 +113,44 @@ export const AuthService = {
             } catch (_) {
               userDoc = null;
             }
-            this._setState(resolveEntitlements({ configured: true, user, userDoc }));
+            const authedState = this._setState(resolveEntitlements({ configured: true, user, userDoc }));
+            settleReady(authedState);
           });
+        } else {
+          settleReady(this._state);
         }
         return this._state;
       } catch (err) {
         this._initPromise = null;
-        return this._setState(
+        const errState = this._setState(
           resolveEntitlements({
             configured: true,
             user: null,
             error: err?.message || 'Error al inicializar autenticación.'
           })
         );
+        settleReady(errState);
+        return errState;
       }
     })();
 
     return this._initPromise;
+  },
+
+  async waitUntilReady(timeoutMs = 1500) {
+    if (!this._readyPromise) return this._state;
+    const ms = Math.max(50, Number(timeoutMs) || 1500);
+    let timer = null;
+    try {
+      return await Promise.race([
+        this._readyPromise,
+        new Promise((resolve) => {
+          timer = setTimeout(() => resolve(this._state), ms);
+        })
+      ]);
+    } finally {
+      if (timer !== null) clearTimeout(timer);
+    }
   },
 
   async signInWithGoogle() {
@@ -164,5 +204,7 @@ export const AuthService = {
     this._db = null;
     this._unsubAuth = null;
     this._initPromise = null;
+    this._readyPromise = null;
+    this._resolveReady = null;
   }
 };

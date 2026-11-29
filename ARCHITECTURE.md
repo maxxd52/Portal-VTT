@@ -3,10 +3,12 @@
 Minimalist, 100% client-side Virtual Tabletop (VTT) built with **native ES Modules**, **Tailwind CSS** (CDN/inline in `index.html`), **Canvas 2D**, and **Three.js** (no bundler, no mandatory backend).
 
 ## Stack & Runtime
-- **Frontend:** Native ES Modules (`index.html` + `js/main.js`), Tailwind CSS + custom CSS (`css/styles.css`), Canvas 2D, Three.js (`dice3dEngine.js`).
+- **Landing & VTT Entry:** `/` (`index.html` + `css/landing.css` + `js/landing.js`) serves the lightweight product landing page (with automatic `?room=` redirect), while `/app.html` (`js/main.js`) hosts the full VTT app.
+- **Frontend:** Native ES Modules (`app.html` + `js/main.js`), Tailwind CSS + custom CSS (`css/styles.css`), Canvas 2D, Three.js (`dice3dEngine.js`).
+- **Config & Opt-in Auth:** `js/config/runtimeConfig.js` + `AuthService` (`js/services/authService.js`) for optional Firebase Auth/Firestore entitlements (`firestore.rules`).
 - **Persistence:** `BrowserVault` (IndexedDB / `localStorage`) and portable `.portal` cartridges (`cartridgePacker.js`).
-- **Realtime Sync:** `RealtimeBridge` using `BroadcastChannel` (`portal_<roomCode>`) for local multi-tab and WebRTC (`PeerJS`) with seat-targeted (`sendToSeat`) and `hostOnly` messaging.
-- **Test Runtime:** Node.js (`v22+`) built-in test runner (`node --test tests/*.test.mjs`).
+- **Realtime Sync:** `RealtimeBridge` using `BroadcastChannel` (`portal_<roomCode>`) for local multi-tab and WebRTC (`PeerJS` via jsDelivr + Cloudflare `vtt-turn` Worker) with seat-targeted (`sendToSeat`) and `hostOnly` messaging.
+- **Test Runtime & Production Build:** Node.js (`v22+`) built-in test runner (`node --test tests/*.test.mjs`). Production Cloudflare Pages deploys run `npm run build` (`scripts/build.mjs` via `esbuild` -> `dist/`) to bundle/minify JS/CSS with content hashes and exclude internal docs/tests.
 
 ## Architectural Pattern & Layering
 Strict unidirectional separation of concerns with **Facade Mixins** (`Object.assign` / spread) for `Service`, `View`, and `Selector`:

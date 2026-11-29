@@ -26,7 +26,11 @@ export const PortalLobbyViewMethods = {
       return;
     }
     if (!acct.isAuthenticated) {
+      const errHtml = acct.error
+        ? `<span class="text-[10px] text-rose-400 truncate max-w-[180px]" title="${escapeAccountHtml(acct.error)}">${escapeAccountHtml(acct.error)}</span>`
+        : '';
       area.innerHTML = `
+        ${errHtml}
         <span class="font-mono-tech text-[10px] px-2.5 py-1 rounded-full portal-subpanel opacity-80">P2P · Invitado</span>
         <button type="button" data-auth-action="signin" class="portal-btn portal-subpanel px-2.5 py-1 rounded-full text-[11px] font-medium">Entrar (Google)</button>
       `;

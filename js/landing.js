@@ -47,6 +47,7 @@ function showAuthNotice(message) {
 function renderLandingAccount(acct) {
   const navArea = document.getElementById('landingNavAccount');
   const heroAuthBtn = document.getElementById('landingHeroAuthBtn');
+  if (acct?.error) showAuthNotice(acct.error);
   if (!navArea) return;
 
   if (!acct?.configured) {

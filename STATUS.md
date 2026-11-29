@@ -1,7 +1,7 @@
 # Project Status — Portal-VTT
 - **Goal:** Client-side minimalist 2.5D hybrid VTT (Tactical + Narrative) with unified sheets, dynamic lighting, 3D dice, weather FX, GM screen, combat tracker, map zones, zero-leak journal, theme SFX, and P2P voice + music (`?v=20261129a5`).
 - **Completed:**
-  - GitHub backup & sync (`6dd71e4`, `eb71720`, `7e4544d`): modularization, render perf, per-tier lighting, audio deck, Slice A/B, and Deploy Slices 1–5.
+  - GitHub backup & sync (`7e4544d`, `b31c73c`): modularization, render perf, per-tier lighting, audio deck, Slice A/B, Deploy Slices 1–5, and Firebase provisioning.
   - Cloudflare Production: deployed to `https://portal-vtt.pages.dev` with `ALLOWED_ORIGINS` + `Authorization` header enabled on `vtt-turn` Worker.
   - Firebase Provisioning (`portal-vtt-mk`): Web app registered, Firestore `(default)` database created, `firestore.rules` deployed, and `DEFAULT_FIREBASE_CONFIG` wired in `js/config/runtimeConfig.js`.
   - Verified: **353/353** unit tests passing (`node --test tests/*.test.mjs`, `?v=20261129a5` synced) and live browser check clean on `http://localhost:8080/`.

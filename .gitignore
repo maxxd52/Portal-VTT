@@ -5,3 +5,4 @@ Thumbs.db
 node_modules/
 tests/fixtures/local/
 *.portal
+dist/

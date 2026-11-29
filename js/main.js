@@ -11,8 +11,11 @@ const initialRuntimeConfig = resolveRuntimeConfig();
 
 RealtimeBridge.setIceServerProvider(
   async () => {
-    const audioAccess = Service.getTableAudioAccess?.();
-    if (audioAccess && !audioAccess.allowed) return null;
+    await Service.waitUntilAccountReady?.(1500);
+    if (Service.isHostNetwork?.()) {
+      const audioAccess = Service.getTableAudioAccess?.();
+      if (audioAccess && !audioAccess.allowed) return null;
+    }
     const { turnEndpoint } = resolveRuntimeConfig();
     if (!turnEndpoint || typeof fetch !== 'function') return null;
     const idToken = await Service.getAuthIdToken?.();
