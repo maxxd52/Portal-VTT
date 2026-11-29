@@ -6,9 +6,10 @@ import {
   computeSpeakingState,
   computeVoiceDialPlan,
   normalizeVoicePrefs,
+  optimizeOpusVoiceSdp,
   sanitizeVoiceStatePayload
-} from '../utils/audioMeshModel.js?v=20261128a1';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261128a1';
+} from '../utils/audioMeshModel.js?v=20261129a1';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261129a1';
 
 const VOICE_PREFS_STORAGE_KEY = 'portal_voice_prefs_v1';
 
@@ -292,6 +293,8 @@ export const VoiceServiceMethods = {
       const call = RealtimeBridge.callPeer(target.peerId, this._voiceLocalStream, {
         kind: 'voice',
         clientId: this.clientId
+      }, {
+        sdpTransform: optimizeOpusVoiceSdp
       });
       if (call) {
         this._attachVoiceCall(target.peerId, call, { clientId: target.clientId });
@@ -316,7 +319,7 @@ export const VoiceServiceMethods = {
     const remotePeerId = String(call.peer || '').trim();
     if (!remotePeerId) return;
     try {
-      call.answer(this._voiceLocalStream);
+      call.answer(this._voiceLocalStream, { sdpTransform: optimizeOpusVoiceSdp });
       this._attachVoiceCall(remotePeerId, call, { clientId: meta.clientId || '' });
     } catch (_) {
       try { call.close(); } catch (_) {}

@@ -97,12 +97,15 @@ const {
   computeVoiceDialPlan,
   computeSpeakingState,
   normalizeVoicePrefs,
-  sanitizeVoiceStatePayload
-} = await import('../js/utils/audioMeshModel.js?v=20261128a1');
+  sanitizeVoiceStatePayload,
+  optimizeOpusVoiceSdp,
+  normalizeIceServers,
+  DEFAULT_ICE_SERVERS
+} = await import('../js/utils/audioMeshModel.js?v=20261129a1');
 
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261128a1');
-const { Service } = await import('../js/core/service.js?v=20261128a1');
-const { createInitialState } = await import('../js/core/model.js?v=20261128a1');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261129a1');
+const { Service } = await import('../js/core/service.js?v=20261129a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261129a1');
 
 function resetVoiceEnv(role = 'gm', isHostGm = role === 'gm') {
   Service.state = createInitialState();
@@ -469,4 +472,136 @@ test('S4-RED: RealtimeBridge.disconnect() invokes onDisconnect callback', () => 
   RealtimeBridge.disconnect();
   assert.equal(disconnectedCount, 1);
   RealtimeBridge.setMediaHandlers({});
+});
+
+test('SliceB-RED: optimizeOpusVoiceSdp injects/updates DTX + 32kbps mono idempotently and ignores non-Opus SDP', () => {
+  const sdpWithFmtp = [
+    'v=0',
+    'm=audio 9 UDP/TLS/RTP/SAVPF 111 0',
+    'a=rtpmap:111 opus/48000/2',
+    'a=fmtp:111 minptime=10;useinbandfec=1',
+    'a=rtpmap:0 PCMU/8000'
+  ].join('\r\n');
+
+  const optimized = optimizeOpusVoiceSdp(sdpWithFmtp);
+  assert.ok(optimized.includes('\r\n'));
+  assert.ok(optimized.includes('a=fmtp:111 minptime=10;useinbandfec=1;usedtx=1;maxaveragebitrate=32000;stereo=0'));
+  assert.equal(optimizeOpusVoiceSdp(optimized), optimized, 'SDP transform must be idempotent');
+
+  const sdpWithoutFmtp = [
+    'v=0',
+    'a=rtpmap:109 opus/48000/2',
+    'a=sendrecv'
+  ].join('\n');
+  const injected = optimizeOpusVoiceSdp(sdpWithoutFmtp);
+  assert.equal(
+    injected,
+    [
+      'v=0',
+      'a=rtpmap:109 opus/48000/2',
+      'a=fmtp:109 usedtx=1;maxaveragebitrate=32000;stereo=0;useinbandfec=1',
+      'a=sendrecv'
+    ].join('\n')
+  );
+
+  const nonOpusSdp = 'v=0\na=rtpmap:0 PCMU/8000\n';
+  assert.equal(optimizeOpusVoiceSdp(nonOpusSdp), nonOpusSdp);
+});
+
+test('SliceB-RED: normalizeIceServers validates TURN/STUN entries and falls back cleanly', () => {
+  const custom = normalizeIceServers({
+    iceServers: [
+      { urls: 'turn:turn.cloudflare.com:3478?transport=udp', username: 'u1', credential: 'p1' },
+      { urls: ['   ', 'turns:turn.cloudflare.com:5349?transport=tcp'] },
+      { urls: '' },
+      null
+    ]
+  });
+  assert.deepEqual(custom, [
+    { urls: 'turn:turn.cloudflare.com:3478?transport=udp', username: 'u1', credential: 'p1' },
+    { urls: ['turns:turn.cloudflare.com:5349?transport=tcp'] }
+  ]);
+
+  assert.deepEqual(normalizeIceServers([]), DEFAULT_ICE_SERVERS);
+  assert.deepEqual(normalizeIceServers(null), DEFAULT_ICE_SERVERS);
+});
+
+test('SliceB-RED: RealtimeBridge.resolveIceServers uses dynamic provider and falls back on error/empty/timeout', async () => {
+  try {
+    RealtimeBridge.setIceServerProvider(async (roomCode) => [
+      { urls: `turn:cf.example/${roomCode}`, username: 'u', credential: 'c' }
+    ]);
+    const resolved = await RealtimeBridge.resolveIceServers('MESA99');
+    assert.deepEqual(resolved, [{ urls: 'turn:cf.example/MESA99', username: 'u', credential: 'c' }]);
+
+    RealtimeBridge.setIceServerProvider(async () => {
+      throw new Error('network down');
+    });
+    assert.deepEqual(await RealtimeBridge.resolveIceServers('MESA99'), DEFAULT_ICE_SERVERS);
+
+    RealtimeBridge.setIceServerProvider(async () => []);
+    assert.deepEqual(await RealtimeBridge.resolveIceServers('MESA99'), DEFAULT_ICE_SERVERS);
+
+    RealtimeBridge.setIceServerProvider(
+      () => new Promise(() => {}),
+      { timeoutMs: 25 }
+    );
+    assert.deepEqual(await RealtimeBridge.resolveIceServers('MESA99'), DEFAULT_ICE_SERVERS);
+
+    RealtimeBridge.setIceServerProvider(null);
+    assert.deepEqual(await RealtimeBridge.resolveIceServers('MESA99'), DEFAULT_ICE_SERVERS);
+  } finally {
+    RealtimeBridge.setIceServerProvider(null);
+  }
+});
+
+test('SliceB-RED: VoiceService passes optimizeOpusVoiceSdp on outgoing dial and incoming answer', async () => {
+  resetVoiceEnv('gm', true);
+  const origSend = RealtimeBridge.send;
+  const origGetLocalPeerId = RealtimeBridge.getLocalPeerId;
+  const origCallPeer = RealtimeBridge.callPeer;
+  const origNavigator = globalThis.navigator;
+
+  const callArgs = [];
+  RealtimeBridge.send = () => {};
+  RealtimeBridge.getLocalPeerId = () => 'peer-aaa';
+  RealtimeBridge.callPeer = (peerId, stream, meta, extra) => {
+    callArgs.push({ peerId, meta, extra });
+    return createMockMediaCall(peerId, meta);
+  };
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: { mediaDevices: { async getUserMedia() { return createMockStream(); } } }
+  });
+
+  try {
+    await Service.joinVoice();
+    Service.receiveVoiceState({
+      kind: 'VOICE_STATE',
+      clientId: 'c-other',
+      peerId: 'peer-zzz',
+      seatKey: 'inv-1',
+      joined: true,
+      muted: false,
+      speaking: false
+    });
+
+    assert.equal(callArgs.length, 1);
+    assert.equal(callArgs[0].extra?.sdpTransform, optimizeOpusVoiceSdp);
+
+    const incomingCall = createMockMediaCall('peer-mmm', { kind: 'voice', clientId: 'c-mmm' });
+    let answerOpts = null;
+    incomingCall.answer = (stream, opts) => {
+      incomingCall.answeredWith = stream;
+      answerOpts = opts;
+    };
+    Service.handleIncomingMediaCall(incomingCall);
+    assert.equal(answerOpts?.sdpTransform, optimizeOpusVoiceSdp);
+  } finally {
+    Service.leaveVoice({ broadcast: false });
+    RealtimeBridge.send = origSend;
+    RealtimeBridge.getLocalPeerId = origGetLocalPeerId;
+    RealtimeBridge.callPeer = origCallPeer;
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: origNavigator });
+  }
 });

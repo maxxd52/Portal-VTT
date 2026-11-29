@@ -2,8 +2,8 @@
    SHEET INVENTORY VIEW: INVENTARIO, MENÚ CONTEXTUAL Y DRAG & DROP
    ========================================================================== */
 
-import { Service } from '../core/service.js?v=20261128a1';
-import { normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261128a1';
+import { Service } from '../core/service.js?v=20261129a1';
+import { normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261129a1';
 
 export const SheetInventoryViewMethods = {
   renderSheetInventory(tok, sheetTab, isInvTab) {

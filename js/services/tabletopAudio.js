@@ -1,7 +1,14 @@
 /* ==========================================================================
-   TABLETOP AUDIO: PROCEDURAL TACTILE WEB AUDIO SYNTH FOR TOKENS & 3D DICE
-   Zero external audio assets — pure filtered noise & damped sub-thump bursts.
+   TABLETOP AUDIO: HYBRID THEME SOUND PACKS + PROCEDURAL WEB AUDIO SYNTH
+   Plays cached theme samples when available, with instant procedural fallback.
    ========================================================================== */
+
+import {
+  computeSamplePlaybackRate,
+  getThemeProceduralDoorProfile,
+  normalizeSoundTheme,
+  resolveSoundAssetCandidates
+} from '../utils/soundPackModel.js?v=20261129a1';
 
 const AUDIO_PREFS_STORAGE_KEY = 'portal_audio_prefs_v1';
 
@@ -53,8 +60,21 @@ export const TabletopAudio = {
   ctx: null,
   noiseBuffer: null,
   _prefs: { volume: 0.75, muted: false },
+  _activeTheme: 'slate',
+  _bufferCache: new Map(),
+  _failedUrls: new Set(),
+  _loadingKeys: new Map(),
   _lastDropMs: 0,
   _lastSlideMs: 0,
+
+  setTheme(themeId) {
+    this._activeTheme = normalizeSoundTheme(themeId);
+    return this._activeTheme;
+  },
+
+  getTheme() {
+    return this._activeTheme;
+  },
 
   loadPrefs() {
     try {
@@ -154,6 +174,9 @@ export const TabletopAudio = {
       if (vol <= 0) return;
       const ctx = this.getContext();
       if (!ctx) return;
+      if (delaySec === 0 && intensity >= 0.35 && this._tryPlayCachedSample(ctx, 'dice_impact', { gain: clamp(intensity, 0.15, 1) })) {
+        return;
+      }
       const t0 = ctx.currentTime + delaySec;
       const level = clamp(intensity, 0.03, 1) * vol;
       const jitter = 0.86 + Math.random() * 0.28;
@@ -181,6 +204,7 @@ export const TabletopAudio = {
       if (vol <= 0) return;
       const ctx = this.getContext();
       if (!ctx) return;
+      if (this._tryPlayCachedSample(ctx, 'token_pickup', { gain: 0.55 })) return;
       const profile = computeTokenAudioProfile(tokenSize);
       const t0 = ctx.currentTime;
       this._playFilteredNoise(ctx, {
@@ -210,6 +234,7 @@ export const TabletopAudio = {
       this._lastSlideMs = now;
       const ctx = this.getContext();
       if (!ctx) return;
+      if (this._tryPlayCachedSample(ctx, 'token_drop', { gain: 0.72 })) return;
       const profile = computeTokenAudioProfile(tokenSize);
       const t0 = ctx.currentTime;
       this._playFilteredNoise(ctx, {
@@ -235,6 +260,7 @@ export const TabletopAudio = {
 
       const ctx = this.getContext();
       if (!ctx) return;
+      if (this._tryPlayCachedSample(ctx, 'token_drop', { gain: 0.72 })) return;
       const profile = computeTokenAudioProfile(tokenSize);
       const t0 = ctx.currentTime;
 
@@ -270,6 +296,157 @@ export const TabletopAudio = {
         osc.start(t0);
         osc.stop(t0 + profile.decaySec + 0.05);
       }
+    } catch (_) {}
+  },
+
+  async _preloadSample(ctx, themeId, eventKey) {
+    if (!ctx || typeof ctx.decodeAudioData !== 'function' || typeof fetch !== 'function') return null;
+    const theme = normalizeSoundTheme(themeId);
+    const cacheKey = `${theme}:${eventKey}`;
+    if (this._bufferCache.has(cacheKey)) return this._bufferCache.get(cacheKey);
+    if (this._loadingKeys.has(cacheKey)) return this._loadingKeys.get(cacheKey);
+
+    const task = (async () => {
+      const candidates = resolveSoundAssetCandidates(theme, eventKey);
+      for (const url of candidates) {
+        if (this._failedUrls.has(url)) continue;
+        try {
+          const res = await fetch(url);
+          if (!res || !res.ok) {
+            this._failedUrls.add(url);
+            continue;
+          }
+          const arrayBuf = await res.arrayBuffer();
+          const decoded = await ctx.decodeAudioData(arrayBuf);
+          if (decoded) {
+            this._bufferCache.set(cacheKey, decoded);
+            return decoded;
+          }
+        } catch (_) {
+          this._failedUrls.add(url);
+        }
+      }
+      return null;
+    })();
+
+    this._loadingKeys.set(cacheKey, task);
+    try {
+      return await task;
+    } finally {
+      this._loadingKeys.delete(cacheKey);
+    }
+  },
+
+  _tryPlayCachedSample(ctx, eventKey, { theme = null, gain = 1, jitter = 0.06 } = {}) {
+    const vol = this.getEffectiveVolume();
+    if (!ctx || vol <= 0) return false;
+    const resolvedTheme = normalizeSoundTheme(theme || this._activeTheme);
+    const cacheKey = `${resolvedTheme}:${eventKey}`;
+    const buffer = this._bufferCache.get(cacheKey);
+    if (!buffer) {
+      if (typeof fetch === 'function') {
+        this._preloadSample(ctx, resolvedTheme, eventKey).catch(() => {});
+      }
+      return false;
+    }
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.playbackRate.value = computeSamplePlaybackRate(Math.random(), jitter);
+      const amp = ctx.createGain();
+      amp.gain.value = clamp(gain * vol, 0, 1);
+      src.connect(amp);
+      amp.connect(ctx.destination);
+      src.start(ctx.currentTime);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  },
+
+  _playProceduralDoor(ctx, profile, vol) {
+    const t0 = ctx.currentTime;
+    const level = clamp(profile.gain * vol, 0.02, 0.9);
+    const dur = profile.durationSec;
+
+    if (profile.style === 'pneumatic') {
+      // Sci-fi pressurized hiss + clean servo sweep
+      this._playFilteredNoise(ctx, {
+        t0,
+        freqHz: profile.noiseFreqHz,
+        q: 1.8,
+        gain: level * 0.7,
+        decaySec: dur,
+        filterType: 'highpass'
+      });
+      const osc = ctx.createOscillator();
+      const amp = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(profile.baseFreqHz, t0);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(80, profile.endFreqHz), t0 + dur * 0.85);
+      amp.gain.setValueAtTime(level * 0.45, t0);
+      amp.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+      osc.connect(amp);
+      amp.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.02);
+      return;
+    }
+
+    if (profile.style === 'creak') {
+      // Horror slow creaking hinge (sawtooth swept through narrow bandpass + low thud)
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const amp = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(profile.baseFreqHz, t0);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(55, profile.endFreqHz), t0 + dur * 0.9);
+      filter.type = 'bandpass';
+      filter.frequency.value = profile.noiseFreqHz;
+      filter.Q.value = 4.2;
+      amp.gain.setValueAtTime(level * 0.5, t0);
+      amp.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+      osc.connect(filter);
+      filter.connect(amp);
+      amp.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.02);
+      if (profile.locked) {
+        this._playFilteredNoise(ctx, { t0: t0 + 0.04, freqHz: 260, q: 1.5, gain: level * 0.55, decaySec: 0.05 });
+      }
+      return;
+    }
+
+    // Heavy wood (fantasy/parchment) & neutral (slate) latch + body resonance
+    this._playFilteredNoise(ctx, { t0, freqHz: profile.noiseFreqHz, q: 1.6, gain: level * 0.65, decaySec: 0.03 });
+    const osc = ctx.createOscillator();
+    const amp = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(profile.baseFreqHz, t0);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(45, profile.endFreqHz), t0 + dur);
+    amp.gain.setValueAtTime(level * 0.55, t0);
+    amp.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+    osc.connect(amp);
+    amp.connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.02);
+    if (profile.locked) {
+      this._playFilteredNoise(ctx, { t0: t0 + 0.055, freqHz: profile.noiseFreqHz * 1.25, q: 2.0, gain: level * 0.5, decaySec: 0.025 });
+    }
+  },
+
+  playDoorSfx(action = 'open', themeOverride = null) {
+    try {
+      const vol = this.getEffectiveVolume();
+      if (vol <= 0) return;
+      const ctx = this.getContext();
+      if (!ctx) return;
+      const act = action === 'close' ? 'close' : action === 'locked' ? 'locked' : 'open';
+      const eventKey = act === 'close' ? 'door_close' : act === 'locked' ? 'door_locked' : 'door_open';
+      const theme = normalizeSoundTheme(themeOverride || this._activeTheme);
+      if (this._tryPlayCachedSample(ctx, eventKey, { theme, gain: 0.8 })) return;
+      const profile = getThemeProceduralDoorProfile(theme, act);
+      this._playProceduralDoor(ctx, profile, vol);
     } catch (_) {}
   }
 };

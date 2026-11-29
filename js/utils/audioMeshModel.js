@@ -120,3 +120,96 @@ export function sanitizeVoiceStatePayload(msg) {
     speaking: Boolean(msg.speaking)
   };
 }
+
+/**
+ * Optimizes Opus fmtp parameters in a WebRTC SDP for low-bandwidth voice (DTX + 32 kbps mono).
+ * Idempotent and preserves original line endings (\r\n vs \n).
+ */
+export function optimizeOpusVoiceSdp(sdp, opts = {}) {
+  if (typeof sdp !== 'string' || !sdp.trim()) return sdp;
+  const lineSep = sdp.includes('\r\n') ? '\r\n' : '\n';
+  const lines = sdp.split(/\r?\n/);
+
+  const rtpmapIdx = lines.findIndex((line) => /^a=rtpmap:(\d+)\s+opus\/48000(?:\/2)?$/i.test(line.trim()));
+  if (rtpmapIdx < 0) return sdp;
+
+  const ptMatch = lines[rtpmapIdx].trim().match(/^a=rtpmap:(\d+)\s+opus\/48000/i);
+  const pt = ptMatch?.[1];
+  if (!pt) return sdp;
+
+  const maxAverageBitrate = Math.max(8000, Math.round(Number(opts.maxAverageBitrate) || 32000));
+  const useDtx = opts.useDtx !== false ? '1' : '0';
+  const stereo = opts.stereo === true ? '1' : '0';
+  const useInbandFec = opts.useInbandFec !== false ? '1' : '0';
+
+  const desiredParams = {
+    usedtx: useDtx,
+    maxaveragebitrate: String(maxAverageBitrate),
+    stereo,
+    useinbandfec: useInbandFec
+  };
+
+  const fmtpPrefix = `a=fmtp:${pt} `;
+  const fmtpIdx = lines.findIndex((line) => line.startsWith(fmtpPrefix));
+
+  if (fmtpIdx >= 0) {
+    const rawParams = lines[fmtpIdx].slice(fmtpPrefix.length).trim();
+    const parts = rawParams ? rawParams.split(';').map((p) => p.trim()).filter(Boolean) : [];
+    const paramMap = new Map();
+    for (const part of parts) {
+      const eq = part.indexOf('=');
+      if (eq > 0) {
+        paramMap.set(part.slice(0, eq).trim().toLowerCase(), part.slice(eq + 1).trim());
+      } else {
+        paramMap.set(part, null);
+      }
+    }
+    for (const [k, v] of Object.entries(desiredParams)) {
+      paramMap.set(k, v);
+    }
+    const merged = Array.from(paramMap.entries()).map(([k, v]) => (v === null ? k : `${k}=${v}`));
+    lines[fmtpIdx] = `${fmtpPrefix}${merged.join(';')}`;
+  } else {
+    const injected = Object.entries(desiredParams).map(([k, v]) => `${k}=${v}`).join(';');
+    lines.splice(rtpmapIdx + 1, 0, `${fmtpPrefix}${injected}`);
+  }
+
+  return lines.join(lineSep);
+}
+
+/**
+ * Validates and normalizes dynamic ICE servers (e.g. Cloudflare TURN) with STUN fallback.
+ */
+export function normalizeIceServers(rawServers, fallback = DEFAULT_ICE_SERVERS) {
+  const list = Array.isArray(rawServers)
+    ? rawServers
+    : Array.isArray(rawServers?.iceServers)
+      ? rawServers.iceServers
+      : [];
+
+  const valid = [];
+  for (const entry of list) {
+    if (!entry || typeof entry !== 'object') continue;
+    const rawUrls = entry.urls;
+    let urls = null;
+    if (typeof rawUrls === 'string' && rawUrls.trim()) {
+      urls = rawUrls.trim();
+    } else if (Array.isArray(rawUrls)) {
+      const cleanUrls = rawUrls.map((u) => (typeof u === 'string' ? u.trim() : '')).filter(Boolean);
+      if (cleanUrls.length > 0) urls = cleanUrls;
+    }
+    if (!urls) continue;
+
+    const normalized = { urls };
+    if (typeof entry.username === 'string' && entry.username.trim()) {
+      normalized.username = entry.username.trim();
+    }
+    if (typeof entry.credential === 'string' && entry.credential.trim()) {
+      normalized.credential = entry.credential.trim();
+    }
+    valid.push(normalized);
+  }
+
+  if (valid.length > 0) return valid;
+  return Array.isArray(fallback) ? fallback.map((s) => ({ ...s })) : [...DEFAULT_ICE_SERVERS];
+}

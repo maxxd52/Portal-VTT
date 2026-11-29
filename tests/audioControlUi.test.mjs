@@ -98,9 +98,9 @@ test('index.html, domCache.js, hudOverlayView.js, presenceView.js, and styles.cs
 });
 
 test('AudioControlViewMethods.renderAudioControlUI reflects unjoined vs joined/muted/deafened states', async () => {
-  const { Service } = await import('../js/core/service.js?v=20261128a1');
-  const { TabletopAudio } = await import('../js/services/tabletopAudio.js?v=20261128a1');
-  const { AudioControlViewMethods } = await import('../js/ui/audioControlView.js?v=20261128a1');
+  const { Service } = await import('../js/core/service.js?v=20261129a1');
+  const { TabletopAudio } = await import('../js/services/tabletopAudio.js?v=20261129a1');
+  const { AudioControlViewMethods } = await import('../js/ui/audioControlView.js?v=20261129a1');
 
   const els = {
     btnVoiceQuickMic: makeMockEl(['hidden']),

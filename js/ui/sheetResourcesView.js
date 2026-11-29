@@ -2,8 +2,8 @@
    SHEET RESOURCES VIEW: RECURSOS Y CONTADORES FLEXIBLES EN LA FICHA
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261128a1';
-import { Service } from '../core/service.js?v=20261128a1';
+import { Selector } from '../core/selector.js?v=20261129a1';
+import { Service } from '../core/service.js?v=20261129a1';
 
 export const SheetResourcesViewMethods = {
   bindSheetResourceEvents() {

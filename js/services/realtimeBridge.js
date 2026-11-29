@@ -2,7 +2,7 @@
    P2P / BROADCAST + WEBRTC SYNC BRIDGE (LOCAL Y ONLINE ENTRE NAVEGADORES)
    ========================================================================== */
 
-import { DEFAULT_ICE_SERVERS } from '../utils/audioMeshModel.js?v=20261128a1';
+import { DEFAULT_ICE_SERVERS, normalizeIceServers } from '../utils/audioMeshModel.js?v=20261129a1';
 
 export const RealtimeBridge = {
   channel: null,
@@ -22,6 +22,35 @@ export const RealtimeBridge = {
   reconnectTimer: null,
   _connectSeq: 0,
   _seenMsgIds: new Set(),
+  _iceServerProvider: null,
+  _iceProviderTimeoutMs: 2500,
+
+  setIceServerProvider(providerFn, { timeoutMs = 2500 } = {}) {
+    this._iceServerProvider = typeof providerFn === 'function' ? providerFn : null;
+    const parsedTimeout = Number(timeoutMs);
+    this._iceProviderTimeoutMs = Number.isFinite(parsedTimeout) && parsedTimeout > 0 ? parsedTimeout : 2500;
+  },
+
+  async resolveIceServers(roomCode = '') {
+    if (typeof this._iceServerProvider !== 'function') {
+      return DEFAULT_ICE_SERVERS.map((s) => ({ ...s }));
+    }
+    const timeoutMs = this._iceProviderTimeoutMs || 2500;
+    let timerId = null;
+    try {
+      const result = await Promise.race([
+        Promise.resolve().then(() => this._iceServerProvider(roomCode)),
+        new Promise((_, reject) => {
+          timerId = setTimeout(() => reject(new Error('ICE provider timeout')), timeoutMs);
+        })
+      ]);
+      return normalizeIceServers(result, DEFAULT_ICE_SERVERS);
+    } catch (_) {
+      return DEFAULT_ICE_SERVERS.map((s) => ({ ...s }));
+    } finally {
+      if (timerId !== null) clearTimeout(timerId);
+    }
+  },
 
   getLocalPeerId() {
     return this.localPeerId || this.peer?.id || '';
@@ -63,10 +92,14 @@ export const RealtimeBridge = {
     this.mediaCalls.clear();
   },
 
-  callPeer(remotePeerId, stream, metadata = {}) {
+  callPeer(remotePeerId, stream, metadata = {}, extraOptions = {}) {
     if (!remotePeerId || !stream || !this.peer || this.peer.destroyed) return null;
     try {
-      return this.peer.call(remotePeerId, stream, { metadata });
+      const callOpts = { metadata };
+      if (typeof extraOptions?.sdpTransform === 'function') {
+        callOpts.sdpTransform = extraOptions.sdpTransform;
+      }
+      return this.peer.call(remotePeerId, stream, callOpts);
     } catch (_) {
       return null;
     }
@@ -158,8 +191,21 @@ export const RealtimeBridge = {
     const isHostRole = role === 'gm' && !forceClient;
     const hostPeerId = this.getHostPeerId(roomCode);
 
+    if (typeof this._iceServerProvider !== 'function') {
+      this._createPeerInstance(roomCode, seq, isHostRole, hostPeerId, DEFAULT_ICE_SERVERS, retryCount);
+      return;
+    }
+
+    this.resolveIceServers(roomCode).then((iceServers) => {
+      if (seq !== this._connectSeq) return;
+      this._createPeerInstance(roomCode, seq, isHostRole, hostPeerId, iceServers, retryCount);
+    });
+  },
+
+  _createPeerInstance(roomCode, seq, isHostRole, hostPeerId, iceServers, retryCount = 0) {
+    if (seq !== this._connectSeq) return;
     try {
-      const peerConfig = { config: { iceServers: DEFAULT_ICE_SERVERS } };
+      const peerConfig = { config: { iceServers } };
       const peer = isHostRole ? new window.Peer(hostPeerId, peerConfig) : new window.Peer(undefined, peerConfig);
       this.peer = peer;
 

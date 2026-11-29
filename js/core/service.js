@@ -2,34 +2,35 @@
    SERVICE: LÓGICA DE NEGOCIO, MUTACIONES Y SINCRONIZACIÓN
    ========================================================================== */
 
-import { BrowserVault } from '../services/browserVault.js?v=20261128a1';
-import { ChatServiceMethods } from '../services/chatService.js?v=20261128a1';
-import { CombatServiceMethods } from '../services/combatService.js?v=20261128a1';
-import { CompendiumServiceMethods } from '../services/compendiumService.js?v=20261128a1';
-import { DiceServiceMethods } from '../services/diceService.js?v=20261128a1';
-import { GmScreenServiceMethods } from '../services/gmScreenService.js?v=20261128a1';
-import { JournalRevealServiceMethods } from '../services/journalRevealService.js?v=20261128a1';
-import { JournalServiceMethods } from '../services/journalService.js?v=20261128a1';
-import { MediaRegistryServiceMethods } from '../services/mediaRegistryService.js?v=20261128a1';
-import { MusicServiceMethods } from '../services/musicService.js?v=20261128a1';
-import { NetworkSyncServiceMethods } from '../services/networkSyncService.js?v=20261128a1';
-import { RealtimeBridge } from '../services/realtimeBridge.js?v=20261128a1';
-import { SceneServiceMethods } from '../services/sceneService.js?v=20261128a1';
-import { SceneryServiceMethods } from '../services/sceneryService.js?v=20261128a1';
-import { SequenceServiceMethods } from '../services/sequenceService.js?v=20261128a1';
-import { SystemServiceMethods } from '../services/systemService.js?v=20261128a1';
-import { TokenServiceMethods } from '../services/tokenService.js?v=20261128a1';
-import { TokenSheetServiceMethods } from '../services/tokenSheetService.js?v=20261128a1';
-import { VoiceServiceMethods } from '../services/voiceService.js?v=20261128a1';
-import { WallServiceMethods } from '../services/wallService.js?v=20261128a1';
-import { WorldLifecycleServiceMethods } from '../services/worldLifecycleService.js?v=20261128a1';
-import { DriveUrlHelper } from '../utils/driveUrlHelper.js?v=20261128a1';
-import { computeAdaptiveMaxZoom } from '../utils/tabletopMaterial.js?v=20261128a1';
-import { syncLinkedProtagonistsToActorsInState } from '../utils/tokenTemplateSync.js?v=20261128a1';
-import { normalizeWalls } from '../utils/wallGeometry.js?v=20261128a1';
-import { WebPConverter } from '../utils/webpConverter.js?v=20261128a1';
-import { createInitialState } from './model.js?v=20261128a1';
-import { Selector } from './selector.js?v=20261128a1';
+import { BrowserVault } from '../services/browserVault.js?v=20261129a1';
+import { ChatServiceMethods } from '../services/chatService.js?v=20261129a1';
+import { CombatServiceMethods } from '../services/combatService.js?v=20261129a1';
+import { CompendiumServiceMethods } from '../services/compendiumService.js?v=20261129a1';
+import { DiceServiceMethods } from '../services/diceService.js?v=20261129a1';
+import { GmScreenServiceMethods } from '../services/gmScreenService.js?v=20261129a1';
+import { JournalRevealServiceMethods } from '../services/journalRevealService.js?v=20261129a1';
+import { JournalServiceMethods } from '../services/journalService.js?v=20261129a1';
+import { MediaRegistryServiceMethods } from '../services/mediaRegistryService.js?v=20261129a1';
+import { MusicServiceMethods } from '../services/musicService.js?v=20261129a1';
+import { NetworkSyncServiceMethods } from '../services/networkSyncService.js?v=20261129a1';
+import { RealtimeBridge } from '../services/realtimeBridge.js?v=20261129a1';
+import { SceneServiceMethods } from '../services/sceneService.js?v=20261129a1';
+import { SceneryServiceMethods } from '../services/sceneryService.js?v=20261129a1';
+import { SequenceServiceMethods } from '../services/sequenceService.js?v=20261129a1';
+import { SystemServiceMethods } from '../services/systemService.js?v=20261129a1';
+import { TabletopAudio } from '../services/tabletopAudio.js?v=20261129a1';
+import { TokenServiceMethods } from '../services/tokenService.js?v=20261129a1';
+import { TokenSheetServiceMethods } from '../services/tokenSheetService.js?v=20261129a1';
+import { VoiceServiceMethods } from '../services/voiceService.js?v=20261129a1';
+import { WallServiceMethods } from '../services/wallService.js?v=20261129a1';
+import { WorldLifecycleServiceMethods } from '../services/worldLifecycleService.js?v=20261129a1';
+import { DriveUrlHelper } from '../utils/driveUrlHelper.js?v=20261129a1';
+import { computeAdaptiveMaxZoom } from '../utils/tabletopMaterial.js?v=20261129a1';
+import { syncLinkedProtagonistsToActorsInState } from '../utils/tokenTemplateSync.js?v=20261129a1';
+import { normalizeWalls } from '../utils/wallGeometry.js?v=20261129a1';
+import { WebPConverter } from '../utils/webpConverter.js?v=20261129a1';
+import { createInitialState } from './model.js?v=20261129a1';
+import { Selector } from './selector.js?v=20261129a1';
 
 const PROFILE_STORAGE_KEY = 'portal_vtt_user_profile_v1';
 const UI_SCALE_STORAGE_KEY = 'portal_vtt_ui_scale_v1';
@@ -481,6 +482,7 @@ export const Service = {
   setTheme(themeId) {
     const valid = ['slate', 'parchment', 'light', 'fantasy', 'scifi', 'horror'];
     this.state.theme = valid.includes(themeId) ? themeId : 'slate';
+    TabletopAudio.setTheme(this.state.theme);
     this.notify({ redrawMap: true, redrawGrid: true });
   },
 

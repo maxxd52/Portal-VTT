@@ -2,16 +2,16 @@
    BOARD INPUT VIEW: DBLCLICK, CONTEXT MENU, WHEEL, DRAG-AND-DROP & SHORTCUTS
    ========================================================================== */
 
-import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS, COMPENDIUM_MAPS } from '../data/compendium.js?v=20261128a1';
-import { CartridgePacker } from '../services/cartridgePacker.js?v=20261128a1';
-import { WebPConverter } from '../utils/webpConverter.js?v=20261128a1';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261128a1';
-import { resolveTokenDoubleClickAction } from '../utils/worldRedaction.js?v=20261128a1';
-import { findWallNearPoint, resolveWallDrawPoint } from '../utils/wallGeometry.js?v=20261128a1';
-import { dedupePolygonDraftPoints, findMapZoneAtPoint } from '../utils/mapZoneModel.js?v=20261128a1';
-import { resolveDropAction } from '../utils/compendiumDragModel.js?v=20261128a1';
-import { Selector } from '../core/selector.js?v=20261128a1';
-import { Service } from '../core/service.js?v=20261128a1';
+import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS, COMPENDIUM_MAPS } from '../data/compendium.js?v=20261129a1';
+import { CartridgePacker } from '../services/cartridgePacker.js?v=20261129a1';
+import { WebPConverter } from '../utils/webpConverter.js?v=20261129a1';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261129a1';
+import { resolveTokenDoubleClickAction } from '../utils/worldRedaction.js?v=20261129a1';
+import { findWallNearPoint, resolveWallDrawPoint } from '../utils/wallGeometry.js?v=20261129a1';
+import { dedupePolygonDraftPoints, findMapZoneAtPoint } from '../utils/mapZoneModel.js?v=20261129a1';
+import { resolveDropAction } from '../utils/compendiumDragModel.js?v=20261129a1';
+import { Selector } from '../core/selector.js?v=20261129a1';
+import { Service } from '../core/service.js?v=20261129a1';
 
 export const BoardInputViewMethods = {
   bindBoardAuxEvents({ getMovedDistance = () => 0 } = {}) {

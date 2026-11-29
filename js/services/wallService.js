@@ -2,8 +2,9 @@
    WALL SERVICE: WALLS, DOORS, CLIPBOARD & GEOMETRY MUTATIONS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261128a1';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261128a1';
+import { Selector } from '../core/selector.js?v=20261129a1';
+import { TabletopAudio } from './tabletopAudio.js?v=20261129a1';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261129a1';
 import {
   cloneWallsAtPoint,
   computeDoorPlacementOnWall,
@@ -14,7 +15,7 @@ import {
   normalizeWall,
   normalizeWallKind,
   splitWallForDoor
-} from '../utils/wallGeometry.js?v=20261128a1';
+} from '../utils/wallGeometry.js?v=20261129a1';
 
 export const WallServiceMethods = {
   setWallMode(mode) {
@@ -321,7 +322,10 @@ export const WallServiceMethods = {
       (w) => w && w.id === wallId && isWallDoor(w) && (isGm || getWallDoorMode(w) === 'normal')
     );
     if (!door) return null;
-    if (door.locked && !isGm) return null;
+    if (door.locked && !isGm) {
+      TabletopAudio.playDoorSfx('locked', this.state.theme);
+      return null;
+    }
     if (!isGm && !Selector.canPlayerReachDoor(this.state, door)) return null;
     this.pushUndoSnapshot();
     const norm = normalizeWall(door);
@@ -335,6 +339,7 @@ export const WallServiceMethods = {
     }
     const prefix = isWallSecretDoor(door) ? 'PUERTA SECRETA' : 'PUERTA';
     this.recordEvent(prefix, door.open ? 'Abierta' : 'Cerrada');
+    TabletopAudio.playDoorSfx(door.open ? 'open' : 'close', this.state.theme);
     this.notify({ redrawFog: true });
     return door;
   },
@@ -351,6 +356,7 @@ export const WallServiceMethods = {
     if (door.locked) door.open = false;
     const prefix = isWallSecretDoor(door) ? 'PUERTA SECRETA' : 'PUERTA';
     this.recordEvent(prefix, door.locked ? 'Bloqueada' : 'Desbloqueada');
+    TabletopAudio.playDoorSfx('locked', this.state.theme);
     this.notify({ redrawFog: true });
     return door;
   },
