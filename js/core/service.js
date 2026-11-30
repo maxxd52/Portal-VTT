@@ -680,7 +680,10 @@ export const Service = {
   },
 
   setRoomTurnPass(pass) {
-    this.roomTurnPass = typeof pass === 'string' ? pass.trim() : '';
+    const next = typeof pass === 'string' ? pass.trim() : '';
+    if (this.roomTurnPass === next) return next;
+    this.roomTurnPass = next;
+    this.notify?.({ skipVaultSave: true, skipPeerSync: true });
     return this.roomTurnPass;
   }
 };

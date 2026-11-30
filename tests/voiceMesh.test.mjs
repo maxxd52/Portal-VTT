@@ -605,3 +605,101 @@ test('SliceB-RED: VoiceService passes optimizeOpusVoiceSdp on outgoing dial and 
     Object.defineProperty(globalThis, 'navigator', { configurable: true, value: origNavigator });
   }
 });
+
+test('VoiceService mounts remote <audio> in DOM sink, tracks autoplayBlocked, and unlocks on unlockVoicePlayback', async () => {
+  resetVoiceEnv('gm', true);
+  const origDocument = globalThis.document;
+  const createdElements = [];
+  const sinkChildren = [];
+  let allowPlay = false;
+
+  const mockSink = {
+    id: 'portalVoiceAudioSink',
+    style: {},
+    setAttribute() {},
+    appendChild(el) {
+      sinkChildren.push(el);
+    },
+    removeChild(el) {
+      const idx = sinkChildren.indexOf(el);
+      if (idx >= 0) sinkChildren.splice(idx, 1);
+    }
+  };
+
+  globalThis.document = {
+    body: {
+      appendChild() {}
+    },
+    getElementById(id) {
+      return id === 'portalVoiceAudioSink' && createdElements.includes(mockSink) ? mockSink : null;
+    },
+    createElement(tag) {
+      if (tag === 'div') {
+        createdElements.push(mockSink);
+        return mockSink;
+      }
+      const el = {
+        tagName: tag.toUpperCase(),
+        autoplay: false,
+        playsInline: false,
+        srcObject: null,
+        volume: 1,
+        muted: false,
+        style: {},
+        attrs: {},
+        setAttribute(k, v) {
+          this.attrs[k] = v;
+        },
+        remove() {
+          mockSink.removeChild(this);
+        },
+        pause() {},
+        async play() {
+          if (!allowPlay) throw new Error('NotAllowedError');
+        }
+      };
+      createdElements.push(el);
+      return el;
+    }
+  };
+
+  try {
+    const stream = createMockStream();
+    Service._attachRemoteStream('peer-remote-dom', stream);
+    await new Promise((r) => setTimeout(r, 10));
+
+    assert.equal(sinkChildren.length, 1);
+    assert.equal(sinkChildren[0].attrs.playsinline, '');
+    assert.equal(sinkChildren[0].attrs.autoplay, '');
+    assert.equal(Service.getVoiceSnapshot().autoplayBlocked, true);
+
+    allowPlay = true;
+    const unlocked = await Service.unlockVoicePlayback();
+    assert.equal(unlocked, true);
+    assert.equal(Service.getVoiceSnapshot().autoplayBlocked, false);
+
+    Service._detachRemoteStream('peer-remote-dom');
+    assert.equal(sinkChildren.length, 0);
+  } finally {
+    Service.leaveVoice({ broadcast: false });
+    globalThis.document = origDocument;
+  }
+});
+
+test('Service.setRoomTurnPass stores trimmed pass and notifies listeners', () => {
+  let notified = 0;
+  const listener = () => {
+    notified += 1;
+  };
+  Service.subscribe(listener);
+  try {
+    Service.setRoomTurnPass('');
+    notified = 0;
+    const res = Service.setRoomTurnPass('  abc.123  ');
+    assert.equal(res, 'abc.123');
+    assert.equal(Service.getRoomTurnPass(), 'abc.123');
+    assert.equal(notified, 1);
+  } finally {
+    Service.listeners = Service.listeners.filter((fn) => fn !== listener);
+  }
+});

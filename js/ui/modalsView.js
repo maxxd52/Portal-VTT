@@ -412,7 +412,9 @@ export const ModalsViewMethods = {
         });
         this.els.playerInvitesList.querySelectorAll('[data-copy-invite]').forEach((btn) => {
           btn.addEventListener('click', async () => {
-            const url = `${baseUrl}?room=${state.room.code}&role=player&invite=${btn.dataset.copyInvite}${tpQuery}`;
+            const liveTp = Service.getRoomTurnPass?.();
+            const liveTpQuery = liveTp ? `&tp=${encodeURIComponent(liveTp)}` : '';
+            const url = `${baseUrl}?room=${state.room.code}&role=player&invite=${btn.dataset.copyInvite}${liveTpQuery}`;
             try {
               if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(url);
             } catch (_) {}

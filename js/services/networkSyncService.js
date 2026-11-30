@@ -36,9 +36,14 @@ export const NetworkSyncServiceMethods = {
         profile: peer.profile && typeof peer.profile === 'object' ? peer.profile : (prev.profile || null),
         lastSeen: Date.now()
       });
-      if (peerId && prev.peerId !== peerId && this.isHostNetwork()) {
-        const seatKey = inviteId || `peer:${peer.clientId}`;
-        this.syncMusicToPeer?.(peerId, seatKey);
+      if (peerId && prev.peerId !== peerId) {
+        if (this.isHostNetwork()) {
+          const seatKey = inviteId || `peer:${peer.clientId}`;
+          this.syncMusicToPeer?.(peerId, seatKey);
+        }
+        if (this.voiceState?.joined) {
+          this.broadcastVoiceState?.();
+        }
       }
     }
     this.pruneStalePeers();

@@ -239,9 +239,10 @@ export const AudioControlViewMethods = {
     }
 
     if (els.lblAudioVoiceError) {
-      const hasErr = Boolean(voice.error);
+      const voiceErrMsg = voice.error || (voice.autoplayBlocked ? 'Toca cualquier parte de la pantalla para activar el audio de voz.' : '');
+      const hasErr = Boolean(voiceErrMsg);
       els.lblAudioVoiceError.classList.toggle('hidden', !hasErr);
-      els.lblAudioVoiceError.textContent = hasErr ? voice.error : '';
+      els.lblAudioVoiceError.textContent = voiceErrMsg;
     }
 
     const rawVoicePct = Math.round((voice.prefs?.voiceVolume ?? 1) * 100);

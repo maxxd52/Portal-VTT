@@ -1,15 +1,14 @@
 # Project Status — Portal-VTT
 - **Goal:** Client-side minimalist 2.5D hybrid VTT (Tactical + Narrative) with unified sheets, dynamic lighting, 3D dice, weather FX, GM screen, combat tracker, map zones, zero-leak journal, theme SFX, and P2P voice + music (`?v=20261129a5`).
 - **Completed:**
-  - GitHub backup & sync (`7e4544d`, `b31c73c`): modularization, render perf, per-tier lighting, audio deck, Slice A/B, Deploy Slices 1–5, and Firebase provisioning.
-  - Cloudflare Production: deployed to `https://portal-vtt.pages.dev` with `ALLOWED_ORIGINS` + `Authorization` header enabled on `vtt-turn` Worker.
-  - Firebase Provisioning (`portal-vtt-mk`): Web app registered, Firestore `(default)` database created, `firestore.rules` deployed, and `DEFAULT_FIREBASE_CONFIG` wired in `js/config/runtimeConfig.js`.
-  - Verified: **353/353** unit tests passing (`node --test tests/*.test.mjs`, `?v=20261129a5` synced) and live browser check clean on `http://localhost:8080/`.
+  - Production build (`1947473`): `npm run build` (`esbuild` -> `dist/`) live on `https://portal-vtt.pages.dev` (minified/hashed bundles; internal docs, tests, and rules excluded).
+  - Auth & 4-Tier Entitlements (`fd91106`): `guest | free | pro | pro_sub` + Admin QA switcher (`role === 'admin'`, `sessionStorage`) on `/` and `/app.html`; Google Auth, `portal-vtt.pages.dev` domain, and admin Firestore doc enabled.
+  - TURN Security (`2edd19a`): `workers/vtt-turn/worker.js` deployed to Cloudflare verifying Firebase RS256 JWT + Firestore `pro_sub` and minting 6h HMAC `roomPass` (`&tp=` / `X-Room-Pass`); live unauthenticated request returns HTTP 403.
+  - Verified: **363/363** unit tests passing (`node --test tests/*.test.mjs`) and live browser check on `dist/` clean (0 console errors).
 - **Closed Decisions:**
-  - Hybrid Core/Pro infrastructure: Cloudflare (Pages + TURN 1 TB free + Workers + future R2) + Google (Firebase Auth/Firestore Spark `portal-vtt-mk`).
-  - Inter-player table audio (voice + shared music) and TURN require a monthly Pro GM; invited players inherit table audio free during that GM's session.
-  - `/` serves the product landing page and `/app.html` serves the VTT; `/?room=...` redirects automatically to `/app.html?room=...`.
+  - Hybrid Core/Pro infrastructure: Cloudflare (Pages `dist/` + TURN 1 TB free + `vtt-turn` Worker + future R2) + Google (Firebase Auth/Firestore Spark `portal-vtt-mk`).
+  - `pro_sub` Host GM unlocks P2P voice, shared table music, and TURN for invited players via `&tp=` HMAC room pass without requiring player accounts.
+  - `/` serves landing page and `/app.html` serves the VTT; `/?room=...` redirects automatically to `/app.html?room=...`.
 - **Open Risks / Gotchas:**
-  - Enable Google Sign-In provider and add `portal-vtt.pages.dev` under Authorized domains in Firebase Console (`portal-vtt-mk`).
-  - Enforce Firebase ID Token verification in `vtt-turn` once login is verified live.
-- **Next Step:** Enable Google provider + `portal-vtt.pages.dev` authorized domain in Firebase Auth Console, then run a real PC (Wi-Fi) + mobile (4G/5G) NAT test.
+  - Admin QA switcher is local `sessionStorage` UX only; real `vtt-turn` API still authorizes by the signed-in user's real Firestore `pro_sub` token (or `?tp=` room pass).
+- **Next Step:** Run a real PC (Wi-Fi) + mobile (4G/5G) NAT test as `pro_sub` GM + unauthenticated guest invite (`&tp=`), verifying P2P sync, 3D dice, and Opus DTX voice over TURN.

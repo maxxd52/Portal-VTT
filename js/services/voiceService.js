@@ -25,6 +25,7 @@ export const VoiceServiceMethods = {
         joining: false,
         muted: false,
         speaking: false,
+        autoplayBlocked: false,
         error: ''
       };
     }
@@ -34,6 +35,8 @@ export const VoiceServiceMethods = {
     if (!(this.voicePeers instanceof Map)) this.voicePeers = new Map();
     if (!(this._voiceCalls instanceof Map)) this._voiceCalls = new Map();
     if (!(this._voiceRemoteAudio instanceof Map)) this._voiceRemoteAudio = new Map();
+    if (!(this._voiceRetryTimers instanceof Map)) this._voiceRetryTimers = new Map();
+    if (!(this._voiceRetryCounts instanceof Map)) this._voiceRetryCounts = new Map();
   },
 
   loadVoicePrefs() {
@@ -70,6 +73,7 @@ export const VoiceServiceMethods = {
     }
     this._saveVoicePrefs();
     this._applyRemoteAudioSettings();
+    this.unlockVoicePlayback?.();
     this.notify({ skipVaultSave: true });
     return { ...this.voicePrefs };
   },
@@ -91,6 +95,7 @@ export const VoiceServiceMethods = {
       muted: Boolean(this.voiceState.muted),
       deafened: Boolean(this.voicePrefs.deafened),
       speaking: Boolean(this.voiceState.speaking),
+      autoplayBlocked: Boolean(this.voiceState.autoplayBlocked),
       error: String(this.voiceState.error || ''),
       localPeerId: RealtimeBridge.getLocalPeerId(),
       peers: Array.from(this.voicePeers.values()).map((p) => ({ ...p })),
@@ -149,6 +154,7 @@ export const VoiceServiceMethods = {
       this._startLocalVoiceVad();
       this.broadcastVoiceState();
       this.reconcileVoiceMesh();
+      this.unlockVoicePlayback?.();
       this.notify({ skipVaultSave: true });
       return true;
     } catch (err) {
@@ -179,6 +185,12 @@ export const VoiceServiceMethods = {
       this._voiceLocalStream = null;
     }
 
+    for (const timer of this._voiceRetryTimers.values()) {
+      clearTimeout(timer);
+    }
+    this._voiceRetryTimers.clear();
+    this._voiceRetryCounts.clear();
+
     for (const peerId of Array.from(this._voiceCalls.keys())) {
       this._detachVoiceCall(peerId);
     }
@@ -187,6 +199,7 @@ export const VoiceServiceMethods = {
     this.voiceState.joining = false;
     this.voiceState.muted = false;
     this.voiceState.speaking = false;
+    this.voiceState.autoplayBlocked = false;
 
     if (broadcast && wasJoined) {
       this.broadcastVoiceState();
@@ -358,10 +371,34 @@ export const VoiceServiceMethods = {
     if (!entry || entry.call !== call) return;
     this._voiceCalls.delete(remotePeerId);
     this._detachRemoteStream(remotePeerId);
+    this._scheduleVoiceRetryIfNeeded(remotePeerId);
+  },
+
+  _scheduleVoiceRetryIfNeeded(remotePeerId) {
+    this._ensureVoiceState();
+    if (!this.voiceState?.joined || !remotePeerId) return;
+    const stillJoined = Array.from(this.voicePeers.values()).some(
+      (p) => p?.joined && p?.peerId === remotePeerId
+    );
+    if (!stillJoined) return;
+    const attempts = this._voiceRetryCounts.get(remotePeerId) || 0;
+    if (attempts >= 3 || this._voiceRetryTimers.has(remotePeerId)) return;
+    this._voiceRetryCounts.set(remotePeerId, attempts + 1);
+    const timer = setTimeout(() => {
+      this._voiceRetryTimers.delete(remotePeerId);
+      if (this.voiceState?.joined) this.reconcileVoiceMesh();
+    }, 1500);
+    if (typeof timer?.unref === 'function') timer.unref();
+    this._voiceRetryTimers.set(remotePeerId, timer);
   },
 
   _detachVoiceCall(remotePeerId) {
     if (!remotePeerId || !(this._voiceCalls instanceof Map)) return;
+    const retryTimer = this._voiceRetryTimers?.get(remotePeerId);
+    if (retryTimer) {
+      clearTimeout(retryTimer);
+      this._voiceRetryTimers.delete(remotePeerId);
+    }
     const entry = this._voiceCalls.get(remotePeerId);
     this._voiceCalls.delete(remotePeerId);
     RealtimeBridge.closeMediaCall(`voice:${remotePeerId}`);
@@ -371,18 +408,85 @@ export const VoiceServiceMethods = {
     this._detachRemoteStream(remotePeerId);
   },
 
+  _ensureVoiceAudioSink() {
+    if (typeof document === 'undefined' || !document.body) return null;
+    let sink = document.getElementById?.('portalVoiceAudioSink');
+    if (!sink && typeof document.createElement === 'function') {
+      sink = document.createElement('div');
+      sink.id = 'portalVoiceAudioSink';
+      sink.setAttribute?.('aria-hidden', 'true');
+      if (sink.style) sink.style.display = 'none';
+      document.body.appendChild(sink);
+    }
+    return sink || null;
+  },
+
+  _armVoiceAutoplayRetry() {
+    if (this._voiceAutoplayRetryArmed || typeof window === 'undefined' || typeof window.addEventListener !== 'function') {
+      return;
+    }
+    this._voiceAutoplayRetryArmed = true;
+    const retry = () => {
+      this._voiceAutoplayRetryArmed = false;
+      window.removeEventListener?.('pointerdown', retry, true);
+      window.removeEventListener?.('keydown', retry, true);
+      this.unlockVoicePlayback?.();
+    };
+    window.addEventListener('pointerdown', retry, { capture: true, once: true });
+    window.addEventListener('keydown', retry, { capture: true, once: true });
+  },
+
+  async unlockVoicePlayback() {
+    this._ensureVoiceState();
+    let anyBlocked = false;
+    for (const audioEl of this._voiceRemoteAudio.values()) {
+      if (typeof audioEl?.play !== 'function') continue;
+      try {
+        await audioEl.play();
+      } catch (_) {
+        anyBlocked = true;
+      }
+    }
+    this.voiceState.autoplayBlocked = anyBlocked;
+    if (anyBlocked) this._armVoiceAutoplayRetry();
+    this.notify({ skipVaultSave: true });
+    return !anyBlocked;
+  },
+
   _attachRemoteStream(remotePeerId, stream) {
     this._ensureVoiceState();
     this._detachRemoteStream(remotePeerId);
-    if (typeof Audio !== 'function' || !stream) return;
-    const audioEl = new Audio();
+    this._voiceRetryCounts?.delete(remotePeerId);
+    if (!stream) return;
+
+    let audioEl = null;
+    if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+      audioEl = document.createElement('audio');
+      audioEl.setAttribute?.('autoplay', '');
+      audioEl.setAttribute?.('playsinline', '');
+      if (audioEl.style) audioEl.style.display = 'none';
+      const sink = this._ensureVoiceAudioSink();
+      sink?.appendChild?.(audioEl);
+    } else if (typeof Audio === 'function') {
+      audioEl = new Audio();
+    }
+    if (!audioEl) return;
+
     audioEl.autoplay = true;
     audioEl.playsInline = true;
     audioEl.srcObject = stream;
     audioEl.volume = clamp(this.voicePrefs.voiceVolume, 0, 1);
     audioEl.muted = Boolean(this.voicePrefs.deafened);
     this._voiceRemoteAudio.set(remotePeerId, audioEl);
-    audioEl.play?.().catch(() => {});
+
+    const playPromise = audioEl.play?.();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {
+        this.voiceState.autoplayBlocked = true;
+        this._armVoiceAutoplayRetry();
+        this.notify({ skipVaultSave: true });
+      });
+    }
   },
 
   _detachRemoteStream(remotePeerId) {
@@ -392,6 +496,7 @@ export const VoiceServiceMethods = {
     if (audioEl) {
       try { audioEl.pause?.(); } catch (_) {}
       try { audioEl.srcObject = null; } catch (_) {}
+      try { audioEl.remove?.(); } catch (_) {}
     }
   },
 
