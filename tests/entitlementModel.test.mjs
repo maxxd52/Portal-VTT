@@ -70,20 +70,55 @@ test('resolveEntitlements degrades safely to free when authenticated userDoc is 
   assert.equal(normalizePlanTier('pro', false), 'guest');
 });
 
-test('resolveEntitlements unlocks pro capabilities when authenticated userDoc has plan pro', () => {
-  const ent = resolveEntitlements({
+test('resolveEntitlements separates pro (authoring only) from pro_sub (monthly voice/music/TURN/cloud)', () => {
+  const proOnly = resolveEntitlements({
     configured: true,
     user: { uid: 'u1', email: 'gm@test.com', displayName: 'GM' },
     userDoc: { plan: 'pro' }
   });
-  assert.equal(ent.status, 'authenticated');
-  assert.equal(ent.plan, 'pro');
-  assert.equal(ent.capabilities.canPlayP2P, true);
-  assert.equal(ent.capabilities.canUseVoice, true);
-  assert.equal(ent.capabilities.canStreamTableAudio, true);
-  assert.equal(ent.capabilities.canUseTurn, true);
-  assert.equal(ent.capabilities.canAuthorSystems, true);
-  assert.equal(ent.capabilities.canUseCloudVault, true);
+  assert.equal(proOnly.status, 'authenticated');
+  assert.equal(proOnly.plan, 'pro');
+  assert.equal(proOnly.capabilities.canPlayP2P, true);
+  assert.equal(proOnly.capabilities.canAuthorSystems, true);
+  assert.equal(proOnly.capabilities.canUseVoice, false);
+  assert.equal(proOnly.capabilities.canStreamTableAudio, false);
+  assert.equal(proOnly.capabilities.canUseTurn, false);
+  assert.equal(proOnly.capabilities.canUseCloudVault, false);
+
+  const proSub = resolveEntitlements({
+    configured: true,
+    user: { uid: 'u1', email: 'gm@test.com', displayName: 'GM' },
+    userDoc: { plan: 'pro_sub' }
+  });
+  assert.equal(proSub.status, 'authenticated');
+  assert.equal(proSub.plan, 'pro_sub');
+  assert.equal(proSub.capabilities.canPlayP2P, true);
+  assert.equal(proSub.capabilities.canUseVoice, true);
+  assert.equal(proSub.capabilities.canStreamTableAudio, true);
+  assert.equal(proSub.capabilities.canUseTurn, true);
+  assert.equal(proSub.capabilities.canAuthorSystems, true);
+  assert.equal(proSub.capabilities.canUseCloudVault, true);
+
+  const proWithFlag = resolveEntitlements({
+    configured: true,
+    user: { uid: 'u1', email: 'gm@test.com', displayName: 'GM' },
+    userDoc: { plan: 'pro', subscriptionActive: true }
+  });
+  assert.equal(proWithFlag.plan, 'pro_sub');
+  assert.equal(proWithFlag.capabilities.canUseTurn, true);
+});
+
+test('resolveEntitlements ignores simulatedPlan for non-admin users', () => {
+  const nonAdmin = resolveEntitlements({
+    configured: true,
+    user: { uid: 'u2', email: 'user@test.com', displayName: 'User' },
+    userDoc: { plan: 'free' },
+    simulatedPlan: 'pro_sub'
+  });
+  assert.equal(nonAdmin.isAdmin, false);
+  assert.equal(nonAdmin.plan, 'free');
+  assert.equal(nonAdmin.capabilities.canUseVoice, false);
+  assert.equal(nonAdmin.capabilities.canAuthorSystems, false);
 });
 
 test('resolveTableAudioAccess enforces Host-Pro table inheritance and local-dev bypass', () => {
@@ -196,7 +231,7 @@ test('AuthService.init skips sdkLoader when authEnabled is false', async () => {
 test('AuthService.init authenticates, reads Firestore plan, degrades on error, and signs out cleanly', async () => {
   AuthService._resetForTests();
   let authStateCb = null;
-  let docResult = { exists: () => true, data: () => ({ plan: 'pro' }) };
+  let docResult = { exists: () => true, data: () => ({ plan: 'pro_sub' }) };
   let shouldThrowDoc = false;
   let signedOutCalls = 0;
 
@@ -227,9 +262,9 @@ test('AuthService.init authenticates, reads Firestore plan, degrades on error, a
     { sdkLoader: mockSdkLoader }
   );
 
-  // Simulate user sign-in with pro Firestore doc
+  // Simulate user sign-in with pro_sub Firestore doc
   await authStateCb({ uid: 'u1', email: 'gm@test.com', displayName: 'Test GM' });
-  assert.equal(AuthService.getAccountState().plan, 'pro');
+  assert.equal(AuthService.getAccountState().plan, 'pro_sub');
   assert.equal(AuthService.getAccountState().isAuthenticated, true);
   assert.equal(AuthService.getAccountState().capabilities.canUseVoice, true);
   assert.equal(AuthService.getAccountState().capabilities.canAuthorSystems, true);
@@ -284,7 +319,7 @@ test('AuthService.init marks configured=true synchronously and waitUntilReady wa
           },
           getFirestore: () => ({}),
           doc: (_db, col, uid) => ({ col, uid }),
-          getDoc: async () => ({ exists: () => true, data: () => ({ plan: 'pro' }) })
+          getDoc: async () => ({ exists: () => true, data: () => ({ plan: 'pro_sub' }) })
         };
       }
     }
@@ -299,7 +334,7 @@ test('AuthService.init marks configured=true synchronously and waitUntilReady wa
   await authCb({ uid: 'u-pro', email: 'pro@test.com', displayName: 'Pro GM' });
 
   const resolvedState = await readyPromise;
-  assert.equal(resolvedState.plan, 'pro');
+  assert.equal(resolvedState.plan, 'pro_sub');
   assert.equal(resolvedState.capabilities.canUseTurn, true);
 });
 
@@ -340,4 +375,66 @@ test('landing.js and portalLobbyView.js surface acct.error in UI', () => {
 
   const lobbySrc = fs.readFileSync(path.join(ROOT_DIR, 'js/ui/portalLobbyView.js'), 'utf8');
   assert.match(lobbySrc, /acct\??\.error[\s\S]*escapeAccountHtml/);
+});
+
+test('Admin user can switch simulated plan across guest/free/pro/pro_sub while keeping isAdmin=true', async () => {
+  AuthService._resetForTests();
+  let authCb = null;
+  await AuthService.init(
+    { authEnabled: true, firebase: { apiKey: 'k', authDomain: 'd', projectId: 'p' } },
+    {
+      sdkLoader: async () => ({
+        initializeApp: (cfg) => ({ cfg }),
+        getApps: () => [],
+        getAuth: () => ({ currentUser: null }),
+        GoogleAuthProvider: class {},
+        signInWithPopup: async () => ({}),
+        signOut: async () => {},
+        onAuthStateChanged: (_auth, cb) => {
+          authCb = cb;
+          return () => {};
+        },
+        getFirestore: () => ({}),
+        doc: (_db, col, uid) => ({ col, uid }),
+        getDoc: async () => ({ exists: () => true, data: () => ({ plan: 'pro_sub', role: 'admin' }) })
+      })
+    }
+  );
+
+  await authCb({ uid: 'admin-1', email: 'admin@test.com', displayName: 'Admin' });
+  assert.equal(AuthService.getAccountState().isAdmin, true);
+  assert.equal(AuthService.getAccountState().plan, 'pro_sub');
+
+  const guestSim = AuthService.setSimulatedPlan('guest');
+  assert.equal(guestSim.isAdmin, true);
+  assert.equal(guestSim.realPlan, 'pro_sub');
+  assert.equal(guestSim.plan, 'guest');
+  assert.equal(guestSim.isAuthenticated, false);
+  assert.equal(guestSim.user, null);
+  assert.equal(guestSim.capabilities.canUseVoice, false);
+  assert.equal(guestSim.capabilities.canAuthorSystems, false);
+
+  const freeSim = AuthService.setSimulatedPlan('free');
+  assert.equal(freeSim.plan, 'free');
+  assert.equal(freeSim.isAuthenticated, true);
+  assert.equal(freeSim.capabilities.canAuthorSystems, false);
+  assert.equal(freeSim.capabilities.canUseVoice, false);
+
+  const proSim = AuthService.setSimulatedPlan('pro');
+  assert.equal(proSim.plan, 'pro');
+  assert.equal(proSim.capabilities.canAuthorSystems, true);
+  assert.equal(proSim.capabilities.canUseVoice, false);
+
+  const restored = AuthService.setSimulatedPlan('pro_sub');
+  assert.equal(restored.plan, 'pro_sub');
+  assert.equal(restored.isSimulating, false);
+  assert.equal(restored.capabilities.canUseVoice, true);
+});
+
+test('landing.js and portalLobbyView.js expose admin plan switcher selector when acct.isAdmin is true', () => {
+  const landingSrc = fs.readFileSync(path.join(ROOT_DIR, 'js/landing.js'), 'utf8');
+  assert.match(landingSrc, /data-landing-sim-plan/);
+
+  const lobbySrc = fs.readFileSync(path.join(ROOT_DIR, 'js/ui/portalLobbyView.js'), 'utf8');
+  assert.match(lobbySrc, /data-auth-sim-plan/);
 });

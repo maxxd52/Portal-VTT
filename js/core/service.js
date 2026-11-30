@@ -626,7 +626,9 @@ export const Service = {
     if (!this._accountSyncBound) {
       this._accountSyncBound = true;
       AuthService.subscribe(() => {
-        this.syncHostEntitlementsToRoom();
+        if (this.syncHostEntitlementsToRoom()) {
+          this.syncWorldToPeers?.();
+        }
         this.notify({ skipVaultSave: true });
       });
     }
@@ -666,5 +668,9 @@ export const Service = {
 
   waitUntilAccountReady(timeoutMs = 1500) {
     return AuthService.waitUntilReady(timeoutMs);
+  },
+
+  setSimulatedAccountPlan(plan) {
+    return AuthService.setSimulatedPlan(plan);
   }
 };

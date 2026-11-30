@@ -44,6 +44,27 @@ function showAuthNotice(message) {
   box.classList.remove('hidden');
 }
 
+function formatTierBadge(plan) {
+  if (plan === 'pro_sub') return 'PRO+';
+  if (plan === 'pro') return 'PRO';
+  if (plan === 'guest') return 'INVITADO';
+  return 'CORE';
+}
+
+function renderAdminSimSelect(acct) {
+  if (!acct?.isAdmin) return '';
+  const cur = acct.plan || 'pro_sub';
+  const opts = [
+    ['pro_sub', 'Admin: Pro + Mensual'],
+    ['pro', 'Admin: Pro'],
+    ['free', 'Admin: Free'],
+    ['guest', 'Admin: Invitado']
+  ];
+  return `<select data-landing-sim-plan class="btn btn-sm" aria-label="Simular plan (Admin)">${opts
+    .map(([val, lbl]) => `<option value="${val}"${cur === val ? ' selected' : ''}>${lbl}</option>`)
+    .join('')}</select>`;
+}
+
 function renderLandingAccount(acct) {
   const navArea = document.getElementById('landingNavAccount');
   const heroAuthBtn = document.getElementById('landingHeroAuthBtn');
@@ -57,20 +78,25 @@ function renderLandingAccount(acct) {
     return;
   }
 
+  const adminSelect = renderAdminSimSelect(acct);
+
   if (!acct.isAuthenticated) {
-    navArea.innerHTML =
-      '<button type="button" data-landing-auth="signin" class="btn btn-sm">Entrar con Google</button>';
+    navArea.innerHTML = `
+      ${adminSelect}
+      <button type="button" data-landing-auth="signin" class="btn btn-sm">Entrar con Google</button>
+    `;
     if (heroAuthBtn) heroAuthBtn.textContent = 'Crear cuenta con Google';
     return;
   }
 
   const label = escapeHtml(acct.user?.displayName || acct.user?.email || 'Cuenta');
-  const tier = acct.plan === 'pro' ? 'PRO' : 'CORE';
+  const tier = formatTierBadge(acct.plan);
   navArea.innerHTML = `
     <span class="pill-badge glass-sub" title="${label}">
       <span class="pill-dot"></span>
       <span>${label} · ${tier}</span>
     </span>
+    ${adminSelect}
     <a href="./app.html" class="btn btn-primary btn-sm">Abrir Mesa</a>
     <button type="button" data-landing-auth="signout" class="btn btn-sm">Salir</button>
   `;
@@ -115,6 +141,12 @@ window.addEventListener('DOMContentLoaded', () => {
     const trigger = e.target?.closest?.('[data-landing-auth]');
     if (!trigger) return;
     handleAuthAction(trigger.dataset.landingAuth);
+  });
+
+  document.addEventListener('change', (e) => {
+    const select = e.target?.closest?.('[data-landing-sim-plan]');
+    if (!select) return;
+    AuthService.setSimulatedPlan(select.value);
   });
 
   document.getElementById('landingJoinForm')?.addEventListener('submit', (e) => {

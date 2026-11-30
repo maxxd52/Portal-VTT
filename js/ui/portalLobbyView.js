@@ -12,6 +12,27 @@ function escapeAccountHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+function formatLobbyTierBadge(plan) {
+  if (plan === 'pro_sub') return 'PRO+';
+  if (plan === 'pro') return 'PRO';
+  if (plan === 'guest') return 'INVITADO';
+  return 'CORE';
+}
+
+function renderLobbyAdminSimSelect(acct) {
+  if (!acct?.isAdmin) return '';
+  const cur = acct.plan || 'pro_sub';
+  const opts = [
+    ['pro_sub', 'Admin: Pro+'],
+    ['pro', 'Admin: Pro'],
+    ['free', 'Admin: Free'],
+    ['guest', 'Admin: Invitado']
+  ];
+  return `<select data-auth-sim-plan class="portal-btn portal-subpanel px-2 py-1 rounded-full text-[10px] font-mono-tech" aria-label="Simular plan (Admin)">${opts
+    .map(([val, lbl]) => `<option value="${val}"${cur === val ? ' selected' : ''}>${lbl}</option>`)
+    .join('')}</select>`;
+}
+
 /**
  * Portal-VTT entry lobby: create a portal with ruleset/options, join by code/URL, or resume recent portals.
  */
@@ -25,22 +46,25 @@ export const PortalLobbyViewMethods = {
         '<span class="font-mono-tech text-[10px] px-2.5 py-1 rounded-full portal-subpanel opacity-80">P2P · Local Vault</span>';
       return;
     }
+    const adminSelect = renderLobbyAdminSimSelect(acct);
     if (!acct.isAuthenticated) {
       const errHtml = acct.error
         ? `<span class="text-[10px] text-rose-400 truncate max-w-[180px]" title="${escapeAccountHtml(acct.error)}">${escapeAccountHtml(acct.error)}</span>`
         : '';
       area.innerHTML = `
         ${errHtml}
+        ${adminSelect}
         <span class="font-mono-tech text-[10px] px-2.5 py-1 rounded-full portal-subpanel opacity-80">P2P · Invitado</span>
         <button type="button" data-auth-action="signin" class="portal-btn portal-subpanel px-2.5 py-1 rounded-full text-[11px] font-medium">Entrar (Google)</button>
       `;
       return;
     }
     const label = escapeAccountHtml(acct.user?.displayName || acct.user?.email || 'Cuenta');
-    const tierBadge = acct.plan === 'pro' ? 'PRO' : 'CORE';
+    const tierBadge = formatLobbyTierBadge(acct.plan);
     area.innerHTML = `
       <span class="text-[11px] font-medium truncate max-w-[140px]" title="${label}">${label}</span>
       <span class="font-mono-tech text-[9px] px-2 py-0.5 rounded-full portal-subpanel font-semibold">${tierBadge}</span>
+      ${adminSelect}
       <button type="button" data-auth-action="signout" class="portal-btn portal-subpanel px-2 py-1 rounded-full text-[10px] opacity-80 hover:opacity-100">Salir</button>
     `;
   },
@@ -159,6 +183,11 @@ export const PortalLobbyViewMethods = {
         const action = btn.dataset.authAction;
         if (action === 'signin') Service.signInWithGoogle?.();
         else if (action === 'signout') Service.signOutAccount?.();
+      });
+      this.els.lobbyAccountArea.addEventListener('change', (e) => {
+        const select = e.target?.closest?.('[data-auth-sim-plan]');
+        if (!select) return;
+        Service.setSimulatedAccountPlan?.(select.value);
       });
       Service.subscribeAccount?.(() => this.renderLobbyAccountState());
     }

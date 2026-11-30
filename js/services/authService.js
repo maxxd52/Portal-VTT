@@ -3,9 +3,30 @@
    ========================================================================== */
 
 import { resolveRuntimeConfig } from '../config/runtimeConfig.js?v=20261129a5';
-import { resolveEntitlements } from '../utils/entitlementModel.js?v=20261129a5';
+import {
+  normalizeSimulatedPlan,
+  resolveEntitlements
+} from '../utils/entitlementModel.js?v=20261129a5';
 
 const FIREBASE_CDN_BASE = 'https://www.gstatic.com/firebasejs/11.0.2';
+const ADMIN_SIM_PLAN_KEY = 'portal_admin_sim_plan_v1';
+
+function readStoredSimPlan() {
+  try {
+    if (typeof sessionStorage === 'undefined') return null;
+    return normalizeSimulatedPlan(sessionStorage.getItem(ADMIN_SIM_PLAN_KEY));
+  } catch (_) {
+    return null;
+  }
+}
+
+function writeStoredSimPlan(plan) {
+  try {
+    if (typeof sessionStorage === 'undefined') return;
+    if (plan) sessionStorage.setItem(ADMIN_SIM_PLAN_KEY, plan);
+    else sessionStorage.removeItem(ADMIN_SIM_PLAN_KEY);
+  } catch (_) {}
+}
 
 async function defaultSdkLoader() {
   const [appMod, authMod, fsMod] = await Promise.all([
@@ -37,6 +58,9 @@ export const AuthService = {
   _initPromise: null,
   _readyPromise: null,
   _resolveReady: null,
+  _lastUser: null,
+  _lastUserDoc: null,
+  _simulatedPlan: readStoredSimPlan(),
 
   getAccountState() {
     return this._state;
@@ -100,6 +124,8 @@ export const AuthService = {
         if (typeof sdk.onAuthStateChanged === 'function') {
           this._unsubAuth = sdk.onAuthStateChanged(auth, async (user) => {
             if (!user) {
+              this._lastUser = null;
+              this._lastUserDoc = null;
               const guestState = this._setState(resolveEntitlements({ configured: true, user: null }));
               settleReady(guestState);
               return;
@@ -113,7 +139,16 @@ export const AuthService = {
             } catch (_) {
               userDoc = null;
             }
-            const authedState = this._setState(resolveEntitlements({ configured: true, user, userDoc }));
+            this._lastUser = user;
+            this._lastUserDoc = userDoc;
+            const authedState = this._setState(
+              resolveEntitlements({
+                configured: true,
+                user,
+                userDoc,
+                simulatedPlan: this._simulatedPlan
+              })
+            );
             settleReady(authedState);
           });
         } else {
@@ -171,7 +206,26 @@ export const AuthService = {
     return this._state;
   },
 
+  setSimulatedPlan(rawPlan) {
+    if (!this._state?.isAdmin) return this._state;
+    const normalized = normalizeSimulatedPlan(rawPlan);
+    this._simulatedPlan = normalized && normalized !== this._state.realPlan ? normalized : null;
+    writeStoredSimPlan(this._simulatedPlan);
+    return this._setState(
+      resolveEntitlements({
+        configured: this._state.configured,
+        user: this._lastUser,
+        userDoc: this._lastUserDoc,
+        simulatedPlan: this._simulatedPlan
+      })
+    );
+  },
+
   async signOut() {
+    this._lastUser = null;
+    this._lastUserDoc = null;
+    this._simulatedPlan = null;
+    writeStoredSimPlan(null);
     if (!this._sdk || !this._auth) {
       return this._setState(resolveEntitlements({ configured: this._state.configured, user: null }));
     }
@@ -206,5 +260,9 @@ export const AuthService = {
     this._initPromise = null;
     this._readyPromise = null;
     this._resolveReady = null;
+    this._lastUser = null;
+    this._lastUserDoc = null;
+    this._simulatedPlan = null;
+    writeStoredSimPlan(null);
   }
 };

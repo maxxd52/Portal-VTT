@@ -43,5 +43,6 @@ Two-layer minimalist UI:
    - `I4`: Players reuse authorized table media (`collectPlayerAuthorizedMedia`); referenced `mediaId`s are retained on delete/pack.
    - `I5`: Double-clicking a token opens `#characterSheetDrawer` for GM/owner, or `#tokenInspectModal` (Inspection Card with "Guardar en Diario") for non-owners; hidden tokens are blocked for players.
 7. **Host-Gated Table Audio & Entitlements (`entitlementModel.js`, `firestore.rules`):**
-   - `pro` Host GM unlocks P2P voice, shared table music, and Cloudflare TURN relay for all invited players in that room via `room.hostTableAudioUnlocked` (synced in `WORLD_SYNC`).
-   - `guest`/`free` tables keep full P2P board/dice/sheets over STUN plus local tabletop SFX; `firestore.rules` enforces owner-read-only on `users/{uid}` and forbids client writes.
+   - Four account tiers: `guest` (no account), `free` (Core), `pro` (system authoring), and `pro_sub` (Pro + monthly subscription: P2P voice, shared table music, Cloudflare TURN relay, and future cloud vault).
+   - `pro_sub` Host GM unlocks table voice, shared music, and TURN for all invited players in that room via `room.hostTableAudioUnlocked` (synced in `WORLD_SYNC`).
+   - `role === 'admin'` accounts unlock a local-only `sessionStorage` plan simulator on `/` and `/app.html` without altering Firestore authority; `firestore.rules` enforces owner-read-only on `users/{uid}` and forbids client writes.
