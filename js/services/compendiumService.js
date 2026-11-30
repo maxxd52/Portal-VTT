@@ -563,6 +563,7 @@ export const CompendiumServiceMethods = {
       this.state.gmScreen = null;
     }
     this.applyFullWorldState(pkg.world, false);
+    this.reconcileUnboundPlayerSeats?.({ allowEmptyTokenInvites: true });
     this.recordEvent('CARGAR_CARTUCHO', pkg.world.moduleTitle || 'Cartucho');
   },
 
@@ -674,6 +675,9 @@ export const CompendiumServiceMethods = {
       inv.tokenIds = inv.tokenIds.filter((id) => id !== tokenId);
     } else {
       inv.tokenIds.push(tokenId);
+    }
+    if (inv.tokenIds.length > 0) {
+      this.reconcileUnboundPlayerSeats?.({ preferredInviteId: inviteId });
     }
     this.syncInvitesChange();
   },

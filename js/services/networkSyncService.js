@@ -48,6 +48,9 @@ export const NetworkSyncServiceMethods = {
           this.broadcastVoiceState?.();
         }
       }
+      if (this.isHostNetwork() && peer.role !== 'gm') {
+        this.reconcileUnboundPlayerSeats?.();
+      }
     }
     this.pruneStalePeers();
     this.notify({ skipVaultSave: true });
@@ -123,6 +126,105 @@ export const NetworkSyncServiceMethods = {
     }
     if (seatKey) this._seatSyncCaches.delete(seatKey);
     else this._seatSyncCaches.clear();
+  },
+
+  reconcileUnboundPlayerSeats({ preferredInviteId = '', allowEmptyTokenInvites = false } = {}) {
+    if (!this.isHostNetwork()) return [];
+    const invites = Selector.getPlayerInvites(this.state);
+    if (!invites.length) return [];
+    const inviteIdSet = new Set(invites.map((i) => i.id).filter(Boolean));
+
+    const occupiedInviteIds = new Set();
+    const unboundPeers = [];
+    for (const peer of this.peers instanceof Map ? this.peers.values() : []) {
+      if (!peer || peer.role === 'gm') continue;
+      if (peer.inviteId && inviteIdSet.has(peer.inviteId)) {
+        occupiedInviteIds.add(peer.inviteId);
+      } else {
+        unboundPeers.push(peer);
+      }
+    }
+    if (unboundPeers.length === 0) return [];
+
+    const hasTokens = (inv) => Array.isArray(inv?.tokenIds) && inv.tokenIds.length > 0;
+    const freePool = invites.filter((inv) => inv?.id && !occupiedInviteIds.has(inv.id));
+    if (freePool.length === 0) return [];
+
+    const orderedPool = [];
+    if (preferredInviteId) {
+      const pref = freePool.find((i) => i.id === preferredInviteId);
+      if (pref && (allowEmptyTokenInvites || hasTokens(pref))) {
+        orderedPool.push(pref);
+      }
+    }
+    for (const inv of freePool) {
+      if (!orderedPool.includes(inv) && hasTokens(inv)) orderedPool.push(inv);
+    }
+    for (const inv of freePool) {
+      if (!orderedPool.includes(inv) && !hasTokens(inv)) orderedPool.push(inv);
+    }
+
+    const assignments = [];
+    for (const peer of unboundPeers) {
+      const hasStaleInvite = Boolean(peer.inviteId);
+      const nextIdx = orderedPool.findIndex((inv) => allowEmptyTokenInvites || hasStaleInvite || hasTokens(inv));
+      if (nextIdx < 0) break;
+      const [invite] = orderedPool.splice(nextIdx, 1);
+      const oldSeatKey = peer.inviteId || `peer:${peer.clientId}`;
+
+      RealtimeBridge.send({
+        kind: 'ASSIGN_SEAT',
+        targetSeatKey: oldSeatKey,
+        targetClientId: peer.clientId,
+        inviteId: invite.id
+      });
+
+      peer.inviteId = invite.id;
+      RealtimeBridge.rebindClientSeat(peer.clientId, invite.id, oldSeatKey);
+      this.clearSeatSyncCache(oldSeatKey);
+      this.clearSeatSyncCache(invite.id);
+      this.syncWorldToPeers(invite.id, { forceFull: true });
+      assignments.push({ clientId: peer.clientId, inviteId: invite.id });
+    }
+
+    return assignments;
+  },
+
+  applyAssignedSeat(inviteId) {
+    if (this.isHostNetwork()) return false;
+    const nextId = String(inviteId || '').trim();
+    if (!nextId || this.state.activeInviteId === nextId) return false;
+    this.state.activeInviteId = nextId;
+    try {
+      if (typeof window !== 'undefined' && window.location?.href && window.history?.replaceState) {
+        const url = new URL(window.location.href);
+        url.searchParams.set('invite', nextId);
+        window.history.replaceState(null, '', url.toString());
+      }
+    } catch (_) {}
+
+    const primaryTokenId =
+      this.playerPrimaryTokens instanceof Map ? (this.playerPrimaryTokens.get(nextId) || '') : '';
+    RealtimeBridge.send({
+      kind: 'PRESENCE_PING',
+      clientId: this.clientId,
+      role: 'player',
+      inviteId: nextId,
+      seatKey: nextId,
+      primaryTokenId,
+      peerId: RealtimeBridge.getLocalPeerId(),
+      profile: null
+    });
+    RealtimeBridge.send({
+      kind: 'SYNC_REQUEST',
+      forceFull: true,
+      clientId: this.clientId,
+      role: 'player',
+      inviteId: nextId,
+      seatKey: nextId
+    });
+    this.notify({ skipVaultSave: true, skipPeerSync: true });
+    return true;
   },
 
   _sendCompactedWorld(cacheKey, msgMeta, rawWorld, forceFull = false) {

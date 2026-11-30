@@ -462,6 +462,10 @@ export const View = {
     if (msg.kind === 'WORLD_SYNC' && msg.world) {
       if (netIsGm) return;
       Service.applyFullWorldState(msg.world, true);
+    } else if (msg.kind === 'ASSIGN_SEAT' && msg.inviteId) {
+      if (!netIsGm && (!msg.targetClientId || msg.targetClientId === Service.clientId)) {
+        Service.applyAssignedSeat(msg.inviteId);
+      }
     } else if (msg.kind === 'PLAYER_TOKENS_SYNC') {
       Service.applyPlayerTokensSync(msg);
     } else if (msg.kind === 'DICE_ROLL' && msg.roll) {

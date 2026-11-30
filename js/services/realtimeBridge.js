@@ -195,6 +195,17 @@ export const RealtimeBridge = {
     this.seatConns.set(conn, { seatKey, inviteId, clientId, role });
   },
 
+  rebindClientSeat(clientId, nextInviteId, oldSeatKey = '') {
+    if (!nextInviteId || !(this.seatConns instanceof Map)) return;
+    for (const meta of this.seatConns.values()) {
+      if (!meta) continue;
+      if ((clientId && meta.clientId === clientId) || (oldSeatKey && meta.seatKey === oldSeatKey)) {
+        meta.inviteId = nextInviteId;
+        meta.seatKey = nextInviteId;
+      }
+    }
+  },
+
   _checkAndMarkMsgId(msgId) {
     if (!msgId) return false;
     if (!(this._seenMsgIds instanceof Set)) this._seenMsgIds = new Set();
