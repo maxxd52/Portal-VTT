@@ -9,7 +9,8 @@ import {
   resolveTokenLightMeters
 } from '../utils/lightingModel.js?v=20261129a5';
 import { clampTokenSize } from '../utils/tokenTemplateSync.js?v=20261129a5';
-import { getSeatAllowedTokenIds } from '../utils/worldRedaction.js?v=20261129a5';
+import { getSeatAllowedTokenIds, hashMediaSource } from '../utils/worldRedaction.js?v=20261129a5';
+import { compactWorldForSeatWire } from '../utils/worldSyncDelta.js?v=20261129a5';
 import { RealtimeBridge } from './realtimeBridge.js?v=20261129a5';
 
 export const NetworkSyncServiceMethods = {
@@ -17,6 +18,8 @@ export const NetworkSyncServiceMethods = {
     if (!peer || !peer.clientId || peer.clientId === this.clientId) return;
     if (peer.leaving) {
       this.peers.delete(peer.clientId);
+      const leavingSeat = peer.inviteId || `peer:${peer.clientId}`;
+      this.clearSeatSyncCache?.(leavingSeat);
       this.handleVoicePeerLeft?.(peer.clientId);
     } else {
       const prev = this.peers.get(peer.clientId) || {};
@@ -55,6 +58,8 @@ export const NetworkSyncServiceMethods = {
     for (const [id, p] of this.peers.entries()) {
       if (now - p.lastSeen > 26000) {
         this.peers.delete(id);
+        const staleSeat = p?.inviteId || `peer:${id}`;
+        this.clearSeatSyncCache?.(staleSeat);
         this.handleVoicePeerLeft?.(id);
       }
     }
@@ -62,6 +67,18 @@ export const NetworkSyncServiceMethods = {
 
   isHostNetwork() {
     return Boolean(this.state && (this.state.isHostGm || this.state.role === 'gm'));
+  },
+
+  getNetworkTelemetry() {
+    return RealtimeBridge.getTelemetrySnapshot();
+  },
+
+  async getFullNetworkTelemetry() {
+    return RealtimeBridge.collectWebRtcStats();
+  },
+
+  resetNetworkTelemetry() {
+    RealtimeBridge.resetTelemetry();
   },
 
   getActivePeers() {
@@ -99,15 +116,38 @@ export const NetworkSyncServiceMethods = {
     return world;
   },
 
-  syncWorldToPeers(targetSeatKey = null) {
+  clearSeatSyncCache(seatKey = null) {
+    if (!(this._seatSyncCaches instanceof Map)) {
+      this._seatSyncCaches = new Map();
+      return;
+    }
+    if (seatKey) this._seatSyncCaches.delete(seatKey);
+    else this._seatSyncCaches.clear();
+  },
+
+  _sendCompactedWorld(cacheKey, msgMeta, rawWorld, forceFull = false) {
+    if (!(this._seatSyncCaches instanceof Map)) this._seatSyncCaches = new Map();
+    const prevCache = forceFull ? null : (this._seatSyncCaches.get(cacheKey) || null);
+    const { world, savedBytes, nextCache } = compactWorldForSeatWire(rawWorld, prevCache, { forceFull });
+    this._seatSyncCaches.set(cacheKey, nextCache);
+    if (savedBytes > 0) {
+      RealtimeBridge.recordTelemetrySavings('WORLD_SYNC', savedBytes);
+    }
+    RealtimeBridge.send({
+      kind: 'WORLD_SYNC',
+      ...msgMeta,
+      world
+    });
+  },
+
+  syncWorldToPeers(targetSeatKey = null, { forceFull = false } = {}) {
     if (!this.isHostNetwork()) return;
     this.syncHostEntitlementsToRoom?.();
     if (targetSeatKey && targetSeatKey !== 'gm') {
-      RealtimeBridge.send({
-        kind: 'WORLD_SYNC',
-        targetSeatKey,
-        world: this._applyAuthoritativeGlideTargetsToWorld(Selector.extractWorldForSeat(this.state, targetSeatKey))
-      });
+      const rawWorld = this._applyAuthoritativeGlideTargetsToWorld(
+        Selector.extractWorldForSeat(this.state, targetSeatKey)
+      );
+      this._sendCompactedWorld(targetSeatKey, { targetSeatKey }, rawWorld, forceFull);
       return;
     }
     const seats = new Set(Selector.getPlayerInvites(this.state).map((i) => i.id).filter(Boolean));
@@ -123,30 +163,53 @@ export const NetworkSyncServiceMethods = {
       }
     }
     for (const seat of seats) {
-      RealtimeBridge.send({
-        kind: 'WORLD_SYNC',
-        targetSeatKey: seat,
-        world: this._applyAuthoritativeGlideTargetsToWorld(Selector.extractWorldForSeat(this.state, seat))
-      });
+      const rawWorld = this._applyAuthoritativeGlideTargetsToWorld(Selector.extractWorldForSeat(this.state, seat));
+      this._sendCompactedWorld(seat, { targetSeatKey: seat }, rawWorld, forceFull);
     }
-    RealtimeBridge.send({
-      kind: 'WORLD_SYNC',
-      spectatorOnly: true,
-      world: this._applyAuthoritativeGlideTargetsToWorld(Selector.extractSerializableWorld(this.state))
-    });
+    const spectatorWorld = this._applyAuthoritativeGlideTargetsToWorld(Selector.extractSerializableWorld(this.state));
+    this._sendCompactedWorld('__spectator__', { spectatorOnly: true }, spectatorWorld, forceFull);
   },
 
   syncPlayerOwnedTokensToHost() {
     if (this.isHostNetwork() || this.state.role !== 'player') return;
     const seatKey = this.getSelfSeatKey();
     const owned = (this.state.tokens || []).filter((t) => this.canControlToken(t));
+    const payloadHash = hashMediaSource(JSON.stringify(owned));
+    if (payloadHash && this._lastPlayerTokensPayloadHash === payloadHash) {
+      return;
+    }
+    this._lastPlayerTokensPayloadHash = payloadHash;
+
+    if (!(this._lastPlayerTokenImageHashes instanceof Map)) {
+      this._lastPlayerTokenImageHashes = new Map();
+    }
+    let savedBytes = 0;
+    const wireTokens = JSON.parse(JSON.stringify(owned)).map((tok) => {
+      if (!tok || !tok.id) return tok;
+      const imgUrl = typeof tok.imageUrl === 'string' ? tok.imageUrl : '';
+      if (imgUrl && (imgUrl.length >= 256 || imgUrl.startsWith('data:'))) {
+        const imgHash = hashMediaSource(imgUrl);
+        if (imgHash && this._lastPlayerTokenImageHashes.get(tok.id) === imgHash) {
+          delete tok.imageUrl;
+          savedBytes += imgUrl.length;
+        } else if (imgHash) {
+          this._lastPlayerTokenImageHashes.set(tok.id, imgHash);
+        }
+      }
+      return tok;
+    });
+
+    if (savedBytes > 0) {
+      RealtimeBridge.recordTelemetrySavings('PLAYER_TOKENS_SYNC', savedBytes);
+    }
+
     RealtimeBridge.send({
       kind: 'PLAYER_TOKENS_SYNC',
       hostOnly: true,
       seatKey,
       inviteId: this.state.activeInviteId || '',
       clientId: this.clientId,
-      tokens: JSON.parse(JSON.stringify(owned))
+      tokens: wireTokens
     });
   },
 

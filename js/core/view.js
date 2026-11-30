@@ -475,7 +475,7 @@ export const View = {
     } else if (msg.kind === 'SYNC_REQUEST') {
       if (Service.isHostNetwork()) {
         const reqSeat = msg.seatKey || msg.inviteId || (msg.clientId ? `peer:${msg.clientId}` : null);
-        Service.syncWorldToPeers(reqSeat);
+        Service.syncWorldToPeers(reqSeat, { forceFull: true });
       }
     } else if (msg.kind === 'PRESENCE_PING') {
       const isNewPeer = msg.clientId && msg.clientId !== Service.clientId && !Service.peers.has(msg.clientId);
@@ -484,7 +484,7 @@ export const View = {
       if (isNewPeer && Service.isHostNetwork() && now - (this._lastWorldSyncAt || 0) > 400) {
         this._lastWorldSyncAt = now;
         const pingSeat = msg.seatKey || msg.inviteId || (msg.clientId ? `peer:${msg.clientId}` : null);
-        Service.syncWorldToPeers(pingSeat);
+        Service.syncWorldToPeers(pingSeat, { forceFull: true });
       }
     } else if (msg.kind === 'PRESENCE_BYE') {
       Service.updatePeerPresence({ ...msg, leaving: true });

@@ -2,10 +2,19 @@ import { BrowserVault } from '../services/browserVault.js?v=20261129a5';
 import { CartridgePacker } from '../services/cartridgePacker.js?v=20261129a5';
 import { RealtimeBridge } from '../services/realtimeBridge.js?v=20261129a5';
 import { DriveUrlHelper } from '../utils/driveUrlHelper.js';
+import { formatBytes } from '../utils/networkTelemetryModel.js?v=20261129a5';
 import { WebPConverter } from '../utils/webpConverter.js?v=20261129a5';
 import { createInitialState, generateRoomCode } from '../core/model.js?v=20261129a5';
 import { Selector } from '../core/selector.js?v=20261129a5';
 import { Service } from '../core/service.js?v=20261129a5';
+
+function escTelemetryHtml(v) {
+  return String(v ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
 
 /**
  * Room/Cartridge/Shelf modal, Google Drive modal, Sync/Event Log modal & Handouts modal.
@@ -39,6 +48,54 @@ export const ModalsViewMethods = {
       modalEl?.addEventListener('click', (e) => {
         if (e.target === modalEl) modalEl.classList.remove('is-open');
       });
+    });
+
+    const closeNetTelemetry = () => {
+      if (this._netTelemetryTimer) {
+        clearInterval(this._netTelemetryTimer);
+        this._netTelemetryTimer = null;
+      }
+      this.els.netTelemetryModal?.classList.remove('is-open');
+      this.els.netTelemetryModal?.classList.add('hidden');
+      this.els.netTelemetryModal?.classList.remove('flex');
+    };
+
+    const openNetTelemetry = () => {
+      if (!this.els.netTelemetryModal) return;
+      this.els.netTelemetryModal.classList.remove('hidden');
+      this.els.netTelemetryModal.classList.add('flex', 'is-open');
+      this.renderNetTelemetryModal();
+      clearInterval(this._netTelemetryTimer);
+      this._netTelemetryTimer = setInterval(() => {
+        if (!this.els.netTelemetryModal?.classList.contains('is-open')) {
+          closeNetTelemetry();
+          return;
+        }
+        this.renderNetTelemetryModal();
+      }, 2000);
+    };
+
+    this.els.btnOpenNetTelemetry?.addEventListener('click', openNetTelemetry);
+    this.els.btnCloseNetTelemetry?.addEventListener('click', closeNetTelemetry);
+    this.els.netTelemetryModal?.addEventListener('click', (e) => {
+      if (e.target === this.els.netTelemetryModal) closeNetTelemetry();
+    });
+    this.els.btnRefreshNetTelemetry?.addEventListener('click', () => {
+      this.renderNetTelemetryModal();
+    });
+    this.els.btnResetNetTelemetry?.addEventListener('click', () => {
+      Service.resetNetworkTelemetry();
+      this.renderNetTelemetryModal();
+    });
+    this.els.btnCopyNetTelemetry?.addEventListener('click', async () => {
+      const snap = await Service.getFullNetworkTelemetry();
+      const json = JSON.stringify(snap, null, 2);
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(json);
+          this.showRoomToast('Diagnóstico JSON copiado al portapapeles.');
+        }
+      } catch (_) {}
     });
 
     this.els.btnCreateNewRoom.addEventListener('click', () => {
@@ -457,5 +514,89 @@ export const ModalsViewMethods = {
           .map((ev) => `<div>[${ev.ts}] <strong>${ev.type}</strong> · ${ev.detail}</div>`)
           .join('')
       : `<div class="opacity-60">Sin eventos recientes en cola.</div>`;
+  },
+
+  async renderNetTelemetryModal() {
+    const body = this.els.netTelemetryBody;
+    if (!body) return;
+    const snap = await Service.getFullNetworkTelemetry();
+    const rtc = snap.rtcSummary || {};
+    const hasPeers = (rtc.peers || []).length > 0;
+    const routeLabel = !hasPeers
+      ? 'Local / Sin peers WebRTC activos'
+      : rtc.usingTurn
+        ? `Cloudflare TURN Relay (${rtc.relayCount} relay / ${rtc.directCount} directo)`
+        : `P2P Directo (${rtc.directCount} conexión${rtc.directCount === 1 ? '' : 'es'}, 0 TURN)`;
+    const routeTone = !hasPeers
+      ? 'opacity-75'
+      : rtc.usingTurn
+        ? 'text-amber-300'
+        : 'text-emerald-300';
+    const rttText = Number.isFinite(rtc.rttMs) ? `${rtc.rttMs} ms` : '—';
+
+    const kindRows = (snap.kinds || []).length
+      ? snap.kinds
+          .map(
+            (k) => `
+            <tr class="border-t" style="border-color: var(--hairline);">
+              <td class="py-1.5 pr-2 font-mono-tech font-semibold">${escTelemetryHtml(k.kind)}</td>
+              <td class="py-1.5 px-2 text-right font-mono-tech">${k.txCount} / ${k.rxCount}</td>
+              <td class="py-1.5 px-2 text-right font-mono-tech">${formatBytes(k.txBytes)}</td>
+              <td class="py-1.5 px-2 text-right font-mono-tech">${formatBytes(k.rxBytes)}</td>
+              <td class="py-1.5 pl-2 text-right font-mono-tech opacity-75">${formatBytes(Math.max(k.maxTxBytes, k.maxRxBytes))}</td>
+            </tr>`
+          )
+          .join('')
+      : `<tr><td colspan="5" class="py-3 text-center opacity-60">Sin mensajes registrados aún en esta sesión.</td></tr>`;
+
+    body.innerHTML = `
+      <div class="portal-subpanel rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="text-[11px] opacity-65">Ruta WebRTC:</span>
+          <strong class="text-[11.5px] ${routeTone}">${escTelemetryHtml(routeLabel)}</strong>
+        </div>
+        <div class="text-[11px] font-mono-tech opacity-80">
+          RTT: <strong>${escTelemetryHtml(rttText)}</strong> · Peers: <strong>${snap.activeDataPeers}</strong> · Llamadas: <strong>${snap.activeMediaCalls}</strong> · Uptime: <strong>${snap.uptimeSec}s</strong>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div class="portal-subpanel rounded-xl p-2.5">
+          <div class="text-[10.5px] opacity-65">Enviado (DataChannel)</div>
+          <div class="text-sm font-bold font-mono-tech mt-0.5">${formatBytes(snap.txBytes)}</div>
+          <div class="text-[10px] opacity-60">${snap.txCount} msgs</div>
+        </div>
+        <div class="portal-subpanel rounded-xl p-2.5">
+          <div class="text-[10.5px] opacity-65">Recibido (DataChannel)</div>
+          <div class="text-sm font-bold font-mono-tech mt-0.5">${formatBytes(snap.rxBytes)}</div>
+          <div class="text-[10px] opacity-60">${snap.rxCount} msgs</div>
+        </div>
+        <div class="portal-subpanel rounded-xl p-2.5">
+          <div class="text-[10.5px] opacity-65">Ahorrado (Caché/Delta)</div>
+          <div class="text-sm font-bold font-mono-tech mt-0.5 text-emerald-300">${formatBytes(snap.savedBytes)}</div>
+          <div class="text-[10px] opacity-60">${snap.savedCount} ops</div>
+        </div>
+        <div class="portal-subpanel rounded-xl p-2.5">
+          <div class="text-[10.5px] opacity-65">Audio WebRTC</div>
+          <div class="text-sm font-bold font-mono-tech mt-0.5">${formatBytes((rtc.audioTxBytes || 0) + (rtc.audioRxBytes || 0))}</div>
+          <div class="text-[10px] opacity-60">TX ${formatBytes(rtc.audioTxBytes || 0)} · RX ${formatBytes(rtc.audioRxBytes || 0)}</div>
+        </div>
+      </div>
+
+      <div class="portal-subpanel rounded-xl p-2.5 overflow-x-auto">
+        <table class="w-full text-left border-collapse text-[11px]">
+          <thead>
+            <tr class="opacity-65">
+              <th class="pb-1.5 pr-2 font-semibold">Tipo</th>
+              <th class="pb-1.5 px-2 text-right font-semibold">TX/RX</th>
+              <th class="pb-1.5 px-2 text-right font-semibold">TX Bytes</th>
+              <th class="pb-1.5 px-2 text-right font-semibold">RX Bytes</th>
+              <th class="pb-1.5 pl-2 text-right font-semibold">Máx/msg</th>
+            </tr>
+          </thead>
+          <tbody>${kindRows}</tbody>
+        </table>
+      </div>
+    `;
   }
 };

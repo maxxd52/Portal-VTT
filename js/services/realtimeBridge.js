@@ -3,6 +3,13 @@
    ========================================================================== */
 
 import { DEFAULT_ICE_SERVERS, normalizeIceServers } from '../utils/audioMeshModel.js?v=20261129a5';
+import {
+  buildTelemetrySnapshot,
+  createTelemetryState,
+  estimatePayloadBytes,
+  recordTelemetryPacket,
+  summarizeWebRtcStats
+} from '../utils/networkTelemetryModel.js?v=20261129a5';
 
 export const RealtimeBridge = {
   channel: null,
@@ -24,6 +31,77 @@ export const RealtimeBridge = {
   _seenMsgIds: new Set(),
   _iceServerProvider: null,
   _iceProviderTimeoutMs: 2500,
+  _telemetry: createTelemetryState(),
+
+  resetTelemetry() {
+    this._telemetry = createTelemetryState();
+  },
+
+  recordTelemetrySavings(kind, savedBytes) {
+    const bytes = Math.max(0, Math.round(Number(savedBytes) || 0));
+    if (bytes <= 0) return;
+    recordTelemetryPacket(this._telemetry, {
+      direction: 'saved',
+      kind: kind || 'WORLD_SYNC',
+      bytes: 0,
+      savedBytes: bytes
+    });
+  },
+
+  _getActiveDataPeerCount() {
+    let count = 0;
+    this.hostConns.forEach((c) => {
+      if (c && c.open) count += 1;
+    });
+    if (this.clientConn && this.clientConn.open) count += 1;
+    return count;
+  },
+
+  getTelemetrySnapshot() {
+    return buildTelemetrySnapshot(this._telemetry, {
+      activeDataPeers: this._getActiveDataPeerCount(),
+      activeMediaCalls: this.mediaCalls instanceof Map ? this.mediaCalls.size : 0
+    });
+  },
+
+  async collectWebRtcStats() {
+    const pcEntries = [];
+    const seen = new Set();
+    const addPc = (pc, label) => {
+      if (!pc || seen.has(pc) || typeof pc.getStats !== 'function') return;
+      seen.add(pc);
+      pcEntries.push({ pc, label });
+    };
+
+    this.hostConns.forEach((conn) => {
+      const meta = this.seatConns instanceof Map ? this.seatConns.get(conn) : null;
+      const label = meta?.seatKey ? `data:${meta.seatKey}` : `data:${conn?.peer || 'peer'}`;
+      addPc(conn?.peerConnection, label);
+    });
+    if (this.clientConn) {
+      addPc(this.clientConn?.peerConnection, 'data:host');
+    }
+    if (this.mediaCalls instanceof Map) {
+      for (const [key, call] of this.mediaCalls.entries()) {
+        addPc(call?.peerConnection, `media:${key}`);
+      }
+    }
+
+    const rtcPeers = [];
+    for (const { pc, label } of pcEntries) {
+      try {
+        const report = await pc.getStats();
+        const entries = report && typeof report.values === 'function' ? Array.from(report.values()) : [];
+        rtcPeers.push({ label, ...summarizeWebRtcStats(entries) });
+      } catch (_) {}
+    }
+
+    return buildTelemetrySnapshot(this._telemetry, {
+      rtcPeers,
+      activeDataPeers: this._getActiveDataPeerCount(),
+      activeMediaCalls: this.mediaCalls instanceof Map ? this.mediaCalls.size : 0
+    });
+  },
 
   setIceServerProvider(providerFn, { timeoutMs = 2500 } = {}) {
     this._iceServerProvider = typeof providerFn === 'function' ? providerFn : null;
@@ -176,6 +254,11 @@ export const RealtimeBridge = {
         const data = ev.data;
         if (!data || !this.onMessageCb) return;
         if (data._msgId && this._checkAndMarkMsgId(data._msgId)) return;
+        recordTelemetryPacket(this._telemetry, {
+          direction: 'rx',
+          kind: typeof data === 'object' ? (data.kind || 'UNKNOWN') : 'RAW',
+          bytes: estimatePayloadBytes(data)
+        });
         this.onMessageCb(data);
       };
     }
@@ -226,6 +309,11 @@ export const RealtimeBridge = {
           conn.on('data', (data) => {
             if (!data || seq !== this._connectSeq) return;
             if (data._msgId && this._checkAndMarkMsgId(data._msgId)) return;
+            recordTelemetryPacket(this._telemetry, {
+              direction: 'rx',
+              kind: typeof data === 'object' ? (data.kind || 'UNKNOWN') : 'RAW',
+              bytes: estimatePayloadBytes(data)
+            });
             if (typeof data === 'object' && (data.seatKey || data.inviteId || data.clientId || data.role)) {
               this.registerPeerMeta(conn, {
                 seatKey: data.seatKey,
@@ -301,6 +389,11 @@ export const RealtimeBridge = {
           conn.on('data', (data) => {
             if (!data || seq !== this._connectSeq || !this.onMessageCb) return;
             if (data._msgId && this._checkAndMarkMsgId(data._msgId)) return;
+            recordTelemetryPacket(this._telemetry, {
+              direction: 'rx',
+              kind: typeof data === 'object' ? (data.kind || 'UNKNOWN') : 'RAW',
+              bytes: estimatePayloadBytes(data)
+            });
             this.onMessageCb(data);
           });
           const scheduleRetry = () => {
@@ -336,6 +429,10 @@ export const RealtimeBridge = {
       this._checkAndMarkMsgId(msgId);
       wirePayload = payload._msgId ? payload : { ...payload, _msgId: msgId };
     }
+    const kind = typeof wirePayload === 'object' ? (wirePayload.kind || 'UNKNOWN') : 'RAW';
+    const wireBytes = estimatePayloadBytes(wirePayload);
+    let webrtcSends = 0;
+
     if (this.channel) {
       try {
         this.channel.postMessage(wirePayload);
@@ -353,18 +450,30 @@ export const RealtimeBridge = {
         } else if (spectatorOnly && meta && meta.seatKey) {
           return;
         }
-        try { conn.send(wirePayload); } catch (_) {}
+        try {
+          conn.send(wirePayload);
+          webrtcSends += 1;
+        } catch (_) {}
       });
     }
     if (this.clientConn) {
       if (this.clientConn.open) {
         try {
           this.clientConn.send(wirePayload);
+          webrtcSends += 1;
         } catch (_) {}
       } else {
         if (this.pendingQueue.length > 25) this.pendingQueue.shift();
         this.pendingQueue.push(wirePayload);
       }
+    }
+
+    if (webrtcSends > 0) {
+      for (let i = 0; i < webrtcSends; i += 1) {
+        recordTelemetryPacket(this._telemetry, { direction: 'tx', kind, bytes: wireBytes });
+      }
+    } else if (this.channel) {
+      recordTelemetryPacket(this._telemetry, { direction: 'tx', kind, bytes: wireBytes });
     }
   },
 

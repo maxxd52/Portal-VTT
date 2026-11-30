@@ -1723,9 +1723,17 @@
             <p class="text-[11px] opacity-65 truncate mt-0.5">Invitaciones, escena activa y paquetes .portal</p>
           </div>
         </div>
-        <button type="button" id="btnCloseRoomModal" class="portal-btn portal-subpanel w-7 h-7 p-0 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 shrink-0" title="Cerrar" aria-label="Cerrar">
-          <svg class="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-        </button>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" id="btnOpenNetTelemetry" class="portal-btn portal-subpanel px-2.5 py-1 rounded-xl text-[11px] font-semibold inline-flex items-center gap-1.5" title="Medir consumo de red, P2P y TURN">
+            <svg class="w-3.5 h-3.5 opacity-80" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+            </svg>
+            <span>Diagnóstico de red</span>
+          </button>
+          <button type="button" id="btnCloseRoomModal" class="portal-btn portal-subpanel w-7 h-7 p-0 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 shrink-0" title="Cerrar" aria-label="Cerrar">
+            <svg class="w-3 h-3" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+          </button>
+        </div>
       </div>
 
       <div id="roomToastBox" class="hidden px-3 py-2 rounded-xl text-[11px] portal-subpanel shrink-0" style="border-color: var(--accent-primary);"></div>
@@ -1887,6 +1895,39 @@
               </div>
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Diagnóstico de Red / Telemetría P2P & TURN -->
+  <div id="netTelemetryModal" class="fixed inset-0 bg-black/65 z-50 hidden portal-modal-backdrop items-center justify-center p-4" role="dialog" aria-modal="true">
+    <div class="portal-ui-scaled-modal portal-panel w-full max-w-2xl max-h-[85vh] rounded-2xl p-5 flex flex-col gap-3.5 text-xs">
+      <div class="flex items-center justify-between gap-3 pb-3 border-b shrink-0" style="border-color: var(--hairline);">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" style="background: var(--accent-soft); color: var(--accent-primary);">
+            <svg class="w-4 h-4" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h2 class="text-sm font-semibold tracking-tight leading-tight">Diagnóstico de Red y Datos</h2>
+            <p class="text-[11px] opacity-65 truncate mt-0.5">Tráfico DataChannel, ahorro por caché y ruta WebRTC / TURN</p>
+          </div>
+        </div>
+        <button type="button" id="btnCloseNetTelemetry" class="portal-btn portal-subpanel w-7 h-7 p-0 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 shrink-0" title="Cerrar" aria-label="Cerrar">
+          <svg class="w-3 h-3" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+        </button>
+      </div>
+
+      <div id="netTelemetryBody" class="flex-1 overflow-y-auto flex flex-col gap-3 pr-1"></div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t shrink-0" style="border-color: var(--hairline);">
+        <span class="text-[10.5px] opacity-60 font-mono-tech">Consola: window.__portalNetStats()</span>
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="btnRefreshNetTelemetry" class="portal-btn portal-subpanel px-2.5 py-1.5 rounded-xl text-[11px] font-semibold">Actualizar</button>
+          <button type="button" id="btnResetNetTelemetry" class="portal-btn portal-subpanel px-2.5 py-1.5 rounded-xl text-[11px] font-semibold">Reiniciar</button>
+          <button type="button" id="btnCopyNetTelemetry" class="portal-btn portal-btn-accent px-3 py-1.5 rounded-xl text-[11px] font-semibold">Copiar JSON</button>
         </div>
       </div>
     </div>

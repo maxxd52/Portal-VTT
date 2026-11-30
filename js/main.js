@@ -45,6 +45,10 @@ RealtimeBridge.setIceServerProvider(
   { timeoutMs: initialRuntimeConfig.iceTimeoutMs }
 );
 
+if (typeof window !== 'undefined') {
+  window.__portalNetStats = () => Service.getFullNetworkTelemetry();
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   View.init();
   Service.initAccount().catch(() => {});

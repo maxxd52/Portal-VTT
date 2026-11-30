@@ -19,7 +19,9 @@ import {
   mergeRedactedTokensPreservingGmPrivate,
   normalizeMediaAssets
 } from '../utils/worldRedaction.js?v=20261129a5';
+import { hydrateWorldFromWire } from '../utils/worldSyncDelta.js?v=20261129a5';
 import { BrowserVault } from './browserVault.js?v=20261129a5';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261129a5';
 
 export const WorldLifecycleServiceMethods = {
   async restoreFromVault() {
@@ -115,9 +117,28 @@ export const WorldLifecycleServiceMethods = {
     });
   },
 
-  applyFullWorldState(world, silent = false) {
-    if (!world) return;
-    if (world._redactedWorld && this.isHostNetwork()) return;
+  applyFullWorldState(rawWorld, silent = false) {
+    if (!rawWorld) return;
+    if (rawWorld._redactedWorld && this.isHostNetwork()) return;
+    let world = rawWorld;
+    if (!this.isHostNetwork() && rawWorld._redactedWorld) {
+      const { world: hydrated, cacheMiss } = hydrateWorldFromWire(rawWorld, this.state);
+      world = hydrated;
+      if (cacheMiss) {
+        const now = Date.now();
+        if (now - (this._lastCacheMissSyncAt || 0) > 1500) {
+          this._lastCacheMissSyncAt = now;
+          RealtimeBridge.send({
+            kind: 'SYNC_REQUEST',
+            forceFull: true,
+            role: this.state.role,
+            seatKey: this.getSelfSeatKey(),
+            inviteId: this.state.activeInviteId || '',
+            clientId: this.clientId
+          });
+        }
+      }
+    }
     this.cancelAllTokenGlides();
     if (world.moduleTitle) this.state.room.moduleTitle = world.moduleTitle;
     if (typeof world.hostTableAudioUnlocked === 'boolean') {
@@ -186,10 +207,13 @@ export const WorldLifecycleServiceMethods = {
     this.state.exploredMask = typeof world.exploredMask === 'string' ? world.exploredMask : '';
     this.state.exploredRev = Math.max(0, Math.trunc(Number(world.exploredRev) || 0));
     if (Array.isArray(world.walls)) this.state.walls = normalizeWalls(world.walls);
+    const prevCustomMapUrl = this.state.customMapUrl;
     this.state.customMapUrl = world.customMapUrl || '';
     this.state.customMapSourceUrl = typeof world.customMapSourceUrl === 'string' ? world.customMapSourceUrl : '';
     if (this.state.customMapUrl) {
-      this.loadExternalMapImage(this.state.customMapUrl);
+      if (this.state.customMapUrl !== prevCustomMapUrl || !this.loadedMapImage) {
+        this.loadExternalMapImage(this.state.customMapUrl);
+      }
     } else {
       this.loadedMapImage = null;
     }

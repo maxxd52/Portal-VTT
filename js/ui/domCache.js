@@ -599,6 +599,15 @@ export function collectViewElements() {
     btnSceneOpenSystemVision: byId('btnSceneOpenSystemVision'),
     btnSceneDrawWalls: byId('btnSceneDrawWalls'),
     btnCancelMapGrid: byId('btnCancelMapGrid'),
-    btnApplyMapGrid: byId('btnApplyMapGrid')
+    btnApplyMapGrid: byId('btnApplyMapGrid'),
+
+    // Diagnóstico de Red / Telemetría
+    btnOpenNetTelemetry: byId('btnOpenNetTelemetry'),
+    netTelemetryModal: byId('netTelemetryModal'),
+    btnCloseNetTelemetry: byId('btnCloseNetTelemetry'),
+    btnRefreshNetTelemetry: byId('btnRefreshNetTelemetry'),
+    btnResetNetTelemetry: byId('btnResetNetTelemetry'),
+    btnCopyNetTelemetry: byId('btnCopyNetTelemetry'),
+    netTelemetryBody: byId('netTelemetryBody')
   };
 }
