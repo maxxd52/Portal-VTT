@@ -438,3 +438,12 @@ test('landing.js and portalLobbyView.js expose admin plan switcher selector when
   const lobbySrc = fs.readFileSync(path.join(ROOT_DIR, 'js/ui/portalLobbyView.js'), 'utf8');
   assert.match(lobbySrc, /data-auth-sim-plan/);
 });
+
+test('js/main.js and js/ui/modalsView.js wire X-Room-Pass and &tp= invite parameter', () => {
+  const mainSrc = fs.readFileSync(path.join(ROOT_DIR, 'js/main.js'), 'utf8');
+  assert.match(mainSrc, /X-Room-Pass/);
+  assert.match(mainSrc, /setRoomTurnPass/);
+
+  const modalsSrc = fs.readFileSync(path.join(ROOT_DIR, 'js/ui/modalsView.js'), 'utf8');
+  assert.match(modalsSrc, /&tp=/);
+});

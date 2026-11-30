@@ -330,7 +330,9 @@ export const ModalsViewMethods = {
       ? `${window.location.origin}${window.location.pathname}`
       : 'https://tu-vtt.web.app/';
     const invites = Selector.getPlayerInvites(state);
-    this.els.inpPlayerInviteUrl.value = `${baseUrl}?room=${state.room.code}&role=player${invites[0]?.id ? `&invite=${invites[0].id}` : ''}`;
+    const tpPass = Service.getRoomTurnPass?.();
+    const tpQuery = tpPass ? `&tp=${encodeURIComponent(tpPass)}` : '';
+    this.els.inpPlayerInviteUrl.value = `${baseUrl}?room=${state.room.code}&role=player${invites[0]?.id ? `&invite=${invites[0].id}` : ''}${tpQuery}`;
     this.els.inpGmInviteUrl.value = `${baseUrl}?room=${state.room.code}&role=gm`;
 
     const isGm = state.role !== 'player';
@@ -410,7 +412,7 @@ export const ModalsViewMethods = {
         });
         this.els.playerInvitesList.querySelectorAll('[data-copy-invite]').forEach((btn) => {
           btn.addEventListener('click', async () => {
-            const url = `${baseUrl}?room=${state.room.code}&role=player&invite=${btn.dataset.copyInvite}`;
+            const url = `${baseUrl}?room=${state.room.code}&role=player&invite=${btn.dataset.copyInvite}${tpQuery}`;
             try {
               if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(url);
             } catch (_) {}

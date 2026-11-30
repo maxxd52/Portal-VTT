@@ -82,6 +82,7 @@ export const Service = {
   activeJournalNoteId: '',
   activeJournalNoteKind: '',
   _minimizedDrawersSnapshot: null,
+  roomTurnPass: '',
 
   ...ChatServiceMethods,
   ...CombatServiceMethods,
@@ -672,5 +673,14 @@ export const Service = {
 
   setSimulatedAccountPlan(plan) {
     return AuthService.setSimulatedPlan(plan);
+  },
+
+  getRoomTurnPass() {
+    return this.roomTurnPass || '';
+  },
+
+  setRoomTurnPass(pass) {
+    this.roomTurnPass = typeof pass === 'string' ? pass.trim() : '';
+    return this.roomTurnPass;
   }
 };

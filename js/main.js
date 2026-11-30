@@ -8,6 +8,11 @@ import { RealtimeBridge } from './services/realtimeBridge.js?v=20261129a5';
 import { View } from './core/view.js?v=20261129a5';
 
 const initialRuntimeConfig = resolveRuntimeConfig();
+const initialTp =
+  typeof window !== 'undefined'
+    ? new URLSearchParams(window.location.search).get('tp') || ''
+    : '';
+if (initialTp) Service.setRoomTurnPass?.(initialTp);
 
 RealtimeBridge.setIceServerProvider(
   async () => {
@@ -19,14 +24,23 @@ RealtimeBridge.setIceServerProvider(
     const { turnEndpoint } = resolveRuntimeConfig();
     if (!turnEndpoint || typeof fetch !== 'function') return null;
     const idToken = await Service.getAuthIdToken?.();
+    const roomPass = Service.getRoomTurnPass?.();
+    if (!idToken && !roomPass) return null;
+    const headers = idToken
+      ? { Authorization: `Bearer ${idToken}` }
+      : { 'X-Room-Pass': roomPass };
     const res = await fetch(turnEndpoint, {
       method: 'GET',
       mode: 'cors',
       cache: 'no-store',
-      headers: idToken ? { Authorization: `Bearer ${idToken}` } : undefined
+      headers
     });
     if (!res.ok) return null;
-    return res.json();
+    const data = await res.json();
+    if (typeof data?.roomPass === 'string' && data.roomPass) {
+      Service.setRoomTurnPass?.(data.roomPass);
+    }
+    return data;
   },
   { timeoutMs: initialRuntimeConfig.iceTimeoutMs }
 );
