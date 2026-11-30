@@ -1,14 +1,15 @@
-# Project Status — Portal-VTT
-- **Goal:** Client-side minimalist 2.5D hybrid VTT (Tactical + Narrative) with unified sheets, dynamic lighting, 3D dice, weather FX, GM screen, combat tracker, map zones, zero-leak journal, theme SFX, and P2P voice + music (`?v=20261129a5`).
+# Project Status — RattleVTT
+- **Goal:** Client-side minimalist 2.5D hybrid VTT ("Shake the fate.") with unified sheets, dynamic lighting, 3D dice, weather FX, GM screen, combat tracker, map zones, zero-leak journal, theme SFX, and P2P voice + music (`?v=20261129a5`).
 - **Completed:**
-  - Production build (`1947473`): `npm run build` (`esbuild` -> `dist/`) live on `https://portal-vtt.pages.dev` (minified/hashed bundles; internal docs, tests, and rules excluded).
-  - Auth & 4-Tier Entitlements (`fd91106`): `guest | free | pro | pro_sub` + Admin QA switcher (`role === 'admin'`, `sessionStorage`) on `/` and `/app.html`; Google Auth, `portal-vtt.pages.dev` domain, and admin Firestore doc enabled.
-  - TURN Security (`2edd19a`): `workers/vtt-turn/worker.js` deployed to Cloudflare verifying Firebase RS256 JWT + Firestore `pro_sub` and minting 6h HMAC `roomPass` (`&tp=` / `X-Room-Pass`); live unauthenticated request returns HTTP 403.
-  - Verified: **363/363** unit tests passing (`node --test tests/*.test.mjs`) and live browser check on `dist/` clean (0 console errors).
+  - Production build & Auth (`1947473`, `fd91106`): `npm run build` (`esbuild` -> `dist/`) live on `https://portal-vtt.pages.dev`; 4-tier entitlements (`guest | free | pro | pro_sub`) + Admin QA switcher (`sessionStorage`).
+  - TURN Security & Voice (`2edd19a`, `d4c128f`): `workers/vtt-turn/worker.js` verifies Firebase RS256 JWT + Firestore `pro_sub`, mints 6h HMAC `roomPass` (`&tp=`), and `#portalVoiceAudioSink` fixes mobile/desktop playback.
+  - Network Telemetry & Delta Sync (`1ad2305`): Opt-in `#netTelemetryModal` + `window.__portalNetStats()` + `RTCPeerConnection.getStats()` (P2P vs TURN), plus `WORLD_SYNC` / `PLAYER_TOKENS_SYNC` hash deduplication.
+  - Auto Seat Binding (`3615f0d`): `ASSIGN_SEAT` + `reconcileUnboundPlayerSeats` automatically bind unbound/stale players when loading a `.portal` cartridge or assigning a protagonist.
+  - Brand & Landing (`RattleVTT — Shake the fate.`): Apple Pro Alquimia landing (`index.html`, `css/landing.css`) with custom d20/rattle SVG mark, panoramic 2.5D stage, asymmetric Bento grid, and `app.html` brand headers.
+  - Verified: **381/381** unit tests passing (`node --test tests/*.test.mjs`) and `npm run build` OK.
 - **Closed Decisions:**
   - Hybrid Core/Pro infrastructure: Cloudflare (Pages `dist/` + TURN 1 TB free + `vtt-turn` Worker + future R2) + Google (Firebase Auth/Firestore Spark `portal-vtt-mk`).
   - `pro_sub` Host GM unlocks P2P voice, shared table music, and TURN for invited players via `&tp=` HMAC room pass without requiring player accounts.
-  - `/` serves landing page and `/app.html` serves the VTT; `/?room=...` redirects automatically to `/app.html?room=...`.
 - **Open Risks / Gotchas:**
-  - Admin QA switcher is local `sessionStorage` UX only; real `vtt-turn` API still authorizes by the signed-in user's real Firestore `pro_sub` token (or `?tp=` room pass).
-- **Next Step:** Run a real PC (Wi-Fi) + mobile (4G/5G) NAT test as `pro_sub` GM + unauthenticated guest invite (`&tp=`), verifying P2P sync, 3D dice, and Opus DTX voice over TURN.
+  - Admin QA switcher is local `sessionStorage` UX only; real `vtt-turn` API authorizes by signed-in Firestore `pro_sub` token (or `?tp=` room pass).
+- **Next Step:** Verify live landing + two-way P2P voice/auto-seat binding on `https://portal-vtt.pages.dev`, and optionally create `rattlevtt.pages.dev` + authorize domain in Firebase Auth.

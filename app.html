@@ -3,7 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Portal-VTT — Mesa Virtual Táctica</title>
+  <title>RattleVTT — Shake the fate.</title>
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1015'/%3E%3Cpolygon points='16,5 25,10.5 25,21.5 16,27 7,21.5 7,10.5' fill='none' stroke='%23c99a3e' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M16 5v22M7 10.5l9 5.5 9-5.5M10.5 23.5L16 16l5.5 7.5' stroke='%23c99a3e' stroke-width='1.3' stroke-opacity='0.75' fill='none'/%3E%3Cpath d='M3.5 12c-1 2.4-1 5.6 0 8M28.5 12c1 2.4 1 5.6 0 8' stroke='%234db8c9' stroke-width='1.8' stroke-linecap='round' fill='none'/%3E%3C/svg%3E"
+  />
 
   <!-- Tailwind CSS, Three.js (r128) & fflate (Empaquetador Binario .portal ZIP) -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -77,10 +82,10 @@
         id="btnBrandLobby"
         class="flex items-center gap-1.5 xl:pr-2 xl:border-r hover:opacity-85 transition-opacity cursor-pointer"
         style="border-color: var(--border-subtle);"
-        title="Portal-VTT — Volver al inicio"
+        title="RattleVTT — Volver al inicio"
       >
         <span class="w-2.5 h-2.5 rounded-full inline-block shrink-0" style="background-color: var(--accent-primary);"></span>
-        <span class="font-bold text-xs tracking-tight hidden xl:inline">Portal-VTT</span>
+        <span class="font-bold text-xs tracking-tight hidden xl:inline">RattleVTT</span>
       </button>
 
       <!-- Botón Sala Efímera & Taller de Cartuchos -->
@@ -2095,10 +2100,16 @@
       <!-- Encabezado de marca -->
       <div class="flex items-center justify-between gap-3 pb-3 border-b" style="border-color: var(--border-subtle);">
         <div class="flex items-center gap-3">
-          <div class="w-9 h-9 rounded-2xl flex items-center justify-center text-white font-bold text-sm shadow-lg" style="background: var(--accent-primary);">P</div>
+          <div class="w-9 h-9 rounded-2xl flex items-center justify-center text-white font-bold text-sm shadow-lg" style="background: var(--accent-primary);">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="12 3 19.5 7.5 19.5 16.5 12 21 4.5 16.5 4.5 7.5" />
+              <path d="M12 3v18M4.5 7.5L12 12l7.5-4.5" opacity="0.7" />
+              <path d="M2 9.5c-.8 1.6-.8 3.4 0 5M22 9.5c.8 1.6.8 3.4 0 5" />
+            </svg>
+          </div>
           <div>
-            <h1 id="portalLobbyTitle" class="text-lg font-bold tracking-tight leading-tight">Portal-VTT</h1>
-            <p class="text-xs opacity-70">Mesa virtual táctica instantánea · Sin registro ni cuentas</p>
+            <h1 id="portalLobbyTitle" class="text-lg font-bold tracking-tight leading-tight">RattleVTT</h1>
+            <p class="text-xs opacity-70">Shake the fate · Mesa virtual táctica instantánea sin cuentas</p>
           </div>
         </div>
         <div id="lobbyAccountArea" class="flex items-center gap-2">
