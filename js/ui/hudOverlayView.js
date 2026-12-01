@@ -11,10 +11,8 @@ import { normalizeWallKind } from '../utils/wallGeometry.js?v=20261130a3';
 
 export const HudOverlayViewMethods = {
   renderHudControls(state) {
-    const roomTitle = state.room.moduleTitle && state.room.moduleTitle !== 'Mesa Local' ? state.room.moduleTitle : state.room.code;
-    this.els.lblActiveRoomCode.textContent = roomTitle;
-    if (this.els.btnOpenRoomModal) {
-      this.els.btnOpenRoomModal.title = `${state.room.moduleTitle || 'Portal'} (${state.room.code})`;
+    if (this.els.btnBrandLobby) {
+      this.els.btnBrandLobby.title = `Volver a Portales · ${state.room.moduleTitle || 'Portal'} (${state.room.code})`;
     }
     this.els.lblActiveTokensCount.textContent = String(state.tokens.length);
     if (this.els.lblSyncBadge) {
@@ -34,7 +32,6 @@ export const HudOverlayViewMethods = {
     this.els.btnToggleGmScreen?.classList.toggle('hidden', isPlayer);
     this.els.btnToggleTokenDrawer?.classList.toggle('portal-btn-active', Boolean(!isPlayer && state.drawerOpen));
     this.els.btnToggleGmScreen?.classList.toggle('portal-btn-active', Boolean(!isPlayer && state.gmScreenOpen));
-    this.els.btnOpenDriveModal?.classList.toggle('hidden', isPlayer);
     this.els.btnOptOpenSystem?.classList.toggle('hidden', isPlayer);
     const trackerVisibleToPlayer = Boolean(state.combat?.active) && state.systemConfig?.combatTrackerPublic !== false;
     this.els.btnToggleCombat?.classList.toggle('hidden', isPlayer && !trackerVisibleToPlayer);
@@ -230,7 +227,6 @@ export const HudOverlayViewMethods = {
     const els = this.els || {};
     const pairs = [
       ['optionsPopover', 'btnOpenOptions'],
-      ['themePopover', 'btnToggleTheme'],
       ['audioControlPopover', 'btnToggleAudioPopover'],
       ['chatDrawer', 'btnToggleChatDrawer'],
       ['diceHistoryPopover', 'btnDiceHistory'],
@@ -419,7 +415,7 @@ export const HudOverlayViewMethods = {
       [() => els.mapGridModal?.classList.contains('is-open'), () => this.closeMapGridEditor?.()],
       [() => els.tokenEditorModal?.classList.contains('is-open'), () => this.closeTokenEditor?.()]
     ];
-    for (const id of ['systemModal', 'roomModal', 'driveModal', 'syncModal']) {
+    for (const id of ['systemModal', 'roomModal', 'syncModal']) {
       modalClosers.push([
         () => els[id]?.classList.contains('is-open'),
         () => els[id]?.classList.remove('is-open')
@@ -443,7 +439,7 @@ export const HudOverlayViewMethods = {
       this.hideContextMenu ? this.hideContextMenu() : els.contextIconMenu.classList.remove('is-open');
       closedAny = true;
     }
-    for (const key of ['optionsPopover', 'themePopover', 'profilePopover', 'playerTokenPickerPopover', 'audioControlPopover']) {
+    for (const key of ['optionsPopover', 'profilePopover', 'playerTokenPickerPopover', 'audioControlPopover']) {
       if (!skip.has(key) && els[key]?.classList.contains('is-open')) {
         els[key].classList.remove('is-open');
         closedAny = true;
@@ -483,7 +479,6 @@ export const HudOverlayViewMethods = {
 
     const except = [];
     if (matches('#contextIconMenu')) except.push('contextMenu');
-    if (matches('#themePopover, #btnToggleTheme')) except.push('themePopover');
     if (matches('#optionsPopover, #btnOpenOptions')) except.push('optionsPopover');
     if (matches('#profilePopover, [data-seat-avatar]')) except.push('profilePopover');
     if (matches('#playerTokenPickerPopover, [data-seat-avatar]')) except.push('playerTokenPickerPopover');

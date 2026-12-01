@@ -92,32 +92,24 @@
         <span class="font-bold text-xs tracking-tight hidden xl:inline">RattleVTT</span>
       </button>
 
-      <!-- Botón Sala Efímera & Taller de Cartuchos -->
-      <button
-        type="button"
-        id="btnOpenRoomModal"
-        class="portal-subpanel portal-btn px-2 py-1 rounded-lg font-mono-tech text-[11px] font-semibold inline-flex items-center gap-1.5"
-        title="Sala y Cartuchos .portal"
+      <!-- Indicador sutil de guardado local -->
+      <span
+        id="vaultSaveBadge"
+        class="vault-save-indicator inline-flex items-center justify-center w-3.5 h-3.5 shrink-0 relative opacity-75"
+        data-save-state="idle"
+        role="status"
+        aria-live="polite"
+        aria-label="Guardado localmente"
+        title="Guardado localmente"
       >
-        <strong id="lblActiveRoomCode" style="color: var(--accent-primary);">MESA-01</strong>
-        <span
-          id="vaultSaveBadge"
-          class="vault-save-indicator inline-flex items-center justify-center w-3.5 h-3.5 shrink-0 relative"
-          data-save-state="idle"
-          role="status"
-          aria-live="polite"
-          aria-label="Guardado localmente"
-          title="Guardado localmente"
-        >
-          <svg class="vault-save-icon vault-save-cloud w-3.5 h-3.5" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path d="M4.5 12h7a2.5 2.5 0 0 0 .4-4.97A3.75 3.75 0 0 0 4.7 6.2 2.75 2.75 0 0 0 4.5 12Z" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-          <svg class="vault-save-icon vault-save-spinner w-3.5 h-3.5" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <circle cx="8" cy="8" r="5.5" stroke="currentColor" stroke-opacity="0.22" stroke-width="1.75" />
-            <path d="M13.5 8a5.5 5.5 0 0 0-5.5-5.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
-          </svg>
-        </span>
-      </button>
+        <svg class="vault-save-icon vault-save-cloud w-3.5 h-3.5" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M4.5 12h7a2.5 2.5 0 0 0 .4-4.97A3.75 3.75 0 0 0 4.7 6.2 2.75 2.75 0 0 0 4.5 12Z" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <svg class="vault-save-icon vault-save-spinner w-3.5 h-3.5" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <circle cx="8" cy="8" r="5.5" stroke="currentColor" stroke-opacity="0.22" stroke-width="1.75" />
+          <path d="M13.5 8a5.5 5.5 0 0 0-5.5-5.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+        </svg>
+      </span>
 
       <!-- Selector Rol GM / Jugador -->
       <div id="roleSwitchGroup" class="portal-seg grid-cols-2 min-w-[120px]">
@@ -397,20 +389,8 @@
     <div id="publicClocksBar" class="hidden portal-panel rounded-full px-2 py-1 items-center gap-1.5 pointer-events-auto max-w-full flex-wrap"></div>
     </div>
 
-    <!-- Bloque Derecho: Drive, P2P, Tema y Opciones (sin paneles laterales) -->
+    <!-- Bloque Derecho: P2P y Opciones (sin paneles laterales) -->
     <div class="portal-panel rounded-2xl px-2 py-1.5 flex items-center gap-1.5 pointer-events-auto justify-self-end w-max">
-      <button
-        type="button"
-        id="btnOpenDriveModal"
-        class="portal-subpanel portal-btn px-2 py-1 text-xs"
-        title="Google Drive y enlaces"
-        aria-label="Google Drive"
-      >
-        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" />
-        </svg>
-      </button>
-
       <button
         type="button"
         id="btnOpenSyncModal"
@@ -419,54 +399,11 @@
         aria-label="Estado P2P"
       >
         <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
-        <svg class="w-3.5 h-3.5 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <svg class="w-3.5 h-3.5 opacity-80" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <path d="M5 12.55a11 11 0 0 1 14.08 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01" />
         </svg>
         <span id="lblSyncBadge">1</span>
       </button>
-
-      <div class="relative">
-        <button
-          type="button"
-          id="btnToggleTheme"
-          class="portal-subpanel portal-btn px-2 py-1 text-xs"
-          title="Tema de la mesa"
-          aria-label="Tema de mesa"
-          aria-expanded="false"
-          aria-haspopup="true"
-        >
-          <svg class="w-3.5 h-3.5" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="9" />
-            <path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none" />
-          </svg>
-        </button>
-        <div
-          id="themePopover"
-          class="portal-panel portal-pop absolute right-0 mt-2 w-44 rounded-2xl p-1.5 flex flex-col gap-0.5 text-xs z-40"
-        >
-          <span class="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider opacity-55">Estilo de mesa</span>
-          <button type="button" data-theme-pick="slate" class="portal-btn justify-start px-2.5 py-1.5 rounded-xl text-xs gap-2">
-            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:#8b5cf6"></span>
-            <span>Pizarra</span>
-          </button>
-          <button type="button" data-theme-pick="parchment" class="portal-btn justify-start px-2.5 py-1.5 rounded-xl text-xs gap-2">
-            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:#007aff"></span>
-            <span>Pergamino</span>
-          </button>
-          <button type="button" data-theme-pick="fantasy" class="portal-btn justify-start px-2.5 py-1.5 rounded-xl text-xs gap-2">
-            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:#d97706"></span>
-            <span>Fantasía</span>
-          </button>
-          <button type="button" data-theme-pick="scifi" class="portal-btn justify-start px-2.5 py-1.5 rounded-xl text-xs gap-2">
-            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:#06b6d4"></span>
-            <span>Ciencia Ficción</span>
-          </button>
-          <button type="button" data-theme-pick="horror" class="portal-btn justify-start px-2.5 py-1.5 rounded-xl text-xs gap-2">
-            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:#e11d48"></span>
-            <span>Terror</span>
-          </button>
-        </div>
-      </div>
 
       <div class="relative">
         <button
@@ -478,7 +415,7 @@
           aria-expanded="false"
           aria-haspopup="true"
         >
-          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <svg class="w-3.5 h-3.5" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3" />
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
           </svg>
@@ -516,6 +453,31 @@
             <span>Sincronización P2P</span>
           </button>
           <div class="my-1 portal-hairline"></div>
+          <div class="px-2 py-1.5 flex flex-col gap-1.5">
+            <span class="text-[10px] font-semibold uppercase tracking-wider opacity-55">Estilo de mesa</span>
+            <div class="flex flex-wrap gap-1">
+              <button type="button" data-theme-pick="slate" class="portal-btn portal-subpanel px-2 py-1 rounded-lg text-[11px] gap-1.5">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background:#8b5cf6"></span>
+                <span>Pizarra</span>
+              </button>
+              <button type="button" data-theme-pick="parchment" class="portal-btn portal-subpanel px-2 py-1 rounded-lg text-[11px] gap-1.5">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background:#007aff"></span>
+                <span>Pergamino</span>
+              </button>
+              <button type="button" data-theme-pick="fantasy" class="portal-btn portal-subpanel px-2 py-1 rounded-lg text-[11px] gap-1.5">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background:#d97706"></span>
+                <span>Fantasía</span>
+              </button>
+              <button type="button" data-theme-pick="scifi" class="portal-btn portal-subpanel px-2 py-1 rounded-lg text-[11px] gap-1.5">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background:#06b6d4"></span>
+                <span>Ciencia Ficción</span>
+              </button>
+              <button type="button" data-theme-pick="horror" class="portal-btn portal-subpanel px-2 py-1 rounded-lg text-[11px] gap-1.5">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background:#e11d48"></span>
+                <span>Terror</span>
+              </button>
+            </div>
+          </div>
           <div class="px-2 py-1.5 flex flex-col gap-1.5">
             <div class="flex items-center justify-between">
               <span class="text-[10px] font-semibold uppercase tracking-wider opacity-55">Interfaz</span>
@@ -1995,53 +1957,6 @@
           <button type="button" id="btnRefreshNetTelemetry" class="portal-btn portal-subpanel px-2.5 py-1.5 rounded-xl text-[11px] font-semibold">Actualizar</button>
           <button type="button" id="btnResetNetTelemetry" class="portal-btn portal-subpanel px-2.5 py-1.5 rounded-xl text-[11px] font-semibold">Reiniciar</button>
           <button type="button" id="btnCopyNetTelemetry" class="portal-btn portal-btn-accent px-3 py-1.5 rounded-xl text-[11px] font-semibold">Copiar JSON</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ========================================================================
-       8. MODAL BIBLIOTECA GOOGLE DRIVE (CARPETAS E IMÁGENES)
-       ======================================================================== -->
-  <div id="driveModal" class="fixed inset-0 bg-black/65 z-50 flex portal-modal-backdrop items-center justify-center p-4" role="dialog" aria-modal="true">
-    <div class="portal-ui-scaled-modal portal-panel w-full max-w-2xl max-h-[85vh] rounded-2xl p-5 flex flex-col gap-4 text-xs">
-      <div class="flex items-center justify-between gap-3 pb-3 border-b shrink-0" style="border-color: var(--hairline);">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" style="background: var(--accent-soft); color: var(--accent-primary);">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" /></svg>
-          </div>
-          <div class="min-w-0">
-            <h2 class="text-sm font-semibold tracking-tight leading-tight">Biblioteca Google Drive</h2>
-            <p class="text-[11px] opacity-65 truncate mt-0.5">Enlazá mapas o carpetas compartidas públicas de Drive</p>
-          </div>
-        </div>
-        <button type="button" id="btnCloseDriveModal" class="portal-btn portal-subpanel w-7 h-7 p-0 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 shrink-0" title="Cerrar" aria-label="Cerrar">
-          <svg class="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-        </button>
-      </div>
-
-      <div class="flex-1 overflow-y-auto flex flex-col gap-3 pr-1">
-        <div class="flex flex-col gap-1.5">
-          <span class="portal-settings-label">Cargar mapa directo desde enlace</span>
-          <div class="portal-settings-group">
-            <div class="portal-settings-row">
-              <input type="url" id="inpDriveMapUrl" placeholder="https://drive.google.com/file/d/ID_ARCHIVO/view" class="portal-input px-2.5 py-1.5 font-mono-tech text-[11px] flex-1 min-w-0" />
-              <button type="button" id="btnApplyDriveMap" class="portal-btn portal-btn-accent px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0">Aplicar al tablero</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="flex flex-col gap-1.5">
-          <span class="portal-settings-label">Explorador de carpeta compartida</span>
-          <div class="portal-settings-group">
-            <div class="portal-settings-col">
-              <div class="flex items-center gap-2">
-                <input type="url" id="inpDriveFolderUrl" placeholder="https://drive.google.com/drive/folders/ID_CARPETA" class="portal-input px-2.5 py-1.5 font-mono-tech text-[11px] flex-1 min-w-0" />
-                <button type="button" id="btnEmbedDriveFolder" class="portal-btn portal-panel px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0">Abrir carpeta</button>
-              </div>
-              <iframe id="driveFolderIframe" class="hidden w-full h-64 rounded-xl border mt-1 bg-white" style="border-color: var(--border-subtle);"></iframe>
-            </div>
-          </div>
         </div>
       </div>
     </div>

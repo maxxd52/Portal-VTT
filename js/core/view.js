@@ -584,7 +584,7 @@ export const View = {
     document.documentElement.setAttribute('data-theme', state.theme);
     this.applyUiScaleToDom();
     this.applyRailsSwappedToDom();
-    this.els.themePopover?.querySelectorAll('[data-theme-pick]').forEach((btn) => {
+    this.els.optionsPopover?.querySelectorAll('[data-theme-pick]').forEach((btn) => {
       btn.classList.toggle('portal-btn-active', btn.dataset.themePick === state.theme);
     });
 

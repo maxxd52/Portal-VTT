@@ -65,7 +65,6 @@ function setupOverlayHarness() {
 
   View.els = {
     contextIconMenu: makeMockEl([], ['#contextIconMenu']),
-    themePopover: makeMockEl([], ['#themePopover']),
     optionsPopover: makeMockEl([], ['#optionsPopover']),
     profilePopover: makeMockEl([], ['#profilePopover']),
     playerTokenPickerPopover: makeMockEl([], ['#playerTokenPickerPopover']),
@@ -106,7 +105,6 @@ function setupOverlayHarness() {
 
   const openAll = () => {
     View.els.contextIconMenu.classList.add('is-open');
-    View.els.themePopover.classList.add('is-open');
     View.els.optionsPopover.classList.add('is-open');
     View.els.profilePopover.classList.add('is-open');
     View.els.playerTokenPickerPopover.classList.add('is-open');
@@ -133,12 +131,11 @@ test('closeFloatingOverlays closes every open overlay except the requested one a
   assert.equal(View.closeFloatingOverlays(), false);
 
   openAll();
-  const didClose = View.closeFloatingOverlays({ except: 'themePopover' });
+  const didClose = View.closeFloatingOverlays({ except: 'optionsPopover' });
   assert.equal(didClose, true);
 
-  assert.equal(View.els.themePopover.classList.contains('is-open'), true);
+  assert.equal(View.els.optionsPopover.classList.contains('is-open'), true);
   assert.equal(View.els.contextIconMenu.classList.contains('is-open'), false);
-  assert.equal(View.els.optionsPopover.classList.contains('is-open'), false);
   assert.equal(View.els.profilePopover.classList.contains('is-open'), false);
   assert.equal(View.els.playerTokenPickerPopover.classList.contains('is-open'), false);
   assert.equal(View.els.combatTrackerPopover.classList.contains('is-open'), false);
@@ -154,7 +151,7 @@ test('closeFloatingOverlays closes every open overlay except the requested one a
   assert.equal(closed.dicePopover, 1);
   assert.equal(closed.portalSelect, 1);
 
-  assert.equal(View.closeFloatingOverlays({ except: 'themePopover' }), false);
+  assert.equal(View.closeFloatingOverlays({ except: 'optionsPopover' }), false);
 });
 
 test('dismissFloatingOverlaysForTarget closes context menu and popovers when pressing map light or stage', () => {
@@ -165,7 +162,6 @@ test('dismissFloatingOverlaysForTarget closes context menu and popovers when pre
   assert.equal(View.dismissFloatingOverlaysForTarget(mapLightBtn), true);
 
   assert.equal(View.els.contextIconMenu.classList.contains('is-open'), false);
-  assert.equal(View.els.themePopover.classList.contains('is-open'), false);
   assert.equal(View.els.optionsPopover.classList.contains('is-open'), false);
   assert.equal(View.els.profilePopover.classList.contains('is-open'), false);
   assert.equal(View.els.playerTokenPickerPopover.classList.contains('is-open'), false);
@@ -180,7 +176,6 @@ test('dismissFloatingOverlaysForTarget preserves target popover toggle and close
   const { openAll } = setupOverlayHarness();
 
   const cases = [
-    ['#btnToggleTheme', 'themePopover'],
     ['#btnOpenOptions', 'optionsPopover'],
     ['#btnToggleCombat', 'combatTrackerPopover'],
     ['#btnDiceHistory', 'diceHistoryPopover'],
@@ -208,7 +203,6 @@ test('dismissFloatingOverlaysForTarget preserves target popover toggle and close
   const seatAvatar = makeMockEl([], ['[data-seat-avatar]']);
   View.dismissFloatingOverlaysForTarget(seatAvatar);
   assert.equal(View.els.contextIconMenu.classList.contains('is-open'), false);
-  assert.equal(View.els.themePopover.classList.contains('is-open'), false);
   assert.equal(View.els.optionsPopover.classList.contains('is-open'), false);
   assert.equal(View.els.profilePopover.classList.contains('is-open'), true);
   assert.equal(View.els.playerTokenPickerPopover.classList.contains('is-open'), true);
@@ -230,7 +224,6 @@ test('dismissFloatingOverlaysForTarget keeps optionsPopover open when interactin
   assert.equal(View.els.optionsPopover.classList.contains('is-open'), true);
   assert.equal(View.isPortalSelectOpen(), true);
   assert.equal(View.els.contextIconMenu.classList.contains('is-open'), false);
-  assert.equal(View.els.themePopover.classList.contains('is-open'), false);
   assert.equal(View.els.combatTrackerPopover.classList.contains('is-open'), false);
 });
 

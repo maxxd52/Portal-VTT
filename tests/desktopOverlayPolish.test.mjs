@@ -24,6 +24,7 @@ globalThis.localStorage = globalThis.localStorage || {
 const { createInitialState } = await import('../js/core/model.js?v=20261130a3');
 const { Service } = await import('../js/core/service.js?v=20261130a3');
 const { HudOverlayViewMethods } = await import('../js/ui/hudOverlayView.js?v=20261130a3');
+const { DiceViewMethods } = await import('../js/ui/diceView.js?v=20261130a3');
 
 function createMockEl({ id = '', classes = [], selectors = [] } = {}) {
   const classSet = new Set(classes);
@@ -66,8 +67,6 @@ function createHarness() {
   view.els = {
     optionsPopover: createMockEl({ id: 'optionsPopover' }),
     btnOpenOptions: createMockEl({ id: 'btnOpenOptions' }),
-    themePopover: createMockEl({ id: 'themePopover' }),
-    btnToggleTheme: createMockEl({ id: 'btnToggleTheme' }),
     audioControlPopover: createMockEl({ id: 'audioControlPopover' }),
     btnToggleAudioPopover: createMockEl({ id: 'btnToggleAudioPopover' }),
     chatDrawer: createMockEl({ id: 'chatDrawer' }),
@@ -86,7 +85,6 @@ test('syncPopoverTriggerStates syncs portal-btn-active and aria-expanded and clo
   const view = createHarness();
   const pairs = [
     ['optionsPopover', 'btnOpenOptions'],
-    ['themePopover', 'btnToggleTheme'],
     ['audioControlPopover', 'btnToggleAudioPopover'],
     ['chatDrawer', 'btnToggleChatDrawer'],
     ['diceHistoryPopover', 'btnDiceHistory'],
@@ -156,10 +154,17 @@ test('app.html header uses z-40, monochrome SVG icons for theme/clear-draw, and 
     '<header> must use z-40 above z-30 tool pills'
   );
 
-  const themeBtnMatch = html.match(/<button[^>]*id="btnToggleTheme"[\s\S]*?<\/button>/);
-  assert.ok(themeBtnMatch, '#btnToggleTheme button must exist');
-  assert.match(themeBtnMatch[0], /<svg\b/, '#btnToggleTheme must use an inline <svg>');
-  assert.doesNotMatch(themeBtnMatch[0], /◐/, '#btnToggleTheme must not contain ◐');
+  assert.equal(html.includes('id="btnToggleTheme"'), false, '#btnToggleTheme must be removed');
+  assert.equal(html.includes('id="themePopover"'), false, '#themePopover must be removed');
+  assert.equal(html.includes('id="btnOpenDriveModal"'), false, '#btnOpenDriveModal must be removed');
+  assert.equal(html.includes('id="driveModal"'), false, '#driveModal must be removed');
+  assert.equal(html.includes('id="btnOpenRoomModal"'), false, '#btnOpenRoomModal must be removed');
+
+  const optionsMatch = html.match(/<div[^>]*id="optionsPopover"[\s\S]*?<button[^>]*id="btnOptReturnLobby"/);
+  assert.ok(optionsMatch, '#optionsPopover must exist');
+  for (const themeKey of ['slate', 'parchment', 'fantasy', 'scifi', 'horror']) {
+    assert.ok(optionsMatch[0].includes(`data-theme-pick="${themeKey}"`), `#optionsPopover must include theme ${themeKey}`);
+  }
 
   const clearBtnMatch = html.match(/<button[^>]*id="btnClearDrawStrokes"[\s\S]*?<\/button>/);
   assert.ok(clearBtnMatch, '#btnClearDrawStrokes button must exist');
@@ -168,7 +173,6 @@ test('app.html header uses z-40, monochrome SVG icons for theme/clear-draw, and 
 
   for (const id of [
     'btnOpenOptions',
-    'btnToggleTheme',
     'btnToggleAudioPopover',
     'btnToggleChatDrawer',
     'btnToggleCombat',
@@ -179,6 +183,18 @@ test('app.html header uses z-40, monochrome SVG icons for theme/clear-draw, and 
     assert.ok(btnMatch, `#${id} must exist`);
     assert.match(btnMatch[0], /aria-expanded="false"/, `#${id} must declare aria-expanded="false"`);
   }
+});
+
+test('DiceViewMethods.positionDiceHandCursor positions #diceHandCursor immediately at click coordinates', () => {
+  const view = Object.create(DiceViewMethods);
+  view.els = {
+    diceHandCursor: { style: { transform: '' } }
+  };
+  assert.equal(typeof view.positionDiceHandCursor, 'function', 'positionDiceHandCursor must exist');
+  view.positionDiceHandCursor(320, 680);
+  assert.deepEqual(view._lastPointerClient, { x: 320, y: 680 });
+  assert.match(view.els.diceHandCursor.style.transform, /^translate3d\(/);
+  assert.notEqual(view.els.diceHandCursor.style.transform, '');
 });
 
 test('app.html uses RattleVTT hexagonal SVG emblem in #btnBrandLobby and #diceHandCursor', () => {

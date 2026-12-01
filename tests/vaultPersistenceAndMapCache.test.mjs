@@ -364,7 +364,7 @@ test('VAULT-6: BrowserVault.onSaveStateChange fires once on idle->saving->idle t
   assert.doesNotMatch(maskBlock, /BrowserVault\.saveRoom\(/);
 });
 
-test('vaultSaveBadge renders as a fixed-slot micro-indicator inside #btnOpenRoomModal with idle -> saving -> saved/error cloud states', () => {
+test('vaultSaveBadge renders as a fixed-slot micro-indicator inside <header> left pill with idle -> saving -> saved/error cloud states', () => {
   const htmlSrc = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'app.html'), 'utf8');
   const cssSrc = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'css', 'styles.css'), 'utf8');
   const viewSrc = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'js', 'core', 'view.js'), 'utf8');
@@ -373,14 +373,14 @@ test('vaultSaveBadge renders as a fixed-slot micro-indicator inside #btnOpenRoom
   assert.doesNotMatch(htmlSrc, /id="systemFeedbackStack"/);
   assert.match(htmlSrc, /id="vttActionToast"[\s\S]*?fixed bottom-16/);
 
-  const roomBtnMatch = htmlSrc.match(/id="btnOpenRoomModal"[\s\S]*?<\/button>/);
-  assert.ok(roomBtnMatch, '#btnOpenRoomModal must exist');
-  assert.match(roomBtnMatch[0], /id="vaultSaveBadge"/);
-  assert.match(roomBtnMatch[0], /data-save-state="idle"/);
-  assert.match(roomBtnMatch[0], /w-3\.5 h-3\.5/);
-  assert.match(roomBtnMatch[0], /vault-save-cloud[^>]*width="14" height="14"/);
-  assert.match(roomBtnMatch[0], /vault-save-spinner[^>]*width="14" height="14"/);
-  assert.doesNotMatch(roomBtnMatch[0], /vault-save-check/);
+  const headerLeftMatch = htmlSrc.match(/<header[\s\S]*?id="roleSwitchGroup"/);
+  assert.ok(headerLeftMatch, '<header> left pill must exist');
+  assert.match(headerLeftMatch[0], /id="vaultSaveBadge"/);
+  assert.match(headerLeftMatch[0], /data-save-state="idle"/);
+  assert.match(headerLeftMatch[0], /w-3\.5 h-3\.5/);
+  assert.match(headerLeftMatch[0], /vault-save-cloud[^>]*width="14" height="14"/);
+  assert.match(headerLeftMatch[0], /vault-save-spinner[^>]*width="14" height="14"/);
+  assert.doesNotMatch(headerLeftMatch[0], /vault-save-check/);
 
   assert.doesNotMatch(cssSrc, /\.portal-feedback-stack/);
   assert.doesNotMatch(cssSrc, /\.vault-save-check/);

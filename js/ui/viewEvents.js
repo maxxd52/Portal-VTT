@@ -237,13 +237,6 @@ export const ViewEventsMethods = {
       this.closeNoteModal();
     });
 
-    this.els.btnToggleTheme.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const willOpen = !this.els.themePopover?.classList.contains('is-open');
-      if (willOpen) this.closeFloatingOverlays({ except: 'themePopover' });
-      this.els.themePopover?.classList.toggle('is-open', willOpen);
-      this.syncPopoverTriggerStates?.();
-    });
     this.els.btnOpenOptions?.addEventListener('click', (e) => {
       e.stopPropagation();
       const willOpen = !this.els.optionsPopover?.classList.contains('is-open');
@@ -310,11 +303,9 @@ export const ViewEventsMethods = {
         this.setGraphicsQuality?.(btn.dataset.graphicsQuality);
       });
     });
-    this.els.themePopover?.querySelectorAll('[data-theme-pick]').forEach((btn) => {
+    this.els.optionsPopover?.querySelectorAll('[data-theme-pick]').forEach((btn) => {
       btn.addEventListener('click', () => {
         Service.setTheme(btn.dataset.themePick);
-        this.els.themePopover.classList.remove('is-open');
-        this.syncPopoverTriggerStates?.();
       });
     });
     document.addEventListener(

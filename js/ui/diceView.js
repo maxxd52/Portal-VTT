@@ -8,11 +8,23 @@ import { Dice3DEngine } from '../services/dice3dEngine.js?v=20261130a3';
 import { resolveDiceBarContextAction } from '../utils/contextMenuModel.js?v=20261130a3';
 
 export const DiceViewMethods = {
+  positionDiceHandCursor(clientX, clientY) {
+    if (Number.isFinite(clientX) && Number.isFinite(clientY)) {
+      this._lastPointerClient = { x: clientX, y: clientY };
+    }
+    if (!this.els?.diceHandCursor || !this._lastPointerClient) return;
+    const scale = typeof Service.getUiScale === 'function' ? Service.getUiScale() : 1;
+    const tx = Math.min(window.innerWidth / scale - 76, this._lastPointerClient.x / scale + 14);
+    const ty = Math.max(10, this._lastPointerClient.y / scale - 36);
+    this.els.diceHandCursor.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
+  },
+
   bindDiceEvents() {
     const parseDieKey = (raw) => (raw === 'fudge' || raw === 'card' ? raw : Number(raw));
     this.els.diceTrayBar.addEventListener('click', (e) => {
       const dieBtn = e.target.closest('[data-die]');
       if (dieBtn) {
+        this.positionDiceHandCursor(e.clientX, e.clientY);
         Service.addDieToHand(parseDieKey(dieBtn.dataset.die));
       }
     });
@@ -38,11 +50,9 @@ export const DiceViewMethods = {
       });
     }
     window.addEventListener('pointermove', (e) => {
+      this._lastPointerClient = { x: e.clientX, y: e.clientY };
       if (this.els.diceHandCursor && Array.isArray(Service.state.dice.hand) && Service.state.dice.hand.length > 0) {
-        const scale = typeof Service.getUiScale === 'function' ? Service.getUiScale() : 1;
-        const tx = Math.min(window.innerWidth / scale - 76, e.clientX / scale + 14);
-        const ty = Math.max(10, e.clientY / scale - 36);
-        this.els.diceHandCursor.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
+        this.positionDiceHandCursor(e.clientX, e.clientY);
       }
     });
     this.els.btnDiceModMinus.addEventListener('click', () => {
@@ -490,6 +500,7 @@ export const DiceViewMethods = {
     }
     if (this.els.diceHandCursor) {
       if (hand.length > 0) {
+        this.positionDiceHandCursor();
         this.els.diceHandCursor.classList.remove('hidden');
         this.els.diceHandCursor.classList.add('flex');
         this.els.lblDiceHandCount.textContent = String(hand.length);

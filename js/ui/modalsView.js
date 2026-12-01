@@ -1,7 +1,6 @@
 import { BrowserVault } from '../services/browserVault.js?v=20261130a3';
 import { CartridgePacker } from '../services/cartridgePacker.js?v=20261130a3';
 import { RealtimeBridge } from '../services/realtimeBridge.js?v=20261130a3';
-import { DriveUrlHelper } from '../utils/driveUrlHelper.js';
 import { formatBytes } from '../utils/networkTelemetryModel.js?v=20261130a3';
 import { WebPConverter } from '../utils/webpConverter.js?v=20261130a3';
 import { createInitialState, generateRoomCode } from '../core/model.js?v=20261130a3';
@@ -17,15 +16,11 @@ function escTelemetryHtml(v) {
 }
 
 /**
- * Room/Cartridge/Shelf modal, Google Drive modal, Sync/Event Log modal & Handouts modal.
+ * Room/Cartridge/Shelf modal, Sync/Event Log modal & Handouts modal.
  */
 export const ModalsViewMethods = {
   bindModalEvents() {
     // 8. Modal Salas, Cartuchos .portal y Estantería Solo Lectura
-    this.els.btnOpenRoomModal.addEventListener('click', () => {
-      this.els.roomModal.classList.add('is-open');
-      this.renderRoomModal(Service.state);
-    });
     this.els.btnCloseRoomModal.addEventListener('click', () => {
       this.els.roomModal.classList.remove('is-open');
     });
@@ -44,7 +39,7 @@ export const ModalsViewMethods = {
       });
     });
 
-    [this.els.roomModal, this.els.driveModal, this.els.syncModal].forEach((modalEl) => {
+    [this.els.roomModal, this.els.syncModal].forEach((modalEl) => {
       modalEl?.addEventListener('click', (e) => {
         if (e.target === modalEl) modalEl.classList.remove('is-open');
       });
@@ -229,31 +224,6 @@ export const ModalsViewMethods = {
       this.els.btnResetVaultConfirm.classList.add('hidden');
       this.els.btnResetVaultStep1.classList.remove('hidden');
       this.showRoomToast('Memoria de sala reiniciada.');
-    });
-
-    // 9. Modal Google Drive
-    this.els.btnOpenDriveModal.addEventListener('click', () => {
-      this.els.driveModal.classList.add('is-open');
-    });
-    this.els.btnCloseDriveModal.addEventListener('click', () => {
-      this.els.driveModal.classList.remove('is-open');
-    });
-    this.els.btnApplyDriveMap.addEventListener('click', async () => {
-      const raw = this.els.inpDriveMapUrl.value.trim();
-      if (!raw) return;
-      const res = await Service.applyExternalMapUrl(raw);
-      this.els.driveModal.classList.remove('is-open');
-      if (res.cached) {
-        this.showActionToast('Mapa guardado localmente en la mesa (respaldo offline activo).');
-      } else {
-        this.showActionToast('Mapa aplicado por enlace (el servidor bloquea copia local por CORS).');
-      }
-    });
-    this.els.btnEmbedDriveFolder.addEventListener('click', () => {
-      const raw = this.els.inpDriveFolderUrl.value.trim();
-      if (!raw) return;
-      this.els.driveFolderIframe.src = DriveUrlHelper.toEmbedFolderUrl(raw);
-      this.els.driveFolderIframe.classList.remove('hidden');
     });
 
     // 10. Modal Sync & Event Log
