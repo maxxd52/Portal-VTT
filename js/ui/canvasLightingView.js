@@ -112,18 +112,20 @@ export const CanvasLightingViewMethods = {
     let lastDraw = 0;
     const tick = (now) => {
       this._lightAnimRafId = null;
+      const isHidden = typeof document !== 'undefined' && document.hidden;
+      const isDraggingToken = Boolean(this.draggingTokenId || Service.activeDragTokenId);
+      const minFrameMs = Math.max(62, this.getGraphicsProfile?.()?.lightAnimMinFrameMs || 62);
+      if (isHidden || isDraggingToken || (lastDraw > 0 && !(now - lastDraw >= 62 && now - lastDraw >= minFrameMs))) {
+        this._lightAnimRafId = requestAnimationFrame(tick);
+        return;
+      }
       const curLights = Selector.getActiveLightPolygons(Service.state);
       const stillActive =
         !Selector.isNarrativeScene(Service.state) &&
         curLights.some((lp) => lp.kind === 'map' && lp.animation && lp.animation !== 'steady');
       if (!stillActive) return;
-      const isHidden = typeof document !== 'undefined' && document.hidden;
-      const isDraggingToken = Boolean(this.draggingTokenId || Service.activeDragTokenId);
-      const minFrameMs = Math.max(62, this.getGraphicsProfile?.()?.lightAnimMinFrameMs || 62);
-      if (!isHidden && !isDraggingToken && now - lastDraw >= 62 && now - lastDraw >= minFrameMs) {
-        lastDraw = now;
-        this.drawFogCanvas(Service.state, now, { fromAnimLoop: true, precomputedLightPolys: curLights });
-      }
+      lastDraw = now;
+      this.drawFogCanvas(Service.state, now, { fromAnimLoop: true, precomputedLightPolys: curLights });
       this._lightAnimRafId = requestAnimationFrame(tick);
     };
     this._lightAnimRafId = requestAnimationFrame(tick);

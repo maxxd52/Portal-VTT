@@ -252,6 +252,7 @@ test('Service persists per-scene lighting and explored fog across map changes, r
 
     // Player role strips sceneLighting
     Service.state.role = 'player';
+    Service.state.isHostGm = false;
     Service.applyFullWorldState({ ...vaultWorld }, true);
     assert.deepEqual(Service.state.sceneLighting, {});
   } finally {

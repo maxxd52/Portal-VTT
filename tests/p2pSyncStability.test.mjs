@@ -325,3 +325,74 @@ test('P2P-10: View.handleRealtimeMessage uses Service.isHostNetwork() for hostOn
   assert.match(block, /msg\.kind === 'WORLD_SYNC'[\s\S]*if \(netIsGm\) return;/);
   assert.match(block, /msg\.kind === 'PUBLIC_CLOCKS_SYNC'[\s\S]*if \(!netIsGm\)/);
 });
+
+test('P2P-11: extractWorldForSeat omits hidden non-owned tokens while preserving visible and owned tokens', () => {
+  const state = resetService('gm', true);
+  state.tokens = [
+    { id: 'tok-p1', name: 'Hero', isAlly: true, hidden: false, x: 120, y: 120 },
+    { id: 'tok-p1-hidden', name: 'Hidden Ally', isAlly: true, hidden: true, x: 160, y: 120 },
+    { id: 'tok-ambush', name: 'Secret Boss', isAlly: false, hidden: true, x: 500, y: 500 },
+    { id: 'tok-orc', name: 'Visible Orc', isAlly: false, hidden: false, x: 400, y: 400 }
+  ];
+  state.playerInvites = [{ id: 'inv-1', label: 'P1', tokenIds: ['tok-p1', 'tok-p1-hidden'] }];
+
+  const wire = Selector.extractWorldForSeat(state, 'inv-1');
+  const ids = wire.tokens.map((t) => t.id);
+  assert.ok(ids.includes('tok-p1'));
+  assert.ok(ids.includes('tok-p1-hidden'), 'Seat owner keeps own hidden token');
+  assert.ok(ids.includes('tok-orc'));
+  assert.equal(ids.includes('tok-ambush'), false, 'Hidden non-owned token must never leak in WORLD_SYNC');
+});
+
+test('P2P-12: Host GM applyRemoteTokenMove enforces seat ownership and Host GM preview preserves GM data', () => {
+  const sent = [];
+  const origSend = RealtimeBridge.send;
+  RealtimeBridge.send = (p) => sent.push(p);
+  try {
+    const state = resetService('gm', true);
+    state.tokens = [
+      { id: 'tok-p1', name: 'Hero', isAlly: true, x: 200, y: 200, size: 1 },
+      { id: 'tok-enemy', name: 'Boss', isAlly: false, x: 600, y: 600, size: 1 }
+    ];
+    state.playerInvites = [{ id: 'inv-1', label: 'P1', tokenIds: ['tok-p1'] }];
+    state.gmScreen = { activeTabId: 'table', tabs: [{ id: 'table', label: 'Mesa' }], widgets: [], pins: [], clocks: [], notes: [], tables: [], references: [] };
+    state.journal = { gmFolders: [], gmNotes: [{ id: 'n1', title: 'Secreta' }], playerJournals: {}, receivedReveals: [] };
+    state.sceneLayers = { custom: { tokens: [{ id: 'tok-enemy' }] } };
+
+    const rejected = Service.applyRemoteTokenMove({
+      kind: 'TOKEN_MOVE',
+      clientId: 'c-p1',
+      seatKey: 'inv-1',
+      tokenId: 'tok-enemy',
+      x: 100,
+      y: 100
+    });
+    assert.equal(rejected, false, 'Host must reject TOKEN_MOVE for non-owned token');
+    assert.equal(state.tokens[1].x, 600);
+
+    const accepted = Service.applyRemoteTokenMove({
+      kind: 'TOKEN_MOVE',
+      clientId: 'c-p1',
+      seatKey: 'inv-1',
+      tokenId: 'tok-p1',
+      x: 280,
+      y: 280
+    });
+    assert.equal(accepted, true, 'Host must accept TOKEN_MOVE for owned token');
+
+    // Host GM in visual player preview must preserve GM-only structures & emit role: 'gm'
+    Service.setRole('player');
+    assert.equal(Service.isHostNetwork(), true);
+    Service.applyFullWorldState({ moduleTitle: 'Updated', tokens: state.tokens }, true);
+    assert.ok(state.gmScreen, 'Host GM in player preview must keep gmScreen');
+    assert.equal(state.journal.gmNotes.length, 1, 'Host GM in player preview must keep gmNotes');
+    assert.ok(state.sceneLayers.custom, 'Host GM in player preview must keep sceneLayers');
+
+    sent.length = 0;
+    Service.updateLocalProfile({ name: 'Director' });
+    const ping = sent.find((m) => m.kind === 'PRESENCE_PING');
+    assert.equal(ping?.role, 'gm', 'Host GM in player preview must still ping as gm');
+  } finally {
+    RealtimeBridge.send = origSend;
+  }
+});

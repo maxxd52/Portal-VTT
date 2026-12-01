@@ -443,7 +443,52 @@ test('js/main.js and js/ui/modalsView.js wire X-Room-Pass and &tp= invite parame
   const mainSrc = fs.readFileSync(path.join(ROOT_DIR, 'js/main.js'), 'utf8');
   assert.match(mainSrc, /X-Room-Pass/);
   assert.match(mainSrc, /setRoomTurnPass/);
+  assert.doesNotMatch(mainSrc, /const headers = idToken\s*\?\s*\{ Authorization:/);
+  assert.match(mainSrc, /headers\.Authorization\s*=|headers\['Authorization'\]/);
+  assert.match(mainSrc, /headers\['X-Room-Pass'\]\s*=/);
 
   const modalsSrc = fs.readFileSync(path.join(ROOT_DIR, 'js/ui/modalsView.js'), 'utf8');
   assert.match(modalsSrc, /&tp=/);
+});
+
+test('AuthService ignores stale getDoc resolution after signOut()', async () => {
+  AuthService._resetForTests();
+  let authCb = null;
+  let resolveDoc = null;
+
+  await AuthService.init(
+    {
+      authEnabled: true,
+      firebase: { apiKey: 'k', authDomain: 'a', projectId: 'p' }
+    },
+    {
+      sdkLoader: async () => ({
+        getApps: () => [],
+        initializeApp: () => ({}),
+        getAuth: () => ({ currentUser: null }),
+        getFirestore: () => ({}),
+        GoogleAuthProvider: class {},
+        signInWithPopup: async () => {},
+        signOut: async () => {},
+        doc: (_db, col, id) => ({ col, id }),
+        getDoc: () =>
+          new Promise((resolve) => {
+            resolveDoc = resolve;
+          }),
+        onAuthStateChanged: (_auth, cb) => {
+          authCb = cb;
+          return () => {};
+        }
+      })
+    }
+  );
+
+  const pendingLogin = authCb({ uid: 'u-race', email: 'race@test.com', displayName: 'Race' });
+  await AuthService.signOut();
+  resolveDoc({ exists: () => true, data: () => ({ plan: 'pro_sub' }) });
+  await pendingLogin;
+
+  const acct = AuthService.getAccountState();
+  assert.equal(acct.isAuthenticated, false);
+  assert.equal(acct.plan, 'guest');
 });

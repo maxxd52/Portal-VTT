@@ -331,8 +331,15 @@ export const MusicServiceMethods = {
       return false;
     }
 
+    const captureSeq = (this._musicCaptureSeq = (this._musicCaptureSeq || 0) + 1);
     try {
       const stream = await mediaDevices.getDisplayMedia({ video: true, audio: true });
+      if (captureSeq !== this._musicCaptureSeq) {
+        for (const track of stream?.getTracks?.() || []) {
+          try { track.stop(); } catch (_) {}
+        }
+        return false;
+      }
       for (const vTrack of stream.getVideoTracks?.() || []) {
         try { vTrack.stop(); } catch (_) {}
       }
@@ -422,6 +429,7 @@ export const MusicServiceMethods = {
 
   stopMusic({ broadcast = true } = {}) {
     this._ensureMusicState();
+    this._musicCaptureSeq = (this._musicCaptureSeq || 0) + 1;
     const wasActive = this.musicState.mode !== 'idle' || this.musicState.playing;
     if (this._gmMusicAudio) {
       try { this._gmMusicAudio.pause?.(); } catch (_) {}
@@ -533,9 +541,17 @@ export const MusicServiceMethods = {
   handleIncomingMusicCall(call) {
     this._ensureMusicState();
     if (!call) return;
+    if (this.isHostNetwork?.()) {
+      try { call.close(); } catch (_) {}
+      return;
+    }
     const remotePeerId = String(call.peer || '').trim();
     if (!remotePeerId) return;
     try {
+      if (this._remoteMusicCall && this._remoteMusicCall !== call) {
+        try { this._remoteMusicCall.close(); } catch (_) {}
+        this._detachRemoteMusicP2pAudio();
+      }
       call.answer();
       this._remoteMusicCall = call;
       RealtimeBridge.trackMediaCall(`music-in:${remotePeerId}`, call);

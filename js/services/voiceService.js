@@ -137,8 +137,15 @@ export const VoiceServiceMethods = {
     };
     if (chosenDevice) audioConstraints.deviceId = { exact: chosenDevice };
 
+    const joinSeq = (this._voiceJoinSeq = (this._voiceJoinSeq || 0) + 1);
     try {
       const stream = await mediaDevices.getUserMedia({ audio: audioConstraints });
+      if (joinSeq !== this._voiceJoinSeq) {
+        for (const track of stream?.getTracks?.() || []) {
+          try { track.stop(); } catch (_) {}
+        }
+        return false;
+      }
       this._voiceLocalStream = stream;
       this.voiceState.joining = false;
       this.voiceState.joined = true;
@@ -175,6 +182,7 @@ export const VoiceServiceMethods = {
 
   leaveVoice({ broadcast = true } = {}) {
     this._ensureVoiceState();
+    this._voiceJoinSeq = (this._voiceJoinSeq || 0) + 1;
     const wasJoined = this.voiceState.joined;
     this._stopLocalVoiceVad();
 

@@ -261,6 +261,10 @@ export const HudOverlayViewMethods = {
 
     const isSpectator = Selector.isSpectator(state);
     nav.classList?.toggle('hidden', isSpectator);
+    if (els.btnToggleChatDrawer?.style?.setProperty) {
+      if (isSpectator) els.btnToggleChatDrawer.style.setProperty('display', 'inline-flex', 'important');
+      else els.btnToggleChatDrawer.style.removeProperty('display');
+    }
 
     const diceHandActive = Array.isArray(state?.dice?.hand) && state.dice.hand.length > 0;
     const diceOpen = Boolean(this._mobileDiceOpen || diceHandActive);
@@ -283,7 +287,12 @@ export const HudOverlayViewMethods = {
       els.lblMobileJournalUnread.classList?.toggle('hidden', jUnread <= 0);
     }
     if (els.lblMobileChatUnread) {
-      const cUnread = Number(Service.chatUnreadTable ?? Service.chatUnreadCount) || 0;
+      let cUnread = Number(Service.chatUnreadTable ?? Service.chatUnreadCount) || 0;
+      if (Service.chatUnreadBySeat instanceof Map) {
+        for (const n of Service.chatUnreadBySeat.values()) {
+          cUnread += Number(n) || 0;
+        }
+      }
       els.lblMobileChatUnread.textContent = cUnread > 9 ? '9+' : String(cUnread);
       els.lblMobileChatUnread.classList?.toggle('hidden', cUnread <= 0);
     }
@@ -363,6 +372,7 @@ export const HudOverlayViewMethods = {
         state.drawerOpen = false;
         state.gmScreenOpen = false;
         this._mobileDiceOpen = false;
+        this.closeFloatingOverlays?.({ except: 'chatDrawer' });
         Service.chatTarget = { channel: 'table' };
         Service.notify({ skipVaultSave: true, skipPeerSync: true });
       }

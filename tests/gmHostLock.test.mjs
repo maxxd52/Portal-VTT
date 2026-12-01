@@ -51,3 +51,16 @@ test('GmHostLock enforces single-writer GM lock per room, allows different rooms
 
   await tabB.release();
 });
+
+test('GmHostLock marks room held when locks.request rejects', async () => {
+  const errLock = createGmHostLock({
+    locks: {
+      request() {
+        return Promise.reject(new Error('SecurityError'));
+      }
+    }
+  });
+  const ok = await errLock.acquire('room-err');
+  assert.equal(ok, true);
+  assert.equal(errLock.isHolding('ROOM-ERR'), true);
+});

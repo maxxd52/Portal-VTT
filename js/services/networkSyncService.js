@@ -438,6 +438,12 @@ export const NetworkSyncServiceMethods = {
   applyRemoteTokenMove(msg) {
     if (!msg || !msg.tokenId) return false;
     if (msg.clientId && msg.clientId === this.clientId) return false;
+    if (this.isHostNetwork()) {
+      const peerEntry = msg.clientId && this.peers instanceof Map ? this.peers.get(msg.clientId) : null;
+      const senderSeat = peerEntry?.inviteId || msg.seatKey || msg.inviteId || '';
+      const allowedIds = getSeatAllowedTokenIds(this.state, senderSeat);
+      if (!allowedIds.includes(msg.tokenId)) return false;
+    }
     const tok = (this.state.tokens || []).find((t) => t.id === msg.tokenId);
     if (!tok) return false;
     if (this._recentLocalMoves instanceof Map) this._recentLocalMoves.delete(tok.id);

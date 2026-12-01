@@ -60,6 +60,7 @@ export const AuthService = {
   _resolveReady: null,
   _lastUser: null,
   _lastUserDoc: null,
+  _authSeq: 0,
   _simulatedPlan: readStoredSimPlan(),
 
   getAccountState() {
@@ -123,6 +124,7 @@ export const AuthService = {
 
         if (typeof sdk.onAuthStateChanged === 'function') {
           this._unsubAuth = sdk.onAuthStateChanged(auth, async (user) => {
+            const seq = ++this._authSeq;
             if (!user) {
               this._lastUser = null;
               this._lastUserDoc = null;
@@ -139,6 +141,7 @@ export const AuthService = {
             } catch (_) {
               userDoc = null;
             }
+            if (seq !== this._authSeq) return;
             this._lastUser = user;
             this._lastUserDoc = userDoc;
             const authedState = this._setState(
@@ -222,6 +225,7 @@ export const AuthService = {
   },
 
   async signOut() {
+    this._authSeq += 1;
     this._lastUser = null;
     this._lastUserDoc = null;
     this._simulatedPlan = null;
@@ -262,6 +266,7 @@ export const AuthService = {
     this._resolveReady = null;
     this._lastUser = null;
     this._lastUserDoc = null;
+    this._authSeq = 0;
     this._simulatedPlan = null;
     writeStoredSimPlan(null);
   }

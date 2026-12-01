@@ -113,6 +113,10 @@ export const TokenServiceMethods = {
           ? Selector.simplifyMovePath(m.rawPath, { x: tok.x, y: tok.y }, 12)
           : null;
         const payload = { kind: 'TOKEN_MOVE', clientId: this.clientId, tokenId: tok.id, x: tok.x, y: tok.y };
+        if (!this.isHostNetwork?.()) {
+          payload.seatKey = this.getSelfSeatKey?.() || '';
+          payload.inviteId = this.state.activeInviteId || '';
+        }
         if (path) payload.path = path;
         RealtimeBridge.send(payload);
       }
@@ -306,6 +310,10 @@ export const TokenServiceMethods = {
         ? Selector.simplifyMovePath(rawPath, { x: tok.x, y: tok.y }, 12)
         : null;
       const payload = { kind: 'TOKEN_MOVE', clientId: this.clientId, tokenId: tok.id, x: tok.x, y: tok.y };
+      if (!this.isHostNetwork?.()) {
+        payload.seatKey = this.getSelfSeatKey?.() || '';
+        payload.inviteId = this.state.activeInviteId || '';
+      }
       if (path) payload.path = path;
       this.recordEvent('MOVER_FICHA', `${tok.name} -> (${Math.round(tok.x)}, ${Math.round(tok.y)})`, { broadcast: false });
       RealtimeBridge.send(payload);

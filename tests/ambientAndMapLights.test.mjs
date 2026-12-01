@@ -960,3 +960,68 @@ test('OPT-FOG-RES: CanvasLightingViewMethods.getFogResolution and getSoftMaskCan
     globalThis.document = prevDocument;
   }
 });
+
+test('R4-RED: _syncLightAnimationLoop skips getActiveLightPolygons on hidden tab & throttled frames, and Dice3DEngine handles webglcontextlost', async () => {
+  const { CanvasLightingViewMethods } = await import('../js/ui/canvasLightingView.js?v=20261130a3');
+  const origRaf = globalThis.requestAnimationFrame;
+  const origDoc = globalThis.document;
+  const origGetLights = Selector.getActiveLightPolygons;
+  const prevState = Service.state;
+
+  let scheduledCb = null;
+  let polyCalls = 0;
+  let drawCalls = 0;
+  let docHidden = false;
+
+  globalThis.requestAnimationFrame = (cb) => {
+    scheduledCb = cb;
+    return 1;
+  };
+  globalThis.document = {
+    get hidden() {
+      return docHidden;
+    }
+  };
+  Selector.getActiveLightPolygons = () => {
+    polyCalls += 1;
+    return [{ kind: 'map', animation: 'pulse' }];
+  };
+  Service.state = createInitialState();
+
+  try {
+    const view = {
+      ...CanvasLightingViewMethods,
+      getGraphicsProfile: () => ({ lightAnimMinFrameMs: 62 }),
+      drawFogCanvas: () => {
+        drawCalls += 1;
+      }
+    };
+
+    view._syncLightAnimationLoop(Service.state, [{ kind: 'map', animation: 'pulse' }]);
+    assert.ok(typeof scheduledCb === 'function');
+
+    // Frame 1 at t=100 -> draws
+    scheduledCb(100);
+    assert.equal(polyCalls, 1);
+    assert.equal(drawCalls, 1);
+
+    // Frame 2 at t=116 (throttled <62ms) -> must NOT call getActiveLightPolygons
+    scheduledCb(116);
+    assert.equal(polyCalls, 1, 'Throttled rAF tick must skip getActiveLightPolygons');
+
+    // Frame 3 with document.hidden=true -> must NOT call getActiveLightPolygons
+    docHidden = true;
+    scheduledCb(300);
+    assert.equal(polyCalls, 1, 'Hidden tab rAF tick must skip getActiveLightPolygons');
+  } finally {
+    globalThis.requestAnimationFrame = origRaf;
+    globalThis.document = origDoc;
+    Selector.getActiveLightPolygons = origGetLights;
+    Service.state = prevState;
+  }
+
+  const diceSrc = fs.readFileSync(path.resolve('js/services/dice3dEngine.js'), 'utf8');
+  assert.match(diceSrc, /webglcontextlost/);
+  assert.match(diceSrc, /webglcontextrestored/);
+  assert.match(diceSrc, /updatePreview[\s\S]{0,2400}document\.hidden/);
+});

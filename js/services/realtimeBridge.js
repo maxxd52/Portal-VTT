@@ -11,6 +11,19 @@ import {
   summarizeWebRtcStats
 } from '../utils/networkTelemetryModel.js?v=20261130a3';
 
+const HOST_ONLY_BROADCAST_KINDS = new Set([
+  'WORLD_SYNC',
+  'ASSIGN_SEAT',
+  'MUSIC_STATE',
+  'HANDOUT_SHOW',
+  'HANDOUT_CLOSE',
+  'PUBLIC_CLOCKS_SYNC',
+  'JOURNAL_PRESENT',
+  'JOURNAL_PRESENT_CLOSE',
+  'JOURNAL_REVEALS_SYNC',
+  'ROLL_REQUEST'
+]);
+
 export const RealtimeBridge = {
   channel: null,
   roomCode: '',
@@ -330,15 +343,15 @@ export const RealtimeBridge = {
                 seatKey: data.seatKey,
                 inviteId: data.inviteId,
                 clientId: data.clientId,
-                role: data.role
+                role: 'player'
               });
             }
-            if (this.onMessageCb) this.onMessageCb(data);
-            if (data.hostOnly || data.targetSeatKey) return;
-            if (data.kind === 'MUSIC_STATE') {
-              const senderMeta = this.seatConns instanceof Map ? this.seatConns.get(conn) : null;
-              if (!senderMeta || senderMeta.role !== 'gm') return;
+            if (typeof data === 'object' && HOST_ONLY_BROADCAST_KINDS.has(data.kind)) {
+              return;
             }
+            const handled = this.onMessageCb ? this.onMessageCb(data) : undefined;
+            if (handled === false) return;
+            if (data.hostOnly || data.targetSeatKey) return;
             if (data.kind === 'CHAT_MESSAGE' && data.message?.channel === 'whisper') {
               const wTarget =
                 data.message.targetSeatKey ||
@@ -385,6 +398,9 @@ export const RealtimeBridge = {
       } else {
         const dialHost = () => {
           if (seq !== this._connectSeq || !this.peer || this.peer.destroyed) return;
+          if (this.peer.disconnected) {
+            try { this.peer.reconnect(); } catch (_) {}
+          }
           const conn = peer.connect(hostPeerId, { reliable: true });
           this.clientConn = conn;
           conn.on('open', () => {

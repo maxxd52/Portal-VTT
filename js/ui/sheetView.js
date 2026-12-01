@@ -506,7 +506,7 @@ export const SheetViewMethods = {
       this.els.sheetTopTabs.innerHTML = tabList
         .map(
           (t) =>
-            `<button type="button" data-sheet-tab="${t.id}" class="portal-seg-btn ${t.id === sheetTab ? 'is-active' : ''} truncate">${this.escapeHtml(t.label)}</button>`
+            `<button type="button" data-sheet-tab="${this.escapeHtml(t.id)}" class="portal-seg-btn ${t.id === sheetTab ? 'is-active' : ''} truncate">${this.escapeHtml(t.label)}</button>`
         )
         .join('');
     }

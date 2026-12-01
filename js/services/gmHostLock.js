@@ -67,6 +67,7 @@ export function createGmHostLock({ locks } = {}) {
             });
           })
           .catch(() => {
+            heldRoom = code;
             settle(true);
           });
       } catch (_) {

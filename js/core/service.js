@@ -204,7 +204,7 @@ export const Service = {
       this.state.selectedTokenId = this.state.tokens[0] ? this.state.tokens[0].id : null;
     }
     this.notify({ redrawMap: true, redrawDraw: true, redrawFog: true });
-    if (this.state.role === 'gm') this.syncWorldToPeers();
+    if (this.isHostNetwork()) this.syncWorldToPeers();
     return true;
   },
 
@@ -267,19 +267,21 @@ export const Service = {
     try {
       localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(next));
     } catch (_) {}
+    const netIsGm = this.isHostNetwork();
     RealtimeBridge.send({
       kind: 'PRESENCE_PING',
       clientId: this.clientId,
-      role: this.state.role || 'gm',
-      inviteId: this.state.activeInviteId || '',
-      profile: this.getLocalProfile()
+      role: netIsGm ? 'gm' : 'player',
+      inviteId: netIsGm ? '' : (this.state.activeInviteId || ''),
+      profile: netIsGm ? this.getLocalProfile() : null
     });
     this.notify({ skipVaultSave: true });
     return this.getLocalProfile();
   },
 
   setPrimaryPlayerToken(tokenId) {
-    const inviteId = this.state.activeInviteId || '';
+    const netIsGm = this.isHostNetwork();
+    const inviteId = netIsGm ? '' : (this.state.activeInviteId || '');
     if (inviteId && tokenId) {
       if (!(this.playerPrimaryTokens instanceof Map)) this.playerPrimaryTokens = new Map();
       this.playerPrimaryTokens.set(inviteId, tokenId);
@@ -287,10 +289,10 @@ export const Service = {
     RealtimeBridge.send({
       kind: 'PRESENCE_PING',
       clientId: this.clientId,
-      role: this.state.role || 'gm',
+      role: netIsGm ? 'gm' : 'player',
       inviteId,
       primaryTokenId: tokenId || '',
-      profile: this.state.role === 'gm' ? this.getLocalProfile() : null
+      profile: netIsGm ? this.getLocalProfile() : null
     });
     this.notify({ skipVaultSave: true });
   },
@@ -342,7 +344,7 @@ export const Service = {
 
   closeHandout(forAll = false) {
     this.state.activeHandout = null;
-    if (forAll && this.state.role === 'gm') {
+    if (forAll && this.isHostNetwork()) {
       RealtimeBridge.send({ kind: 'HANDOUT_CLOSE' });
     }
     this.notify({ skipVaultSave: true });

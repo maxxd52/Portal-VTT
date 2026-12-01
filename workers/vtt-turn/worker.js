@@ -211,10 +211,7 @@ export async function handleTurnRequest(request, env, { fetchImpl = fetch, nowMs
   const authHeader = request.headers.get('Authorization') || '';
   const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
   const idToken = bearerMatch ? bearerMatch[1].trim() : '';
-  const roomPass =
-    (request.headers.get('X-Room-Pass') || '').trim() ||
-    new URL(request.url).searchParams.get('tp')?.trim() ||
-    '';
+  const roomPass = (request.headers.get('X-Room-Pass') || '').trim();
 
   let authorizedAsHost = false;
   let authorizedByPass = false;
@@ -224,7 +221,8 @@ export async function handleTurnRequest(request, env, { fetchImpl = fetch, nowMs
     if (verified?.uid) {
       authorizedAsHost = await hasMonthlyProPlan(idToken, verified.uid, { projectId, fetchImpl });
     }
-  } else if (roomPass) {
+  }
+  if (!authorizedAsHost && roomPass) {
     authorizedByPass = await verifyRoomPass(passSecret, roomPass, { nowMs });
   }
 
@@ -236,12 +234,24 @@ export async function handleTurnRequest(request, env, { fetchImpl = fetch, nowMs
     );
   }
 
-  const cfRes = await fetchTurnIceServers(env, fetchImpl);
-  if (!cfRes.ok) {
+  if (!env?.TURN_TOKEN_ID || !env?.TURN_API_TOKEN) {
+    return jsonResponse({ error: 'TURN configuration error' }, 502, headers);
+  }
+
+  let data = null;
+  try {
+    const cfRes = await fetchTurnIceServers(env, fetchImpl);
+    if (!cfRes.ok) {
+      return jsonResponse({ error: 'TURN credential error' }, 502, headers);
+    }
+    data = await cfRes.json();
+  } catch (_) {
+    return jsonResponse({ error: 'TURN credential error' }, 502, headers);
+  }
+  if (!data || typeof data !== 'object') {
     return jsonResponse({ error: 'TURN credential error' }, 502, headers);
   }
 
-  const data = await cfRes.json();
   if (authorizedAsHost) {
     const mintedPass = await createRoomPass(passSecret, { nowMs });
     if (mintedPass) data.roomPass = mintedPass;

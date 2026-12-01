@@ -676,6 +676,7 @@ export const Selector = {
         activeMapKey: state.activeMapKey || state.mapId || 'empty',
         sceneMode: state.sceneMode === 'narrative' ? 'narrative' : 'tactical',
         sceneWeather: normalizeWeatherType(state.sceneWeather),
+        sceneWeathers: JSON.parse(JSON.stringify(state.sceneWeathers || {})),
         customMapUrl: state.customMapUrl,
         customMapSourceUrl: state.customMapSourceUrl || '',
         mapGrids: JSON.parse(JSON.stringify(state.mapGrids || {})),
@@ -719,9 +720,9 @@ export const Selector = {
 
     const effectiveSeat = forSeatKey || (state?.role === 'player' ? (state.activeInviteId || '') : '');
     const allowedIds = new Set(effectiveSeat ? getSeatAllowedTokenIds(state, effectiveSeat) : []);
-    const redactedTokens = (state.tokens || []).map((tok) =>
-      allowedIds.has(tok.id) ? JSON.parse(JSON.stringify(tok)) : redactTokenForNonOwner(tok)
-    );
+    const redactedTokens = (state.tokens || [])
+      .filter((tok) => tok && (!tok.hidden || allowedIds.has(tok.id)))
+      .map((tok) => (allowedIds.has(tok.id) ? JSON.parse(JSON.stringify(tok)) : redactTokenForNonOwner(tok)));
     const visibleTokenIds = new Set(this.getVisibleTokensForSeat(state, effectiveSeat).map((t) => t.id));
     const authMedia = collectPlayerAuthorizedMedia(state, effectiveSeat, { visibleTokenIds });
     const seatAssets = {};

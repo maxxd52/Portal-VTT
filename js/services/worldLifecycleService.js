@@ -31,7 +31,7 @@ export const WorldLifecycleServiceMethods = {
     const savedShelf = await BrowserVault.loadShelf();
     if (savedShelf) this.state.shelfModules = savedShelf;
 
-    if (this.state.role !== 'gm') return;
+    if (!this.isHostNetwork()) return;
     const saved = await BrowserVault.loadRoom(this.state.room.code);
     if (saved && Array.isArray(saved.tokens)) {
       this.applyFullWorldState(saved, true);
@@ -278,7 +278,7 @@ export const WorldLifecycleServiceMethods = {
       const incoming = world.mapLights
         .filter((l) => l && l.id)
         .map((l) => normalizeMapLight(l, activeKey));
-      if (this.state.role === 'gm' && world._redactedWorld && Array.isArray(this.state.mapLights)) {
+      if (this.isHostNetwork() && world._redactedWorld && Array.isArray(this.state.mapLights)) {
         const preserved = this.state.mapLights.filter(
           (l) => l && (l.sceneKey !== activeKey || l.enabled === false) && !incoming.some((il) => il.id === l.id)
         );
@@ -294,7 +294,7 @@ export const WorldLifecycleServiceMethods = {
       const incoming = world.mapZones
         .filter((z) => z && z.id)
         .map((z) => normalizeMapZone(z, activeKey));
-      if (this.state.role === 'gm' && world._redactedWorld && Array.isArray(this.state.mapZones)) {
+      if (this.isHostNetwork() && world._redactedWorld && Array.isArray(this.state.mapZones)) {
         const preserved = this.state.mapZones.filter(
           (z) => z && (z.sceneKey !== activeKey || z.hidden === true) && !incoming.some((iz) => iz.id === z.id)
         );
@@ -306,14 +306,14 @@ export const WorldLifecycleServiceMethods = {
       this.state.mapZones = [];
     }
     if (Array.isArray(world.notes)) {
-      if (this.state.role === 'gm' && Array.isArray(this.state.notes)) {
+      if (this.isHostNetwork() && Array.isArray(this.state.notes)) {
         const gmOnlyExisting = this.state.notes.filter((n) => n?.gmOnly && !world.notes.some((wn) => wn?.id === n.id));
         this.state.notes = [...world.notes, ...gmOnlyExisting];
       } else {
         this.state.notes = world.notes;
       }
     }
-    if (this.state.role === 'gm') {
+    if (this.isHostNetwork()) {
       if (world.mediaAssets && typeof world.mediaAssets === 'object') {
         const incomingAssets = normalizeMediaAssets(world.mediaAssets);
         this.state.mediaAssets = world.journal && Array.isArray(world.journal.gmNotes)
@@ -364,7 +364,12 @@ export const WorldLifecycleServiceMethods = {
         order: Array.isArray(world.combat.order) ? world.combat.order : []
       };
     }
-    if (this.state.role === 'gm') {
+    if (this.isHostNetwork()) {
+      if (world.sceneWeathers && typeof world.sceneWeathers === 'object') {
+        this.state.sceneWeathers = JSON.parse(JSON.stringify(world.sceneWeathers));
+      } else if (!silent) {
+        this.state.sceneWeathers = {};
+      }
       if (world.sceneLayers && typeof world.sceneLayers === 'object') {
         this.state.sceneLayers = JSON.parse(JSON.stringify(world.sceneLayers));
       } else if (!silent) {
@@ -412,7 +417,7 @@ export const WorldLifecycleServiceMethods = {
         this.state.publicClocks = JSON.parse(JSON.stringify(world.publicClocks));
       }
     }
-    if (this.state.role === 'player') {
+    if (!this.isHostNetwork()) {
       this.syncPlayerRoleState();
     } else {
       const keepSel = this.state.selectedTokenId && this.state.tokens.some((t) => t.id === this.state.selectedTokenId);

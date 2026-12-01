@@ -29,6 +29,13 @@ function findOutputByEntry(metafile, entryRelPath) {
   throw new Error(`Missing build output for entryPoint: ${entryRelPath}`);
 }
 
+function replaceRequired(source, pattern, replacement, label) {
+  if (!pattern.test(source)) {
+    throw new Error(`Expected pattern not found while rewriting ${label}`);
+  }
+  return source.replace(pattern, replacement);
+}
+
 async function build() {
   fs.rmSync(DIST_DIR, { recursive: true, force: true });
   fs.mkdirSync(DIST_DIR, { recursive: true });
@@ -65,15 +72,13 @@ async function build() {
   const landingCssOut = findOutputByEntry(cssResult.metafile, 'css/landing.css');
 
   const rawIndex = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
-  const distIndex = rawIndex
-    .replace(/css\/landing\.css\?v=[^"'`]+/, landingCssOut)
-    .replace(/js\/landing\.js\?v=[^"'`]+/, landingJsOut);
+  let distIndex = replaceRequired(rawIndex, /css\/landing\.css\?v=[^"'`]+/, landingCssOut, 'index.html landing.css');
+  distIndex = replaceRequired(distIndex, /js\/landing\.js\?v=[^"'`]+/, landingJsOut, 'index.html landing.js');
   fs.writeFileSync(path.join(DIST_DIR, 'index.html'), distIndex, 'utf8');
 
   const rawApp = fs.readFileSync(path.join(ROOT_DIR, 'app.html'), 'utf8');
-  const distApp = rawApp
-    .replace(/css\/styles\.css\?v=[^"'`]+/, stylesCssOut)
-    .replace(/js\/main\.js\?v=[^"'`]+/, mainJsOut);
+  let distApp = replaceRequired(rawApp, /css\/styles\.css\?v=[^"'`]+/, stylesCssOut, 'app.html styles.css');
+  distApp = replaceRequired(distApp, /js\/main\.js\?v=[^"'`]+/, mainJsOut, 'app.html main.js');
   fs.writeFileSync(path.join(DIST_DIR, 'app.html'), distApp, 'utf8');
 
   fs.copyFileSync(path.join(ROOT_DIR, '_headers'), path.join(DIST_DIR, '_headers'));

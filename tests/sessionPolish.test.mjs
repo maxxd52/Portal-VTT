@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 
 globalThis.window = {
   location: { search: '' },
@@ -703,4 +705,73 @@ test('scheduleSeatRollAutoHide marks seat roll autoHidden after dwell timer whil
     Service.clearSeatRollAutoHide('gm');
     Service.seatRollAutoHideMs = prevMs;
   }
+});
+
+test('R4-RED: private player dice rolls use hostOnly and Host GM in player preview still receives them', () => {
+  const sent = [];
+  const origSend = RealtimeBridge.send;
+  RealtimeBridge.send = (p) => sent.push(p);
+  try {
+    const pState = resetState('player', false);
+    pState.dice.visibility = 'private';
+    Service.broadcastRoll({
+      rollId: 'r-priv-1',
+      visibility: 'private',
+      rollerRole: 'player',
+      rollerClientId: 'player-client-1',
+      total: 14,
+      headline: '14'
+    });
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].kind, 'DICE_ROLL');
+    assert.equal(sent[0].hostOnly, true, 'Private player roll must be hostOnly');
+
+    // Host GM in visual player preview receives private player roll
+    const gmState = resetState('gm', true);
+    gmState.role = 'player';
+    Service.receiveRemoteRoll({
+      rollId: 'r-priv-2',
+      visibility: 'private',
+      rollerRole: 'player',
+      rollerClientId: 'other-client',
+      total: 19,
+      headline: '19'
+    });
+    assert.equal(gmState.dice.history.length, 1, 'Host GM in player preview must receive private player rolls');
+
+    // Host GM in visual player preview keeps own private roll local
+    sent.length = 0;
+    Service.broadcastRoll({
+      rollId: 'r-gm-priv',
+      visibility: 'private',
+      rollerRole: 'player',
+      rollerClientId: Service.clientId,
+      total: 20,
+      headline: '20'
+    });
+    assert.equal(sent.length, 0, 'Host GM private roll must stay local even in player preview');
+  } finally {
+    RealtimeBridge.send = origSend;
+  }
+});
+
+test('R5-RED: presenceView uses lastIndexOf for peer:<id> roll dismiss, sanitizes seatColor, and sheetView escapes tab id', async () => {
+  const presenceSrc = fs.readFileSync(path.resolve('js/ui/presenceView.js'), 'utf8');
+  assert.doesNotMatch(presenceSrc, /rollDismiss\.split\(['"]:['"]\)/);
+  assert.match(presenceSrc, /lastIndexOf\(['"]:['"]\)/);
+
+  const sheetSrc = fs.readFileSync(path.resolve('js/ui/sheetView.js'), 'utf8');
+  assert.match(sheetSrc, /data-sheet-tab="\$\{this\.escapeHtml\(t\.id\)\}"/);
+
+  const { PresenceViewMethods } = await import('../js/ui/presenceView.js?v=20261130a3');
+  const state = resetState('gm', true);
+  Service.seatRolls = new Map([
+    ['peer:c-1', { rollId: 'r-1', sides: 20, chosen: 12, mod: 0, total: 12, headline: '12', dice: [{ sides: 20, chosen: 12 }] }]
+  ]);
+  const mockView = {
+    ...PresenceViewMethods,
+    escapeHtml: (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  };
+  const html = mockView.renderSeatRollCardHtml('peer:c-1', state, { color: 'red;background:url(x)' });
+  assert.ok(html.includes('--seat-accent:#8b5cf6;'), 'Non-hex seatColor must fall back to #8b5cf6');
 });

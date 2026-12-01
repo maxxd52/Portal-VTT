@@ -79,7 +79,7 @@ export const CombatServiceMethods = {
     const localQueue = (this.state.pendingRollRequests || []).filter((q) => !q.isInitiative);
     pendingEntries.forEach((e) => {
       const tok = (this.state.tokens || []).find((t) => t.id === e.tokenId);
-      const mine = this.state.role === 'gm'
+      const mine = this.isHostNetwork()
         ? !assignedIds.has(e.tokenId)
         : Boolean(tok && this.canControlToken(tok));
       if (!mine) return;
@@ -103,8 +103,9 @@ export const CombatServiceMethods = {
     if (roll && this.state.combat?.active) {
       const displayLabel = roll.isDeckRoll ? roll.headline : '';
       const total = Number(roll.total) || 0;
-      this.setTokenInitiative(tok.id, total, displayLabel, { skipBroadcast: this.state.role === 'player' });
-      if (this.state.role === 'player') {
+      const isHost = this.isHostNetwork();
+      this.setTokenInitiative(tok.id, total, displayLabel, { skipBroadcast: !isHost });
+      if (!isHost) {
         RealtimeBridge.send({
           kind: 'ROLL_RESPONSE',
           response: { requestId: `manual-${Date.now()}`, isInitiative: true, tokenId: tok.id, tokenName: tok.name, total, displayLabel }
@@ -115,7 +116,8 @@ export const CombatServiceMethods = {
   },
 
   startCombat() {
-    const visibleTokens = (this.state.tokens || []).filter((t) => !t.hidden || this.state.role === 'gm');
+    if (!this.isHostNetwork()) return;
+    const visibleTokens = (this.state.tokens || []).filter((t) => !t.hidden || this.isHostNetwork());
     const tokensById = new Map(visibleTokens.map((t) => [t.id, t]));
     const cfg = this.state.systemConfig || {};
     const initGrouping = cfg.initGrouping === 'individual' ? 'individual' : 'group';
@@ -170,7 +172,7 @@ export const CombatServiceMethods = {
       turnIndex: 0,
       order: sortedOrder
     };
-    if (sortedOrder[0] && !sortedOrder[0].pending && this.state.role === 'gm') {
+    if (sortedOrder[0] && !sortedOrder[0].pending && this.isHostNetwork()) {
       this.state.selectedTokenId = sortedOrder[0].tokenId;
     }
 
@@ -200,7 +202,7 @@ export const CombatServiceMethods = {
   },
 
   stepCombatTurn(delta) {
-    if (this.state.role !== 'gm') return;
+    if (!this.isHostNetwork()) return;
     const c = this.state.combat;
     if (!c || !c.active || !c.order.length) return;
     const len = c.order.length;
@@ -257,7 +259,7 @@ export const CombatServiceMethods = {
   },
 
   setCombatTurn(entryId) {
-    if (this.state.role !== 'gm') return;
+    if (!this.isHostNetwork()) return;
     const c = this.state.combat;
     if (!c || !c.active || !Array.isArray(c.order) || !c.order.length) return;
     const idx = c.order.findIndex((o) => o.id === entryId || o.tokenId === entryId);
@@ -271,7 +273,7 @@ export const CombatServiceMethods = {
   },
 
   updateEntryInitiative(entryId, initVal, displayLabel = '') {
-    if (this.state.role !== 'gm') return;
+    if (!this.isHostNetwork()) return;
     const c = this.state.combat;
     if (!c || !c.active || !Array.isArray(c.order)) return;
     const entry = c.order.find((o) => o.id === entryId || o.tokenId === entryId);
@@ -291,7 +293,7 @@ export const CombatServiceMethods = {
   },
 
   reorderCombatEntry(entryId, dir) {
-    if (this.state.role !== 'gm') return;
+    if (!this.isHostNetwork()) return;
     const c = this.state.combat;
     if (!c || !c.active || !Array.isArray(c.order) || c.order.length < 2) return;
     const idx = c.order.findIndex((o) => o.id === entryId || o.tokenId === entryId);
@@ -310,7 +312,7 @@ export const CombatServiceMethods = {
   },
 
   addTokenToCombat(tokenId, opts = {}) {
-    if (this.state.role !== 'gm') return null;
+    if (!this.isHostNetwork()) return null;
     const c = this.state.combat;
     if (!c || !c.active) return null;
     const tok = (this.state.tokens || []).find((t) => t.id === tokenId);
@@ -339,7 +341,7 @@ export const CombatServiceMethods = {
   },
 
   removeCombatEntry(entryId, opts = {}) {
-    if (this.state.role !== 'gm' && !opts.silent) return;
+    if (!this.isHostNetwork() && !opts.silent) return;
     const c = this.state.combat;
     if (!c || !c.active || !Array.isArray(c.order)) return;
     const idx = c.order.findIndex((o) => o.id === entryId || o.tokenId === entryId);
@@ -422,13 +424,14 @@ export const CombatServiceMethods = {
         (q) => !(q.isInitiative && q.tokenId === resolvedId)
       );
     }
-    if (!opts.skipBroadcast && this.state.role === 'gm') {
+    if (!opts.skipBroadcast && this.isHostNetwork()) {
       this.syncWorldToPeers();
     }
     this.notify(opts.skipBroadcast ? { skipVaultSave: true } : undefined);
   },
 
   endCombat() {
+    if (!this.isHostNetwork()) return;
     this.state.combat = { active: false, round: 1, turnIndex: 0, order: [] };
     if (Array.isArray(this.state.pendingRollRequests)) {
       this.state.pendingRollRequests = this.state.pendingRollRequests.filter((q) => !q.isInitiative);

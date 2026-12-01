@@ -703,3 +703,34 @@ test('Service.setRoomTurnPass stores trimmed pass and notifies listeners', () =>
     Service.listeners = Service.listeners.filter((fn) => fn !== listener);
   }
 });
+
+test('leaveVoice() while getUserMedia is pending stops resolved MediaStream tracks and stays unjoined', async () => {
+  Service.leaveVoice({ broadcast: false });
+  const origNav = globalThis.navigator;
+  let resolveStream = null;
+  const mockStream = createMockStream();
+
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: {
+      mediaDevices: {
+        getUserMedia: () => new Promise((resolve) => { resolveStream = resolve; })
+      }
+    }
+  });
+
+  try {
+    const joinPromise = Service.joinVoice();
+    await new Promise((r) => setTimeout(r, 5));
+    Service.leaveVoice({ broadcast: false });
+    resolveStream(mockStream);
+    const joined = await joinPromise;
+
+    assert.equal(joined, false);
+    assert.equal(Service.getVoiceSnapshot().joined, false);
+    assert.equal(mockStream.getTracks()[0].stopped, true, 'Late resolved mic track must be stopped');
+  } finally {
+    Service.leaveVoice({ broadcast: false });
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: origNav });
+  }
+});

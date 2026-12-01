@@ -120,6 +120,17 @@ export const Dice3DEngine = {
       this.camera.position.set(0, 0, 24);
 
       this.setupSceneLights(this.scene, true);
+      if (!canvas.__portalWebglCtxBound && typeof canvas.addEventListener === 'function') {
+        canvas.__portalWebglCtxBound = true;
+        canvas.addEventListener('webglcontextlost', (e) => {
+          e.preventDefault?.();
+          this._contextLost = true;
+        });
+        canvas.addEventListener('webglcontextrestored', () => {
+          this._contextLost = false;
+          this.handleResize();
+        });
+      }
       if (!this._resizeBound && typeof window !== 'undefined') {
         this._resizeBound = true;
         window.addEventListener('resize', () => this.handleResize());
@@ -283,7 +294,8 @@ export const Dice3DEngine = {
             this.previewAnimId = null;
             return;
           }
-          if (!this.minFrameMs || !lastPreviewDraw || now - lastPreviewDraw >= this.minFrameMs) {
+          const isHidden = typeof document !== 'undefined' && document.hidden;
+          if (!isHidden && (!this.minFrameMs || !lastPreviewDraw || now - lastPreviewDraw >= this.minFrameMs)) {
             lastPreviewDraw = now;
             const elapsed = (now - start) * 0.001;
             wobbleEuler.set(Math.sin(elapsed * 1.4) * 0.22, Math.sin(elapsed * 1.1) * 0.32, 0);

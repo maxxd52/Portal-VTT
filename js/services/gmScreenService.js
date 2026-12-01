@@ -26,10 +26,11 @@ export const GmScreenServiceMethods = {
   },
 
   savePrivateGmState() {
-    if (this.state.role === 'gm' && this.state.room?.code) {
-      BrowserVault.saveRoom(
+    if (this.isHostNetwork?.() && this.state.room?.code) {
+      BrowserVault.scheduleRoomSave(
         this.state.room.code,
-        Selector.extractSerializableWorld(this.state, { includePrivateGm: true })
+        () => Selector.extractSerializableWorld(this.state, { includePrivateGm: true }),
+        { immediate: true }
       );
     }
   },

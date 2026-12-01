@@ -186,4 +186,59 @@ test('vtt-turn worker enforces Firebase pro_sub verification and HMAC roomPass',
     { fetchImpl: mockFetch, nowMs }
   );
   assert.equal(badOriginRes.status, 403);
+
+  // 8. Signed-in free player with valid X-Room-Pass -> 200 (no roomPass minted)
+  firestorePlan = 'free';
+  const freeWithPassRes = await handleTurnRequest(
+    new Request('https://vtt-turn.test/', {
+      headers: {
+        Origin: 'https://portal-vtt.pages.dev',
+        Authorization: `Bearer ${validJwt}`,
+        'X-Room-Pass': proBody.roomPass
+      }
+    }),
+    ENV,
+    { fetchImpl: mockFetch, nowMs }
+  );
+  assert.equal(freeWithPassRes.status, 200);
+  const freeWithPassBody = await freeWithPassRes.json();
+  assert.equal(Array.isArray(freeWithPassBody.iceServers), true);
+  assert.equal(freeWithPassBody.roomPass, undefined);
+
+  // 9. Query param ?tp=<validPass> without X-Room-Pass header -> 403
+  const queryTpRes = await handleTurnRequest(
+    new Request(`https://vtt-turn.test/?tp=${encodeURIComponent(proBody.roomPass)}`, {
+      headers: { Origin: 'https://portal-vtt.pages.dev' }
+    }),
+    ENV,
+    { fetchImpl: mockFetch, nowMs }
+  );
+  assert.equal(queryTpRes.status, 403);
+
+  // 10. Upstream TURN failure or missing TURN_API_TOKEN -> 502 with CORS headers
+  const missingSecretRes = await handleTurnRequest(
+    new Request('https://vtt-turn.test/', {
+      headers: { Origin: 'https://portal-vtt.pages.dev', 'X-Room-Pass': proBody.roomPass }
+    }),
+    { TURN_TOKEN_ID: 'turn-id-1', ROOM_PASS_SECRET: ENV.TURN_API_TOKEN },
+    { fetchImpl: mockFetch, nowMs }
+  );
+  assert.equal(missingSecretRes.status, 502);
+  assert.equal(missingSecretRes.headers.get('Access-Control-Allow-Origin'), 'https://portal-vtt.pages.dev');
+
+  const failingTurnFetch = async (url) => {
+    if (String(url).includes('rtc.live.cloudflare.com')) {
+      throw new Error('upstream network failure');
+    }
+    return mockFetch(url);
+  };
+  const upstreamErrRes = await handleTurnRequest(
+    new Request('https://vtt-turn.test/', {
+      headers: { Origin: 'https://portal-vtt.pages.dev', 'X-Room-Pass': proBody.roomPass }
+    }),
+    ENV,
+    { fetchImpl: failingTurnFetch, nowMs }
+  );
+  assert.equal(upstreamErrRes.status, 502);
+  assert.equal(upstreamErrRes.headers.get('Access-Control-Allow-Origin'), 'https://portal-vtt.pages.dev');
 });

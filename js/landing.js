@@ -15,17 +15,26 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-function parseRoomCode(raw) {
+export function parseInviteInput(raw) {
   const val = String(raw || '').trim();
-  if (!val) return '';
+  if (!val) return { room: '', tp: '' };
   try {
-    if (/^https?:\/\//i.test(val) || val.includes('?room=')) {
+    if (/^https?:\/\//i.test(val) || val.includes('?room=') || val.includes('&room=')) {
       const u = new URL(val.startsWith('http') ? val : `https://portal.local/${val.replace(/^\/+/, '')}`);
-      const room = u.searchParams.get('room');
-      if (room) return room.trim().toUpperCase();
+      const room = String(u.searchParams.get('room') || '').trim().toUpperCase();
+      const tp = String(u.searchParams.get('tp') || '').trim();
+      if (room) return { room, tp };
     }
   } catch (_) {}
-  return val.toUpperCase();
+  return { room: val.toUpperCase(), tp: '' };
+}
+
+export function buildJoinAppUrl(raw) {
+  const { room, tp } = parseInviteInput(raw);
+  if (!room) return '';
+  let url = `./app.html?room=${encodeURIComponent(room)}&role=player`;
+  if (tp) url += `&tp=${encodeURIComponent(tp)}`;
+  return url;
 }
 
 function applyLandingTheme(theme) {
@@ -122,44 +131,46 @@ function handleAuthAction(action) {
   AuthService.signInWithGoogle();
 }
 
-window.addEventListener('DOMContentLoaded', () => {
-  try {
-    const savedTheme = localStorage.getItem(LANDING_THEME_KEY);
-    if (savedTheme) applyLandingTheme(savedTheme);
-  } catch (_) {}
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  window.addEventListener('DOMContentLoaded', () => {
+    try {
+      const savedTheme = localStorage.getItem(LANDING_THEME_KEY);
+      if (savedTheme) applyLandingTheme(savedTheme);
+    } catch (_) {}
 
-  document.getElementById('btnLandingTheme')?.addEventListener('click', () => {
-    const current = document.documentElement.dataset.theme;
-    applyLandingTheme(current === 'parchment' ? 'slate' : 'parchment');
+    document.getElementById('btnLandingTheme')?.addEventListener('click', () => {
+      const current = document.documentElement.dataset.theme;
+      applyLandingTheme(current === 'parchment' ? 'slate' : 'parchment');
+    });
+
+    document.getElementById('btnCloseAuthNotice')?.addEventListener('click', () => {
+      document.getElementById('landingAuthNotice')?.classList.add('hidden');
+    });
+
+    document.addEventListener('click', (e) => {
+      const trigger = e.target?.closest?.('[data-landing-auth]');
+      if (!trigger) return;
+      handleAuthAction(trigger.dataset.landingAuth);
+    });
+
+    document.addEventListener('change', (e) => {
+      const select = e.target?.closest?.('[data-landing-sim-plan]');
+      if (!select) return;
+      AuthService.setSimulatedPlan(select.value);
+    });
+
+    document.getElementById('landingJoinForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('inpLandingRoomCode');
+      const nextUrl = buildJoinAppUrl(input?.value);
+      if (!nextUrl) {
+        input?.focus();
+        return;
+      }
+      window.location.href = nextUrl;
+    });
+
+    AuthService.subscribe((acct) => renderLandingAccount(acct));
+    AuthService.init(resolveRuntimeConfig()).then((acct) => renderLandingAccount(acct));
   });
-
-  document.getElementById('btnCloseAuthNotice')?.addEventListener('click', () => {
-    document.getElementById('landingAuthNotice')?.classList.add('hidden');
-  });
-
-  document.addEventListener('click', (e) => {
-    const trigger = e.target?.closest?.('[data-landing-auth]');
-    if (!trigger) return;
-    handleAuthAction(trigger.dataset.landingAuth);
-  });
-
-  document.addEventListener('change', (e) => {
-    const select = e.target?.closest?.('[data-landing-sim-plan]');
-    if (!select) return;
-    AuthService.setSimulatedPlan(select.value);
-  });
-
-  document.getElementById('landingJoinForm')?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const input = document.getElementById('inpLandingRoomCode');
-    const code = parseRoomCode(input?.value);
-    if (!code) {
-      input?.focus();
-      return;
-    }
-    window.location.href = `./app.html?room=${encodeURIComponent(code)}&role=player`;
-  });
-
-  AuthService.subscribe((acct) => renderLandingAccount(acct));
-  AuthService.init(resolveRuntimeConfig()).then((acct) => renderLandingAccount(acct));
-});
+}

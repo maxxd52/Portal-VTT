@@ -20,6 +20,13 @@ function bytesToBase64(bytes) {
 export const CartridgePacker = {
   async buildPortalBlob(state) {
     const world = Selector.extractSerializableWorld(state, { includePrivateGm: true });
+    const canZip = typeof window !== 'undefined' && Boolean(window.fflate?.zipSync);
+    if (!canZip) {
+      return new Blob([JSON.stringify({ format: 'portal-module-v1', world }, null, 2)], {
+        type: 'application/json'
+      });
+    }
+
     const zipTree = {};
     const strEnc = (txt) => new TextEncoder().encode(txt);
 
@@ -96,7 +103,7 @@ export const CartridgePacker = {
         for (let i = 0; i < world.journal.gmNotes.length; i++) {
           const n = world.journal.gmNotes[i];
           if (n?.imageUrl) {
-            n.imageUrl = await packTokenImage(n.imageUrl, `assets/journal/gm_${i}.webp`, 1200);
+            n.imageUrl = await packImageAsset(n.imageUrl, `assets/journal/gm_${i}.webp`, 1200);
           }
         }
       }
@@ -106,9 +113,18 @@ export const CartridgePacker = {
           for (let i = 0; i < pj.notes.length; i++) {
             const n = pj.notes[i];
             if (n?.imageUrl) {
-              n.imageUrl = await packTokenImage(n.imageUrl, `assets/journal/${seat}_${i}.webp`, 1200);
+              n.imageUrl = await packImageAsset(n.imageUrl, `assets/journal/${seat}_${i}.webp`, 1200);
             }
           }
+        }
+      }
+    }
+
+    if (Array.isArray(world.gmScreen?.pins)) {
+      for (let i = 0; i < world.gmScreen.pins.length; i++) {
+        const pin = world.gmScreen.pins[i];
+        if (pin?.url) {
+          pin.url = await packImageAsset(pin.url, `assets/gmscreen/pin_${i}.webp`, 1200, 0.86);
         }
       }
     }
@@ -123,19 +139,13 @@ export const CartridgePacker = {
     zipTree['manifest.json'] = strEnc(JSON.stringify(manifest, null, 2));
     zipTree['world.json'] = strEnc(JSON.stringify(world, null, 2));
 
-    if (typeof window.fflate !== 'undefined' && window.fflate.zipSync) {
-      const zipped = window.fflate.zipSync(zipTree, { level: 6 });
-      return new Blob([zipped], { type: 'application/octet-stream' });
-    }
-
-    return new Blob([JSON.stringify({ format: 'portal-module-v1', world }, null, 2)], {
-      type: 'application/json'
-    });
+    const zipped = window.fflate.zipSync(zipTree, { level: 6 });
+    return new Blob([zipped], { type: 'application/octet-stream' });
   },
 
   async parseCartridgeBuffer(arrayBuffer) {
     const bytes = new Uint8Array(arrayBuffer);
-    if (bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && typeof window.fflate !== 'undefined') {
+    if (bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && typeof window !== 'undefined' && typeof window.fflate !== 'undefined') {
       const unzipped = window.fflate.unzipSync(bytes);
       if (!unzipped['world.json']) {
         throw new Error('Cartucho .portal inválido: falta world.json.');
@@ -200,6 +210,11 @@ export const CartridgePacker = {
             });
           }
         }
+      }
+      if (Array.isArray(world.gmScreen?.pins)) {
+        world.gmScreen.pins.forEach((pin) => {
+          if (pin?.url) pin.url = resolveInternalAsset(pin.url);
+        });
       }
       return { world };
     }

@@ -305,8 +305,12 @@ export const DiceServiceMethods = {
 
   broadcastRoll(roll) {
     if (!roll) return;
-    // GM private rolls stay strictly local; player private rolls go to GM only (filtered on receive).
-    if (roll.visibility === 'private' && roll.rollerRole === 'gm') return;
+    // GM private rolls stay strictly local; player private rolls go to Host GM only.
+    if (roll.visibility === 'private') {
+      if (this.isHostNetwork?.()) return;
+      RealtimeBridge.sendToHost({ kind: 'DICE_ROLL', roll });
+      return;
+    }
     RealtimeBridge.send({ kind: 'DICE_ROLL', roll });
   },
 
@@ -315,7 +319,7 @@ export const DiceServiceMethods = {
     if (roll.rollerClientId && roll.rollerClientId === this.clientId) return;
     if (roll.rollId && this.hasSeenRollId(roll.rollId)) return;
     if (roll.rollId) this.markSeenRollId(roll.rollId);
-    if (roll.visibility === 'private' && this.state.role !== 'gm') return;
+    if (roll.visibility === 'private' && !this.isHostNetwork?.()) return;
     const seatKey = this.resolveSeatKeyForRoll(roll);
     const entry = { ...roll, rollerSeatKey: seatKey, remote: true, autoHidden: false };
     const history = Array.isArray(this.state.dice.history) ? this.state.dice.history : [];

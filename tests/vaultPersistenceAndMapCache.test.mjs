@@ -401,3 +401,128 @@ test('vaultSaveBadge renders as a fixed-slot micro-indicator inside #btnOpenRoom
   assert.match(viewSrc, /badge\.title\s*=\s*label/);
   assert.match(viewSrc, /badge\.setAttribute\('aria-label',\s*label\)/);
 });
+
+test('R3-RED: CartridgePacker packs/unpacks journal images & gmScreen pins and keeps data URLs in JSON fallback', async () => {
+  const sampleWebp = 'data:image/webp;base64,UklGRkAAAABXRUJQVlA4WAoAAAAQAAAAAAAAAAAAQUxQSAIAAAAAAFZQOCAYAAAAMAEAnQEqAQABAAFAJiWkAANwAP789AAA';
+  const state = resetGmService();
+  state.journal = {
+    gmFolders: [],
+    gmNotes: [{ id: 'gn-1', title: 'Pista', imageUrl: sampleWebp, blocks: [] }],
+    playerJournals: {
+      'inv-1': { folders: [], notes: [{ id: 'pn-1', title: 'Nota', imageUrl: sampleWebp }], revealedAnnotations: {} }
+    },
+    receivedReveals: []
+  };
+  state.gmScreen = {
+    activeTabId: 'table',
+    tabs: [{ id: 'table', label: 'Mesa' }],
+    widgets: [],
+    pins: [{ id: 'pin-1', title: 'Pin', url: sampleWebp }],
+    clocks: [],
+    notes: [],
+    tables: [],
+    references: []
+  };
+
+  const origFflate = globalThis.window.fflate;
+  try {
+    // 1. Without fflate -> JSON fallback must NOT emit portal:// URIs
+    delete globalThis.window.fflate;
+    const jsonBlob = await CartridgePacker.buildPortalBlob(state);
+    const jsonParsed = JSON.parse(await jsonBlob.text());
+    assert.equal(jsonParsed.format, 'portal-module-v1');
+    assert.equal(jsonParsed.world.journal.gmNotes[0].imageUrl, sampleWebp);
+    assert.equal(jsonParsed.world.journal.playerJournals['inv-1'].notes[0].imageUrl, sampleWebp);
+    assert.equal(jsonParsed.world.gmScreen.pins[0].url, sampleWebp);
+
+    // 2. With fflate -> ZIP round-trip packs & resolves gmNotes, playerJournals, and gmScreen.pins
+    globalThis.window.fflate = {
+      zipSync(tree) {
+        const encoded = {};
+        for (const [k, v] of Object.entries(tree)) {
+          encoded[k] = Buffer.from(v).toString('base64');
+        }
+        return new Uint8Array([0x50, 0x4b, 0x03, 0x04, ...Buffer.from(JSON.stringify(encoded), 'utf8')]);
+      },
+      unzipSync(bytes) {
+        const json = Buffer.from(bytes.subarray(4)).toString('utf8');
+        const parsed = JSON.parse(json);
+        const out = {};
+        for (const [k, b64] of Object.entries(parsed)) {
+          out[k] = new Uint8Array(Buffer.from(b64, 'base64'));
+        }
+        return out;
+      }
+    };
+
+    const zipBlob = await CartridgePacker.buildPortalBlob(state);
+    const { world: restored } = await CartridgePacker.parseCartridgeBuffer(await zipBlob.arrayBuffer());
+    assert.equal(restored.journal.gmNotes[0].imageUrl, sampleWebp);
+    assert.equal(restored.journal.playerJournals['inv-1'].notes[0].imageUrl, sampleWebp);
+    assert.equal(restored.gmScreen.pins[0].url, sampleWebp);
+  } finally {
+    if (origFflate !== undefined) globalThis.window.fflate = origFflate;
+    else delete globalThis.window.fflate;
+  }
+});
+
+test('R3-RED: sceneWeathers persists in extractSerializableWorld and restores in applyFullWorldState', () => {
+  const origSend = RealtimeBridge.send;
+  RealtimeBridge.send = () => {};
+  try {
+    const state = resetGmService();
+    state.sceneWeathers = { empty: 'rain', crypt: 'mist' };
+    const saved = Selector.extractSerializableWorld(state, { includePrivateGm: true });
+    assert.deepEqual(saved.sceneWeathers, { empty: 'rain', crypt: 'mist' });
+
+    state.sceneWeathers = {};
+    Service.applyFullWorldState(saved, true);
+    assert.deepEqual(state.sceneWeathers, { empty: 'rain', crypt: 'mist' });
+  } finally {
+    RealtimeBridge.send = origSend;
+  }
+});
+
+test('R3-RED: BrowserVault.open() caches a single IDBDatabase connection and resets on onclose', async () => {
+  const origIdb = globalThis.indexedDB;
+  const origWinIdb = globalThis.window.indexedDB;
+  let openCalls = 0;
+  let fakeDb = null;
+
+  const mockIdb = {
+    open() {
+      openCalls += 1;
+      const req = { result: null, error: null, onupgradeneeded: null, onsuccess: null, onerror: null };
+      fakeDb = {
+        objectStoreNames: { contains: () => true },
+        onclose: null,
+        onversionchange: null,
+        close() {}
+      };
+      req.result = fakeDb;
+      queueMicrotask(() => req.onsuccess?.());
+      return req;
+    }
+  };
+
+  globalThis.indexedDB = mockIdb;
+  globalThis.window.indexedDB = mockIdb;
+  BrowserVault._dbPromise = null;
+
+  try {
+    const db1 = await BrowserVault.open();
+    const db2 = await BrowserVault.open();
+    assert.equal(db1, db2);
+    assert.equal(openCalls, 1, 'Repeated BrowserVault.open() calls must reuse cached IDBDatabase');
+
+    fakeDb.onclose?.();
+    await BrowserVault.open();
+    assert.equal(openCalls, 2, 'Closing IDBDatabase must invalidate cache so next open() reconnects');
+  } finally {
+    BrowserVault._dbPromise = null;
+    if (origIdb !== undefined) globalThis.indexedDB = origIdb;
+    else delete globalThis.indexedDB;
+    if (origWinIdb !== undefined) globalThis.window.indexedDB = origWinIdb;
+    else delete globalThis.window.indexedDB;
+  }
+});

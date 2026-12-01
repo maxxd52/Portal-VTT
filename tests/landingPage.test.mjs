@@ -38,4 +38,21 @@ test('app.html hosts the full VTT app and _headers sets no-cache on both /index.
   const headers = fs.readFileSync(path.join(ROOT_DIR, '_headers'), 'utf8');
   assert.match(headers, /\/index\.html[\s\S]*?Cache-Control:\s*no-cache/i);
   assert.match(headers, /\/app\.html[\s\S]*?Cache-Control:\s*no-cache/i);
+  assert.match(headers, /X-Frame-Options:\s*DENY/i);
+});
+
+test('landing.js preserves &tp= room pass when pasting invite URLs', async () => {
+  const { parseInviteInput, buildJoinAppUrl } = await import('../js/landing.js?v=20261130a3');
+  assert.deepEqual(
+    parseInviteInput('https://portal-vtt.pages.dev/?room=portal-abcd&role=player&tp=abc.123'),
+    { room: 'PORTAL-ABCD', tp: 'abc.123' }
+  );
+  assert.equal(
+    buildJoinAppUrl('https://portal-vtt.pages.dev/?room=portal-abcd&role=player&tp=abc.123'),
+    './app.html?room=PORTAL-ABCD&role=player&tp=abc.123'
+  );
+  assert.equal(
+    buildJoinAppUrl('portal-abcd'),
+    './app.html?room=PORTAL-ABCD&role=player'
+  );
 });

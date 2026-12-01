@@ -9,6 +9,7 @@ export const BrowserVault = {
   onSaveStateChange: null,
   _lastSavingState: false,
   _saveQueue: new Map(),
+  _dbPromise: null,
 
   async requestPersistentStorage() {
     try {
@@ -117,18 +118,36 @@ export const BrowserVault = {
   },
 
   open() {
-    return new Promise((resolve, reject) => {
-      if (!window.indexedDB) return reject(new Error('IndexedDB no disponible'));
-      const req = indexedDB.open(this.dbName, 1);
+    const idb =
+      (typeof globalThis !== 'undefined' && globalThis.indexedDB) ||
+      (typeof window !== 'undefined' && window.indexedDB);
+    if (!idb) return Promise.reject(new Error('IndexedDB no disponible'));
+    if (this._dbPromise) return this._dbPromise;
+    this._dbPromise = new Promise((resolve, reject) => {
+      const req = idb.open(this.dbName, 1);
       req.onupgradeneeded = () => {
         const db = req.result;
         if (!db.objectStoreNames.contains(this.storeName)) {
           db.createObjectStore(this.storeName);
         }
       };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        const db = req.result;
+        db.onclose = () => {
+          this._dbPromise = null;
+        };
+        db.onversionchange = () => {
+          try { db.close(); } catch (_) {}
+          this._dbPromise = null;
+        };
+        resolve(db);
+      };
+      req.onerror = () => {
+        this._dbPromise = null;
+        reject(req.error);
+      };
     });
+    return this._dbPromise;
   },
 
   async saveRoom(roomCode, serializableWorld) {

@@ -513,7 +513,8 @@ export const PresenceViewMethods = {
     const totalNum = Math.max(0, rawTotal);
     const showHpActions = isExpanded && state.role === 'gm' && state.selectedTokenId && totalNum > 0;
     const isOwner = roll.rollerClientId === Service.clientId;
-    const seatColor = esc(seat?.color || '#8b5cf6');
+    const rawSeatColor = String(seat?.color || '').trim();
+    const seatColor = /^#[0-9a-fA-F]{3,8}$/.test(rawSeatColor) ? rawSeatColor : '#8b5cf6';
     const closeBtn = `
       <button
         type="button"
@@ -766,7 +767,10 @@ export const PresenceViewMethods = {
     listEl.querySelectorAll('[data-roll-dismiss]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
-        const [seatKey, rollId] = btn.dataset.rollDismiss.split(':');
+        const raw = String(btn.dataset.rollDismiss || '');
+        const sep = raw.lastIndexOf(':');
+        const seatKey = sep > 0 ? raw.slice(0, sep) : raw;
+        const rollId = sep > 0 ? raw.slice(sep + 1) : '';
         const isOwner = btn.dataset.rollOwner === '1';
         Service.dismissSeatRoll(seatKey, rollId, { broadcast: isOwner });
       });

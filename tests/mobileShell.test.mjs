@@ -216,3 +216,46 @@ test('dismissFloatingOverlaysForTarget preserves chatDrawer when tapping mobile 
   assert.equal(view.dismissFloatingOverlaysForTarget(mobileChatTab), false);
   assert.equal(chatDrawer.classList.contains('is-open'), true);
 });
+
+test('R5-RED: syncMobileBottomNav counts whisper unreads, keeps chat accessible for mobile spectators, and chat tab closes floating overlays', () => {
+  Service.state = createInitialState();
+  Service.state.role = 'player';
+  Service.state.playerInvites = [];
+  Service.state.activeInviteId = '';
+  Service.chatUnreadTable = 1;
+  Service.chatUnreadBySeat = new Map([['gm', 2], ['inv-2', 3]]);
+
+  const styleCalls = [];
+  const btnToggleChatDrawer = {
+    style: {
+      setProperty(k, v, p) { styleCalls.push(['set', k, v, p]); },
+      removeProperty(k) { styleCalls.push(['rm', k]); }
+    }
+  };
+  const mobileBottomNav = createMockEl({ id: 'mobileBottomNav' });
+  mobileBottomNav.querySelectorAll = () => [];
+  const lblMobileChatUnread = createMockEl({ id: 'lblMobileChatUnread' });
+  const chatDrawer = createMockEl({ id: 'chatDrawer' });
+
+  const closedCalls = [];
+  const view = Object.create(HudOverlayViewMethods);
+  view.els = {
+    mobileBottomNav,
+    btnToggleChatDrawer,
+    lblMobileChatUnread,
+    chatDrawer,
+    diceDockContainer: createMockEl({ id: 'diceDockContainer' })
+  };
+  view.closeFloatingOverlays = (opts) => closedCalls.push(opts);
+  view.setChatDrawerOpen = (open) => chatDrawer.classList.toggle('is-open', open);
+
+  view.syncMobileBottomNav(Service.state);
+  assert.equal(lblMobileChatUnread.textContent, '6', 'Mobile chat badge must include table + whisper unreads');
+  assert.ok(
+    styleCalls.some((c) => c[0] === 'set' && c[1] === 'display' && c[2] === 'inline-flex'),
+    'Spectator on mobile must keep #btnToggleChatDrawer visible'
+  );
+
+  view.activateMobileTab('chat');
+  assert.deepEqual(closedCalls[0], { except: 'chatDrawer' }, 'Opening chat tab must close other floating overlays');
+});

@@ -458,3 +458,54 @@ test('S4-RED: updatePeerPresence syncs music only once per new peerId using targ
     RealtimeBridge.send = origSend;
   }
 });
+
+test('stopMusic() while getDisplayMedia is pending stops resolved stream tracks and handleIncomingMusicCall rejects on Host GM', async () => {
+  resetMusicEnv('gm', true);
+  const origNav = globalThis.navigator;
+  let resolveCapture = null;
+  let trackStopped = false;
+  const mockCaptureStream = {
+    getVideoTracks: () => [],
+    getAudioTracks: () => [{ stop: () => { trackStopped = true; }, onended: null }],
+    getTracks: () => [{ stop: () => { trackStopped = true; } }]
+  };
+
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: {
+      mediaDevices: {
+        getDisplayMedia: () => new Promise((resolve) => { resolveCapture = resolve; })
+      }
+    }
+  });
+
+  try {
+    const capturePromise = Service.startTabAudioCapture();
+    await new Promise((r) => setTimeout(r, 5));
+    Service.stopMusic({ broadcast: false });
+    resolveCapture(mockCaptureStream);
+    const ok = await capturePromise;
+
+    assert.equal(ok, false);
+    assert.equal(Service.getMusicSnapshot().mode, 'idle');
+    assert.equal(trackStopped, true, 'Late resolved tab audio track must be stopped');
+
+    // Host GM must reject incoming music calls
+    const hostInCall = createMockMediaCall('peer-rogue', { kind: 'music' });
+    Service.handleIncomingMusicCall(hostInCall);
+    assert.equal(hostInCall.answered, false);
+    assert.equal(hostInCall.closed, true);
+
+    // Player replaces prior _remoteMusicCall cleanly
+    resetMusicEnv('player', false);
+    const firstCall = createMockMediaCall('peer-gm-1', { kind: 'music' });
+    const secondCall = createMockMediaCall('peer-gm-2', { kind: 'music' });
+    Service.handleIncomingMusicCall(firstCall);
+    Service.handleIncomingMusicCall(secondCall);
+    assert.equal(firstCall.closed, true, 'Previous incoming music call must be closed when replaced');
+    assert.equal(secondCall.answered, true);
+  } finally {
+    Service.stopMusic({ broadcast: false });
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: origNav });
+  }
+});

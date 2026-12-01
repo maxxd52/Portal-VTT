@@ -418,7 +418,7 @@ export const View = {
       RealtimeBridge.send(reqPayload);
       clearTimeout(this._syncReqTimer);
       this._syncReqTimer = setTimeout(() => {
-        if (Service.state.role === 'player') {
+        if (!Service.isHostNetwork()) {
           RealtimeBridge.send({
             ...reqPayload,
             inviteId: Service.state.activeInviteId || '',
@@ -473,11 +473,15 @@ export const View = {
     } else if (msg.kind === 'DICE_ROLL' && msg.roll) {
       Service.receiveRemoteRoll(msg.roll);
     } else if (msg.kind === 'HANDOUT_SHOW' && msg.handout) {
-      Service.state.activeHandout = msg.handout;
-      Service.notify({ skipVaultSave: true });
+      if (!netIsGm) {
+        Service.state.activeHandout = msg.handout;
+        Service.notify({ skipVaultSave: true });
+      }
     } else if (msg.kind === 'HANDOUT_CLOSE') {
-      Service.state.activeHandout = null;
-      Service.notify({ skipVaultSave: true });
+      if (!netIsGm) {
+        Service.state.activeHandout = null;
+        Service.notify({ skipVaultSave: true });
+      }
     } else if (msg.kind === 'SYNC_REQUEST') {
       if (Service.isHostNetwork()) {
         const reqSeat = msg.seatKey || msg.inviteId || (msg.clientId ? `peer:${msg.clientId}` : null);
@@ -508,7 +512,7 @@ export const View = {
         Service.notify({ skipVaultSave: true });
       }
     } else if (msg.kind === 'TOKEN_MOVE' && msg.tokenId) {
-      Service.applyRemoteTokenMove(msg);
+      return Service.applyRemoteTokenMove(msg);
     } else if (msg.kind === 'JOURNAL_PRESENT' && msg.note) {
       Service.receiveJournalPresentation(msg);
     } else if (msg.kind === 'JOURNAL_PRESENT_CLOSE') {

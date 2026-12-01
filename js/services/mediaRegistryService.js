@@ -76,6 +76,20 @@ export const MediaRegistryServiceMethods = {
         map.mediaId = this.registerMediaAsset(map.imageUrl, { label: map.name, kind: 'map' });
       }
     }
+    if (this.state.sceneLayers && typeof this.state.sceneLayers === 'object') {
+      for (const layer of Object.values(this.state.sceneLayers)) {
+        for (const tok of layer?.tokens || []) {
+          if (tok?.imageUrl && !tok.mediaId) {
+            tok.mediaId = this.registerMediaAsset(tok.imageUrl, { label: tok.name, kind: 'token' });
+          }
+        }
+      }
+    }
+    for (const note of this.state.journal?.gmNotes || []) {
+      if (note?.imageUrl && !note.mediaId) {
+        note.mediaId = this.registerMediaAsset(note.imageUrl, { label: note.title, kind: 'journal' });
+      }
+    }
     return this.state.mediaAssets;
   },
 

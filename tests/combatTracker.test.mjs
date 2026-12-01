@@ -28,6 +28,7 @@ globalThis.localStorage = {
 const { createInitialState } = await import('../js/core/model.js?v=20261130a3');
 const { Selector } = await import('../js/core/selector.js?v=20261130a3');
 const { Service } = await import('../js/core/service.js?v=20261130a3');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261130a3');
 const { redactCombatForSeat } = await import('../js/utils/worldRedaction.js?v=20261130a3');
 
 function resetGmForTest() {
@@ -392,4 +393,37 @@ test('S3: pill and tracker avatars drop circular double-frame for image tokens w
   seatMock.renderTableSeats(state);
   assert.ok(seatsEl.innerHTML.includes('class="table-seat-avatar has-image"'), 'Image seat must carry has-image');
   assert.ok(seatsEl.innerHTML.includes('class="table-seat-avatar"'), 'Initials seat must keep circular border');
+});
+
+test('R4-RED: CombatService blocks non-host startCombat/endCombat and keeps Host GM authority in player preview', () => {
+  const sent = [];
+  const origSend = RealtimeBridge.send;
+  RealtimeBridge.send = (p) => sent.push(p);
+  try {
+    // Non-host player cannot start or end combat
+    const playerState = resetGmForTest();
+    playerState.role = 'player';
+    playerState.isHostGm = false;
+    playerState.tokens = [{ id: 't1', name: 'Hero', isAlly: true, x: 100, y: 100 }];
+    Service.startCombat();
+    assert.equal(playerState.combat.active, false, 'Player client must not start combat');
+
+    playerState.combat = { active: true, round: 1, turnIndex: 0, order: [{ id: 't1', tokenId: 't1', tokenIds: ['t1'], init: 10, pending: false }] };
+    Service.endCombat();
+    assert.equal(playerState.combat.active, true, 'Player client must not end combat');
+
+    // Host GM in visual player preview retains combat sync authority
+    const hostState = resetGmForTest();
+    hostState.tokens = [{ id: 't1', name: 'Hero', isAlly: true, x: 100, y: 100 }];
+    Service.startCombat();
+    assert.equal(hostState.combat.active, true);
+
+    hostState.role = 'player';
+    assert.equal(Service.isHostNetwork(), true);
+    sent.length = 0;
+    Service.setTokenInitiative('t1', 18);
+    assert.ok(sent.some((m) => m.kind === 'WORLD_SYNC'), 'Host GM in player preview must still sync initiative');
+  } finally {
+    RealtimeBridge.send = origSend;
+  }
 });
