@@ -293,6 +293,42 @@ export const HudOverlayViewMethods = {
       els.lblMobileJournalUnread.textContent = jUnread > 9 ? '9+' : String(jUnread);
       els.lblMobileJournalUnread.classList?.toggle('hidden', jUnread <= 0);
     }
+    this.syncMobileDiceDockOffset?.();
+  },
+
+  syncMobileDiceDockOffset() {
+    const els = this.els || {};
+    const dock = els.diceDockContainer;
+    if (!dock?.style) return;
+    const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+    const openDrawer = [
+      els.characterSheetDrawer,
+      els.gmScreenDrawer,
+      els.journalDrawer,
+      els.tokenDrawer
+    ].find((el) => el?.classList?.contains('is-open'));
+
+    if (!isMobile || !openDrawer) {
+      dock.style.removeProperty('--mobile-dice-dock-bottom');
+      return;
+    }
+
+    const rect = openDrawer.getBoundingClientRect?.();
+    const headerEl = els.header || (typeof document !== 'undefined' ? document.querySelector?.('header') : null);
+    const headerBottom = headerEl?.getBoundingClientRect?.()?.bottom || 72;
+    const rawBottom = rect && rect.height > 0
+      ? Math.round(window.innerHeight - rect.top + 8)
+      : Math.round(window.innerHeight * 0.64 + 72);
+    const maxBottom = Math.max(64, Math.round(window.innerHeight - headerBottom - 128));
+    const clamped = Math.max(64, Math.min(maxBottom, rawBottom));
+    dock.style.setProperty('--mobile-dice-dock-bottom', `${clamped}px`);
+
+    if ((!rect || rect.height === 0) && !this._mobileDockOffsetRaf && typeof requestAnimationFrame === 'function') {
+      this._mobileDockOffsetRaf = requestAnimationFrame(() => {
+        this._mobileDockOffsetRaf = null;
+        this.syncMobileDiceDockOffset?.();
+      });
+    }
   },
 
   activateMobileTab(tab) {
@@ -307,6 +343,7 @@ export const HudOverlayViewMethods = {
         state.drawerOpen = false;
         this._mobileDiceOpen = false;
         this.closeFloatingOverlays?.();
+        this.dismissFreeRollCard?.();
       }
       Service.toggleGmScreen(next);
       return;
@@ -335,6 +372,7 @@ export const HudOverlayViewMethods = {
         state.drawerOpen = false;
         this._mobileDiceOpen = false;
         this.closeFloatingOverlays?.();
+        this.dismissFreeRollCard?.();
       }
       Service.notify({ skipVaultSave: true, skipPeerSync: true });
       return;
@@ -360,6 +398,7 @@ export const HudOverlayViewMethods = {
         state.gmScreenOpen = false;
         this._mobileDiceOpen = false;
         this.closeFloatingOverlays?.();
+        this.dismissFreeRollCard?.();
       }
       Service.toggleJournal(next);
       return;
@@ -374,6 +413,7 @@ export const HudOverlayViewMethods = {
         state.gmScreenOpen = false;
         this._mobileDiceOpen = false;
         this.closeFloatingOverlays?.();
+        this.dismissFreeRollCard?.();
       }
       Service.notify({ skipVaultSave: true, skipPeerSync: true });
     }

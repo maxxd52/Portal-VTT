@@ -212,3 +212,76 @@ test('app.html uses RattleVTT hexagonal SVG emblem in #btnBrandLobby and #diceHa
   assert.match(handMatch[0], /id="lblDiceHandCount"/, '#diceHandCursor must contain #lblDiceHandCount');
   assert.doesNotMatch(handMatch[0], /🎲/, '#diceHandCursor must not contain generic 🎲 emoji');
 });
+
+test('die load bounce animation is defined in CSS (with hover: hover scope) and triggered by DiceViewMethods.triggerDieLoadAnimation', async () => {
+  const css = fs.readFileSync(path.resolve('css/styles.css'), 'utf8');
+  assert.match(css, /\.portal-die-btn\.is-die-loaded\s*\{[^}]*animation:\s*portal-die-load-pop/);
+  assert.match(css, /@keyframes\s+portal-die-load-pop\b/);
+  assert.match(css, /\.portal-die-btn\.is-die-loaded::after\s*\{[^}]*animation:\s*portal-badge-pop/);
+  assert.match(css, /@media\s*\(\s*hover:\s*hover\s*\)\s*\{[\s\S]*?\.portal-die-btn:hover/);
+  assert.match(css, /@media\s*\(\s*prefers-reduced-motion:\s*reduce\s*\)\s*\{[\s\S]*?:not\(\.portal-die-btn\):not\(\.portal-dice-hand-svg\)/);
+
+  const view = Object.create(DiceViewMethods);
+  assert.equal(typeof view.triggerDieLoadAnimation, 'function', 'triggerDieLoadAnimation must exist');
+  const btn = createMockEl({ id: 'die-20' });
+  view.triggerDieLoadAnimation(btn);
+  assert.equal(btn.classList.contains('is-die-loaded'), true);
+  await new Promise((r) => setTimeout(r, 240));
+  assert.equal(btn.classList.contains('is-die-loaded'), false);
+});
+
+test('d100 tens and units dice both use the player dieStyle without hardcoded #334155 override', () => {
+  const engineSrc = fs.readFileSync(path.resolve('js/services/dice3dEngine.js'), 'utf8');
+  const d100Block = engineSrc.match(/else if \(sides === 100\) \{[\s\S]*?totalDice \+= 2;/);
+  assert.ok(d100Block, 'sides === 100 block must exist in dice3dEngine.js');
+  assert.doesNotMatch(d100Block[0], /#334155/, 'd100 units die must not hardcode #334155');
+  assert.match(d100Block[0], /buildNumberedDie\(10,\s*dieStyle,\s*tensIdx/);
+  assert.match(d100Block[0], /buildNumberedDie\(10,\s*dieStyle,\s*unitsIdx/);
+});
+
+test('smart roll card auto-hide closes free rolls, pauses on hover, and keeps sequences/requests sticky', async () => {
+  const view = Object.create(DiceViewMethods);
+  const dice3dOverlay = createMockEl({ id: 'dice3dOverlay' });
+  dice3dOverlay.classList.add('is-open');
+  view.els = { dice3dOverlay };
+
+  assert.equal(typeof view.shouldAutoHideRollCard, 'function', 'shouldAutoHideRollCard must exist');
+  assert.equal(typeof view.scheduleRollCardAutoHide, 'function', 'scheduleRollCardAutoHide must exist');
+  assert.equal(typeof view.dismissFreeRollCard, 'function', 'dismissFreeRollCard must exist');
+
+  Service.state = createInitialState();
+  Service.state.dice.lastRoll = { id: 'roll-1', total: 15 };
+  Service.state.activeSequence = null;
+  Service.state.activeRollRequest = null;
+
+  assert.equal(view.shouldAutoHideRollCard(Service.state), true);
+  assert.equal(view.shouldAutoHideRollCard({ ...Service.state, activeSequence: { mode: 'roll' } }), false);
+  assert.equal(view.shouldAutoHideRollCard({ ...Service.state, activeRollRequest: { label: 'Save' } }), false);
+
+  // Hover pauses auto-hide
+  view._rollCardHovered = true;
+  view.scheduleRollCardAutoHide(30);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(dice3dOverlay.classList.contains('is-open'), true, 'Hovered card must not auto-hide');
+
+  // Unhovered free roll auto-hides
+  view._rollCardHovered = false;
+  view.scheduleRollCardAutoHide(30);
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(dice3dOverlay.classList.contains('is-open'), false, 'Free roll card must auto-hide');
+  assert.equal(view.dismissedRoll, Service.state.dice.lastRoll);
+
+  // Active sequence stays sticky on both auto-hide and dismissFreeRollCard
+  dice3dOverlay.classList.add('is-open');
+  Service.state.activeSequence = { mode: 'roll', itemName: 'Slash' };
+  assert.equal(view.dismissFreeRollCard(), false);
+  assert.equal(dice3dOverlay.classList.contains('is-open'), true);
+});
+
+test('Dice3DEngine configures localHoldMs/localFadeMs and clears fadeTimer on disposeFlight', () => {
+  const engineSrc = fs.readFileSync(path.resolve('js/services/dice3dEngine.js'), 'utf8');
+  assert.match(engineSrc, /localHoldMs:\s*\d+/);
+  assert.match(engineSrc, /localFadeMs:\s*\d+/);
+  assert.match(engineSrc, /disposeFlight\(flight\)\s*\{[\s\S]*?flight\.fadeTimer/);
+  assert.match(engineSrc, /flight\.fadeStartTime\s*!==\s*null/);
+});

@@ -1100,10 +1100,37 @@ select.portal-input optgroup {
   }
 }
 
-.portal-die-btn:hover {
-  transform: translateY(-2px) scale(1.06);
-  background-color: var(--die-hover-bg);
-  opacity: 1;
+.portal-die-btn.is-die-loaded {
+  animation: portal-die-load-pop 200ms var(--ease-mac);
+}
+
+.portal-die-btn.is-die-loaded::after {
+  animation: portal-badge-pop 180ms var(--ease-mac);
+}
+
+@keyframes portal-die-load-pop {
+  0% {
+    transform: translateY(0) scale(0.92);
+  }
+  55% {
+    transform: translateY(-4px) scale(1.12);
+  }
+  100% {
+    transform: translateY(-2px) scale(1.06);
+  }
+}
+
+@media (hover: hover) {
+  .portal-die-btn:hover {
+    transform: translateY(-2px) scale(1.06);
+    background-color: var(--die-hover-bg);
+    opacity: 1;
+  }
+
+  .portal-die-btn.is-featured:hover {
+    background-color: var(--accent-soft);
+    color: var(--accent-hover);
+  }
 }
 
 .portal-die-btn:active {
@@ -1114,11 +1141,6 @@ select.portal-input optgroup {
   color: var(--accent-primary);
   background-color: var(--accent-soft);
   opacity: 1;
-}
-
-.portal-die-btn.is-featured:hover {
-  background-color: var(--accent-soft);
-  color: var(--accent-hover);
 }
 
 .portal-stepper {
@@ -2682,9 +2704,9 @@ select.portal-input optgroup {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *:not(.portal-scene-curtain-backdrop):not(.portal-scene-curtain-inner),
+  *:not(.portal-scene-curtain-backdrop):not(.portal-scene-curtain-inner):not(.portal-die-btn):not(.portal-dice-hand-svg),
   *::before,
-  *::after {
+  *:not(.portal-die-btn)::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
   }
@@ -3184,7 +3206,7 @@ html[data-rails-swapped="true"] .portal-drawer-right:not(.is-open) {
     bottom: calc(64px + env(safe-area-inset-bottom)) !important;
     width: auto !important;
     max-width: none !important;
-    max-height: 74dvh !important;
+    max-height: 64dvh !important;
     border-radius: 20px;
     transform: translate3d(0, 24px, 0);
   }
@@ -3195,8 +3217,9 @@ html[data-rails-swapped="true"] .portal-drawer-right:not(.is-open) {
   }
 
   #diceDockContainer {
-    bottom: calc(64px + env(safe-area-inset-bottom));
+    bottom: var(--mobile-dice-dock-bottom, calc(64px + env(safe-area-inset-bottom)));
     max-width: calc(100vw - 16px);
+    transition: bottom 180ms var(--ease-mac);
   }
 
   #diceDockContainer:not(.is-mobile-open) #diceTrayBar {

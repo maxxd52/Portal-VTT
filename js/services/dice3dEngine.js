@@ -52,6 +52,10 @@ export const Dice3DEngine = {
 
   disposeFlight(flight) {
     if (!flight) return;
+    if (flight.fadeTimer) {
+      clearTimeout(flight.fadeTimer);
+      flight.fadeTimer = null;
+    }
     this.disposeObjectTree(this.scene, flight.group);
     this.activeFlights = (this.activeFlights || []).filter((f) => f !== flight);
     this.syncCompatState();
@@ -1392,7 +1396,7 @@ export const Dice3DEngine = {
         const unitsLabels = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
         meshUnits.push([
           this.buildNumberedDie(10, dieStyle, tensIdx, tensLabels, false),
-          this.buildNumberedDie(10, { ...dieStyle, bodyColor: '#334155' }, unitsIdx, unitsLabels, false)
+          this.buildNumberedDie(10, dieStyle, unitsIdx, unitsLabels, false)
         ]);
         totalDice += 2;
       } else {
@@ -1643,8 +1647,12 @@ export const Dice3DEngine = {
         ? (totalDice === 1 ? 1180 : 1320)
         : (totalDice === 1 ? 1240 : 1420),
       glowDurationMs: isRemoteMode ? 0 : 780,
+      localHoldMs: 1600,
+      localFadeMs: 420,
       remoteHoldMs: 200,
       remoteFadeMs: 280,
+      fadeStartTime: null,
+      fadeTimer: null,
       startTime: null,
       onComplete
     };
@@ -1775,15 +1783,9 @@ export const Dice3DEngine = {
       return true;
     }
 
-    if (isRemoteMode) {
-      const postMs = Math.max(0, elapsed - flight.durationMs);
-      const effHoldMs = this.pendingQueue.length > 0 ? 110 : flight.remoteHoldMs;
-      if (postMs < effHoldMs) {
-        applyActorsHighlight(postMs / (effHoldMs + flight.remoteFadeMs));
-        return true;
-      }
-      const fadeT = Math.min(1, (postMs - effHoldMs) / flight.remoteFadeMs);
-      const alpha = 1 - fadeT * fadeT * (3 - 2 * fadeT);
+    const applyFadeOut = (fadeT) => {
+      const clampedT = Math.min(1, Math.max(0, fadeT));
+      const alpha = 1 - clampedT * clampedT * (3 - 2 * clampedT);
       if (!flight.fadeStarted) {
         flight.fadeStarted = true;
         for (let i = 0; i < flight.actors.length; i++) {
@@ -1809,9 +1811,24 @@ export const Dice3DEngine = {
           a.shadowMesh.material.opacity = flight.baseShadowOpacity * alpha;
         }
       }
-      if (fadeT >= 1) {
+      if (clampedT >= 1) {
         flight.done = true;
       }
+    };
+
+    if (isRemoteMode) {
+      const postMs = Math.max(0, elapsed - flight.durationMs);
+      const effHoldMs = this.pendingQueue.length > 0 ? 110 : flight.remoteHoldMs;
+      if (postMs < effHoldMs) {
+        applyActorsHighlight(postMs / (effHoldMs + flight.remoteFadeMs));
+        return true;
+      }
+      applyFadeOut((postMs - effHoldMs) / flight.remoteFadeMs);
+      return true;
+    }
+
+    if (flight.fadeStartTime !== null) {
+      applyFadeOut((now - flight.fadeStartTime) / flight.localFadeMs);
       return true;
     }
 
@@ -1822,6 +1839,17 @@ export const Dice3DEngine = {
       if (typeof flight.onComplete === 'function' && !flight.completedNotified) {
         flight.completedNotified = true;
         flight.onComplete();
+      }
+      if (!flight.fadeTimer && !flight.done) {
+        flight.fadeTimer = setTimeout(() => {
+          flight.fadeTimer = null;
+          if (flight.done || !(this.activeFlights || []).includes(flight)) return;
+          flight.fadeStartTime = performance.now();
+          flight.idle = false;
+          if (!this.animId) {
+            this.animId = requestAnimationFrame((t) => this.tickFlights(t));
+          }
+        }, flight.localHoldMs);
       }
     }
     return true;

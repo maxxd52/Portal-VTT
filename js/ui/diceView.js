@@ -19,11 +19,59 @@ export const DiceViewMethods = {
     this.els.diceHandCursor.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
   },
 
+  shouldAutoHideRollCard(state = Service.state) {
+    return !state?.activeSequence && !state?.activeRollRequest;
+  },
+
+  clearRollCardAutoHide() {
+    if (this._rollCardAutoHideTimer) {
+      clearTimeout(this._rollCardAutoHideTimer);
+      this._rollCardAutoHideTimer = null;
+    }
+  },
+
+  dismissFreeRollCard() {
+    if (!this.shouldAutoHideRollCard(Service.state)) return false;
+    this.clearRollCardAutoHide();
+    this.dismissedRoll = Service.state.dice?.lastRoll || null;
+    this.els?.dice3dOverlay?.classList?.remove('is-open');
+    Dice3DEngine.clear({ localOnly: true });
+    return true;
+  },
+
+  scheduleRollCardAutoHide(delayMs = 3500) {
+    this.clearRollCardAutoHide();
+    if (!this.shouldAutoHideRollCard(Service.state) || this._rollCardHovered) return;
+    this._rollCardAutoHideTimer = setTimeout(() => {
+      this._rollCardAutoHideTimer = null;
+      if (!this.shouldAutoHideRollCard(Service.state) || this._rollCardHovered) return;
+      this.dismissFreeRollCard();
+    }, delayMs);
+  },
+
+  triggerDieLoadAnimation(dieBtn) {
+    if (!dieBtn?.classList) return;
+    dieBtn.classList.remove('is-die-loaded');
+    clearTimeout(dieBtn._loadAnimTimer);
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => dieBtn.classList.add('is-die-loaded'));
+    } else {
+      dieBtn.classList.add('is-die-loaded');
+    }
+    dieBtn._loadAnimTimer = setTimeout(() => {
+      dieBtn.classList.remove('is-die-loaded');
+    }, 220);
+  },
+
   bindDiceEvents() {
     const parseDieKey = (raw) => (raw === 'fudge' || raw === 'card' ? raw : Number(raw));
     this.els.diceTrayBar.addEventListener('click', (e) => {
       const dieBtn = e.target.closest('[data-die]');
       if (dieBtn) {
+        if (this.els.dice3dOverlay?.classList?.contains('is-open')) {
+          this.dismissFreeRollCard();
+        }
+        this.triggerDieLoadAnimation(dieBtn);
         this.positionDiceHandCursor(e.clientX, e.clientY);
         Service.addDieToHand(parseDieKey(dieBtn.dataset.die));
       }
@@ -83,11 +131,32 @@ export const DiceViewMethods = {
       });
     }
     this.els.btnCloseDice3d.addEventListener('click', () => {
+      this.clearRollCardAutoHide();
       this.dismissedRoll = Service.state.dice.lastRoll || null;
       this.els.dice3dOverlay.classList.remove('is-open');
       Dice3DEngine.clear({ localOnly: true });
       if (Service.state.activeSequence || Service.state.activeRollRequest) {
         Service.clearActiveSequence();
+      }
+    });
+    this.els.dice3dOverlay?.addEventListener('pointerenter', () => {
+      this._rollCardHovered = true;
+      this.clearRollCardAutoHide();
+    });
+    this.els.dice3dOverlay?.addEventListener('pointerleave', () => {
+      this._rollCardHovered = false;
+      if (this.els.dice3dOverlay?.classList?.contains('is-open') && this.shouldAutoHideRollCard(Service.state)) {
+        this.scheduleRollCardAutoHide(2200);
+      }
+    });
+    this.els.stage?.addEventListener('pointerdown', () => {
+      if (
+        this.els.dice3dOverlay?.classList?.contains('is-open') &&
+        !Dice3DEngine.isFlying &&
+        !(Service.state.dice?.hand?.length > 0) &&
+        this.shouldAutoHideRollCard(Service.state)
+      ) {
+        this.dismissFreeRollCard();
       }
     });
     this.els.dice3dOverlay?.addEventListener(
@@ -123,6 +192,7 @@ export const DiceViewMethods = {
 
     this.activeDiceSymbolTab = 'maxSymbol';
     const dismissRollCard = () => {
+      this.clearRollCardAutoHide();
       this.dismissedRoll = Service.state.dice.lastRoll || null;
       this.els.dice3dOverlay?.classList.remove('is-open');
       Dice3DEngine.clear({ localOnly: true });
@@ -540,6 +610,7 @@ export const DiceViewMethods = {
       this.els.diceRollActions?.classList.add('hidden');
       this.els.lblDiceMessage?.classList.add('hidden');
       this.els.dice3dOverlay.style.setProperty('--roll-glow', 'rgba(139, 92, 246, 0.22)');
+      this.clearRollCardAutoHide();
       this.els.dice3dOverlay.classList.add('is-open');
       return;
     }
@@ -584,6 +655,7 @@ export const DiceViewMethods = {
         ? `color-mix(in srgb, ${seq.itemColor} 30%, transparent)`
         : 'rgba(139, 92, 246, 0.22)';
       this.els.dice3dOverlay.style.setProperty('--roll-glow', glowColor);
+      this.clearRollCardAutoHide();
       this.els.dice3dOverlay.classList.add('is-open');
       return;
     }
@@ -593,6 +665,12 @@ export const DiceViewMethods = {
     this.els.lblDiceDetail.classList.remove('hidden');
     if (!Dice3DEngine.isFlying && roll !== this.dismissedRoll) {
       this.els.dice3dOverlay.classList.add('is-open');
+      if (!this.shouldAutoHideRollCard(state)) {
+        this.clearRollCardAutoHide();
+      } else if (roll !== this._lastAutoHideRoll) {
+        this._lastAutoHideRoll = roll;
+        this.scheduleRollCardAutoHide(3500);
+      }
     }
     const diceList = Array.isArray(roll.dice) && roll.dice.length > 0
       ? roll.dice

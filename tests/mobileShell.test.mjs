@@ -153,6 +153,48 @@ test('app.html and css/styles.css define 5-tab mobile bottom nav (Dados centered
   const mobileMediaMatch = css.match(/@media\s*\(\s*max-width:\s*767px\s*\)\s*\{([\s\S]*?)\n\}/);
   assert.ok(mobileMediaMatch, 'mobile media query must exist');
   assert.equal(/#btnToggleChatDrawer\s*\{[^}]*display:\s*none/i.test(mobileMediaMatch[1]), false, '#btnToggleChatDrawer must not be hidden on mobile');
+  assert.match(mobileMediaMatch[1], /#diceDockContainer\s*\{[^}]*var\(--mobile-dice-dock-bottom/);
+  assert.equal(/#dice3dOverlay\s*\{[^}]*top:\s*max\(8px/.test(mobileMediaMatch[1]), false, '#dice3dOverlay must stay in dock flow above active bottom UI');
+});
+
+test('syncMobileDiceDockOffset lifts #diceDockContainer above open mobile drawer and clears when closed', () => {
+  const view = Object.create(HudOverlayViewMethods);
+  const styleMap = new Map();
+  const diceDockContainer = {
+    classList: createMockEl().classList,
+    style: {
+      setProperty: (k, v) => styleMap.set(k, v),
+      removeProperty: (k) => styleMap.delete(k)
+    }
+  };
+  const sheetDrawer = createMockEl({ id: 'characterSheetDrawer' });
+  sheetDrawer.classList.add('is-open');
+  sheetDrawer.getBoundingClientRect = () => ({ top: 420, height: 350 });
+
+  view.els = {
+    diceDockContainer,
+    characterSheetDrawer: sheetDrawer,
+    gmScreenDrawer: createMockEl(),
+    journalDrawer: createMockEl(),
+    tokenDrawer: createMockEl()
+  };
+
+  const prevW = globalThis.window.innerWidth;
+  const prevH = globalThis.window.innerHeight;
+  globalThis.window.innerWidth = 390;
+  globalThis.window.innerHeight = 844;
+  try {
+    assert.equal(typeof view.syncMobileDiceDockOffset, 'function', 'syncMobileDiceDockOffset must exist');
+    view.syncMobileDiceDockOffset();
+    assert.equal(styleMap.get('--mobile-dice-dock-bottom'), '432px');
+
+    sheetDrawer.classList.remove('is-open');
+    view.syncMobileDiceDockOffset();
+    assert.equal(styleMap.has('--mobile-dice-dock-bottom'), false);
+  } finally {
+    globalThis.window.innerWidth = prevW;
+    globalThis.window.innerHeight = prevH;
+  }
 });
 
 test('computePinchCameraStep zooms around midpoint, pans cleanly, and guards tiny finger distances', () => {
@@ -239,9 +281,14 @@ test('activateMobileTab handles gmScreen and vault for GM and ignores them for p
   Service.state.gmScreenOpen = false;
 
   const closedCalls = [];
+  let freeRollDismissCalls = 0;
   const view = Object.create(HudOverlayViewMethods);
   view._mobileDiceOpen = true;
   view.closeFloatingOverlays = (opts) => closedCalls.push(opts || {});
+  view.dismissFreeRollCard = () => {
+    freeRollDismissCalls += 1;
+    return true;
+  };
 
   // GM opens gmScreen
   view.activateMobileTab('gmScreen');
@@ -251,12 +298,14 @@ test('activateMobileTab handles gmScreen and vault for GM and ignores them for p
   assert.equal(Service.state.drawerOpen, false);
   assert.equal(view._mobileDiceOpen, false);
   assert.equal(closedCalls.length, 1);
+  assert.equal(freeRollDismissCalls, 1, 'Opening gmScreen must dismiss any open free roll card');
 
   // GM opens vault (closes gmScreen)
   view.activateMobileTab('vault');
   assert.equal(Service.state.drawerOpen, true);
   assert.equal(Service.state.gmScreenOpen, false);
   assert.equal(closedCalls.length, 2);
+  assert.equal(freeRollDismissCalls, 2, 'Opening vault must dismiss any open free roll card');
 
   // GM closes vault
   view.activateMobileTab('vault');
