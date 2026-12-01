@@ -1,23 +1,24 @@
 
 
-import { TabletopAudio } from '../services/tabletopAudio.js?v=20261129a5';
+import { TabletopAudio } from '../services/tabletopAudio.js?v=20261130a2';
 
 import {
   findMapZoneAtPoint,
   isZoneFxAnimated
-} from '../utils/mapZoneModel.js?v=20261129a5';
-import { findTokensInRect } from '../utils/contextMenuModel.js?v=20261129a5';
+} from '../utils/mapZoneModel.js?v=20261130a2';
+import { findTokensInRect } from '../utils/contextMenuModel.js?v=20261130a2';
 
 import {
   clampMeasureBadgePosition,
   createDragMeasureSession,
   updateDragMeasureSession
-} from '../utils/dragMeasureModel.js?v=20261129a5';
-import { Selector } from '../core/selector.js?v=20261129a5';
-import { Service } from '../core/service.js?v=20261129a5';
-import { BoardInputViewMethods } from './boardInputView.js?v=20261129a5';
-import { BoardStagePointerViewMethods } from './boardStagePointerView.js?v=20261129a5';
-import { TokenLayerViewMethods } from './tokenLayerView.js?v=20261129a5';
+} from '../utils/dragMeasureModel.js?v=20261130a2';
+import { Selector } from '../core/selector.js?v=20261130a2';
+import { Service } from '../core/service.js?v=20261130a2';
+import { computePinchCameraStep, isLongPressEligible } from '../utils/mobileShellModel.js?v=20261130a2';
+import { BoardInputViewMethods } from './boardInputView.js?v=20261130a2';
+import { BoardStagePointerViewMethods } from './boardStagePointerView.js?v=20261130a2';
+import { TokenLayerViewMethods } from './tokenLayerView.js?v=20261130a2';
 
 /**
  * Board pointer interactions, global drag-and-drop, keyboard shortcuts, context menu & tokens layer.
@@ -36,6 +37,17 @@ export const BoardViewMethods = {
     let dragMeasureSession = null;
     let dragMeasureFadeTimer = null;
     let dragMeasureEl = null;
+    const activeTouches = new Map();
+    let pinchActive = false;
+    let longPressTimer = null;
+    let longPressOrigin = null;
+    const clearLongPress = () => {
+      if (longPressTimer) {
+        clearTimeout(longPressTimer);
+        longPressTimer = null;
+      }
+      longPressOrigin = null;
+    };
 
     const ensureDragMeasureEl = () => {
       if (!dragMeasureEl) {
@@ -134,9 +146,58 @@ export const BoardViewMethods = {
     };
 
     this.els.stage.addEventListener('pointerdown', (e) => {
+      if (this._suppressStagePointerDownOnce) {
+        this._suppressStagePointerDownOnce = false;
+        if (e.button === 0) return;
+      }
       this.hideContextMenu();
       this.stopCameraMotion?.();
       if (e.target.closest('.portal-panel')) return;
+
+      if (e.pointerType === 'touch') {
+        activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activeTouches.size >= 2) {
+          clearLongPress();
+          pinchActive = true;
+          activePointerMode = 'pinch';
+          draggingTokenId = null;
+          this.draggingTokenId = null;
+          Service.activeDragTokenId = null;
+          groupDragOrigins = null;
+          return;
+        }
+        if (
+          activeTouches.size === 1 &&
+          !Selector.isSpectator(Service.state) &&
+          !(Array.isArray(Service.state.dice.hand) && Service.state.dice.hand.length > 0)
+        ) {
+          const lpX = e.clientX;
+          const lpY = e.clientY;
+          const lpTokEl = e.target.closest('[data-token-id]');
+          clearLongPress();
+          longPressOrigin = { x: lpX, y: lpY };
+          longPressTimer = setTimeout(() => {
+            longPressTimer = null;
+            if (!isLongPressEligible({ pointerType: 'touch', movedDistance, activeTouchCount: activeTouches.size })) {
+              return;
+            }
+            if (Selector.isNarrativeScene(Service.state) && Service.state.role !== 'gm') return;
+            const lpTokId = lpTokEl ? lpTokEl.dataset.tokenId : null;
+            if (Service.state.role === 'player' && lpTokId) {
+              const tok = Service.state.tokens.find((t) => t.id === lpTokId);
+              if (!tok || !Service.canControlToken(tok)) return;
+            }
+            activePointerMode = null;
+            draggingTokenId = null;
+            this.draggingTokenId = null;
+            Service.activeDragTokenId = null;
+            groupDragOrigins = null;
+            this.ctxTargetTokenId = lpTokId;
+            this.ctxWorldPos = Selector.screenToWorld(Service.state, lpX, lpY);
+            this.openContextMenu(lpX, lpY);
+          }, 480);
+        }
+      }
 
       if (Selector.isSpectator(Service.state)) {
         startClient = { x: e.clientX, y: e.clientY };
@@ -339,6 +400,37 @@ export const BoardViewMethods = {
     });
 
     window.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch' && activeTouches.has(e.pointerId)) {
+        if (longPressOrigin && Math.hypot(e.clientX - longPressOrigin.x, e.clientY - longPressOrigin.y) > 10) {
+          clearLongPress();
+        }
+        if (pinchActive && activeTouches.size === 2) {
+          const [id1, id2] = Array.from(activeTouches.keys());
+          const prevA = activeTouches.get(id1);
+          const prevB = activeTouches.get(id2);
+          activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          const nextA = activeTouches.get(id1);
+          const nextB = activeTouches.get(id2);
+          if (!Selector.isNarrativeScene(Service.state)) {
+            const nextCam = computePinchCameraStep({
+              prevA,
+              prevB,
+              nextA,
+              nextB,
+              camera: Service.state.camera
+            });
+            if (nextCam) {
+              Service.state.camera.x = nextCam.x;
+              Service.state.camera.y = nextCam.y;
+              Service.state.camera.zoom = nextCam.zoom;
+              Service.notify({ cameraOnly: true, skipVaultSave: true });
+            }
+          }
+          return;
+        }
+        activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+
       const worldPt = Selector.screenToWorld(Service.state, e.clientX, e.clientY);
       this.hoverWorldPos = worldPt;
 
@@ -437,6 +529,17 @@ export const BoardViewMethods = {
     });
 
     window.addEventListener('pointerup', (e) => {
+      clearLongPress();
+      if (e.pointerType === 'touch') {
+        activeTouches.delete(e.pointerId);
+        if (pinchActive) {
+          if (activeTouches.size < 2) {
+            pinchActive = false;
+            activePointerMode = null;
+          }
+          return;
+        }
+      }
       if (!activePointerMode) return;
       try {
         if (this.els.stage.hasPointerCapture && this.els.stage.hasPointerCapture(e.pointerId)) {
@@ -538,6 +641,9 @@ export const BoardViewMethods = {
     });
 
     const cancelTransientDrag = () => {
+      clearLongPress();
+      activeTouches.clear();
+      pinchActive = false;
       if (Service.state.tokenSelectBox || Service.state.wallSelectBox) {
         Service.state.tokenSelectBox = null;
         Service.state.wallSelectBox = null;

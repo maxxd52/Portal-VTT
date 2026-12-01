@@ -21,14 +21,14 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261129a5');
-const { Selector } = await import('../js/core/selector.js?v=20261129a5');
-const { Service } = await import('../js/core/service.js?v=20261129a5');
-const { BrowserVault } = await import('../js/services/browserVault.js?v=20261129a5');
-const { CartridgePacker } = await import('../js/services/cartridgePacker.js?v=20261129a5');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261129a5');
-const { WebPConverter } = await import('../js/utils/webpConverter.js?v=20261129a5');
-const TabletopMaterial = await import('../js/utils/tabletopMaterial.js?v=20261129a5');
+const { createInitialState } = await import('../js/core/model.js?v=20261130a2');
+const { Selector } = await import('../js/core/selector.js?v=20261130a2');
+const { Service } = await import('../js/core/service.js?v=20261130a2');
+const { BrowserVault } = await import('../js/services/browserVault.js?v=20261130a2');
+const { CartridgePacker } = await import('../js/services/cartridgePacker.js?v=20261130a2');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261130a2');
+const { WebPConverter } = await import('../js/utils/webpConverter.js?v=20261130a2');
+const TabletopMaterial = await import('../js/utils/tabletopMaterial.js?v=20261130a2');
 
 function resetGmService() {
   Service.cancelAllTokenGlides();
@@ -369,7 +369,7 @@ test('vaultSaveBadge renders as a fixed-slot micro-indicator inside #btnOpenRoom
   const cssSrc = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'css', 'styles.css'), 'utf8');
   const viewSrc = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'js', 'core', 'view.js'), 'utf8');
 
-  assert.match(htmlSrc, /css\/styles\.css\?v=20261129a5/);
+  assert.match(htmlSrc, /css\/styles\.css\?v=20261130a2/);
   assert.doesNotMatch(htmlSrc, /id="systemFeedbackStack"/);
   assert.match(htmlSrc, /id="vttActionToast"[\s\S]*?fixed bottom-16/);
 

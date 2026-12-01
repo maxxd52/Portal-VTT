@@ -2,8 +2,8 @@
    PORTAL-VTT LANDING PAGE SCRIPT (AUTH OPT-IN + JOIN POR CÓDIGO + TEMA)
    ========================================================================== */
 
-import { resolveRuntimeConfig } from './config/runtimeConfig.js?v=20261129a5';
-import { AuthService } from './services/authService.js?v=20261129a5';
+import { resolveRuntimeConfig } from './config/runtimeConfig.js?v=20261130a2';
+import { AuthService } from './services/authService.js?v=20261130a2';
 
 const LANDING_THEME_KEY = 'portal_landing_theme_v1';
 

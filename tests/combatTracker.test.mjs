@@ -25,10 +25,10 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261129a5');
-const { Selector } = await import('../js/core/selector.js?v=20261129a5');
-const { Service } = await import('../js/core/service.js?v=20261129a5');
-const { redactCombatForSeat } = await import('../js/utils/worldRedaction.js?v=20261129a5');
+const { createInitialState } = await import('../js/core/model.js?v=20261130a2');
+const { Selector } = await import('../js/core/selector.js?v=20261130a2');
+const { Service } = await import('../js/core/service.js?v=20261130a2');
+const { redactCombatForSeat } = await import('../js/utils/worldRedaction.js?v=20261130a2');
 
 function resetGmForTest() {
   Service.cancelAllTokenGlides();
@@ -281,7 +281,7 @@ test('S2: app.html places minimalist #btnNextTurn in #tablePresenceBar and extra
 });
 
 test('S2: renderCombatTracker handles turnIndex=-1 (hidden active enemy) without wrapping is-active to last row', async () => {
-  const { CombatTrackerViewMethods } = await import('../js/ui/combatTrackerView.js?v=20261129a5');
+  const { CombatTrackerViewMethods } = await import('../js/ui/combatTrackerView.js?v=20261130a2');
   const state = resetGmForTest();
   state.role = 'player';
   state.systemConfig.combatTrackerPublic = true;
@@ -332,8 +332,8 @@ test('S2: renderCombatTracker handles turnIndex=-1 (hidden active enemy) without
 });
 
 test('S3: pill and tracker avatars drop circular double-frame for image tokens while keeping pill height compact', async () => {
-  const { CombatTrackerViewMethods } = await import('../js/ui/combatTrackerView.js?v=20261129a5');
-  const { PresenceViewMethods } = await import('../js/ui/presenceView.js?v=20261129a5');
+  const { CombatTrackerViewMethods } = await import('../js/ui/combatTrackerView.js?v=20261130a2');
+  const { PresenceViewMethods } = await import('../js/ui/presenceView.js?v=20261130a2');
   const html = fs.readFileSync(path.join(rootDir, 'app.html'), 'utf8');
   const css = fs.readFileSync(path.join(rootDir, 'css', 'styles.css'), 'utf8');
 

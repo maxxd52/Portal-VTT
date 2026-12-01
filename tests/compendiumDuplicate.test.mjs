@@ -7,8 +7,8 @@ if (!globalThis.window) {
   globalThis.window = { location: { search: '' }, innerWidth: 1280, innerHeight: 720 };
 }
 
-const { createInitialState } = await import('../js/core/model.js?v=20261129a5');
-const { Service } = await import('../js/core/service.js?v=20261129a5');
+const { createInitialState } = await import('../js/core/model.js?v=20261130a2');
+const { Service } = await import('../js/core/service.js?v=20261130a2');
 
 function resetGmState() {
   Service.cancelAllTokenGlides();

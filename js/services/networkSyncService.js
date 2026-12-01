@@ -2,16 +2,16 @@
    NETWORK SYNC SERVICE: P2P PRESENCE, WORLD/TOKEN SYNC & REMOTE TOKEN GLIDE
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261129a5';
-import { DriveUrlHelper } from '../utils/driveUrlHelper.js?v=20261129a5';
+import { Selector } from '../core/selector.js?v=20261130a2';
+import { DriveUrlHelper } from '../utils/driveUrlHelper.js?v=20261130a2';
 import {
   DEFAULT_DARKVISION_METERS,
   resolveTokenLightMeters
-} from '../utils/lightingModel.js?v=20261129a5';
-import { clampTokenSize } from '../utils/tokenTemplateSync.js?v=20261129a5';
-import { getSeatAllowedTokenIds, hashMediaSource } from '../utils/worldRedaction.js?v=20261129a5';
-import { compactWorldForSeatWire } from '../utils/worldSyncDelta.js?v=20261129a5';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261129a5';
+} from '../utils/lightingModel.js?v=20261130a2';
+import { clampTokenSize } from '../utils/tokenTemplateSync.js?v=20261130a2';
+import { getSeatAllowedTokenIds, hashMediaSource } from '../utils/worldRedaction.js?v=20261130a2';
+import { compactWorldForSeatWire } from '../utils/worldSyncDelta.js?v=20261130a2';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261130a2';
 
 export const NetworkSyncServiceMethods = {
   updatePeerPresence(peer) {

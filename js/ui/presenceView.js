@@ -2,8 +2,8 @@
    PRESENCE VIEW: ASIENTOS SUPERIORES (GM/JUGADORES), SUB-TOKENS Y TURNOS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261129a5';
-import { Service } from '../core/service.js?v=20261129a5';
+import { Selector } from '../core/selector.js?v=20261130a2';
+import { Service } from '../core/service.js?v=20261130a2';
 import { WebPConverter } from '../utils/webpConverter.js';
 
 export const PresenceViewMethods = {
@@ -147,6 +147,7 @@ export const PresenceViewMethods = {
       this.renderChatUI();
       setTimeout(() => this.els.inpChatMessage?.focus(), 40);
     }
+    this.syncPopoverTriggerStates?.();
   },
 
   openChatForSeat(seat) {

@@ -19,16 +19,16 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261129a5');
-const { Selector } = await import('../js/core/selector.js?v=20261129a5');
-const { Service } = await import('../js/core/service.js?v=20261129a5');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261129a5');
-const { CartridgePacker } = await import('../js/services/cartridgePacker.js?v=20261129a5');
-const { WebPConverter } = await import('../js/utils/webpConverter.js?v=20261129a5');
+const { createInitialState } = await import('../js/core/model.js?v=20261130a2');
+const { Selector } = await import('../js/core/selector.js?v=20261130a2');
+const { Service } = await import('../js/core/service.js?v=20261130a2');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261130a2');
+const { CartridgePacker } = await import('../js/services/cartridgePacker.js?v=20261130a2');
+const { WebPConverter } = await import('../js/utils/webpConverter.js?v=20261130a2');
 const {
   collectPlayerAuthorizedMedia,
   redactTokenForNonOwner
-} = await import('../js/utils/worldRedaction.js?v=20261129a5');
+} = await import('../js/utils/worldRedaction.js?v=20261130a2');
 
 function resetGmForTest() {
   Service.cancelAllTokenGlides();

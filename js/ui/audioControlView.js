@@ -2,8 +2,8 @@
    AUDIO CONTROL VIEW: APPLE-STYLE VOICE, MUSIC & SOUND MIXER POPOVER
    ========================================================================== */
 
-import { Service } from '../core/service.js?v=20261129a5';
-import { TabletopAudio } from '../services/tabletopAudio.js?v=20261129a5';
+import { Service } from '../core/service.js?v=20261130a2';
+import { TabletopAudio } from '../services/tabletopAudio.js?v=20261130a2';
 
 const MIC_ON_SVG = `<svg class="w-4 h-4" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`;
 const MIC_OFF_SVG = `<svg class="w-4 h-4" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`;
@@ -140,6 +140,7 @@ export const AudioControlViewMethods = {
     if (willOpen) {
       this.renderAudioControlUI();
     }
+    this.syncPopoverTriggerStates?.();
   },
 
   toggleAudioPopover() {

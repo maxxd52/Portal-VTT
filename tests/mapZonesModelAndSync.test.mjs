@@ -19,10 +19,10 @@ globalThis.localStorage = globalThis.localStorage || {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261129a5');
-const { Selector } = await import('../js/core/selector.js?v=20261129a5');
-const { Service } = await import('../js/core/service.js?v=20261129a5');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261129a5');
+const { createInitialState } = await import('../js/core/model.js?v=20261130a2');
+const { Selector } = await import('../js/core/selector.js?v=20261130a2');
+const { Service } = await import('../js/core/service.js?v=20261130a2');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261130a2');
 const {
   MAP_ZONE_TONES,
   MAP_ZONE_FX,
@@ -33,7 +33,7 @@ const {
   findMapZoneAtPoint,
   findMapZonesInRect,
   translateMapZone
-} = await import('../js/utils/mapZoneModel.js?v=20261129a5');
+} = await import('../js/utils/mapZoneModel.js?v=20261130a2');
 
 function resetServiceState(role = 'gm') {
   Service.undoStack = [];

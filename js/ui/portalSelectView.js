@@ -6,7 +6,7 @@ import {
   computeAnchoredDropdownPosition,
   filterSelectOptionGroups,
   shouldShowSelectSearch
-} from '../utils/pickerModel.js?v=20261129a5';
+} from '../utils/pickerModel.js?v=20261130a2';
 
 function extractSelectOptionGroups(selectEl) {
   if (!selectEl) return { groups: [], totalOptions: 0 };

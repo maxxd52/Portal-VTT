@@ -1,12 +1,12 @@
-import { BrowserVault } from '../services/browserVault.js?v=20261129a5';
-import { CartridgePacker } from '../services/cartridgePacker.js?v=20261129a5';
-import { RealtimeBridge } from '../services/realtimeBridge.js?v=20261129a5';
+import { BrowserVault } from '../services/browserVault.js?v=20261130a2';
+import { CartridgePacker } from '../services/cartridgePacker.js?v=20261130a2';
+import { RealtimeBridge } from '../services/realtimeBridge.js?v=20261130a2';
 import { DriveUrlHelper } from '../utils/driveUrlHelper.js';
-import { formatBytes } from '../utils/networkTelemetryModel.js?v=20261129a5';
-import { WebPConverter } from '../utils/webpConverter.js?v=20261129a5';
-import { createInitialState, generateRoomCode } from '../core/model.js?v=20261129a5';
-import { Selector } from '../core/selector.js?v=20261129a5';
-import { Service } from '../core/service.js?v=20261129a5';
+import { formatBytes } from '../utils/networkTelemetryModel.js?v=20261130a2';
+import { WebPConverter } from '../utils/webpConverter.js?v=20261130a2';
+import { createInitialState, generateRoomCode } from '../core/model.js?v=20261130a2';
+import { Selector } from '../core/selector.js?v=20261130a2';
+import { Service } from '../core/service.js?v=20261130a2';
 
 function escTelemetryHtml(v) {
   return String(v ?? '')

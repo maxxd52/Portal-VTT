@@ -2,8 +2,8 @@
    CONTEXT MENU VIEW: APPLE-STYLE UNIFIED CONTEXTUAL MENU ENGINE
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261129a5';
-import { Service } from '../core/service.js?v=20261129a5';
+import { Selector } from '../core/selector.js?v=20261130a2';
+import { Service } from '../core/service.js?v=20261130a2';
 import {
   AMBIENT_LIGHT_META,
   MAP_LIGHT_ANIMATION_META,
@@ -12,14 +12,14 @@ import {
   MAP_LIGHT_TONES,
   formatDistance,
   stepDistanceMeters
-} from '../utils/lightingModel.js?v=20261129a5';
+} from '../utils/lightingModel.js?v=20261130a2';
 import {
   MAP_ZONE_FX,
   MAP_ZONE_FX_META,
   MAP_ZONE_TONES,
   MAP_ZONE_TONE_META,
   normalizeZoneFx
-} from '../utils/mapZoneModel.js?v=20261129a5';
+} from '../utils/mapZoneModel.js?v=20261130a2';
 import {
   computeContextMenuPosition,
   buildDiceDieMenuSpec,
@@ -28,9 +28,9 @@ import {
   buildMapLightMenuSpec,
   buildMapZoneMenuSpec,
   buildWallMenuSpec
-} from '../utils/contextMenuModel.js?v=20261129a5';
-import { WEATHER_META, normalizeWeatherType } from '../utils/weatherEngine.js?v=20261129a5';
-import { renderUiLineIcon, hasUiLineIcon } from '../utils/uiIcons.js?v=20261129a5';
+} from '../utils/contextMenuModel.js?v=20261130a2';
+import { WEATHER_META, normalizeWeatherType } from '../utils/weatherEngine.js?v=20261130a2';
+import { renderUiLineIcon, hasUiLineIcon } from '../utils/uiIcons.js?v=20261130a2';
 
 export const ContextMenuViewMethods = {
   positionContextMenu(clientX, clientY) {

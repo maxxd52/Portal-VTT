@@ -28,13 +28,13 @@ const {
   redactWallsForPlayer,
   cloneWallsAtPoint,
   findWallEndpointNearPoint
-} = await import('../js/utils/wallGeometry.js?v=20261129a5');
-const { createInitialState } = await import('../js/core/model.js?v=20261129a5');
-const { Selector } = await import('../js/core/selector.js?v=20261129a5');
-const { Service } = await import('../js/core/service.js?v=20261129a5');
-const { hasWallOcclusion } = await import('../js/utils/tokenShadowModel.js?v=20261129a5');
-const { collectWallShadowSegments } = await import('../js/utils/tabletopMaterial.js?v=20261129a5');
-const { buildWallMenuSpec } = await import('../js/utils/contextMenuModel.js?v=20261129a5');
+} = await import('../js/utils/wallGeometry.js?v=20261130a2');
+const { createInitialState } = await import('../js/core/model.js?v=20261130a2');
+const { Selector } = await import('../js/core/selector.js?v=20261130a2');
+const { Service } = await import('../js/core/service.js?v=20261130a2');
+const { hasWallOcclusion } = await import('../js/utils/tokenShadowModel.js?v=20261130a2');
+const { collectWallShadowSegments } = await import('../js/utils/tabletopMaterial.js?v=20261130a2');
+const { buildWallMenuSpec } = await import('../js/utils/contextMenuModel.js?v=20261130a2');
 
 test('S8: invisible/grate wall lets light & shadows pass, blocks player movement, and appears in menu & pill', () => {
   assert.ok(WALL_KINDS.includes('invisible'), 'WALL_KINDS must include invisible');

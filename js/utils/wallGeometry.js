@@ -2,7 +2,7 @@
    WALL GEOMETRY: WALL KINDS, TERRAIN 2ND-HIT RAYCASTING & VERTEX MAGNET (PURE)
    ========================================================================== */
 
-import { normalizeGridConfig } from './gridGeometry.js?v=20261129a5';
+import { normalizeGridConfig } from './gridGeometry.js?v=20261130a2';
 
 export const WALL_KINDS = Object.freeze(['wall', 'terrain', 'invisible']);
 export const WALL_DOOR_MODES = Object.freeze(['none', 'normal', 'secret']);
@@ -509,4 +509,4 @@ export {
   computeDoorResizePoint,
   computeDoorSlideOffset,
   findMapLightsInRect
-} from './wallAuthoringGeometry.js?v=20261129a5';
+} from './wallAuthoringGeometry.js?v=20261130a2';

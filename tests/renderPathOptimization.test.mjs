@@ -5,10 +5,10 @@ globalThis.window = globalThis.window || {
   location: { search: '', origin: 'http://localhost', pathname: '/' }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261129a5');
-const { Service } = await import('../js/core/service.js?v=20261129a5');
-const { BoardOverlayViewMethods } = await import('../js/ui/boardOverlayView.js?v=20261129a5');
-const { CanvasViewMethods } = await import('../js/ui/canvasView.js?v=20261129a5');
+const { createInitialState } = await import('../js/core/model.js?v=20261130a2');
+const { Service } = await import('../js/core/service.js?v=20261130a2');
+const { BoardOverlayViewMethods } = await import('../js/ui/boardOverlayView.js?v=20261130a2');
+const { CanvasViewMethods } = await import('../js/ui/canvasView.js?v=20261130a2');
 
 function createHtmlTrackingLayer() {
   let _html = '';

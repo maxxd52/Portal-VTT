@@ -21,10 +21,10 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261129a5');
-const { Service } = await import('../js/core/service.js?v=20261129a5');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261129a5');
-const { resolveTokenDoubleClickAction } = await import('../js/utils/worldRedaction.js?v=20261129a5');
+const { createInitialState } = await import('../js/core/model.js?v=20261130a2');
+const { Service } = await import('../js/core/service.js?v=20261130a2');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261130a2');
+const { resolveTokenDoubleClickAction } = await import('../js/utils/worldRedaction.js?v=20261130a2');
 
 test('S4: saveCustomActor and spawnActorFromTemplate preserve publicDescription and dual-layer token notes enforce permissions', async () => {
   const origSend = RealtimeBridge.send;

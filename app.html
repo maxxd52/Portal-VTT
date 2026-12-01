@@ -24,7 +24,7 @@
     rel="stylesheet"
   />
 
-  <link rel="stylesheet" href="css/styles.css?v=20261129a5" />
+  <link rel="stylesheet" href="css/styles.css?v=20261130a2" />
 </head>
 <body>
   <!-- ========================================================================
@@ -74,7 +74,7 @@
   <!-- ========================================================================
        2. BARRA SUPERIOR FLOTANTE (SALA, PRESENCIA/COMBATE, FICHA, SYNC)
        ======================================================================== -->
-  <header class="portal-ui-scaled fixed top-3 left-3 right-3 z-30 flex flex-wrap items-start justify-between md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-2 pointer-events-none">
+  <header class="portal-ui-scaled fixed top-3 left-3 right-3 z-40 flex flex-wrap items-start justify-between md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-2 pointer-events-none">
     <!-- Bloque Izquierdo: Identidad, Sala Efímera, Selector de Mesas/SRD, Grilla y Rol -->
     <div class="portal-panel rounded-2xl px-2.5 py-1.5 flex items-center gap-1.5 pointer-events-auto justify-self-start w-max">
       <button
@@ -82,7 +82,7 @@
         id="btnBrandLobby"
         class="flex items-center gap-1.5 xl:pr-2 xl:border-r hover:opacity-85 transition-opacity cursor-pointer"
         style="border-color: var(--border-subtle);"
-        title="RattleVTT — Volver al inicio"
+        title="Volver a Portales"
       >
         <span class="w-2.5 h-2.5 rounded-full inline-block shrink-0" style="background-color: var(--accent-primary);"></span>
         <span class="font-bold text-xs tracking-tight hidden xl:inline">RattleVTT</span>
@@ -93,7 +93,7 @@
         type="button"
         id="btnOpenRoomModal"
         class="portal-subpanel portal-btn px-2 py-1 rounded-lg font-mono-tech text-[11px] font-semibold inline-flex items-center gap-1.5"
-        title="Sala Efímera, Estantería y Cartuchos .portal"
+        title="Sala y Cartuchos .portal"
       >
         <strong id="lblActiveRoomCode" style="color: var(--accent-primary);">MESA-01</strong>
         <span
@@ -117,8 +117,8 @@
 
       <!-- Selector Rol GM / Jugador -->
       <div id="roleSwitchGroup" class="portal-seg grid-cols-2 min-w-[120px]">
-        <button type="button" id="btnRoleGM" class="portal-seg-btn is-active">GM</button>
-        <button type="button" id="btnRolePlayer" class="portal-seg-btn">Jugador</button>
+        <button type="button" id="btnRoleGM" class="portal-seg-btn is-active" title="Vista de Narrador (GM)">GM</button>
+        <button type="button" id="btnRolePlayer" class="portal-seg-btn" title="Vista previa de Jugador">Jugador</button>
       </div>
     </div>
 
@@ -129,8 +129,10 @@
         type="button"
         id="btnToggleCombat"
         class="portal-subpanel portal-btn w-[34px] h-[34px] p-0 rounded-full flex items-center justify-center self-center shrink-0"
-        title="Combate / Tracker de Iniciativa"
+        title="Combate e Iniciativa"
         aria-label="Combate"
+        aria-expanded="false"
+        aria-haspopup="true"
       >
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2" />
@@ -157,8 +159,10 @@
         type="button"
         id="btnToggleChatDrawer"
         class="portal-subpanel portal-btn relative w-[34px] h-[34px] p-0 rounded-full flex items-center justify-center self-center shrink-0"
-        title="Chat de mesa y susurros"
+        title="Chat de mesa [T]"
         aria-label="Chat de mesa"
+        aria-expanded="false"
+        aria-haspopup="true"
       >
         <svg class="w-4 h-4 opacity-85" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
@@ -170,7 +174,7 @@
         type="button"
         id="btnVoiceQuickMic"
         class="hidden portal-subpanel portal-btn relative w-[34px] h-[34px] p-0 rounded-full items-center justify-center self-center shrink-0"
-        title="Silenciar micrófono"
+        title="Silenciar micrófono [M]"
         aria-label="Silenciar micrófono"
       >
         <svg class="w-4 h-4" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -184,8 +188,10 @@
         type="button"
         id="btnToggleAudioPopover"
         class="portal-subpanel portal-btn relative w-[34px] h-[34px] p-0 rounded-full flex items-center justify-center self-center shrink-0"
-        title="Audio y voz de mesa"
+        title="Audio, Voz y Música"
         aria-label="Audio y voz de mesa"
+        aria-expanded="false"
+        aria-haspopup="true"
       >
         <svg class="w-4 h-4 opacity-85" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" />
@@ -264,26 +270,6 @@
         </div>
         <div id="combatAddList" class="hidden flex-col gap-1 pb-1.5 border-b max-h-36 overflow-y-auto" style="border-color: var(--hairline);"></div>
         <div id="combatOrderList" class="flex flex-col gap-1 max-h-72 overflow-y-auto pr-0.5"></div>
-      </div>
-
-      <!-- Popover Chat de Mesa y Susurros por Avatar -->
-      <div
-        id="chatDrawer"
-        class="portal-panel portal-pop absolute right-0 top-full mt-2 w-80 max-w-[90vw] rounded-2xl p-3 flex flex-col gap-2 text-xs z-40"
-      >
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-1.5 min-w-0">
-            <button type="button" id="btnChatChannelTable" class="portal-seg-btn is-active px-2.5 py-0.5 rounded-full text-[11px] font-semibold">Mesa</button>
-            <span id="lblChatTargetBadge" class="hidden px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/30 truncate max-w-[140px]"></span>
-          </div>
-          <button type="button" id="btnCloseChatDrawer" class="portal-btn portal-subpanel w-5 h-5 p-0 rounded-full flex items-center justify-center opacity-70">✕</button>
-        </div>
-        <div id="chatTargetTokensRow" class="hidden flex-wrap items-center gap-1 pb-1.5 border-b" style="border-color: var(--hairline);"></div>
-        <div id="chatMessagesList" class="max-h-56 min-h-[96px] overflow-y-auto flex flex-col gap-1.5 pr-1"></div>
-        <form id="chatForm" class="flex items-center gap-1.5 pt-1 border-t" style="border-color: var(--hairline);">
-          <input type="text" id="inpChatMessage" maxlength="500" placeholder="Escribir en la mesa..." class="portal-input flex-1 min-w-0 px-2.5 py-1.5 text-xs" autocomplete="off" />
-          <button type="submit" class="portal-btn portal-btn-accent px-2.5 py-1.5 rounded-xl text-[11px] font-semibold shrink-0">Enviar</button>
-        </form>
       </div>
 
       <!-- Popover Centro de Audio y Voz (Estilo Apple Control Center) -->
@@ -413,7 +399,7 @@
         type="button"
         id="btnOpenDriveModal"
         class="portal-subpanel portal-btn px-2 py-1 text-xs"
-        title="Carpeta y Enlaces de Google Drive"
+        title="Google Drive y enlaces"
         aria-label="Google Drive"
       >
         <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -425,7 +411,7 @@
         type="button"
         id="btnOpenSyncModal"
         class="portal-subpanel portal-btn px-2 py-1 font-mono-tech text-[11px] font-semibold gap-1"
-        title="Estado P2P WebRTC, Event-Log y Google Sheets"
+        title="Conexión P2P y jugadores"
         aria-label="Estado P2P"
       >
         <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
@@ -440,9 +426,15 @@
           type="button"
           id="btnToggleTheme"
           class="portal-subpanel portal-btn px-2 py-1 text-xs"
-          title="Tema de la mesa e interfaz"
+          title="Tema de la mesa"
+          aria-label="Tema de mesa"
+          aria-expanded="false"
+          aria-haspopup="true"
         >
-          ◐
+          <svg class="w-3.5 h-3.5" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none" />
+          </svg>
         </button>
         <div
           id="themePopover"
@@ -477,8 +469,10 @@
           type="button"
           id="btnOpenOptions"
           class="portal-subpanel portal-btn px-2 py-1 text-xs"
-          title="Opciones y Portales"
+          title="Opciones de interfaz"
           aria-label="Opciones"
+          aria-expanded="false"
+          aria-haspopup="true"
         >
           <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3" />
@@ -586,7 +580,7 @@
       type="button"
       id="btnToggleSheet"
       class="portal-panel portal-edge-tab portal-edge-tab-left relative flex items-center justify-center"
-      title="Personajes / Fichas [C]"
+      title="Personajes y Fichas [C]"
       aria-label="Personajes / Fichas"
     >
       <svg class="w-[22px] h-[22px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -600,7 +594,7 @@
       type="button"
       id="btnToggleGmScreen"
       class="portal-panel portal-edge-tab portal-edge-tab-left relative flex items-center justify-center"
-      title="Pantalla del Narrador (solo DJ)"
+      title="Pantalla del Narrador [N]"
       aria-label="Pantalla del Narrador"
     >
       <svg class="w-[22px] h-[22px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -619,7 +613,7 @@
       type="button"
       id="btnToggleJournal"
       class="portal-panel portal-edge-tab portal-edge-tab-right relative flex items-center justify-center"
-      title="Diario [J]"
+      title="Diario de campaña [J]"
       aria-label="Diario"
     >
       <svg class="w-[22px] h-[22px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -636,7 +630,7 @@
       type="button"
       id="btnToggleTokenDrawer"
       class="portal-panel portal-edge-tab portal-edge-tab-right relative flex items-center justify-center"
-      title="Baúl (Personajes, Complementos, Escenarios)"
+      title="Baúl de mesa [B]"
       aria-label="Baúl"
     >
       <svg class="w-[22px] h-[22px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -1241,6 +1235,15 @@
        5. BANDEJA INFERIOR DE DADOS 3D & VISOR THREE.JS
        ======================================================================== -->
   <div id="diceDockContainer" class="portal-ui-scaled fixed bottom-3 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-2 pointer-events-none w-max max-w-[calc(100vw-24px)]">
+    <div
+      id="stageContextHintPill"
+      class="hidden portal-panel rounded-full px-3 py-1 items-center gap-2 text-[11px] pointer-events-none max-w-[calc(100vw-24px)]"
+      role="status"
+      aria-live="polite"
+    >
+      <span id="stageContextHintText" class="truncate opacity-85"></span>
+      <kbd id="stageContextHintKbd" class="portal-tooltip-kbd"></kbd>
+    </div>
     <!-- Visor Numérico Flotante de Tirada (Dynamic HUD de tamaño estándar) -->
     <div
       id="dice3dOverlay"
@@ -1275,35 +1278,35 @@
     <!-- Barra Compacta de Dados (Dock estilo Apple) -->
     <div id="diceTrayBar" class="portal-panel portal-dock rounded-2xl px-2 py-1.5 flex flex-nowrap items-center justify-start md:justify-center gap-1.5 pointer-events-auto max-w-[calc(100vw-16px)] overflow-x-auto">
       <div class="flex items-center gap-0.5 shrink-0">
-        <button type="button" data-die="4" class="portal-die-btn" title="d4">
+        <button type="button" data-die="4" class="portal-die-btn" title="Dado d4 · Clic añade a la mano">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><polygon points="12 3.5 21 19.5 3 19.5" /></svg>
           <span class="font-mono-tech text-[9.5px] font-semibold leading-none">d4</span>
         </button>
-        <button type="button" data-die="6" class="portal-die-btn" title="d6">
+        <button type="button" data-die="6" class="portal-die-btn" title="Dado d6 · Clic añade a la mano">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><rect x="4.5" y="4.5" width="15" height="15" rx="3.2" /></svg>
           <span class="font-mono-tech text-[9.5px] font-semibold leading-none">d6</span>
         </button>
-        <button type="button" data-die="8" class="portal-die-btn" title="d8">
+        <button type="button" data-die="8" class="portal-die-btn" title="Dado d8 · Clic añade a la mano">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><polygon points="12 2.5 20.5 12 12 21.5 3.5 12" /><path d="M3.5 12h17" opacity="0.45" /></svg>
           <span class="font-mono-tech text-[9.5px] font-semibold leading-none">d8</span>
         </button>
-        <button type="button" data-die="10" class="portal-die-btn" title="d10">
+        <button type="button" data-die="10" class="portal-die-btn" title="Dado d10 · Clic añade a la mano">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><polygon points="12 2.5 20 10.5 12 21.5 4 10.5" /></svg>
           <span class="font-mono-tech text-[9.5px] font-semibold leading-none">d10</span>
         </button>
-        <button type="button" data-die="12" class="portal-die-btn" title="d12">
+        <button type="button" data-die="12" class="portal-die-btn" title="Dado d12 · Clic añade a la mano">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><polygon points="12 2.8 20.5 9 17.3 19.2 6.7 19.2 3.5 9" /></svg>
           <span class="font-mono-tech text-[9.5px] font-semibold leading-none">d12</span>
         </button>
-        <button type="button" data-die="20" class="portal-die-btn is-featured" title="d20">
+        <button type="button" data-die="20" class="portal-die-btn is-featured" title="Dado d20 · Clic añade a la mano">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><polygon points="12 2.5 20 7 20 17 12 21.5 4 17 4 7" /><polygon points="12 6.5 17 15.5 7 15.5" opacity="0.55" /></svg>
           <span class="font-mono-tech text-[9.5px] font-bold leading-none">d20</span>
         </button>
-        <button type="button" data-die="30" class="portal-die-btn" title="d30">
+        <button type="button" data-die="30" class="portal-die-btn" title="Dado d30 · Clic añade a la mano">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><polygon points="8.5 3 15.5 3 21 8.5 21 15.5 15.5 21 8.5 21 3 15.5 3 8.5" /><polygon points="12 7 16.5 12 12 17 7.5 12" opacity="0.5" /></svg>
           <span class="font-mono-tech text-[9.5px] font-semibold leading-none">d30</span>
         </button>
-        <button type="button" data-die="100" class="portal-die-btn" title="d100">
+        <button type="button" data-die="100" class="portal-die-btn" title="Dado d100 · Clic añade a la mano">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><polygon points="9.5 3.5 15.5 10 9.5 19.5 3.5 10" /><polygon points="15 4.5 20.5 11 15 20.5 11.5 15" opacity="0.6" /></svg>
           <span class="font-mono-tech text-[9.5px] font-semibold leading-none">d100</span>
         </button>
@@ -1356,12 +1359,12 @@
       <span class="portal-dock-sep hidden md:block"></span>
 
       <!-- Muestra viva del estilo actual de dados -->
-      <button type="button" id="btnDiceCustomize" class="portal-style-chip shrink-0" title="Personalizar dados" style="background:#8b5cf6;border-color:#0f172a;">
+      <button type="button" id="btnDiceCustomize" class="portal-style-chip shrink-0" title="Personalizar dados" aria-label="Personalizar dados" aria-expanded="false" aria-haspopup="true" style="background:#8b5cf6;border-color:#0f172a;">
         <span id="diceStyleDot" class="w-2 h-2 rounded-full" style="background:#ffffff;"></span>
       </button>
 
       <!-- Botón compacto de historial de tiradas -->
-      <button type="button" id="btnDiceHistory" class="portal-btn portal-subpanel w-7 h-7 p-0 rounded-lg shrink-0 flex items-center justify-center opacity-80 hover:opacity-100 transition-opacity" title="Historial de tiradas" aria-label="Historial de tiradas">
+      <button type="button" id="btnDiceHistory" class="portal-btn portal-subpanel w-7 h-7 p-0 rounded-lg shrink-0 flex items-center justify-center opacity-80 hover:opacity-100 transition-opacity" title="Historial de tiradas" aria-label="Historial de tiradas" aria-expanded="false" aria-haspopup="true">
         <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
           <path d="M3 3v5h5" />
@@ -1369,6 +1372,56 @@
         </svg>
       </button>
     </div>
+  </div>
+
+  <!-- Barra de navegación inferior táctil (solo móvil <768px) -->
+  <nav
+    id="mobileBottomNav"
+    aria-label="Navegación móvil"
+    class="portal-panel md:hidden fixed bottom-0 left-0 right-0 z-40 grid grid-cols-5 items-center px-1.5 pt-1 border-t"
+  >
+    <button type="button" data-mobile-tab="map" class="portal-mobile-tab is-active" aria-current="page">
+      <svg class="w-5 h-5" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" /><line x1="8" y1="2" x2="8" y2="18" /><line x1="16" y1="6" x2="16" y2="22" /></svg>
+      <span>Mapa</span>
+    </button>
+    <button type="button" data-mobile-tab="sheet" class="portal-mobile-tab">
+      <svg class="w-5 h-5" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2.5" /><circle cx="12" cy="10" r="2.5" /><path d="M8.5 17a3.5 3.5 0 0 1 7 0" /></svg>
+      <span>Ficha</span>
+    </button>
+    <button type="button" data-mobile-tab="dice" class="portal-mobile-tab">
+      <svg class="w-5 h-5" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2.5 20 7 20 17 12 21.5 4 17 4 7" /><polygon points="12 6.5 17 15.5 7 15.5" opacity="0.55" /></svg>
+      <span>Dados</span>
+    </button>
+    <button type="button" data-mobile-tab="journal" class="portal-mobile-tab relative">
+      <svg class="w-5 h-5" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" /><path d="M8 7h8M8 11h5" /></svg>
+      <span>Diario</span>
+      <span id="lblMobileJournalUnread" class="hidden absolute top-1 right-3 min-w-[14px] h-[14px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold leading-[14px] text-center">0</span>
+    </button>
+    <button type="button" data-mobile-tab="chat" class="portal-mobile-tab relative">
+      <svg class="w-5 h-5" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></svg>
+      <span>Chat</span>
+      <span id="lblMobileChatUnread" class="hidden absolute top-1 right-3 min-w-[14px] h-[14px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold leading-[14px] text-center">0</span>
+    </button>
+  </nav>
+
+  <!-- Popover Chat de Mesa y Susurros por Avatar (top-level para evitar containing block en móvil) -->
+  <div
+    id="chatDrawer"
+    class="portal-ui-scaled portal-panel portal-pop fixed top-[64px] left-1/2 -translate-x-1/2 z-40 w-80 max-w-[92vw] rounded-2xl p-3 flex flex-col gap-2 text-xs pointer-events-auto"
+  >
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-1.5 min-w-0">
+        <button type="button" id="btnChatChannelTable" class="portal-seg-btn is-active px-2.5 py-0.5 rounded-full text-[11px] font-semibold">Mesa</button>
+        <span id="lblChatTargetBadge" class="hidden px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/30 truncate max-w-[140px]"></span>
+      </div>
+      <button type="button" id="btnCloseChatDrawer" class="portal-btn portal-subpanel w-5 h-5 p-0 rounded-full flex items-center justify-center opacity-70">✕</button>
+    </div>
+    <div id="chatTargetTokensRow" class="hidden flex-wrap items-center gap-1 pb-1.5 border-b" style="border-color: var(--hairline);"></div>
+    <div id="chatMessagesList" class="max-h-56 min-h-[96px] overflow-y-auto flex flex-col gap-1.5 pr-1"></div>
+    <form id="chatForm" class="flex items-center gap-1.5 pt-1 border-t" style="border-color: var(--hairline);">
+      <input type="text" id="inpChatMessage" maxlength="500" placeholder="Escribir en la mesa..." class="portal-input flex-1 min-w-0 px-2.5 py-1.5 text-xs" autocomplete="off" />
+      <button type="submit" class="portal-btn portal-btn-accent px-2.5 py-1.5 rounded-xl text-[11px] font-semibold shrink-0">Enviar</button>
+    </form>
   </div>
 
   <!-- Popover de Historial de Tiradas -->
@@ -1541,10 +1594,10 @@
     class="portal-ui-scaled hidden portal-panel rounded-full p-1 items-center gap-1 fixed top-[72px] left-1/2 -translate-x-1/2 z-30 pointer-events-auto max-w-[calc(100vw-24px)]"
   >
     <div id="rulerShapeSeg" class="portal-seg grid-cols-4 min-w-[232px]">
-      <button type="button" data-ruler-shape="line" class="portal-seg-btn is-active">Línea</button>
-      <button type="button" data-ruler-shape="circle" class="portal-seg-btn">Esfera</button>
-      <button type="button" data-ruler-shape="cone" class="portal-seg-btn">Cono</button>
-      <button type="button" data-ruler-shape="cube" class="portal-seg-btn">Cubo</button>
+      <button type="button" data-ruler-shape="line" class="portal-seg-btn is-active" title="Medir distancia en línea">Línea</button>
+      <button type="button" data-ruler-shape="circle" class="portal-seg-btn" title="Plantilla circular">Esfera</button>
+      <button type="button" data-ruler-shape="cone" class="portal-seg-btn" title="Plantilla de cono">Cono</button>
+      <button type="button" data-ruler-shape="cube" class="portal-seg-btn" title="Plantilla cuadrada">Cubo</button>
     </div>
   </div>
 
@@ -1564,10 +1617,16 @@
     <button
       type="button"
       id="btnClearDrawStrokes"
-      class="portal-btn portal-subpanel px-2.5 py-1 rounded-full text-[11px] font-semibold text-rose-400 hover:opacity-100 disabled:opacity-35 disabled:pointer-events-none"
+      class="portal-btn portal-subpanel inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold text-rose-400 hover:opacity-100 disabled:opacity-35 disabled:pointer-events-none"
       title="Borrar todos los trazos del marcador"
     >
-      🗑 Limpiar
+      <svg class="w-3.5 h-3.5 shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="3 6 5 6 21 6" />
+        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+        <path d="M10 11v6M14 11v6" />
+        <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+      </svg>
+      <span>Limpiar</span>
     </button>
   </div>
 
@@ -2199,7 +2258,7 @@
   <!-- ========================================================================
        10. MOTOR DE APLICACIÓN (ES MODULES)
        ======================================================================== -->
-  <script type="module" src="js/main.js?v=20261129a5"></script>
+  <script type="module" src="js/main.js?v=20261130a2"></script>
 
   <!-- Visor flotante de Handout compartido en mesa -->
   <div id="handoutModal" class="fixed inset-0 bg-black/75 z-50 flex portal-modal-backdrop items-center justify-center p-4" role="dialog" aria-modal="true">

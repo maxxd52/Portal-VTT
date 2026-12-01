@@ -2,16 +2,17 @@
    VIEW EVENTS: GLOBAL HUD, RAIL, STAGE & OVERLAY EVENT BINDINGS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261129a5';
-import { Service } from '../core/service.js?v=20261129a5';
-import { TabletopAudio } from '../services/tabletopAudio.js?v=20261129a5';
-import { shouldAllowNativeContextMenu } from '../utils/contextMenuModel.js?v=20261129a5';
+import { Selector } from '../core/selector.js?v=20261130a2';
+import { Service } from '../core/service.js?v=20261130a2';
+import { TabletopAudio } from '../services/tabletopAudio.js?v=20261130a2';
+import { shouldAllowNativeContextMenu } from '../utils/contextMenuModel.js?v=20261130a2';
 
 export const ViewEventsMethods = {
   bindEvents() {
     this.bindPortalLobbyEvents();
     this.bindBoardEvents();
     this.bindAudioControlEvents?.();
+    this.bindUnifiedTooltips?.();
 
     // Selector de Escena / Mesas Enlazadas (dentro de Sala)
     this.els.mapSelector.addEventListener('change', async (e) => {
@@ -72,6 +73,12 @@ export const ViewEventsMethods = {
     this.els.btnCloseTokenDrawer.addEventListener('click', () => {
       Service.state.drawerOpen = false;
       Service.notify();
+    });
+
+    this.els.mobileBottomNav?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-mobile-tab]');
+      if (!btn) return;
+      this.activateMobileTab?.(btn.dataset.mobileTab);
     });
 
     this.bindDrawerResize(this.els.characterSheetDrawer, 'left', 'portal_sheet_width');
@@ -235,19 +242,23 @@ export const ViewEventsMethods = {
       const willOpen = !this.els.themePopover?.classList.contains('is-open');
       if (willOpen) this.closeFloatingOverlays({ except: 'themePopover' });
       this.els.themePopover?.classList.toggle('is-open', willOpen);
+      this.syncPopoverTriggerStates?.();
     });
     this.els.btnOpenOptions?.addEventListener('click', (e) => {
       e.stopPropagation();
       const willOpen = !this.els.optionsPopover?.classList.contains('is-open');
       if (willOpen) this.closeFloatingOverlays({ except: 'optionsPopover' });
       this.els.optionsPopover?.classList.toggle('is-open', willOpen);
+      this.syncPopoverTriggerStates?.();
     });
     this.els.btnOptReturnLobby?.addEventListener('click', () => {
       this.els.optionsPopover?.classList.remove('is-open');
+      this.syncPopoverTriggerStates?.();
       this.showPortalLobby();
     });
     this.els.btnOptOpenSystem?.addEventListener('click', () => {
       this.els.optionsPopover?.classList.remove('is-open');
+      this.syncPopoverTriggerStates?.();
       this.openSystemModal();
     });
     this.els.btnCloseSystemModal?.addEventListener('click', () => {
@@ -258,11 +269,13 @@ export const ViewEventsMethods = {
     });
     this.els.btnOptOpenRoom?.addEventListener('click', () => {
       this.els.optionsPopover?.classList.remove('is-open');
+      this.syncPopoverTriggerStates?.();
       this.renderRoomModal(Service.state);
       this.els.roomModal?.classList.add('is-open');
     });
     this.els.btnOptOpenSync?.addEventListener('click', () => {
       this.els.optionsPopover?.classList.remove('is-open');
+      this.syncPopoverTriggerStates?.();
       this.renderSyncModal(Service.state);
       this.els.syncModal?.classList.add('is-open');
     });
@@ -301,12 +314,21 @@ export const ViewEventsMethods = {
       btn.addEventListener('click', () => {
         Service.setTheme(btn.dataset.themePick);
         this.els.themePopover.classList.remove('is-open');
+        this.syncPopoverTriggerStates?.();
       });
     });
     document.addEventListener(
       'pointerdown',
       (e) => {
-        this.dismissFloatingOverlaysForTarget(e.target);
+        const closed = this.dismissFloatingOverlaysForTarget(e.target);
+        if (
+          closed &&
+          e.button === 0 &&
+          e.target?.closest?.('#vttStage') &&
+          !e.target?.closest?.('.portal-panel')
+        ) {
+          this._suppressStagePointerDownOnce = true;
+        }
       },
       true
     );

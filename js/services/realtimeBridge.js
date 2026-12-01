@@ -2,14 +2,14 @@
    P2P / BROADCAST + WEBRTC SYNC BRIDGE (LOCAL Y ONLINE ENTRE NAVEGADORES)
    ========================================================================== */
 
-import { DEFAULT_ICE_SERVERS, normalizeIceServers } from '../utils/audioMeshModel.js?v=20261129a5';
+import { DEFAULT_ICE_SERVERS, normalizeIceServers } from '../utils/audioMeshModel.js?v=20261130a2';
 import {
   buildTelemetrySnapshot,
   createTelemetryState,
   estimatePayloadBytes,
   recordTelemetryPacket,
   summarizeWebRtcStats
-} from '../utils/networkTelemetryModel.js?v=20261129a5';
+} from '../utils/networkTelemetryModel.js?v=20261130a2';
 
 export const RealtimeBridge = {
   channel: null,

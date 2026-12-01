@@ -436,6 +436,10 @@ export function collectViewElements() {
     btnDiceApplyHalfDmg: byId('btnDiceApplyHalfDmg'),
     btnDiceApplyHeal: byId('btnDiceApplyHeal'),
     btnCloseDice3d: byId('btnCloseDice3d'),
+    diceDockContainer: byId('diceDockContainer'),
+    mobileBottomNav: byId('mobileBottomNav'),
+    lblMobileJournalUnread: byId('lblMobileJournalUnread'),
+    lblMobileChatUnread: byId('lblMobileChatUnread'),
     diceTrayBar: byId('diceTrayBar'),
     btnDiceModMinus: byId('btnDiceModMinus'),
     lblDiceMod: byId('lblDiceMod'),
@@ -468,6 +472,9 @@ export function collectViewElements() {
     contextToolsRow: byId('contextToolsRow'),
     contextDynamicRow: byId('contextDynamicRow'),
     contextSubOptionsRow: byId('contextSubOptionsRow'),
+    stageContextHintPill: byId('stageContextHintPill'),
+    stageContextHintText: byId('stageContextHintText'),
+    stageContextHintKbd: byId('stageContextHintKbd'),
     vttActionToast: byId('vttActionToast'),
 
     // Modales

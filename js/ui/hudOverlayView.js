@@ -2,10 +2,12 @@
    HUD OVERLAY VIEW: HUD CONTROLS, FLOATING OVERLAY DISMISSAL & ESC/SPACE
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261129a5';
-import { Service } from '../core/service.js?v=20261129a5';
-import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261129a5';
-import { normalizeWallKind } from '../utils/wallGeometry.js?v=20261129a5';
+import { Selector } from '../core/selector.js?v=20261130a2';
+import { Service } from '../core/service.js?v=20261130a2';
+import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261130a2';
+import { resolveContextualHint } from '../utils/tooltipModel.js?v=20261130a2';
+import { resolveMobileActiveTab } from '../utils/mobileShellModel.js?v=20261130a2';
+import { normalizeWallKind } from '../utils/wallGeometry.js?v=20261130a2';
 
 export const HudOverlayViewMethods = {
   renderHudControls(state) {
@@ -209,6 +211,163 @@ export const HudOverlayViewMethods = {
     this.els.tokenDrawer.classList.toggle('is-open', Boolean(!isPlayer && state.drawerOpen));
     this.els.gmScreenDrawer?.classList.toggle('is-open', Boolean(!isPlayer && state.gmScreenOpen));
     this.els.journalDrawer?.classList.toggle('is-open', Boolean(state.journalOpen));
+    if (this.els.stageContextHintPill) {
+      const hint = isSpectator ? null : resolveContextualHint(state);
+      this.els.stageContextHintPill.classList.toggle('hidden', !hint);
+      this.els.stageContextHintPill.classList.toggle('inline-flex', Boolean(hint));
+      if (hint) {
+        if (this.els.stageContextHintText) this.els.stageContextHintText.textContent = hint.text;
+        if (this.els.stageContextHintKbd) {
+          this.els.stageContextHintKbd.textContent = hint.shortcut || '';
+          this.els.stageContextHintKbd.classList.toggle('hidden', !hint.shortcut);
+        }
+      }
+    }
+    this.syncPopoverTriggerStates?.(state);
+  },
+
+  syncPopoverTriggerStates(state = Service.state) {
+    const els = this.els || {};
+    const pairs = [
+      ['optionsPopover', 'btnOpenOptions'],
+      ['themePopover', 'btnToggleTheme'],
+      ['audioControlPopover', 'btnToggleAudioPopover'],
+      ['chatDrawer', 'btnToggleChatDrawer'],
+      ['diceHistoryPopover', 'btnDiceHistory'],
+      ['diceStylePopover', 'btnDiceCustomize']
+    ];
+    for (const [popKey, btnKey] of pairs) {
+      const btn = els[btnKey];
+      if (!btn) continue;
+      const isOpen = Boolean(els[popKey]?.classList?.contains('is-open'));
+      btn.classList?.toggle('portal-btn-active', isOpen);
+      btn.setAttribute?.('aria-expanded', isOpen ? 'true' : 'false');
+    }
+    if (els.btnToggleCombat) {
+      const combatPopOpen = Boolean(els.combatTrackerPopover?.classList?.contains('is-open'));
+      els.btnToggleCombat.setAttribute?.('aria-expanded', combatPopOpen ? 'true' : 'false');
+      els.btnToggleCombat.classList?.toggle(
+        'portal-btn-active',
+        Boolean(state?.combat?.active) || combatPopOpen
+      );
+    }
+    this.syncMobileBottomNav?.(state);
+  },
+
+  syncMobileBottomNav(state = Service.state) {
+    const els = this.els || {};
+    const nav = els.mobileBottomNav;
+    if (!nav) return;
+
+    const isSpectator = Selector.isSpectator(state);
+    nav.classList?.toggle('hidden', isSpectator);
+
+    const diceHandActive = Array.isArray(state?.dice?.hand) && state.dice.hand.length > 0;
+    const diceOpen = Boolean(this._mobileDiceOpen || diceHandActive);
+    els.diceDockContainer?.classList?.toggle('is-mobile-open', diceOpen);
+
+    const chatOpen = Boolean(Service.chatOpen || els.chatDrawer?.classList?.contains('is-open'));
+    const selTok = Selector.getSelectedToken(state);
+    const effectiveSheetOpen = Boolean(!isSpectator && state?.sheetOpen && selTok && Service.canControlToken(selTok));
+    const activeTab = resolveMobileActiveTab({ ...state, sheetOpen: effectiveSheetOpen }, { diceOpen, chatOpen });
+    nav.querySelectorAll?.('[data-mobile-tab]').forEach((btn) => {
+      const active = btn.dataset.mobileTab === activeTab;
+      btn.classList?.toggle('is-active', active);
+      if (active) btn.setAttribute?.('aria-current', 'page');
+      else btn.removeAttribute?.('aria-current');
+    });
+
+    if (els.lblMobileJournalUnread) {
+      const jUnread = Number(Service.journalUnreadCount) || 0;
+      els.lblMobileJournalUnread.textContent = jUnread > 9 ? '9+' : String(jUnread);
+      els.lblMobileJournalUnread.classList?.toggle('hidden', jUnread <= 0);
+    }
+    if (els.lblMobileChatUnread) {
+      const cUnread = Number(Service.chatUnreadTable ?? Service.chatUnreadCount) || 0;
+      els.lblMobileChatUnread.textContent = cUnread > 9 ? '9+' : String(cUnread);
+      els.lblMobileChatUnread.classList?.toggle('hidden', cUnread <= 0);
+    }
+  },
+
+  activateMobileTab(tab) {
+    const state = Service.state;
+    if (!tab) return;
+    if (tab === 'map') {
+      this._mobileDiceOpen = false;
+      state.sheetOpen = false;
+      state.journalOpen = false;
+      state.drawerOpen = false;
+      state.gmScreenOpen = false;
+      this.closeFloatingOverlays?.();
+      Service.notify({ skipVaultSave: true, skipPeerSync: true });
+      return;
+    }
+    if (tab === 'sheet') {
+      if (state.role === 'player') {
+        const assigned = Selector.getPlayerAssignedTokenIds(state);
+        if (assigned.length && !assigned.includes(state.selectedTokenId)) {
+          state.selectedTokenId = assigned[0];
+        }
+      } else if (!state.selectedTokenId && state.tokens.length) {
+        state.selectedTokenId = state.tokens[0].id;
+      }
+      const selTok = Selector.getSelectedToken(state);
+      if (!selTok || !Service.canControlToken(selTok)) {
+        state.sheetOpen = false;
+        this.showActionToast?.('No hay fichas disponibles en esta escena.');
+        Service.notify({ skipVaultSave: true, skipPeerSync: true });
+        return;
+      }
+      const next = !state.sheetOpen;
+      state.sheetOpen = next;
+      if (next) {
+        state.journalOpen = false;
+        state.gmScreenOpen = false;
+        state.drawerOpen = false;
+        this._mobileDiceOpen = false;
+        this.closeFloatingOverlays?.();
+      }
+      Service.notify({ skipVaultSave: true, skipPeerSync: true });
+      return;
+    }
+    if (tab === 'dice') {
+      const next = !this._mobileDiceOpen;
+      this._mobileDiceOpen = next;
+      if (next) {
+        state.sheetOpen = false;
+        state.journalOpen = false;
+        state.drawerOpen = false;
+        state.gmScreenOpen = false;
+        this.closeFloatingOverlays?.();
+      }
+      Service.notify({ skipVaultSave: true, skipPeerSync: true });
+      return;
+    }
+    if (tab === 'journal') {
+      const next = !state.journalOpen;
+      if (next) {
+        state.sheetOpen = false;
+        state.drawerOpen = false;
+        state.gmScreenOpen = false;
+        this._mobileDiceOpen = false;
+        this.closeFloatingOverlays?.();
+      }
+      Service.toggleJournal(next);
+      return;
+    }
+    if (tab === 'chat') {
+      const isOpen = Boolean(this.els.chatDrawer?.classList?.contains('is-open'));
+      if (!isOpen) {
+        state.sheetOpen = false;
+        state.journalOpen = false;
+        state.drawerOpen = false;
+        state.gmScreenOpen = false;
+        this._mobileDiceOpen = false;
+        Service.chatTarget = { channel: 'table' };
+        Service.notify({ skipVaultSave: true, skipPeerSync: true });
+      }
+      this.setChatDrawerOpen?.(!isOpen);
+    }
   },
 
   _getModalClosers() {
@@ -295,6 +454,7 @@ export const HudOverlayViewMethods = {
       this.closePortalSelect?.(false);
       closedAny = true;
     }
+    this.syncPopoverTriggerStates?.();
     return closedAny;
   },
 
@@ -391,6 +551,11 @@ export const HudOverlayViewMethods = {
     }
     if (state.activeSequence || state.tool === 'areaSelect') {
       Service.clearActiveSequence();
+      closedOverlay = true;
+      needsNotify = false;
+    }
+    if (!closedOverlay && state.tool && state.tool !== 'select') {
+      Service.setTool('select');
       closedOverlay = true;
       needsNotify = false;
     }

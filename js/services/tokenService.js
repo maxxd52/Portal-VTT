@@ -2,16 +2,16 @@
    TOKEN SERVICE: FICHAS, INVENTARIO, STATS, HABILIDADES Y VISIBILIDAD
    ========================================================================== */
 
-import { COMPENDIUM_ITEMS } from '../data/compendium.js?v=20261129a5';
+import { COMPENDIUM_ITEMS } from '../data/compendium.js?v=20261130a2';
 import { DriveUrlHelper } from '../utils/driveUrlHelper.js';
-import { Selector } from '../core/selector.js?v=20261129a5';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261129a5';
+import { Selector } from '../core/selector.js?v=20261130a2';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261130a2';
 import {
   DEFAULT_DARKVISION_METERS,
   formatDistance,
   legacyLightPxToMeters,
   resolveTokenDarkvisionMeters
-} from '../utils/lightingModel.js?v=20261129a5';
+} from '../utils/lightingModel.js?v=20261130a2';
 import {
   buildActorTemplateFromToken,
   clampTokenSize,
@@ -20,8 +20,8 @@ import {
   normalizeTemplateStats,
   resolveNextInstanceName,
   resolveStarterItemsInventory
-} from '../utils/tokenTemplateSync.js?v=20261129a5';
-import { resolveMovementAgainstWalls } from '../utils/wallGeometry.js?v=20261129a5';
+} from '../utils/tokenTemplateSync.js?v=20261130a2';
+import { resolveMovementAgainstWalls } from '../utils/wallGeometry.js?v=20261130a2';
 
 export const TokenServiceMethods = {
   selectToken(tokenId, openSheet = true) {

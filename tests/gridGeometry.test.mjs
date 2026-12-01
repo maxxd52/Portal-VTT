@@ -26,11 +26,11 @@ const {
   normalizeGridConfig,
   resolveGridStrokeStyle,
   snapToGrid
-} = await import('../js/utils/gridGeometry.js?v=20261129a5');
-const { createInitialState } = await import('../js/core/model.js?v=20261129a5');
-const { Selector } = await import('../js/core/selector.js?v=20261129a5');
-const { Service } = await import('../js/core/service.js?v=20261129a5');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261129a5');
+} = await import('../js/utils/gridGeometry.js?v=20261130a2');
+const { createInitialState } = await import('../js/core/model.js?v=20261130a2');
+const { Selector } = await import('../js/core/selector.js?v=20261130a2');
+const { Service } = await import('../js/core/service.js?v=20261130a2');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261130a2');
 
 test('normalizeGridConfig provides safe defaults and clamps invalid or out-of-range fields', () => {
   assert.deepEqual(normalizeGridConfig({}), {

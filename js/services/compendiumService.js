@@ -1,19 +1,19 @@
-import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS } from '../data/compendium.js?v=20261129a5';
-import { Selector } from '../core/selector.js?v=20261129a5';
-import { BrowserVault } from './browserVault.js?v=20261129a5';
-import { CartridgePacker } from './cartridgePacker.js?v=20261129a5';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261129a5';
+import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS } from '../data/compendium.js?v=20261130a2';
+import { Selector } from '../core/selector.js?v=20261130a2';
+import { BrowserVault } from './browserVault.js?v=20261130a2';
+import { CartridgePacker } from './cartridgePacker.js?v=20261130a2';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261130a2';
 import { DriveUrlHelper } from '../utils/driveUrlHelper.js';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261129a5';
-import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261129a5';
-import { normalizeSceneLighting, resolveTokenDarkvisionMeters } from '../utils/lightingModel.js?v=20261129a5';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261130a2';
+import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261130a2';
+import { normalizeSceneLighting, resolveTokenDarkvisionMeters } from '../utils/lightingModel.js?v=20261130a2';
 import {
   applyActorTemplateToLiveToken,
   clampTokenSize,
   normalizeItemUsage,
   normalizeTemplateStats,
   reconcileInventoryWithStarterItems
-} from '../utils/tokenTemplateSync.js?v=20261129a5';
+} from '../utils/tokenTemplateSync.js?v=20261130a2';
 
 /**
  * Custom compendium CRUD, folder management & .portal cartridge/shelf methods mixed into Service.

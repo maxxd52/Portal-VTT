@@ -3068,3 +3068,176 @@ html[data-rails-swapped="true"] .portal-drawer-right:not(.is-open) {
   to { transform: rotate(360deg); }
 }
 
+/* Unified Apple-style floating tooltip */
+.portal-unified-tooltip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9999;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(260px, calc(100vw - 16px));
+  padding: 5px 9px;
+  border-radius: 9px;
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.25;
+  opacity: 0;
+  transform: translateY(3px) scale(0.98);
+  transition: opacity 110ms ease, transform 110ms ease;
+}
+
+.portal-unified-tooltip.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.portal-tooltip-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.portal-tooltip-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--bg-subpanel);
+  border: 1px solid var(--border-subtle);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--text-primary);
+  opacity: 0.85;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   MOBILE PLAYER-FIRST SHELL (<768px)
+   ========================================================================== */
+.portal-mobile-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 48px;
+  padding: 4px 2px;
+  border-radius: 12px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-primary);
+  opacity: 0.7;
+  transition: opacity 140ms ease, color 140ms ease, background-color 140ms ease;
+}
+
+.portal-mobile-tab.is-active {
+  opacity: 1;
+  color: var(--accent-primary);
+  background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
+}
+
+@media (max-width: 767px) {
+  #mobileBottomNav {
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+    border-color: var(--border-subtle);
+  }
+
+  #leftEdgeRail,
+  #rightEdgeRail {
+    display: none !important;
+  }
+
+  header.portal-ui-scaled {
+    top: 6px;
+    left: 6px;
+    right: 6px;
+    gap: 4px;
+  }
+
+  #roleSwitchGroup {
+    min-width: 96px;
+  }
+
+  #btnToggleChatDrawer {
+    display: none !important;
+  }
+
+  .portal-drawer-left,
+  .portal-drawer-right {
+    left: 8px !important;
+    right: 8px !important;
+    top: auto !important;
+    bottom: calc(64px + env(safe-area-inset-bottom)) !important;
+    width: auto !important;
+    max-width: none !important;
+    max-height: 74dvh !important;
+    border-radius: 20px;
+    transform: translate3d(0, 24px, 0);
+  }
+
+  .portal-drawer-left.is-open,
+  .portal-drawer-right.is-open {
+    transform: translate3d(0, 0, 0);
+  }
+
+  #diceDockContainer {
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    max-width: calc(100vw - 16px);
+  }
+
+  #diceDockContainer:not(.is-mobile-open) #diceTrayBar {
+    display: none !important;
+  }
+
+  .portal-die-btn {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  #optionsPopover,
+  #themePopover,
+  #audioControlPopover,
+  #combatTrackerPopover,
+  #profilePopover,
+  #playerTokenPickerPopover {
+    max-width: calc(100vw - 16px) !important;
+    max-height: 70dvh;
+    overflow-y: auto;
+  }
+
+  #chatDrawer {
+    position: fixed !important;
+    top: auto !important;
+    left: 8px !important;
+    right: 8px !important;
+    bottom: calc(64px + env(safe-area-inset-bottom)) !important;
+    width: auto !important;
+    max-width: none !important;
+    max-height: 70dvh;
+    margin-top: 0 !important;
+    transform: translate3d(0, 16px, 0) !important;
+  }
+
+  #chatDrawer.is-open {
+    transform: translate3d(0, 0, 0) !important;
+  }
+}
+

@@ -2,9 +2,9 @@
    JOURNAL SERVICE: DIARIO UNIFICADO (CARPETAS, NOTAS Y BLOQUES)
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261129a5';
-import { collectPlayerAuthorizedMedia } from '../utils/worldRedaction.js?v=20261129a5';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261129a5';
+import { Selector } from '../core/selector.js?v=20261130a2';
+import { collectPlayerAuthorizedMedia } from '../utils/worldRedaction.js?v=20261130a2';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261130a2';
 
 export const makeJId = (prefix) =>
   `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;

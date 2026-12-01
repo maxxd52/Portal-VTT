@@ -2,16 +2,16 @@
    CANVAS PINS AND DOORS VIEW: MAP NOTES, LIGHT PINS & DOOR SPRITE GLYPHS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261129a5';
-import { Service } from '../core/service.js?v=20261129a5';
-import { MAP_LIGHT_TONE_META } from '../utils/lightingModel.js?v=20261129a5';
-import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261129a5';
+import { Selector } from '../core/selector.js?v=20261130a2';
+import { Service } from '../core/service.js?v=20261130a2';
+import { MAP_LIGHT_TONE_META } from '../utils/lightingModel.js?v=20261130a2';
+import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261130a2';
 import {
   isDoorVisibleToSeat,
   isWallDoor,
   isWallSecretDoor,
   resolveDoorVisualState
-} from '../utils/wallGeometry.js?v=20261129a5';
+} from '../utils/wallGeometry.js?v=20261130a2';
 
 export const CanvasPinsAndDoorsViewMethods = {
   openNoteModal(note, wx = 0, wy = 0) {

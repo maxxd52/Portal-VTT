@@ -2,9 +2,9 @@
    SELECTOR: CONSULTAS PURAS DE COORDENADAS, RAYCASTING 2D Y SERIALIZACIÓN
    ========================================================================== */
 
-import { createDefaultGmScreen } from '../data/gmScreenPresets.js?v=20261129a5';
-import { normalizeGridConfig, snapToGrid } from '../utils/gridGeometry.js?v=20261129a5';
-import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261129a5';
+import { createDefaultGmScreen } from '../data/gmScreenPresets.js?v=20261130a2';
+import { normalizeGridConfig, snapToGrid } from '../utils/gridGeometry.js?v=20261130a2';
+import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261130a2';
 import {
   castVisibilityRay,
   clipSegmentToRect,
@@ -14,7 +14,7 @@ import {
   isWallOpenDoor,
   normalizeWallKind,
   redactWallsForPlayer
-} from '../utils/wallGeometry.js?v=20261129a5';
+} from '../utils/wallGeometry.js?v=20261130a2';
 import {
   FULL_MAP_LOS_PX,
   NIGHT_DETECTION_METERS,
@@ -26,7 +26,7 @@ import {
   resolveTokenVisionMeters,
   resolveTokenLightMeters,
   metersToPixels
-} from '../utils/lightingModel.js?v=20261129a5';
+} from '../utils/lightingModel.js?v=20261130a2';
 import {
   canSeatSeeJournalBlock,
   collectPlayerAuthorizedMedia,
@@ -39,11 +39,11 @@ import {
   normalizeMediaAssets,
   redactCombatForSeat,
   redactTokenForNonOwner
-} from '../utils/worldRedaction.js?v=20261129a5';
-import { normalizeMapZone } from '../utils/mapZoneModel.js?v=20261129a5';
-import { FormulaSelectorMethods } from '../utils/formulaSelector.js?v=20261129a5';
-import { SheetSchemaSelectorMethods } from '../utils/sheetSchemaSelector.js?v=20261129a5';
-import { TokenPathGeometryMethods } from '../utils/tokenPathGeometry.js?v=20261129a5';
+} from '../utils/worldRedaction.js?v=20261130a2';
+import { normalizeMapZone } from '../utils/mapZoneModel.js?v=20261130a2';
+import { FormulaSelectorMethods } from '../utils/formulaSelector.js?v=20261130a2';
+import { SheetSchemaSelectorMethods } from '../utils/sheetSchemaSelector.js?v=20261130a2';
+import { TokenPathGeometryMethods } from '../utils/tokenPathGeometry.js?v=20261130a2';
 
 export const Selector = {
   ...FormulaSelectorMethods,

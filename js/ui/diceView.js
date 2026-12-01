@@ -2,10 +2,10 @@
    DICE VIEW: DOCK, HISTORIAL, OVERLAY 3D Y PERSONALIZACIÓN DE DADOS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261129a5';
-import { Service } from '../core/service.js?v=20261129a5';
-import { Dice3DEngine } from '../services/dice3dEngine.js?v=20261129a5';
-import { resolveDiceBarContextAction } from '../utils/contextMenuModel.js?v=20261129a5';
+import { Selector } from '../core/selector.js?v=20261130a2';
+import { Service } from '../core/service.js?v=20261130a2';
+import { Dice3DEngine } from '../services/dice3dEngine.js?v=20261130a2';
+import { resolveDiceBarContextAction } from '../utils/contextMenuModel.js?v=20261130a2';
 
 export const DiceViewMethods = {
   bindDiceEvents() {
@@ -132,6 +132,7 @@ export const DiceViewMethods = {
       } else {
         Dice3DEngine.stopPreview();
       }
+      this.syncPopoverTriggerStates?.();
     };
 
     this.setDiceHistoryOpen = (open) => {
@@ -145,6 +146,7 @@ export const DiceViewMethods = {
         this.els.btnDiceHistory.classList.toggle('opacity-100', open);
         this.els.btnDiceHistory.classList.toggle('opacity-80', !open);
       }
+      this.syncPopoverTriggerStates?.();
     };
 
     if (this.els.btnDiceHistory && this.els.diceHistoryPopover) {

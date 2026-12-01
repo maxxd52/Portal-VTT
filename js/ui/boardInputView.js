@@ -2,16 +2,16 @@
    BOARD INPUT VIEW: DBLCLICK, CONTEXT MENU, WHEEL, DRAG-AND-DROP & SHORTCUTS
    ========================================================================== */
 
-import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS, COMPENDIUM_MAPS } from '../data/compendium.js?v=20261129a5';
-import { CartridgePacker } from '../services/cartridgePacker.js?v=20261129a5';
-import { WebPConverter } from '../utils/webpConverter.js?v=20261129a5';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261129a5';
-import { resolveTokenDoubleClickAction } from '../utils/worldRedaction.js?v=20261129a5';
-import { findWallNearPoint, resolveWallDrawPoint } from '../utils/wallGeometry.js?v=20261129a5';
-import { dedupePolygonDraftPoints, findMapZoneAtPoint } from '../utils/mapZoneModel.js?v=20261129a5';
-import { resolveDropAction } from '../utils/compendiumDragModel.js?v=20261129a5';
-import { Selector } from '../core/selector.js?v=20261129a5';
-import { Service } from '../core/service.js?v=20261129a5';
+import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS, COMPENDIUM_MAPS } from '../data/compendium.js?v=20261130a2';
+import { CartridgePacker } from '../services/cartridgePacker.js?v=20261130a2';
+import { WebPConverter } from '../utils/webpConverter.js?v=20261130a2';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261130a2';
+import { resolveTokenDoubleClickAction } from '../utils/worldRedaction.js?v=20261130a2';
+import { findWallNearPoint, resolveWallDrawPoint } from '../utils/wallGeometry.js?v=20261130a2';
+import { dedupePolygonDraftPoints, findMapZoneAtPoint } from '../utils/mapZoneModel.js?v=20261130a2';
+import { resolveDropAction } from '../utils/compendiumDragModel.js?v=20261130a2';
+import { Selector } from '../core/selector.js?v=20261130a2';
+import { Service } from '../core/service.js?v=20261130a2';
 
 export const BoardInputViewMethods = {
   bindBoardAuxEvents({ getMovedDistance = () => 0 } = {}) {
@@ -432,17 +432,44 @@ export const BoardInputViewMethods = {
           return;
         }
       }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (k === 'v' || k === 'h') Service.setTool('select');
       else if (k === 'r') Service.setTool('ruler');
       else if (!isPlayer && k === 'p') Service.setTool('draw');
       else if (!isPlayer && k === 'w') Service.setTool('wall');
       else if (k === 'g') Service.setTool('ping');
       else if (k === 'c') {
+        if (isPlayer) {
+          const assigned = Selector.getPlayerAssignedTokenIds(Service.state);
+          if (assigned.length && !assigned.includes(Service.state.selectedTokenId)) {
+            Service.state.selectedTokenId = assigned[0];
+          }
+        } else if (!Service.state.selectedTokenId && Service.state.tokens.length) {
+          Service.state.selectedTokenId = Service.state.tokens[0].id;
+        }
         Service.state.sheetOpen = !Service.state.sheetOpen;
         if (Service.state.sheetOpen) Service.state.gmScreenOpen = false;
-        Service.notify();
+        Service.notify({ skipVaultSave: true, skipPeerSync: true });
+      } else if (!isPlayer && k === 'n') {
+        Service.state.gmScreenOpen = !Service.state.gmScreenOpen;
+        if (Service.state.gmScreenOpen) Service.state.sheetOpen = false;
+        Service.notify({ skipVaultSave: true, skipPeerSync: true });
       } else if (k === 'j') {
         Service.toggleJournal();
+      } else if (!isPlayer && k === 'b') {
+        const nextOpen = !Service.state.drawerOpen;
+        Service.state.drawerOpen = nextOpen;
+        if (nextOpen) Service.state.journalOpen = false;
+        Service.notify();
+      } else if (k === 't') {
+        const isOpen = Boolean(this.els.chatDrawer?.classList.contains('is-open'));
+        if (!isOpen) Service.chatTarget = { channel: 'table' };
+        this.setChatDrawerOpen?.(!isOpen);
+      } else if (k === 'm') {
+        if (Service.getVoiceSnapshot?.()?.joined) {
+          Service.toggleVoiceMute();
+          this.renderAudioControlUI?.();
+        }
       }
     });
   }
