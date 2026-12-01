@@ -4,6 +4,7 @@
    ========================================================================== */
 
 import { TabletopAudio as DiceAudio } from './tabletopAudio.js?v=20261130a3';
+import { resolveLocalDiceLandingZone } from '../utils/diceLayoutModel.js?v=20261130a3';
 
 export const Dice3DEngine = {
   renderer: null,
@@ -1435,19 +1436,7 @@ export const Dice3DEngine = {
       y: (0.5 - sy / vh) * visH
     });
 
-    const trayTop = this.trayEl ? this.trayEl.getBoundingClientRect().top : vh - 80;
-    const overlayClearance = totalDice > 8 ? 196 : totalDice > 1 ? 180 : 148;
-    let cardTop = Infinity;
-    if (this.overlayEl) {
-      const rect = this.overlayEl.getBoundingClientRect();
-      const closedOffset = this.overlayEl.classList.contains('is-open') ? 0 : 6;
-      if (rect.height > 0) {
-        cardTop = rect.top - closedOffset - 26;
-      }
-    }
-    const zoneBottomSy = Math.min(trayTop - overlayClearance, cardTop);
-
-    // Zona fija sobre la tarjeta: máximo 4 dados por fila (5 filas para 20 dados) sin partir pares d100
+    // Zona adaptable sobre (o al costado de) la tarjeta: máximo 4 dados por fila sin partir pares d100
     const maxCols = 4;
     const packedRows = [[]];
     for (let u = 0; u < meshUnits.length; u++) {
@@ -1460,19 +1449,39 @@ export const Dice3DEngine = {
       }
     }
     const sizeScale = Math.max(0.75, Math.min(1.35, Number(style && style.sizeScale) || 1));
-    const groupScale = totalDice === 1 ? sizeScale : Math.min(sizeScale, 1.18);
     const cols = packedRows.reduce((m, row) => Math.max(m, row.length), 1);
     const rows = packedRows.length;
-    const maxZoneW = Math.min(vw * 0.68, 460 * Math.max(1, groupScale));
-    const maxZoneH = Math.min(vh * 0.36, 290 * Math.max(1, groupScale), Math.max(96, zoneBottomSy - 76));
-    const cellPx = totalDice === 1 ? 96 * sizeScale : Math.min(84 * groupScale, maxZoneW / (cols * 1.14), maxZoneH / (rows * 1.06));
-    const cellStepX = cellPx * 1.14;
-    const cellStepY = cellPx * 1.06;
-    const dieScale = (cellPx * 0.78 / pxPerUnit) / 2.2;
 
-    const zoneH = rows * cellStepY;
-    const zoneCx = vw * 0.5;
-    const zoneCy = Math.max(zoneH * 0.5 + 76, zoneBottomSy - zoneH * 0.5);
+    const headerEl = typeof document !== 'undefined' ? document.querySelector?.('header') : null;
+    const headerBottom = headerEl?.getBoundingClientRect?.()?.bottom || 64;
+    const rawCardRect = this.overlayEl?.getBoundingClientRect?.();
+    let cardRect = null;
+    if (rawCardRect && rawCardRect.height > 0 && rawCardRect.width > 0) {
+      const closedOffset = this.overlayEl.classList.contains('is-open') ? 0 : 6;
+      cardRect = {
+        left: rawCardRect.left,
+        right: rawCardRect.right,
+        top: rawCardRect.top - closedOffset,
+        bottom: rawCardRect.bottom - closedOffset,
+        width: rawCardRect.width,
+        height: rawCardRect.height
+      };
+    }
+    const rawTrayRect = this.trayEl?.getBoundingClientRect?.();
+    const trayRect = rawTrayRect && rawTrayRect.height > 0 && rawTrayRect.top > 0 ? rawTrayRect : null;
+
+    const { zoneCx, zoneCy, cellPx, cellStepX, cellStepY, zoneH } = resolveLocalDiceLandingZone({
+      vw,
+      vh,
+      headerBottom,
+      cardRect,
+      trayRect,
+      totalDice,
+      cols,
+      rows,
+      sizeScale
+    });
+    const dieScale = (cellPx * 0.78 / pxPerUnit) / 2.2;
 
     const isRemoteMode = mode === 'remote';
     const aimX = targetX !== null ? targetX : vw * 0.5;
