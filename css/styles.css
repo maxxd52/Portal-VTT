@@ -3243,15 +3243,16 @@ html[data-rails-swapped="true"] .portal-drawer-right:not(.is-open) {
 
   #chatDrawer {
     position: fixed !important;
-    top: auto !important;
+    top: var(--mobile-chat-top, 64px) !important;
     left: 8px !important;
     right: 8px !important;
-    bottom: calc(64px + env(safe-area-inset-bottom)) !important;
+    bottom: auto !important;
     width: auto !important;
     max-width: none !important;
-    max-height: 70dvh;
+    max-height: calc(100dvh - var(--mobile-chat-top, 64px) - 76px - env(safe-area-inset-bottom));
+    overflow-y: auto;
     margin-top: 0 !important;
-    transform: translate3d(0, 16px, 0) !important;
+    transform: translate3d(0, -10px, 0) !important;
   }
 
   #chatDrawer.is-open {

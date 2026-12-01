@@ -22,11 +22,12 @@ globalThis.localStorage = globalThis.localStorage || {
 };
 
 const { resolveMobileActiveTab, computePinchCameraStep, isLongPressEligible } = await import(
-  '../js/utils/mobileShellModel.js?v=20261130a3'
+  '../js/utils/mobileShellModel.js?v=20261201a1'
 );
-const { createInitialState } = await import('../js/core/model.js?v=20261130a3');
-const { Service } = await import('../js/core/service.js?v=20261130a3');
-const { HudOverlayViewMethods } = await import('../js/ui/hudOverlayView.js?v=20261130a3');
+const { createInitialState } = await import('../js/core/model.js?v=20261201a1');
+const { Service } = await import('../js/core/service.js?v=20261201a1');
+const { HudOverlayViewMethods } = await import('../js/ui/hudOverlayView.js?v=20261201a1');
+const { PresenceViewMethods } = await import('../js/ui/presenceView.js?v=20261201a1');
 
 function createMockEl({ id = '', dataset = {} } = {}) {
   const classSet = new Set();
@@ -324,4 +325,47 @@ test('app.html places #chatDrawer outside <header> to avoid backdrop-filter fixe
   const headerEnd = html.indexOf('</header>');
   const chatIdx = html.indexOf('id="chatDrawer"');
   assert.ok(headerEnd > 0 && chatIdx > headerEnd, '#chatDrawer must appear after </header>');
+});
+
+test('css/styles.css anchors #chatDrawer at top below #tablePresenceBar on <768px', () => {
+  const css = fs.readFileSync(path.resolve('css/styles.css'), 'utf8');
+  const mediaIdx = css.indexOf('@media (max-width: 767px)');
+  assert.ok(mediaIdx >= 0, 'Missing mobile media query');
+  const mobileCss = css.slice(mediaIdx);
+  const chatMatch = mobileCss.match(/#chatDrawer\s*\{([^}]*)\}/);
+  assert.ok(chatMatch, 'Missing #chatDrawer rule under @media (max-width: 767px)');
+  assert.match(chatMatch[1], /top:\s*var\(--mobile-chat-top,\s*64px\)\s*!important/);
+  assert.match(chatMatch[1], /bottom:\s*auto\s*!important/);
+  assert.match(chatMatch[1], /overflow-y:\s*auto/);
+});
+
+test('PresenceViewMethods.setChatDrawerOpen anchors --mobile-chat-top below wrapped header and guards zero rects', () => {
+  const props = new Map();
+  const chatDrawer = createMockEl({ id: 'chatDrawer' });
+  chatDrawer.style = {
+    setProperty: (k, v) => props.set(k, v)
+  };
+  let headerBottom = 104.2;
+  let barBottom = 52;
+  const tablePresenceBar = {
+    getBoundingClientRect: () => ({ bottom: barBottom }),
+    closest: (sel) => (sel === 'header' ? { getBoundingClientRect: () => ({ bottom: headerBottom }) } : null)
+  };
+
+  const view = {
+    els: { chatDrawer, tablePresenceBar },
+    closeFloatingOverlays: () => {},
+    renderChatUI: () => {},
+    syncPopoverTriggerStates: () => {}
+  };
+
+  PresenceViewMethods.setChatDrawerOpen.call(view, true);
+  assert.equal(props.get('--mobile-chat-top'), '113px');
+
+  props.clear();
+  headerBottom = 0;
+  barBottom = Number.NaN;
+  PresenceViewMethods.setChatDrawerOpen.call(view, true);
+  assert.equal(props.has('--mobile-chat-top'), false);
+  Service.chatOpen = false;
 });

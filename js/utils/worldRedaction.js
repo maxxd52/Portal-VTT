@@ -2,8 +2,8 @@
    WORLD REDACTION & MEDIA AUTHORIZATION (PURE HELPERS)
    ========================================================================== */
 
-import { DriveUrlHelper } from './driveUrlHelper.js?v=20261130a3';
-import { resolveTokenDarkvisionMeters, resolveTokenLightMeters } from './lightingModel.js?v=20261130a3';
+import { DriveUrlHelper } from './driveUrlHelper.js?v=20261201a1';
+import { resolveTokenDarkvisionMeters, resolveTokenLightMeters } from './lightingModel.js?v=20261201a1';
 
 /**
  * Computes a deterministic short asset identifier for an image URL or Data URL.

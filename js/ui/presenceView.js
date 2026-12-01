@@ -2,8 +2,8 @@
    PRESENCE VIEW: ASIENTOS SUPERIORES (GM/JUGADORES), SUB-TOKENS Y TURNOS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261130a3';
-import { Service } from '../core/service.js?v=20261130a3';
+import { Selector } from '../core/selector.js?v=20261201a1';
+import { Service } from '../core/service.js?v=20261201a1';
 import { WebPConverter } from '../utils/webpConverter.js';
 
 export const PresenceViewMethods = {
@@ -140,6 +140,17 @@ export const PresenceViewMethods = {
     const drawer = this.els.chatDrawer;
     if (!drawer) return;
     Service.chatOpen = Boolean(open);
+    if (Service.chatOpen) {
+      const headerBottom = this.els.tablePresenceBar?.closest?.('header')?.getBoundingClientRect?.().bottom;
+      const barBottom = this.els.tablePresenceBar?.getBoundingClientRect?.().bottom;
+      const anchorBottom = Math.max(
+        Number.isFinite(headerBottom) ? headerBottom : 0,
+        Number.isFinite(barBottom) ? barBottom : 0
+      );
+      if (anchorBottom > 0) {
+        drawer.style?.setProperty?.('--mobile-chat-top', `${Math.ceil(anchorBottom + 8)}px`);
+      }
+    }
     drawer.classList.toggle('is-open', Service.chatOpen);
     if (Service.chatOpen) {
       this.closeFloatingOverlays?.({ except: 'chatDrawer' });

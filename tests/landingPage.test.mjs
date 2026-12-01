@@ -42,7 +42,7 @@ test('app.html hosts the full VTT app and _headers sets no-cache on both /index.
 });
 
 test('landing.js preserves &tp= room pass when pasting invite URLs', async () => {
-  const { parseInviteInput, buildJoinAppUrl } = await import('../js/landing.js?v=20261130a3');
+  const { parseInviteInput, buildJoinAppUrl } = await import('../js/landing.js?v=20261201a1');
   assert.deepEqual(
     parseInviteInput('https://portal-vtt.pages.dev/?room=portal-abcd&role=player&tp=abc.123'),
     { room: 'PORTAL-ABCD', tp: 'abc.123' }

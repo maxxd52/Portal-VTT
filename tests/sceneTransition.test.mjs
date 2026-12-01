@@ -7,12 +7,12 @@ if (!globalThis.window) {
   globalThis.window = { location: { search: '' }, innerWidth: 1280, innerHeight: 720 };
 }
 
-const { Service } = await import('../js/core/service.js?v=20261130a3');
+const { Service } = await import('../js/core/service.js?v=20261201a1');
 const {
   buildSceneTransitionSignature,
   resolveSceneTransitionMeta,
   computeTransitionTimings
-} = await import('../js/utils/sceneTransitionModel.js?v=20261130a3');
+} = await import('../js/utils/sceneTransitionModel.js?v=20261201a1');
 
 test('buildSceneTransitionSignature changes only on scene identity or mode changes', () => {
   const base = {

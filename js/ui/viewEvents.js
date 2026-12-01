@@ -2,10 +2,10 @@
    VIEW EVENTS: GLOBAL HUD, RAIL, STAGE & OVERLAY EVENT BINDINGS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261130a3';
-import { Service } from '../core/service.js?v=20261130a3';
-import { TabletopAudio } from '../services/tabletopAudio.js?v=20261130a3';
-import { shouldAllowNativeContextMenu } from '../utils/contextMenuModel.js?v=20261130a3';
+import { Selector } from '../core/selector.js?v=20261201a1';
+import { Service } from '../core/service.js?v=20261201a1';
+import { TabletopAudio } from '../services/tabletopAudio.js?v=20261201a1';
+import { shouldAllowNativeContextMenu } from '../utils/contextMenuModel.js?v=20261201a1';
 
 export const ViewEventsMethods = {
   bindEvents() {

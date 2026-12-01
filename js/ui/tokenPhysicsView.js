@@ -9,25 +9,25 @@ import {
   computePickupShadow,
   sampleDropBounce,
   computeHeavyLandingShake
-} from '../utils/tabletopPhysics.js?v=20261130a3';
+} from '../utils/tabletopPhysics.js?v=20261201a1';
 import {
   resolveSceneAtmosphere,
   stepCameraInertia,
   stepSmoothZoom
-} from '../utils/sceneAtmosphere.js?v=20261130a3';
+} from '../utils/sceneAtmosphere.js?v=20261201a1';
 import {
   buildShadowCacheKey,
   computeContactShadowModulation,
   computeTokenCastShadow,
   resolveDynamicShadowMode
-} from '../utils/tokenShadowModel.js?v=20261130a3';
+} from '../utils/tokenShadowModel.js?v=20261201a1';
 import {
   migrateLegacyShadowMode,
   normalizeGraphicsQuality,
   resolveGraphicsProfile
-} from '../utils/graphicsProfileModel.js?v=20261130a3';
-import { Dice3DEngine } from '../services/dice3dEngine.js?v=20261130a3';
-import { Service } from '../core/service.js?v=20261130a3';
+} from '../utils/graphicsProfileModel.js?v=20261201a1';
+import { Dice3DEngine } from '../services/dice3dEngine.js?v=20261201a1';
+import { Service } from '../core/service.js?v=20261201a1';
 
 const SHADOW_MODE_STORAGE_KEY = 'portal_shadow_mode_v1';
 const GRAPHICS_QUALITY_STORAGE_KEY = 'portal_graphics_quality_v1';

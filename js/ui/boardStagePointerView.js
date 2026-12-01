@@ -2,7 +2,7 @@
    BOARD STAGE POINTER VIEW: WALLS, DOORS, LIGHTS & ZONES AUTHORING POINTERS
    ========================================================================== */
 
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261130a3';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261201a1';
 import {
   computeDoorResizePoint,
   computeDoorSlideOffset,
@@ -13,13 +13,13 @@ import {
   findWallsInRect,
   isWallDoor,
   resolveWallDrawPoint
-} from '../utils/wallGeometry.js?v=20261130a3';
+} from '../utils/wallGeometry.js?v=20261201a1';
 import {
   findMapZoneAtPoint,
   findMapZonesInRect
-} from '../utils/mapZoneModel.js?v=20261130a3';
-import { Selector } from '../core/selector.js?v=20261130a3';
-import { Service } from '../core/service.js?v=20261130a3';
+} from '../utils/mapZoneModel.js?v=20261201a1';
+import { Selector } from '../core/selector.js?v=20261201a1';
+import { Service } from '../core/service.js?v=20261201a1';
 
 export const BoardStagePointerViewMethods = {
   createStagePointerController() {

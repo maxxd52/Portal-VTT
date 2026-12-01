@@ -113,12 +113,12 @@ const {
   extractTrackTitleFromSource,
   sanitizeMusicStatePayload,
   computeSyncedPlaybackTime
-} = await import('../js/utils/musicModel.js?v=20261130a3');
+} = await import('../js/utils/musicModel.js?v=20261201a1');
 
-const { Service } = await import('../js/core/service.js?v=20261130a3');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261130a3');
-const { createInitialState } = await import('../js/core/model.js?v=20261130a3');
-const { AudioControlViewMethods } = await import('../js/ui/audioControlView.js?v=20261130a3');
+const { Service } = await import('../js/core/service.js?v=20261201a1');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261201a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261201a1');
+const { AudioControlViewMethods } = await import('../js/ui/audioControlView.js?v=20261201a1');
 
 function resetMusicEnv(role = 'gm', isHostGm = role === 'gm') {
   Service.state = createInitialState();
