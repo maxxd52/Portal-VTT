@@ -203,3 +203,16 @@ test('app.html places #chatDrawer outside <header> to avoid backdrop-filter fixe
   const chatIdx = html.indexOf('id="chatDrawer"');
   assert.ok(headerEnd > 0 && chatIdx > headerEnd, '#chatDrawer must appear after </header>');
 });
+
+test('dismissFloatingOverlaysForTarget preserves chatDrawer when tapping mobile Chat tab', () => {
+  const view = Object.create(HudOverlayViewMethods);
+  const chatDrawer = createMockEl({ id: 'chatDrawer' });
+  chatDrawer.classList.add('is-open');
+  view.els = { chatDrawer };
+
+  const mobileChatTab = createMockEl({ dataset: { mobileTab: 'chat' } });
+  mobileChatTab.closest = (sel) => (String(sel).includes('[data-mobile-tab="chat"]') ? mobileChatTab : null);
+
+  assert.equal(view.dismissFloatingOverlaysForTarget(mobileChatTab), false);
+  assert.equal(chatDrawer.classList.contains('is-open'), true);
+});

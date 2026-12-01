@@ -475,7 +475,7 @@ export const HudOverlayViewMethods = {
     if (matches('#profilePopover, [data-seat-avatar]')) except.push('profilePopover');
     if (matches('#playerTokenPickerPopover, [data-seat-avatar]')) except.push('playerTokenPickerPopover');
     if (matches('#combatTrackerPopover, #btnToggleCombat, #btnNextTurn')) except.push('combatTrackerPopover');
-    if (matches('#chatDrawer, #btnToggleChatDrawer, [data-seat-avatar]')) except.push('chatDrawer');
+    if (matches('#chatDrawer, #btnToggleChatDrawer, [data-seat-avatar], [data-mobile-tab="chat"]')) except.push('chatDrawer');
     if (matches('#audioControlPopover, #btnToggleAudioPopover, #btnVoiceQuickMic')) except.push('audioControlPopover');
     if (matches('#diceHistoryPopover, #btnDiceHistory')) except.push('diceHistoryPopover');
     if (matches('#diceStylePopover, #btnDiceCustomize')) except.push('diceStylePopover');
