@@ -43,14 +43,14 @@ const {
   NIGHT_DETECTION_METERS,
   resolveAmbientShadowVector,
   resolveTokenDarkvisionMeters
-} = await import('../js/utils/lightingModel.js?v=20261130a2');
-const { createInitialState } = await import('../js/core/model.js?v=20261130a2');
-const { Selector } = await import('../js/core/selector.js?v=20261130a2');
-const { Service } = await import('../js/core/service.js?v=20261130a2');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261130a2');
-const { buildMapMenuSpec, buildMapLightMenuSpec } = await import('../js/utils/contextMenuModel.js?v=20261130a2');
-const { hasUiLineIcon } = await import('../js/utils/uiIcons.js?v=20261130a2');
-const { clipSegmentToRect, isDoorVisibleToSeat, shouldShowWallBlueprint } = await import('../js/utils/wallGeometry.js?v=20261130a2');
+} = await import('../js/utils/lightingModel.js?v=20261130a3');
+const { createInitialState } = await import('../js/core/model.js?v=20261130a3');
+const { Selector } = await import('../js/core/selector.js?v=20261130a3');
+const { Service } = await import('../js/core/service.js?v=20261130a3');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261130a3');
+const { buildMapMenuSpec, buildMapLightMenuSpec } = await import('../js/utils/contextMenuModel.js?v=20261130a3');
+const { hasUiLineIcon } = await import('../js/utils/uiIcons.js?v=20261130a3');
+const { clipSegmentToRect, isDoorVisibleToSeat, shouldShowWallBlueprint } = await import('../js/utils/wallGeometry.js?v=20261130a3');
 
 test('S1-RED: ambient light, map light normalization, and sceneLighting ambient default', () => {
   assert.deepEqual(AMBIENT_LIGHT_MODES, ['day', 'night', 'darkness']);
@@ -905,8 +905,8 @@ test('S16-RED: canvasView caches static fog/darkness layers, sizes ambient light
 });
 
 test('OPT-FOG-RES: CanvasLightingViewMethods.getFogResolution and getSoftMaskCanvas scale by graphics profile', async () => {
-  const { CanvasLightingViewMethods } = await import('../js/ui/canvasLightingView.js?v=20261130a2');
-  const { resolveGraphicsProfile } = await import('../js/utils/graphicsProfileModel.js?v=20261130a2');
+  const { CanvasLightingViewMethods } = await import('../js/ui/canvasLightingView.js?v=20261130a3');
+  const { resolveGraphicsProfile } = await import('../js/utils/graphicsProfileModel.js?v=20261130a3');
   const prevDocument = globalThis.document;
   globalThis.document = {
     createElement: (tag) => (tag === 'canvas' ? { width: 0, height: 0 } : null)

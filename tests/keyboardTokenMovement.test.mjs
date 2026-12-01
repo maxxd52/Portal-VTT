@@ -21,7 +21,7 @@ globalThis.localStorage = {
   }
 };
 
-const { Service } = await import('../js/core/service.js?v=20261130a2');
+const { Service } = await import('../js/core/service.js?v=20261130a3');
 
 function makeToken(id, x, y, overrides = {}) {
   return {

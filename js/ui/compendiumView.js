@@ -3,18 +3,18 @@ import {
   COMPENDIUM_ITEMS,
   COMPENDIUM_MAPS,
   buildPresetWallsForMap
-} from '../data/compendium.js?v=20261130a2';
-import { Selector } from '../core/selector.js?v=20261130a2';
-import { Service } from '../core/service.js?v=20261130a2';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261130a2';
+} from '../data/compendium.js?v=20261130a3';
+import { Selector } from '../core/selector.js?v=20261130a3';
+import { Service } from '../core/service.js?v=20261130a3';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261130a3';
 import {
   metersToDisplayValue,
   normalizeSceneLighting
-} from '../utils/lightingModel.js?v=20261130a2';
-import { clampTokenSize, normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261130a2';
-import { resolveMapCardDescriptor } from '../utils/compendiumCardModel.js?v=20261130a2';
-import { resolveEntryFolder } from '../utils/compendiumDragModel.js?v=20261130a2';
-import { drawPresetMapBackground } from './canvasView.js?v=20261130a2';
+} from '../utils/lightingModel.js?v=20261130a3';
+import { clampTokenSize, normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261130a3';
+import { resolveMapCardDescriptor } from '../utils/compendiumCardModel.js?v=20261130a3';
+import { resolveEntryFolder } from '../utils/compendiumDragModel.js?v=20261130a3';
+import { drawPresetMapBackground } from './canvasView.js?v=20261130a3';
 
 export const CompendiumViewMethods = {
   getPresetMapThumbnail(mapId) {

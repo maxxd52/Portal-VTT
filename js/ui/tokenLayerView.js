@@ -2,18 +2,18 @@
    TOKEN LAYER VIEW: TOKEN DOM RENDERING, COIN RIMS, AURAS, SHADOWS & HP BARS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261130a2';
-import { Service } from '../core/service.js?v=20261130a2';
+import { Selector } from '../core/selector.js?v=20261130a3';
+import { Service } from '../core/service.js?v=20261130a3';
 import {
   metersToPixels,
   resolveAmbientShadowVector,
   resolveTokenLightMeters
-} from '../utils/lightingModel.js?v=20261130a2';
+} from '../utils/lightingModel.js?v=20261130a3';
 import {
   computeTokenRimSpec,
   shouldApplyRuntimeCoinRim
-} from '../utils/tokenComposer.js?v=20261130a2';
-import { collectVisibleLightSources } from '../utils/tokenShadowModel.js?v=20261130a2';
+} from '../utils/tokenComposer.js?v=20261130a3';
+import { collectVisibleLightSources } from '../utils/tokenShadowModel.js?v=20261130a3';
 
 export const TokenLayerViewMethods = {
   renderTokensLayer(state) {

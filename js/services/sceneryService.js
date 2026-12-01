@@ -2,9 +2,9 @@
    SCENERY SERVICE: MAP LIGHTS, MAP ZONES & SCENERY SELECTION
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261130a2';
-import { normalizeMapLight } from '../utils/lightingModel.js?v=20261130a2';
-import { normalizeMapZone, translateMapZone } from '../utils/mapZoneModel.js?v=20261130a2';
+import { Selector } from '../core/selector.js?v=20261130a3';
+import { normalizeMapLight } from '../utils/lightingModel.js?v=20261130a3';
+import { normalizeMapZone, translateMapZone } from '../utils/mapZoneModel.js?v=20261130a3';
 
 export const SceneryServiceMethods = {
   addMapLight(x, y, opts = {}) {

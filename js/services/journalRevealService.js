@@ -2,15 +2,15 @@
    JOURNAL REVEAL SERVICE: REVELACIÓN PROGRESIVA, APUNTES Y SYNC DIRIGIDO
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261130a2';
+import { Selector } from '../core/selector.js?v=20261130a3';
 import {
   canSeatSeeJournalBlock,
   collectPlayerAuthorizedMedia,
   hashMediaSource,
   validatePlayerSnapshotAsset
-} from '../utils/worldRedaction.js?v=20261130a2';
-import { makeJId } from './journalService.js?v=20261130a2';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261130a2';
+} from '../utils/worldRedaction.js?v=20261130a3';
+import { makeJId } from './journalService.js?v=20261130a3';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261130a3';
 
 export const JournalRevealServiceMethods = {
   buildRevealedNoteForSeat(gmNote, seatKey) {

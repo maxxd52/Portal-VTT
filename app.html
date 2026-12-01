@@ -24,7 +24,7 @@
     rel="stylesheet"
   />
 
-  <link rel="stylesheet" href="css/styles.css?v=20261130a2" />
+  <link rel="stylesheet" href="css/styles.css?v=20261130a3" />
 </head>
 <body>
   <!-- ========================================================================
@@ -84,7 +84,11 @@
         style="border-color: var(--border-subtle);"
         title="Volver a Portales"
       >
-        <span class="w-2.5 h-2.5 rounded-full inline-block shrink-0" style="background-color: var(--accent-primary);"></span>
+        <svg class="w-4 h-4 shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-primary);" aria-hidden="true">
+          <polygon points="12 3 19.5 7.5 19.5 16.5 12 21 4.5 16.5 4.5 7.5" />
+          <path d="M12 3v18M4.5 7.5L12 12l7.5-4.5" opacity="0.65" />
+          <path d="M2 9.5c-.8 1.6-.8 3.4 0 5M22 9.5c.8 1.6.8 3.4 0 5" />
+        </svg>
         <span class="font-bold text-xs tracking-tight hidden xl:inline">RattleVTT</span>
       </button>
 
@@ -2138,11 +2142,26 @@
   <!-- Indicador de dados recogidos en mano (sigue al cursor) -->
   <div
     id="diceHandCursor"
-    class="portal-ui-scaled portal-panel fixed top-0 left-0 z-50 pointer-events-none hidden items-center gap-1 px-2 py-0.5 rounded-full text-xs font-mono-tech shadow-xl border"
-    style="border-color: var(--accent-primary);"
+    class="portal-ui-scaled portal-dice-hand-badge fixed top-0 left-0 z-50 pointer-events-none hidden items-center justify-center"
+    aria-hidden="true"
   >
-    <span class="text-xs leading-none">🎲</span>
-    <span id="lblDiceHandCount" class="font-bold tabular-nums leading-none">0</span>
+    <svg class="portal-dice-hand-svg" width="38" height="34" viewBox="0 0 38 34" fill="none" aria-hidden="true">
+      <polygon
+        points="19 3 30 9.5 30 24.5 19 31 8 24.5 8 9.5"
+        fill="var(--bg-panel)"
+        stroke="var(--accent-primary)"
+        stroke-width="2"
+        stroke-linejoin="round"
+      />
+      <path
+        d="M4.2 12.2c-1.3 2.8-1.3 6.8 0 9.6M33.8 12.2c1.3 2.8 1.3 6.8 0 9.6"
+        stroke="var(--accent-primary)"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        opacity="0.85"
+      />
+    </svg>
+    <span id="lblDiceHandCount" class="portal-dice-hand-count font-mono-tech font-bold tabular-nums leading-none">0</span>
   </div>
 
   <!-- ========================================================================
@@ -2258,7 +2277,7 @@
   <!-- ========================================================================
        10. MOTOR DE APLICACIÓN (ES MODULES)
        ======================================================================== -->
-  <script type="module" src="js/main.js?v=20261130a2"></script>
+  <script type="module" src="js/main.js?v=20261130a3"></script>
 
   <!-- Visor flotante de Handout compartido en mesa -->
   <div id="handoutModal" class="fixed inset-0 bg-black/75 z-50 flex portal-modal-backdrop items-center justify-center p-4" role="dialog" aria-modal="true">

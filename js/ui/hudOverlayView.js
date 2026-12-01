@@ -2,12 +2,12 @@
    HUD OVERLAY VIEW: HUD CONTROLS, FLOATING OVERLAY DISMISSAL & ESC/SPACE
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261130a2';
-import { Service } from '../core/service.js?v=20261130a2';
-import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261130a2';
-import { resolveContextualHint } from '../utils/tooltipModel.js?v=20261130a2';
-import { resolveMobileActiveTab } from '../utils/mobileShellModel.js?v=20261130a2';
-import { normalizeWallKind } from '../utils/wallGeometry.js?v=20261130a2';
+import { Selector } from '../core/selector.js?v=20261130a3';
+import { Service } from '../core/service.js?v=20261130a3';
+import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261130a3';
+import { resolveContextualHint } from '../utils/tooltipModel.js?v=20261130a3';
+import { resolveMobileActiveTab } from '../utils/mobileShellModel.js?v=20261130a3';
+import { normalizeWallKind } from '../utils/wallGeometry.js?v=20261130a3';
 
 export const HudOverlayViewMethods = {
   renderHudControls(state) {

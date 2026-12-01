@@ -8,9 +8,9 @@ const {
   summarizeWebRtcStats,
   formatBytes,
   buildTelemetrySnapshot
-} = await import('../js/utils/networkTelemetryModel.js?v=20261130a2');
+} = await import('../js/utils/networkTelemetryModel.js?v=20261130a3');
 
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261130a2');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261130a3');
 
 test('estimatePayloadBytes measures ASCII and multi-byte UTF-8 accurately', () => {
   assert.equal(estimatePayloadBytes('abc'), 3);

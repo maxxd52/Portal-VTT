@@ -21,9 +21,9 @@ globalThis.localStorage = globalThis.localStorage || {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261130a2');
-const { Service } = await import('../js/core/service.js?v=20261130a2');
-const { HudOverlayViewMethods } = await import('../js/ui/hudOverlayView.js?v=20261130a2');
+const { createInitialState } = await import('../js/core/model.js?v=20261130a3');
+const { Service } = await import('../js/core/service.js?v=20261130a3');
+const { HudOverlayViewMethods } = await import('../js/ui/hudOverlayView.js?v=20261130a3');
 
 function createMockEl({ id = '', classes = [], selectors = [] } = {}) {
   const classSet = new Set(classes);
@@ -179,4 +179,20 @@ test('app.html header uses z-40, monochrome SVG icons for theme/clear-draw, and 
     assert.ok(btnMatch, `#${id} must exist`);
     assert.match(btnMatch[0], /aria-expanded="false"/, `#${id} must declare aria-expanded="false"`);
   }
+});
+
+test('app.html uses RattleVTT hexagonal SVG emblem in #btnBrandLobby and #diceHandCursor', () => {
+  const html = fs.readFileSync(path.resolve('app.html'), 'utf8');
+
+  const brandMatch = html.match(/<button[^>]*id="btnBrandLobby"[\s\S]*?<\/button>/);
+  assert.ok(brandMatch, '#btnBrandLobby must exist');
+  assert.match(brandMatch[0], /<svg\b/, '#btnBrandLobby must use an inline <svg>');
+  assert.match(brandMatch[0], /<polygon\b/, '#btnBrandLobby must include the hexagonal polygon mark');
+
+  const handMatch = html.match(/<div[^>]*id="diceHandCursor"[\s\S]*?<\/div>/);
+  assert.ok(handMatch, '#diceHandCursor must exist');
+  assert.match(handMatch[0], /<svg\b/, '#diceHandCursor must use an inline <svg>');
+  assert.match(handMatch[0], /<polygon\b/, '#diceHandCursor must include the hexagonal polygon mark');
+  assert.match(handMatch[0], /id="lblDiceHandCount"/, '#diceHandCursor must contain #lblDiceHandCount');
+  assert.doesNotMatch(handMatch[0], /🎲/, '#diceHandCursor must not contain generic 🎲 emoji');
 });

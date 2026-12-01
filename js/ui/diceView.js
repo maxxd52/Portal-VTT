@@ -2,10 +2,10 @@
    DICE VIEW: DOCK, HISTORIAL, OVERLAY 3D Y PERSONALIZACIÓN DE DADOS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261130a2';
-import { Service } from '../core/service.js?v=20261130a2';
-import { Dice3DEngine } from '../services/dice3dEngine.js?v=20261130a2';
-import { resolveDiceBarContextAction } from '../utils/contextMenuModel.js?v=20261130a2';
+import { Selector } from '../core/selector.js?v=20261130a3';
+import { Service } from '../core/service.js?v=20261130a3';
+import { Dice3DEngine } from '../services/dice3dEngine.js?v=20261130a3';
+import { resolveDiceBarContextAction } from '../utils/contextMenuModel.js?v=20261130a3';
 
 export const DiceViewMethods = {
   bindDiceEvents() {
@@ -493,8 +493,22 @@ export const DiceViewMethods = {
         this.els.diceHandCursor.classList.remove('hidden');
         this.els.diceHandCursor.classList.add('flex');
         this.els.lblDiceHandCount.textContent = String(hand.length);
+        if (hand.length !== this._lastDiceHandCount) {
+          this.els.diceHandCursor.classList.remove('is-rattling');
+          clearTimeout(this._diceHandRattleTimer);
+          requestAnimationFrame(() => {
+            this.els.diceHandCursor?.classList.add('is-rattling');
+          });
+          this._diceHandRattleTimer = setTimeout(() => {
+            this.els.diceHandCursor?.classList.remove('is-rattling');
+          }, 240);
+        }
+        this._lastDiceHandCount = hand.length;
         this.els.stage.style.cursor = 'grabbing';
       } else {
+        this._lastDiceHandCount = 0;
+        clearTimeout(this._diceHandRattleTimer);
+        this.els.diceHandCursor.classList.remove('is-rattling');
         this.els.diceHandCursor.classList.add('hidden');
         this.els.diceHandCursor.classList.remove('flex');
         this.els.stage.style.cursor = '';

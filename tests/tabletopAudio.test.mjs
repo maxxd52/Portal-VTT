@@ -24,17 +24,17 @@ const {
   shouldCoalesceImpact,
   normalizeAudioPrefs,
   TabletopAudio
-} = await import('../js/services/tabletopAudio.js?v=20261130a2');
+} = await import('../js/services/tabletopAudio.js?v=20261130a3');
 
 const {
   normalizeSoundTheme,
   resolveSoundAssetCandidates,
   computeSamplePlaybackRate,
   getThemeProceduralDoorProfile
-} = await import('../js/utils/soundPackModel.js?v=20261130a2');
+} = await import('../js/utils/soundPackModel.js?v=20261130a3');
 
-const { createInitialState } = await import('../js/core/model.js?v=20261130a2');
-const { Service } = await import('../js/core/service.js?v=20261130a2');
+const { createInitialState } = await import('../js/core/model.js?v=20261130a3');
+const { Service } = await import('../js/core/service.js?v=20261130a3');
 
 test('computeTokenAudioProfile lowers pitch and deepens weight/decay as token size grows, with anti-fatigue jitter', () => {
   const std = computeTokenAudioProfile(1, 0.5);

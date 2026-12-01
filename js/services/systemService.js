@@ -2,10 +2,10 @@
    SYSTEM SERVICE: PRESETS, REGLAS DEL PORTAL Y CONSTRUCTOR DE PESTAÑAS/ATRIBUTOS
    ========================================================================== */
 
-import { DEFAULT_STATUS_DEFS, SYSTEM_PRESETS } from '../core/model.js?v=20261130a2';
-import { Selector } from '../core/selector.js?v=20261130a2';
-import { createDefaultGmScreen } from '../data/gmScreenPresets.js?v=20261130a2';
-import { DEFAULT_VISION_CONFIG, normalizeVisionConfig } from '../utils/lightingModel.js?v=20261130a2';
+import { DEFAULT_STATUS_DEFS, SYSTEM_PRESETS } from '../core/model.js?v=20261130a3';
+import { Selector } from '../core/selector.js?v=20261130a3';
+import { createDefaultGmScreen } from '../data/gmScreenPresets.js?v=20261130a3';
+import { DEFAULT_VISION_CONFIG, normalizeVisionConfig } from '../utils/lightingModel.js?v=20261130a3';
 
 export const SystemServiceMethods = {
   applySystemPreset(_presetKey = 'free', targetState = this.state) {

@@ -3241,3 +3241,38 @@ html[data-rails-swapped="true"] .portal-drawer-right:not(.is-open) {
   }
 }
 
+/* RattleVTT dice-hand cursor emblem */
+.portal-dice-hand-badge {
+  width: 38px;
+  height: 34px;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
+}
+
+.portal-dice-hand-svg {
+  width: 38px;
+  height: 34px;
+  display: block;
+}
+
+.portal-dice-hand-count {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+}
+
+.portal-dice-hand-badge.is-rattling .portal-dice-hand-svg {
+  animation: rattleHandPulse 220ms ease-out;
+}
+
+@keyframes rattleHandPulse {
+  0% { transform: scale(1) rotate(0deg); }
+  30% { transform: scale(1.12) rotate(-7deg); }
+  65% { transform: scale(1.08) rotate(6deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+

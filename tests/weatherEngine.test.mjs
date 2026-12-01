@@ -5,16 +5,16 @@ globalThis.window = globalThis.window || {
   location: { search: '', origin: 'http://localhost', pathname: '/' }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261130a2');
-const { Selector } = await import('../js/core/selector.js?v=20261130a2');
-const { Service } = await import('../js/core/service.js?v=20261130a2');
-const { buildMapMenuSpec } = await import('../js/utils/contextMenuModel.js?v=20261130a2');
+const { createInitialState } = await import('../js/core/model.js?v=20261130a3');
+const { Selector } = await import('../js/core/selector.js?v=20261130a3');
+const { Service } = await import('../js/core/service.js?v=20261130a3');
+const { buildMapMenuSpec } = await import('../js/utils/contextMenuModel.js?v=20261130a3');
 const {
   WEATHER_PRESETS,
   normalizeWeatherType,
   createWeatherSimulation,
   stepWeatherSimulation
-} = await import('../js/utils/weatherEngine.js?v=20261130a2');
+} = await import('../js/utils/weatherEngine.js?v=20261130a3');
 
 test('normalizeWeatherType accepts valid presets and falls back to none', () => {
   for (const w of WEATHER_PRESETS) {

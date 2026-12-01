@@ -2,21 +2,21 @@
    CANVAS ATMOSPHERE VIEW: PREWARM, SCENE TRANSITION CURTAIN & WEATHER OVERLAY
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261130a2';
-import { Service } from '../core/service.js?v=20261130a2';
-import { COMPENDIUM_MAPS } from '../data/compendium.js?v=20261130a2';
-import { getFogMistCanvas } from '../utils/fogShader.js?v=20261130a2';
+import { Selector } from '../core/selector.js?v=20261130a3';
+import { Service } from '../core/service.js?v=20261130a3';
+import { COMPENDIUM_MAPS } from '../data/compendium.js?v=20261130a3';
+import { getFogMistCanvas } from '../utils/fogShader.js?v=20261130a3';
 import {
   resolveSceneTransitionMeta,
   computeTransitionTimings
-} from '../utils/sceneTransitionModel.js?v=20261130a2';
+} from '../utils/sceneTransitionModel.js?v=20261130a3';
 import {
   createWeatherSimulation,
   drawWeatherSimulation,
   normalizeWeatherType,
   resolveWeatherFrameBudget,
   stepWeatherSimulation
-} from '../utils/weatherEngine.js?v=20261130a2';
+} from '../utils/weatherEngine.js?v=20261130a3';
 
 export const CanvasAtmosphereViewMethods = {
   async prewarmActiveScene(state, decodeTimeoutMs = 700) {

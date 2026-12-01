@@ -1,15 +1,15 @@
-import { Selector } from '../core/selector.js?v=20261130a2';
-import { CanvasAtmosphereViewMethods } from './canvasAtmosphereView.js?v=20261130a2';
-import { CanvasLightingViewMethods } from './canvasLightingView.js?v=20261130a2';
-import { CanvasPinsAndDoorsViewMethods } from './canvasPinsAndDoorsView.js?v=20261130a2';
-import { Service } from '../core/service.js?v=20261130a2';
-import { fillFogMist } from '../utils/fogShader.js?v=20261130a2';
+import { Selector } from '../core/selector.js?v=20261130a3';
+import { CanvasAtmosphereViewMethods } from './canvasAtmosphereView.js?v=20261130a3';
+import { CanvasLightingViewMethods } from './canvasLightingView.js?v=20261130a3';
+import { CanvasPinsAndDoorsViewMethods } from './canvasPinsAndDoorsView.js?v=20261130a3';
+import { Service } from '../core/service.js?v=20261130a3';
+import { fillFogMist } from '../utils/fogShader.js?v=20261130a3';
 
-import { drawGridOverlay } from '../utils/gridGeometry.js?v=20261130a2';
+import { drawGridOverlay } from '../utils/gridGeometry.js?v=20261130a3';
 import {
   resolveAmbientShadowVector,
   resolveCanvasLightingPlan
-} from '../utils/lightingModel.js?v=20261130a2';
+} from '../utils/lightingModel.js?v=20261130a3';
 
 import {
   buildWallShadowCacheKey,
@@ -18,12 +18,12 @@ import {
   getLightingTemperaturePalette,
   getSurfaceGrainDataUrl,
   resolveGridBlendConfig
-} from '../utils/tabletopMaterial.js?v=20261130a2';
+} from '../utils/tabletopMaterial.js?v=20261130a3';
 import {
   isWallDoor,
   isWallSecretDoor,
   shouldShowWallBlueprint
-} from '../utils/wallGeometry.js?v=20261130a2';
+} from '../utils/wallGeometry.js?v=20261130a3';
 
 const EXPLORED_W = 600;
 const EXPLORED_H = 400;
