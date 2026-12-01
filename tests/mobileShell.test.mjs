@@ -59,68 +59,100 @@ function createMockEl({ id = '', dataset = {} } = {}) {
 }
 
 test('resolveMobileActiveTab resolves active tab priority cleanly', () => {
-  assert.equal(resolveMobileActiveTab({ sheetOpen: true, journalOpen: false, dice: { hand: [] } }), 'sheet');
-  assert.equal(resolveMobileActiveTab({ sheetOpen: false, journalOpen: true, dice: { hand: [] } }), 'journal');
-  assert.equal(resolveMobileActiveTab({ sheetOpen: false, journalOpen: false, dice: { hand: [] } }, { chatOpen: true }), 'chat');
-  assert.equal(resolveMobileActiveTab({ sheetOpen: false, journalOpen: false, dice: { hand: [] } }, { diceOpen: true }), 'dice');
-  assert.equal(resolveMobileActiveTab({ sheetOpen: false, journalOpen: false, dice: { hand: ['d20'] } }), 'dice');
-  assert.equal(resolveMobileActiveTab({ sheetOpen: false, journalOpen: false, dice: { hand: [] } }), 'map');
+  assert.equal(resolveMobileActiveTab({ sheetOpen: true, gmScreenOpen: false, journalOpen: false, drawerOpen: false, dice: { hand: [] } }), 'sheet');
+  assert.equal(resolveMobileActiveTab({ sheetOpen: false, gmScreenOpen: true, journalOpen: false, drawerOpen: false, dice: { hand: [] } }), 'gmScreen');
+  assert.equal(resolveMobileActiveTab({ sheetOpen: false, gmScreenOpen: false, journalOpen: true, drawerOpen: false, dice: { hand: [] } }), 'journal');
+  assert.equal(resolveMobileActiveTab({ sheetOpen: false, gmScreenOpen: false, journalOpen: false, drawerOpen: true, dice: { hand: [] } }), 'vault');
+  assert.equal(resolveMobileActiveTab({ sheetOpen: false, gmScreenOpen: false, journalOpen: false, drawerOpen: false, dice: { hand: [] } }, { diceOpen: true }), 'dice');
+  assert.equal(resolveMobileActiveTab({ sheetOpen: false, gmScreenOpen: false, journalOpen: false, drawerOpen: false, dice: { hand: ['d20'] } }), 'dice');
+  assert.equal(resolveMobileActiveTab({ sheetOpen: false, gmScreenOpen: false, journalOpen: false, drawerOpen: false, dice: { hand: [] } }), null);
 });
 
-test('syncMobileBottomNav highlights active tab, mirrors unread badges, and hides for spectators', () => {
+test('syncMobileBottomNav highlights active tab, switches grid by role, mirrors unread badges, and hides for spectators', () => {
   Service.state = createInitialState();
-  Service.state.role = 'player';
+  Service.state.role = 'gm';
   Service.state.tokens = [{ id: 'tok-p1', name: 'Hero', isAlly: true, x: 100, y: 100, size: 1 }];
-  Service.state.playerInvites = [{ id: 'inv-1', label: 'P1', tokenIds: ['tok-p1'] }];
-  Service.state.activeInviteId = 'inv-1';
   Service.state.selectedTokenId = 'tok-p1';
-  Service.state.sheetOpen = true;
-  Service.journalUnreadCount = 2;
-  Service.chatUnreadTable = 4;
+  Service.state.sheetOpen = false;
+  Service.state.gmScreenOpen = false;
+  Service.state.journalOpen = false;
+  Service.state.drawerOpen = false;
+  Service.journalUnreadCount = 12;
 
-  const tabs = ['map', 'sheet', 'dice', 'journal', 'chat'].map((t) =>
+  const tabs = ['gmScreen', 'sheet', 'dice', 'journal', 'vault'].map((t) =>
     createMockEl({ dataset: { mobileTab: t } })
   );
   const mobileBottomNav = createMockEl({ id: 'mobileBottomNav' });
+  mobileBottomNav.classList.add('grid-cols-5');
   mobileBottomNav.querySelectorAll = () => tabs;
 
   const view = Object.create(HudOverlayViewMethods);
   view.els = {
     mobileBottomNav,
     diceDockContainer: createMockEl({ id: 'diceDockContainer' }),
-    lblMobileJournalUnread: createMockEl({ id: 'lblMobileJournalUnread' }),
-    lblMobileChatUnread: createMockEl({ id: 'lblMobileChatUnread' }),
-    chatDrawer: createMockEl({ id: 'chatDrawer' })
+    lblMobileJournalUnread: createMockEl({ id: 'lblMobileJournalUnread' })
   };
 
+  // GM with nothing open: 5 tabs visible, grid-cols-5, none active
   view.syncMobileBottomNav(Service.state);
-
-  assert.equal(tabs.find((b) => b.dataset.mobileTab === 'sheet').classList.contains('is-active'), true);
-  assert.equal(tabs.find((b) => b.dataset.mobileTab === 'sheet').getAttribute('aria-current'), 'page');
-  assert.equal(tabs.find((b) => b.dataset.mobileTab === 'map').classList.contains('is-active'), false);
-  assert.equal(view.els.lblMobileJournalUnread.textContent, '2');
-  assert.equal(view.els.lblMobileJournalUnread.classList.contains('hidden'), false);
-  assert.equal(view.els.lblMobileChatUnread.textContent, '4');
-  assert.equal(view.els.lblMobileChatUnread.classList.contains('hidden'), false);
+  assert.equal(mobileBottomNav.classList.contains('grid-cols-5'), true);
+  assert.equal(mobileBottomNav.classList.contains('grid-cols-3'), false);
   assert.equal(mobileBottomNav.classList.contains('hidden'), false);
+  for (const btn of tabs) {
+    assert.equal(btn.classList.contains('hidden'), false, `GM tab ${btn.dataset.mobileTab} should be visible`);
+    assert.equal(btn.classList.contains('is-active'), false, `No tab should be active when map is clear`);
+    assert.equal(btn.getAttribute('aria-current'), null);
+  }
+  assert.equal(view.els.lblMobileJournalUnread.textContent, '9+');
+  assert.equal(view.els.lblMobileJournalUnread.classList.contains('hidden'), false);
 
+  // GM with gmScreenOpen: gmScreen active
+  Service.state.gmScreenOpen = true;
+  view.syncMobileBottomNav(Service.state);
+  assert.equal(tabs.find((b) => b.dataset.mobileTab === 'gmScreen').classList.contains('is-active'), true);
+  assert.equal(tabs.find((b) => b.dataset.mobileTab === 'gmScreen').getAttribute('aria-current'), 'page');
+
+  // Player with assigned token: grid-cols-3, gmScreen & vault hidden, sheet active
+  Service.state.role = 'player';
+  Service.state.gmScreenOpen = false;
+  Service.state.playerInvites = [{ id: 'inv-1', label: 'P1', tokenIds: ['tok-p1'] }];
+  Service.state.activeInviteId = 'inv-1';
+  Service.state.sheetOpen = true;
+  view.syncMobileBottomNav(Service.state);
+  assert.equal(mobileBottomNav.classList.contains('grid-cols-3'), true);
+  assert.equal(mobileBottomNav.classList.contains('grid-cols-5'), false);
+  assert.equal(tabs.find((b) => b.dataset.mobileTab === 'gmScreen').classList.contains('hidden'), true);
+  assert.equal(tabs.find((b) => b.dataset.mobileTab === 'vault').classList.contains('hidden'), true);
+  assert.equal(tabs.find((b) => b.dataset.mobileTab === 'sheet').classList.contains('hidden'), false);
+  assert.equal(tabs.find((b) => b.dataset.mobileTab === 'dice').classList.contains('hidden'), false);
+  assert.equal(tabs.find((b) => b.dataset.mobileTab === 'journal').classList.contains('hidden'), false);
+  assert.equal(tabs.find((b) => b.dataset.mobileTab === 'sheet').classList.contains('is-active'), true);
+
+  // Spectator: bottom nav hidden
   Service.state.playerInvites = [];
   Service.state.activeInviteId = '';
   view.syncMobileBottomNav(Service.state);
   assert.equal(mobileBottomNav.classList.contains('hidden'), true);
 });
 
-test('app.html and css/styles.css define mobile bottom nav and <768px bottom-sheet rules without altering desktop', () => {
+test('app.html and css/styles.css define 5-tab mobile bottom nav (Dados centered) and keep top-bar chat visible on <768px', () => {
   const html = fs.readFileSync(path.resolve('app.html'), 'utf8');
-  assert.match(html, /<nav[^>]*id="mobileBottomNav"[^>]*class="[^"]*\bmd:hidden\b[^"]*"/);
-  for (const tab of ['map', 'sheet', 'dice', 'journal', 'chat']) {
-    assert.ok(html.includes(`data-mobile-tab="${tab}"`), `missing mobile tab ${tab}`);
-  }
+  const navMatch = html.match(/<nav[^>]*id="mobileBottomNav"[^>]*class="[^"]*\bmd:hidden\b[^"]*"[^>]*>([\s\S]*?)<\/nav>/);
+  assert.ok(navMatch, 'app.html must define #mobileBottomNav with md:hidden');
+  const navHtml = navMatch[1];
+  const order = [...navHtml.matchAll(/data-mobile-tab="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(order, ['gmScreen', 'sheet', 'dice', 'journal', 'vault']);
+  assert.equal(html.includes('data-mobile-tab="map"'), false);
+  assert.equal(html.includes('data-mobile-tab="chat"'), false);
+  assert.equal(html.includes('id="lblMobileChatUnread"'), false);
 
   const css = fs.readFileSync(path.resolve('css/styles.css'), 'utf8');
   assert.match(css, /@media\s*\(\s*max-width:\s*767px\s*\)/);
   assert.match(css, /env\(safe-area-inset-bottom\)/);
   assert.match(css, /#leftEdgeRail,\s*#rightEdgeRail/);
+  const mobileMediaMatch = css.match(/@media\s*\(\s*max-width:\s*767px\s*\)\s*\{([\s\S]*?)\n\}/);
+  assert.ok(mobileMediaMatch, 'mobile media query must exist');
+  assert.equal(/#btnToggleChatDrawer\s*\{[^}]*display:\s*none/i.test(mobileMediaMatch[1]), false, '#btnToggleChatDrawer must not be hidden on mobile');
 });
 
 test('computePinchCameraStep zooms around midpoint, pans cleanly, and guards tiny finger distances', () => {
@@ -165,14 +197,14 @@ test('isLongPressEligible allows single stationary touch and rejects mouse, mult
   assert.equal(isLongPressEligible({ pointerType: 'touch', activeTouchCount: 1, movedDistance: 15 }), false);
 });
 
-test('syncMobileBottomNav falls back to map and activateMobileTab("sheet") toasts when 0 controllable tokens exist', () => {
+test('syncMobileBottomNav marks no tab active and activateMobileTab("sheet") toasts when 0 controllable tokens exist', () => {
   Service.state = createInitialState();
   Service.state.role = 'gm';
   Service.state.tokens = [];
   Service.state.selectedTokenId = null;
   Service.state.sheetOpen = true;
 
-  const tabs = ['map', 'sheet', 'dice', 'journal', 'chat'].map((t) =>
+  const tabs = ['gmScreen', 'sheet', 'dice', 'journal', 'vault'].map((t) =>
     createMockEl({ dataset: { mobileTab: t } })
   );
   const mobileBottomNav = createMockEl({ id: 'mobileBottomNav' });
@@ -188,8 +220,9 @@ test('syncMobileBottomNav falls back to map and activateMobileTab("sheet") toast
   view.showActionToast = (msg) => toasts.push(msg);
 
   view.syncMobileBottomNav(Service.state);
-  assert.equal(tabs.find((b) => b.dataset.mobileTab === 'sheet').classList.contains('is-active'), false);
-  assert.equal(tabs.find((b) => b.dataset.mobileTab === 'map').classList.contains('is-active'), true);
+  for (const btn of tabs) {
+    assert.equal(btn.classList.contains('is-active'), false);
+  }
 
   view.activateMobileTab('sheet');
   assert.equal(Service.state.sheetOpen, false);
@@ -197,65 +230,49 @@ test('syncMobileBottomNav falls back to map and activateMobileTab("sheet") toast
   assert.match(toasts[0], /fichas/i);
 });
 
+test('activateMobileTab handles gmScreen and vault for GM and ignores them for players', () => {
+  Service.state = createInitialState();
+  Service.state.role = 'gm';
+  Service.state.sheetOpen = true;
+  Service.state.journalOpen = true;
+  Service.state.drawerOpen = false;
+  Service.state.gmScreenOpen = false;
+
+  const closedCalls = [];
+  const view = Object.create(HudOverlayViewMethods);
+  view._mobileDiceOpen = true;
+  view.closeFloatingOverlays = (opts) => closedCalls.push(opts || {});
+
+  // GM opens gmScreen
+  view.activateMobileTab('gmScreen');
+  assert.equal(Service.state.gmScreenOpen, true);
+  assert.equal(Service.state.sheetOpen, false);
+  assert.equal(Service.state.journalOpen, false);
+  assert.equal(Service.state.drawerOpen, false);
+  assert.equal(view._mobileDiceOpen, false);
+  assert.equal(closedCalls.length, 1);
+
+  // GM opens vault (closes gmScreen)
+  view.activateMobileTab('vault');
+  assert.equal(Service.state.drawerOpen, true);
+  assert.equal(Service.state.gmScreenOpen, false);
+  assert.equal(closedCalls.length, 2);
+
+  // GM closes vault
+  view.activateMobileTab('vault');
+  assert.equal(Service.state.drawerOpen, false);
+
+  // Player cannot open gmScreen or vault
+  Service.state.role = 'player';
+  view.activateMobileTab('gmScreen');
+  assert.equal(Service.state.gmScreenOpen, false);
+  view.activateMobileTab('vault');
+  assert.equal(Service.state.drawerOpen, false);
+});
+
 test('app.html places #chatDrawer outside <header> to avoid backdrop-filter fixed containing block', () => {
   const html = fs.readFileSync(path.resolve('app.html'), 'utf8');
   const headerEnd = html.indexOf('</header>');
   const chatIdx = html.indexOf('id="chatDrawer"');
   assert.ok(headerEnd > 0 && chatIdx > headerEnd, '#chatDrawer must appear after </header>');
-});
-
-test('dismissFloatingOverlaysForTarget preserves chatDrawer when tapping mobile Chat tab', () => {
-  const view = Object.create(HudOverlayViewMethods);
-  const chatDrawer = createMockEl({ id: 'chatDrawer' });
-  chatDrawer.classList.add('is-open');
-  view.els = { chatDrawer };
-
-  const mobileChatTab = createMockEl({ dataset: { mobileTab: 'chat' } });
-  mobileChatTab.closest = (sel) => (String(sel).includes('[data-mobile-tab="chat"]') ? mobileChatTab : null);
-
-  assert.equal(view.dismissFloatingOverlaysForTarget(mobileChatTab), false);
-  assert.equal(chatDrawer.classList.contains('is-open'), true);
-});
-
-test('R5-RED: syncMobileBottomNav counts whisper unreads, keeps chat accessible for mobile spectators, and chat tab closes floating overlays', () => {
-  Service.state = createInitialState();
-  Service.state.role = 'player';
-  Service.state.playerInvites = [];
-  Service.state.activeInviteId = '';
-  Service.chatUnreadTable = 1;
-  Service.chatUnreadBySeat = new Map([['gm', 2], ['inv-2', 3]]);
-
-  const styleCalls = [];
-  const btnToggleChatDrawer = {
-    style: {
-      setProperty(k, v, p) { styleCalls.push(['set', k, v, p]); },
-      removeProperty(k) { styleCalls.push(['rm', k]); }
-    }
-  };
-  const mobileBottomNav = createMockEl({ id: 'mobileBottomNav' });
-  mobileBottomNav.querySelectorAll = () => [];
-  const lblMobileChatUnread = createMockEl({ id: 'lblMobileChatUnread' });
-  const chatDrawer = createMockEl({ id: 'chatDrawer' });
-
-  const closedCalls = [];
-  const view = Object.create(HudOverlayViewMethods);
-  view.els = {
-    mobileBottomNav,
-    btnToggleChatDrawer,
-    lblMobileChatUnread,
-    chatDrawer,
-    diceDockContainer: createMockEl({ id: 'diceDockContainer' })
-  };
-  view.closeFloatingOverlays = (opts) => closedCalls.push(opts);
-  view.setChatDrawerOpen = (open) => chatDrawer.classList.toggle('is-open', open);
-
-  view.syncMobileBottomNav(Service.state);
-  assert.equal(lblMobileChatUnread.textContent, '6', 'Mobile chat badge must include table + whisper unreads');
-  assert.ok(
-    styleCalls.some((c) => c[0] === 'set' && c[1] === 'display' && c[2] === 'inline-flex'),
-    'Spectator on mobile must keep #btnToggleChatDrawer visible'
-  );
-
-  view.activateMobileTab('chat');
-  assert.deepEqual(closedCalls[0], { except: 'chatDrawer' }, 'Opening chat tab must close other floating overlays');
 });

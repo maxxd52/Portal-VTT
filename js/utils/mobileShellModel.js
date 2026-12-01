@@ -5,12 +5,13 @@
 /**
  * Resolve which mobile bottom-nav tab is currently active.
  */
-export function resolveMobileActiveTab(state, { diceOpen = false, chatOpen = false } = {}) {
+export function resolveMobileActiveTab(state, { diceOpen = false } = {}) {
   if (state?.sheetOpen) return 'sheet';
+  if (state?.gmScreenOpen) return 'gmScreen';
   if (state?.journalOpen) return 'journal';
-  if (chatOpen) return 'chat';
+  if (state?.drawerOpen) return 'vault';
   if (diceOpen || (Array.isArray(state?.dice?.hand) && state.dice.hand.length > 0)) return 'dice';
-  return 'map';
+  return null;
 }
 
 /**

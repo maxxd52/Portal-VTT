@@ -3176,10 +3176,6 @@ html[data-rails-swapped="true"] .portal-drawer-right:not(.is-open) {
     min-width: 96px;
   }
 
-  #btnToggleChatDrawer {
-    display: none !important;
-  }
-
   .portal-drawer-left,
   .portal-drawer-right {
     left: 8px !important;

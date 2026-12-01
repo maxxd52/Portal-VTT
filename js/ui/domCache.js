@@ -439,7 +439,6 @@ export function collectViewElements() {
     diceDockContainer: byId('diceDockContainer'),
     mobileBottomNav: byId('mobileBottomNav'),
     lblMobileJournalUnread: byId('lblMobileJournalUnread'),
-    lblMobileChatUnread: byId('lblMobileChatUnread'),
     diceTrayBar: byId('diceTrayBar'),
     btnDiceModMinus: byId('btnDiceModMinus'),
     lblDiceMod: byId('lblDiceMod'),

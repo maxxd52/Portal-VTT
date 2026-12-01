@@ -259,23 +259,34 @@ export const HudOverlayViewMethods = {
     const nav = els.mobileBottomNav;
     if (!nav) return;
 
+    const isPlayer = state?.role === 'player';
     const isSpectator = Selector.isSpectator(state);
     nav.classList?.toggle('hidden', isSpectator);
-    if (els.btnToggleChatDrawer?.style?.setProperty) {
-      if (isSpectator) els.btnToggleChatDrawer.style.setProperty('display', 'inline-flex', 'important');
-      else els.btnToggleChatDrawer.style.removeProperty('display');
-    }
+    nav.classList?.toggle('grid-cols-3', isPlayer);
+    nav.classList?.toggle('grid-cols-5', !isPlayer);
 
     const diceHandActive = Array.isArray(state?.dice?.hand) && state.dice.hand.length > 0;
     const diceOpen = Boolean(this._mobileDiceOpen || diceHandActive);
     els.diceDockContainer?.classList?.toggle('is-mobile-open', diceOpen);
 
-    const chatOpen = Boolean(Service.chatOpen || els.chatDrawer?.classList?.contains('is-open'));
     const selTok = Selector.getSelectedToken(state);
     const effectiveSheetOpen = Boolean(!isSpectator && state?.sheetOpen && selTok && Service.canControlToken(selTok));
-    const activeTab = resolveMobileActiveTab({ ...state, sheetOpen: effectiveSheetOpen }, { diceOpen, chatOpen });
+    const effectiveGmScreenOpen = Boolean(!isPlayer && state?.gmScreenOpen);
+    const effectiveDrawerOpen = Boolean(!isPlayer && state?.drawerOpen);
+    const activeTab = resolveMobileActiveTab(
+      {
+        ...state,
+        sheetOpen: effectiveSheetOpen,
+        gmScreenOpen: effectiveGmScreenOpen,
+        drawerOpen: effectiveDrawerOpen
+      },
+      { diceOpen }
+    );
     nav.querySelectorAll?.('[data-mobile-tab]').forEach((btn) => {
-      const active = btn.dataset.mobileTab === activeTab;
+      const tab = btn.dataset.mobileTab;
+      const gmOnly = tab === 'gmScreen' || tab === 'vault';
+      btn.classList?.toggle('hidden', gmOnly && isPlayer);
+      const active = Boolean(activeTab && tab === activeTab);
       btn.classList?.toggle('is-active', active);
       if (active) btn.setAttribute?.('aria-current', 'page');
       else btn.removeAttribute?.('aria-current');
@@ -286,29 +297,22 @@ export const HudOverlayViewMethods = {
       els.lblMobileJournalUnread.textContent = jUnread > 9 ? '9+' : String(jUnread);
       els.lblMobileJournalUnread.classList?.toggle('hidden', jUnread <= 0);
     }
-    if (els.lblMobileChatUnread) {
-      let cUnread = Number(Service.chatUnreadTable ?? Service.chatUnreadCount) || 0;
-      if (Service.chatUnreadBySeat instanceof Map) {
-        for (const n of Service.chatUnreadBySeat.values()) {
-          cUnread += Number(n) || 0;
-        }
-      }
-      els.lblMobileChatUnread.textContent = cUnread > 9 ? '9+' : String(cUnread);
-      els.lblMobileChatUnread.classList?.toggle('hidden', cUnread <= 0);
-    }
   },
 
   activateMobileTab(tab) {
     const state = Service.state;
     if (!tab) return;
-    if (tab === 'map') {
-      this._mobileDiceOpen = false;
-      state.sheetOpen = false;
-      state.journalOpen = false;
-      state.drawerOpen = false;
-      state.gmScreenOpen = false;
-      this.closeFloatingOverlays?.();
-      Service.notify({ skipVaultSave: true, skipPeerSync: true });
+    if (tab === 'gmScreen') {
+      if (state.role === 'player') return;
+      const next = !state.gmScreenOpen;
+      if (next) {
+        state.sheetOpen = false;
+        state.journalOpen = false;
+        state.drawerOpen = false;
+        this._mobileDiceOpen = false;
+        this.closeFloatingOverlays?.();
+      }
+      Service.toggleGmScreen(next);
       return;
     }
     if (tab === 'sheet') {
@@ -364,19 +368,18 @@ export const HudOverlayViewMethods = {
       Service.toggleJournal(next);
       return;
     }
-    if (tab === 'chat') {
-      const isOpen = Boolean(this.els.chatDrawer?.classList?.contains('is-open'));
-      if (!isOpen) {
+    if (tab === 'vault') {
+      if (state.role === 'player') return;
+      const next = !state.drawerOpen;
+      state.drawerOpen = next;
+      if (next) {
         state.sheetOpen = false;
         state.journalOpen = false;
-        state.drawerOpen = false;
         state.gmScreenOpen = false;
         this._mobileDiceOpen = false;
-        this.closeFloatingOverlays?.({ except: 'chatDrawer' });
-        Service.chatTarget = { channel: 'table' };
-        Service.notify({ skipVaultSave: true, skipPeerSync: true });
+        this.closeFloatingOverlays?.();
       }
-      this.setChatDrawerOpen?.(!isOpen);
+      Service.notify({ skipVaultSave: true, skipPeerSync: true });
     }
   },
 
@@ -485,7 +488,7 @@ export const HudOverlayViewMethods = {
     if (matches('#profilePopover, [data-seat-avatar]')) except.push('profilePopover');
     if (matches('#playerTokenPickerPopover, [data-seat-avatar]')) except.push('playerTokenPickerPopover');
     if (matches('#combatTrackerPopover, #btnToggleCombat, #btnNextTurn')) except.push('combatTrackerPopover');
-    if (matches('#chatDrawer, #btnToggleChatDrawer, [data-seat-avatar], [data-mobile-tab="chat"]')) except.push('chatDrawer');
+    if (matches('#chatDrawer, #btnToggleChatDrawer, [data-seat-avatar]')) except.push('chatDrawer');
     if (matches('#audioControlPopover, #btnToggleAudioPopover, #btnVoiceQuickMic')) except.push('audioControlPopover');
     if (matches('#diceHistoryPopover, #btnDiceHistory')) except.push('diceHistoryPopover');
     if (matches('#diceStylePopover, #btnDiceCustomize')) except.push('diceStylePopover');
