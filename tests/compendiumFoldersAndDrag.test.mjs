@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 
 globalThis.window = { location: { search: '' }, innerWidth: 1280, innerHeight: 720 };
 globalThis.localStorage = {
@@ -9,14 +11,16 @@ globalThis.localStorage = {
   removeItem(k) { this._store.delete(k); }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261201a1');
-const { Selector } = await import('../js/core/selector.js?v=20261201a1');
-const { Service } = await import('../js/core/service.js?v=20261201a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261203a1');
+const { Selector } = await import('../js/core/selector.js?v=20261203a1');
+const { Service } = await import('../js/core/service.js?v=20261203a1');
 const {
+  getMobileDragTargetTabs,
   parseDragSpec,
   resolveDropAction,
-  resolveEntryFolder
-} = await import('../js/utils/compendiumDragModel.js?v=20261201a1');
+  resolveEntryFolder,
+  shouldCollapseVaultOnMobileDrag
+} = await import('../js/utils/compendiumDragModel.js?v=20261203a1');
 
 test('S1-DND: resolveDropAction enforces strict drop targets for map, actor, item, and Baúl folders', () => {
   assert.deepEqual(parseDragSpec('map:bastion'), { kind: 'map', tab: 'maps', key: 'bastion' });
@@ -106,4 +110,150 @@ test('S1-DND: Service moves custom & SRD entries between folders, renames/delete
   Service.deleteCompendiumFolder('maps', 'Activos');
   assert.equal(Service.state.customMaps[0].folder, '');
   assert.equal(Service.state.compendiumFolderOverrides.maps.bastion, undefined);
+});
+
+test('S3: mobile bottom-nav drop targets and vault auto-collapse helpers', () => {
+  assert.deepEqual(getMobileDragTargetTabs('item:sword'), ['sheet', 'gmScreen']);
+  assert.deepEqual(getMobileDragTargetTabs('actor:orc'), ['gmScreen']);
+  assert.deepEqual(getMobileDragTargetTabs('map:tavern'), ['gmScreen']);
+  assert.deepEqual(getMobileDragTargetTabs('invalid:foo'), []);
+
+  assert.equal(shouldCollapseVaultOnMobileDrag('map:tavern'), true);
+  assert.equal(shouldCollapseVaultOnMobileDrag('actor:orc'), true);
+  assert.equal(shouldCollapseVaultOnMobileDrag('item:sword'), false);
+  assert.equal(shouldCollapseVaultOnMobileDrag('invalid:foo'), false);
+
+  assert.deepEqual(
+    resolveDropAction({ dragSpec: 'item:sword', inMobileSheetTab: true }),
+    { action: 'equip_item_selected', key: 'sword' }
+  );
+  assert.deepEqual(
+    resolveDropAction({ dragSpec: 'actor:orc', inMobileSheetTab: true }),
+    { action: 'cancel' }
+  );
+  assert.deepEqual(
+    resolveDropAction({ dragSpec: 'map:tavern', inMobileSheetTab: true }),
+    { action: 'cancel' }
+  );
+  assert.deepEqual(
+    resolveDropAction({ dragSpec: 'actor:orc', inMobileGmScreenTab: true }),
+    { action: 'pin_gm_screen', kind: 'actor', key: 'orc' }
+  );
+  assert.deepEqual(
+    resolveDropAction({ dragSpec: 'item:sword', inMobileGmScreenTab: true }),
+    { action: 'pin_gm_screen', kind: 'item', key: 'sword' }
+  );
+  assert.deepEqual(
+    resolveDropAction({ dragSpec: 'map:tavern', inMobileGmScreenTab: true }),
+    { action: 'pin_gm_screen', kind: 'map', key: 'tavern' }
+  );
+});
+
+test('REVISION: CompendiumTouchDragViewMethods hit-tests before cleanup, ignores interactive buttons, and keeps compendiumEventsView <= 600 lines', async () => {
+  const src = fs.readFileSync(path.resolve('js/ui/compendiumEventsView.js'), 'utf8');
+  const lines = src.split(/\r?\n/).length;
+  assert.ok(lines <= 600, `compendiumEventsView.js must stay <= 600 lines (got ${lines})`);
+
+  const { CompendiumTouchDragViewMethods } = await import('../js/ui/compendiumTouchDragView.js?v=20261203a1');
+
+  const listeners = new Map();
+  const winListeners = new Map();
+  const prevWin = globalThis.window;
+  const prevDoc = globalThis.document;
+  const prevSetTimeout = globalThis.setTimeout;
+  const prevClearTimeout = globalThis.clearTimeout;
+
+  const makeClassList = () => {
+    const s = new Set();
+    return {
+      add: (...a) => a.forEach((x) => s.add(x)),
+      remove: (...a) => a.forEach((x) => s.delete(x)),
+      contains: (x) => s.has(x),
+      toggle: (x, f) => (f === undefined ? (s.has(x) ? (s.delete(x), false) : (s.add(x), true)) : (f ? (s.add(x), true) : (s.delete(x), false)))
+    };
+  };
+
+  const tokenDrawer = { classList: makeClassList() };
+  const stageTarget = { id: 'vttStage', closest: (sel) => (sel === '#vttStage' ? stageTarget : null) };
+  const drawerTarget = { id: 'tokenDrawer', closest: (sel) => (sel === '#tokenDrawer' ? drawerTarget : null) };
+
+  let hitTestCollapsedState = null;
+  let capturedDropTarget = null;
+
+  globalThis.window = {
+    ...prevWin,
+    addEventListener: (t, fn) => {
+      if (!winListeners.has(t)) winListeners.set(t, []);
+      winListeners.get(t).push(fn);
+    },
+    removeEventListener: (t, fn) => {
+      const arr = winListeners.get(t) || [];
+      winListeners.set(t, arr.filter((f) => f !== fn));
+    }
+  };
+  globalThis.document = {
+    body: { appendChild: () => {} },
+    createElement: () => ({ className: '', textContent: '', style: {}, remove: () => {} }),
+    elementFromPoint: () => {
+      hitTestCollapsedState = tokenDrawer.classList.contains('is-mobile-drag-collapsed');
+      return hitTestCollapsedState ? stageTarget : drawerTarget;
+    }
+  };
+  const timers = [];
+  globalThis.setTimeout = (fn) => {
+    const id = timers.length + 1;
+    timers.push({ id, fn });
+    return id;
+  };
+  globalThis.clearTimeout = () => {};
+
+  try {
+    const grid = {
+      addEventListener: (t, fn) => {
+        if (!listeners.has(t)) listeners.set(t, []);
+        listeners.get(t).push(fn);
+      }
+    };
+    const view = {
+      ...CompendiumTouchDragViewMethods,
+      els: { tokenTemplatesGrid: grid, tokenDrawer, mobileBottomNav: { querySelector: () => null, querySelectorAll: () => [] }, tokensLayer: { querySelectorAll: () => [] } },
+      executeCompendiumDrop: async (_spec, { target }) => {
+        capturedDropTarget = target;
+        return { action: 'activate_map' };
+      }
+    };
+    view.bindMobileCompendiumTouchDrag();
+    const onPointerDown = listeners.get('pointerdown')[0];
+
+    // 1. Touching an interactive child button inside [data-drag-spec] must NOT start drag
+    const btnTarget = {
+      closest: (sel) => {
+        if (sel.includes('button')) return {};
+        if (sel === '[data-drag-spec]') return { dataset: { dragSpec: 'map:bastion' } };
+        return null;
+      }
+    };
+    onPointerDown({ pointerType: 'touch', pointerId: 1, clientX: 50, clientY: 50, target: btnTarget });
+    assert.equal(timers.length, 0, 'interactive button child must not schedule long-press drag');
+
+    // 2. Long-press on card + drop must hit-test BEFORE cleanup removes is-mobile-drag-collapsed
+    const cardTarget = {
+      closest: (sel) => (sel === '[data-drag-spec]' ? { dataset: { dragSpec: 'map:bastion' }, querySelector: () => ({ textContent: 'Bastión' }) } : null)
+    };
+    onPointerDown({ pointerType: 'touch', pointerId: 2, clientX: 100, clientY: 200, target: cardTarget });
+    assert.equal(timers.length, 1);
+    timers[0].fn(); // activate drag
+    assert.equal(tokenDrawer.classList.contains('is-mobile-drag-collapsed'), true);
+
+    const onPointerUp = winListeners.get('pointerup')[0];
+    await onPointerUp({ pointerId: 2, clientX: 100, clientY: 500 });
+    assert.equal(hitTestCollapsedState, true, 'elementFromPoint must run while tokenDrawer is still collapsed');
+    assert.equal(capturedDropTarget, stageTarget, 'drop target must resolve to stage, not tokenDrawer');
+    assert.equal(tokenDrawer.classList.contains('is-mobile-drag-collapsed'), false, 'cleanup restores tokenDrawer after hit-test');
+  } finally {
+    globalThis.window = prevWin;
+    globalThis.document = prevDoc;
+    globalThis.setTimeout = prevSetTimeout;
+    globalThis.clearTimeout = prevClearTimeout;
+  }
 });

@@ -2,11 +2,11 @@
    AUTH & ENTITLEMENTS SERVICE (FIREBASE AUTH + FIRESTORE OPT-IN)
    ========================================================================== */
 
-import { resolveRuntimeConfig } from '../config/runtimeConfig.js?v=20261201a1';
+import { resolveRuntimeConfig } from '../config/runtimeConfig.js?v=20261203a1';
 import {
   normalizeSimulatedPlan,
   resolveEntitlements
-} from '../utils/entitlementModel.js?v=20261201a1';
+} from '../utils/entitlementModel.js?v=20261203a1';
 
 const FIREBASE_CDN_BASE = 'https://www.gstatic.com/firebasejs/11.0.2';
 const ADMIN_SIM_PLAN_KEY = 'portal_admin_sim_plan_v1';

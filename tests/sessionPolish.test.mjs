@@ -21,11 +21,11 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261201a1');
-const { Selector } = await import('../js/core/selector.js?v=20261201a1');
-const { Service } = await import('../js/core/service.js?v=20261201a1');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261201a1');
-const { Dice3DEngine } = await import('../js/services/dice3dEngine.js?v=20261201a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261203a1');
+const { Selector } = await import('../js/core/selector.js?v=20261203a1');
+const { Service } = await import('../js/core/service.js?v=20261203a1');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261203a1');
+const { Dice3DEngine } = await import('../js/services/dice3dEngine.js?v=20261203a1');
 
 function resetState(role = 'gm', isHostGm = role === 'gm') {
   Service.cancelAllTokenGlides();
@@ -763,7 +763,7 @@ test('R5-RED: presenceView uses lastIndexOf for peer:<id> roll dismiss, sanitize
   const sheetSrc = fs.readFileSync(path.resolve('js/ui/sheetView.js'), 'utf8');
   assert.match(sheetSrc, /data-sheet-tab="\$\{this\.escapeHtml\(t\.id\)\}"/);
 
-  const { PresenceViewMethods } = await import('../js/ui/presenceView.js?v=20261201a1');
+  const { PresenceViewMethods } = await import('../js/ui/presenceView.js?v=20261203a1');
   const state = resetState('gm', true);
   Service.seatRolls = new Map([
     ['peer:c-1', { rollId: 'r-1', sides: 20, chosen: 12, mod: 0, total: 12, headline: '12', dice: [{ sides: 20, chosen: 12 }] }]

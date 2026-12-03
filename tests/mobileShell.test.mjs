@@ -21,13 +21,13 @@ globalThis.localStorage = globalThis.localStorage || {
   }
 };
 
-const { resolveMobileActiveTab, computePinchCameraStep, isLongPressEligible } = await import(
-  '../js/utils/mobileShellModel.js?v=20261201a1'
+const { resolveMobileActiveTab, computePinchCameraStep, isLongPressEligible, shouldAutoSwitchToMobileDice } = await import(
+  '../js/utils/mobileShellModel.js?v=20261203a1'
 );
-const { createInitialState } = await import('../js/core/model.js?v=20261201a1');
-const { Service } = await import('../js/core/service.js?v=20261201a1');
-const { HudOverlayViewMethods } = await import('../js/ui/hudOverlayView.js?v=20261201a1');
-const { PresenceViewMethods } = await import('../js/ui/presenceView.js?v=20261201a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261203a1');
+const { Service } = await import('../js/core/service.js?v=20261203a1');
+const { HudOverlayViewMethods } = await import('../js/ui/hudOverlayView.js?v=20261203a1');
+const { PresenceViewMethods } = await import('../js/ui/presenceView.js?v=20261203a1');
 
 function createMockEl({ id = '', dataset = {} } = {}) {
   const classSet = new Set();
@@ -154,48 +154,55 @@ test('app.html and css/styles.css define 5-tab mobile bottom nav (Dados centered
   const mobileMediaMatch = css.match(/@media\s*\(\s*max-width:\s*767px\s*\)\s*\{([\s\S]*?)\n\}/);
   assert.ok(mobileMediaMatch, 'mobile media query must exist');
   assert.equal(/#btnToggleChatDrawer\s*\{[^}]*display:\s*none/i.test(mobileMediaMatch[1]), false, '#btnToggleChatDrawer must not be hidden on mobile');
-  assert.match(mobileMediaMatch[1], /#diceDockContainer\s*\{[^}]*var\(--mobile-dice-dock-bottom/);
+  assert.match(mobileMediaMatch[1], /#diceDockContainer\s*\{[^}]*bottom:\s*calc\(64px \+ env\(safe-area-inset-bottom\)\)/);
+  assert.equal(mobileMediaMatch[1].includes('--mobile-dice-dock-bottom'), false, 'obsolete --mobile-dice-dock-bottom must be removed');
+  assert.equal(/#diceDockContainer\s*\{[^}]*transition:\s*bottom/i.test(mobileMediaMatch[1]), false, '#diceDockContainer must not animate bottom on mobile');
   assert.equal(/#dice3dOverlay\s*\{[^}]*top:\s*max\(8px/.test(mobileMediaMatch[1]), false, '#dice3dOverlay must stay in dock flow above active bottom UI');
 });
 
-test('syncMobileDiceDockOffset lifts #diceDockContainer above open mobile drawer and clears when closed', () => {
+test('HudOverlayViewMethods removes syncMobileDiceDockOffset and switchToMobileDiceForRoll resets all drawers + activates dice tab', () => {
+  assert.equal(HudOverlayViewMethods.syncMobileDiceDockOffset, undefined, 'legacy syncMobileDiceDockOffset must be removed');
+
+  Service.state = createInitialState();
+  Service.state.role = 'gm';
+  Service.state.sheetOpen = true;
+  Service.state.gmScreenOpen = true;
+  Service.state.journalOpen = true;
+  Service.state.drawerOpen = true;
+
+  const tabs = ['gmScreen', 'sheet', 'dice', 'journal', 'vault'].map((t) =>
+    createMockEl({ dataset: { mobileTab: t } })
+  );
+  const mobileBottomNav = createMockEl({ id: 'mobileBottomNav' });
+  mobileBottomNav.querySelectorAll = () => tabs;
+
+  const characterSheetDrawer = createMockEl({ id: 'characterSheetDrawer' });
+  const tokenDrawer = createMockEl({ id: 'tokenDrawer' });
+  const gmScreenDrawer = createMockEl({ id: 'gmScreenDrawer' });
+  const journalDrawer = createMockEl({ id: 'journalDrawer' });
+  [characterSheetDrawer, tokenDrawer, gmScreenDrawer, journalDrawer].forEach((d) => d.classList.add('is-open'));
+
   const view = Object.create(HudOverlayViewMethods);
-  const styleMap = new Map();
-  const diceDockContainer = {
-    classList: createMockEl().classList,
-    style: {
-      setProperty: (k, v) => styleMap.set(k, v),
-      removeProperty: (k) => styleMap.delete(k)
-    }
-  };
-  const sheetDrawer = createMockEl({ id: 'characterSheetDrawer' });
-  sheetDrawer.classList.add('is-open');
-  sheetDrawer.getBoundingClientRect = () => ({ top: 420, height: 350 });
-
   view.els = {
-    diceDockContainer,
-    characterSheetDrawer: sheetDrawer,
-    gmScreenDrawer: createMockEl(),
-    journalDrawer: createMockEl(),
-    tokenDrawer: createMockEl()
+    mobileBottomNav,
+    diceDockContainer: createMockEl({ id: 'diceDockContainer' }),
+    characterSheetDrawer,
+    tokenDrawer,
+    gmScreenDrawer,
+    journalDrawer
   };
 
-  const prevW = globalThis.window.innerWidth;
-  const prevH = globalThis.window.innerHeight;
-  globalThis.window.innerWidth = 390;
-  globalThis.window.innerHeight = 844;
-  try {
-    assert.equal(typeof view.syncMobileDiceDockOffset, 'function', 'syncMobileDiceDockOffset must exist');
-    view.syncMobileDiceDockOffset();
-    assert.equal(styleMap.get('--mobile-dice-dock-bottom'), '432px');
+  view.switchToMobileDiceForRoll();
 
-    sheetDrawer.classList.remove('is-open');
-    view.syncMobileDiceDockOffset();
-    assert.equal(styleMap.has('--mobile-dice-dock-bottom'), false);
-  } finally {
-    globalThis.window.innerWidth = prevW;
-    globalThis.window.innerHeight = prevH;
-  }
+  assert.equal(Service.state.sheetOpen, false);
+  assert.equal(Service.state.gmScreenOpen, false);
+  assert.equal(Service.state.journalOpen, false);
+  assert.equal(Service.state.drawerOpen, false);
+  assert.equal(view._mobileDiceOpen, true);
+  [characterSheetDrawer, tokenDrawer, gmScreenDrawer, journalDrawer].forEach((d) => {
+    assert.equal(d.classList.contains('is-open'), false);
+  });
+  assert.equal(tabs.find((b) => b.dataset.mobileTab === 'dice').classList.contains('is-active'), true);
 });
 
 test('computePinchCameraStep zooms around midpoint, pans cleanly, and guards tiny finger distances', () => {
@@ -368,4 +375,151 @@ test('PresenceViewMethods.setChatDrawerOpen anchors --mobile-chat-top below wrap
   PresenceViewMethods.setChatDrawerOpen.call(view, true);
   assert.equal(props.has('--mobile-chat-top'), false);
   Service.chatOpen = false;
+});
+
+test('S2: shouldAutoSwitchToMobileDice triggers only for new local non-silent rolls on mobile with an open drawer', () => {
+  const localRoll = { rollId: 'r-1', rollerSeatKey: 'gm', rollerClientId: 'c1' };
+
+  assert.equal(
+    shouldAutoSwitchToMobileDice({
+      isMobile: true,
+      roll: localRoll,
+      lastHandledRollId: '',
+      localSeatId: 'gm',
+      hasOpenDrawer: true
+    }),
+    true
+  );
+
+  // Desktop -> false
+  assert.equal(
+    shouldAutoSwitchToMobileDice({
+      isMobile: false,
+      roll: localRoll,
+      lastHandledRollId: '',
+      localSeatId: 'gm',
+      hasOpenDrawer: true
+    }),
+    false
+  );
+
+  // Duplicate rollId -> false
+  assert.equal(
+    shouldAutoSwitchToMobileDice({
+      isMobile: true,
+      roll: localRoll,
+      lastHandledRollId: 'r-1',
+      localSeatId: 'gm',
+      hasOpenDrawer: true
+    }),
+    false
+  );
+
+  // Remote roll (isRemote / remote / mismatched seat) -> false
+  assert.equal(
+    shouldAutoSwitchToMobileDice({
+      isMobile: true,
+      roll: { ...localRoll, isRemote: true },
+      lastHandledRollId: '',
+      localSeatId: 'gm',
+      hasOpenDrawer: true
+    }),
+    false
+  );
+  assert.equal(
+    shouldAutoSwitchToMobileDice({
+      isMobile: true,
+      roll: { ...localRoll, remote: true },
+      lastHandledRollId: '',
+      localSeatId: 'gm',
+      hasOpenDrawer: true
+    }),
+    false
+  );
+  assert.equal(
+    shouldAutoSwitchToMobileDice({
+      isMobile: true,
+      roll: { rollId: 'r-2', rollerSeatKey: 'seat-2' },
+      lastHandledRollId: '',
+      localSeatId: 'gm',
+      hasOpenDrawer: true
+    }),
+    false
+  );
+
+  // Silent roll -> false
+  assert.equal(
+    shouldAutoSwitchToMobileDice({
+      isMobile: true,
+      roll: { ...localRoll, silent: true },
+      lastHandledRollId: '',
+      localSeatId: 'gm',
+      hasOpenDrawer: true
+    }),
+    false
+  );
+
+  // No open drawer -> false
+  assert.equal(
+    shouldAutoSwitchToMobileDice({
+      isMobile: true,
+      roll: localRoll,
+      lastHandledRollId: '',
+      localSeatId: 'gm',
+      hasOpenDrawer: false
+    }),
+    false
+  );
+});
+
+test('REVISION: DiceViewMethods.renderDiceReadout resets _lastMobileRollReqKey when activeRollRequest clears', async () => {
+  const { DiceViewMethods } = await import('../js/ui/diceView.js?v=20261203a1');
+  const prevW = globalThis.window.innerWidth;
+  globalThis.window.innerWidth = 390;
+  try {
+    let switchCount = 0;
+    const view = {
+      ...DiceViewMethods,
+      els: {
+        lblDiceMod: { textContent: '', style: {} },
+        diceResultSeg: null,
+        diceThresholdWrap: null,
+        inpDiceThreshold: null,
+        lblDiceFormula: { textContent: '' },
+        lblDiceBadge: null,
+        lblDiceTotal: createMockEl(),
+        lblDiceDetail: createMockEl(),
+        diceRollChips: null,
+        diceRollActions: null,
+        lblDiceMessage: null,
+        dice3dOverlay: { classList: createMockEl().classList, style: { setProperty: () => {} } }
+      },
+      syncDiceStyleUI: () => {},
+      renderDiceHistory: () => {},
+      clearRollCardAutoHide: () => {},
+      switchToMobileDiceForRoll: () => { switchCount += 1; }
+    };
+
+    const baseState = {
+      sheetOpen: true,
+      gmScreenOpen: false,
+      journalOpen: false,
+      drawerOpen: false,
+      dice: { modifier: 0, resultMode: 'sum', successThreshold: 6, hand: [], style: {}, history: [], lastRoll: null },
+      activeSequence: null,
+      activeRollRequest: { label: 'Percepción' }
+    };
+
+    view.renderDiceReadout(baseState);
+    assert.equal(switchCount, 1);
+
+    // Clear activeRollRequest -> should reset _lastMobileRollReqKey
+    view.renderDiceReadout({ ...baseState, activeRollRequest: null });
+
+    // Second request with identical label -> must trigger switchToMobileDiceForRoll again
+    view.renderDiceReadout({ ...baseState, activeRollRequest: { label: 'Percepción' } });
+    assert.equal(switchCount, 2);
+  } finally {
+    globalThis.window.innerWidth = prevW;
+  }
 });

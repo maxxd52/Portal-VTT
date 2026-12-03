@@ -2,10 +2,11 @@
    DICE VIEW: DOCK, HISTORIAL, OVERLAY 3D Y PERSONALIZACIÓN DE DADOS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261201a1';
-import { Service } from '../core/service.js?v=20261201a1';
-import { Dice3DEngine } from '../services/dice3dEngine.js?v=20261201a1';
-import { resolveDiceBarContextAction } from '../utils/contextMenuModel.js?v=20261201a1';
+import { Selector } from '../core/selector.js?v=20261203a1';
+import { Service } from '../core/service.js?v=20261203a1';
+import { Dice3DEngine } from '../services/dice3dEngine.js?v=20261203a1';
+import { resolveDiceBarContextAction } from '../utils/contextMenuModel.js?v=20261203a1';
+import { shouldAutoSwitchToMobileDice } from '../utils/mobileShellModel.js?v=20261203a1';
 
 export const DiceViewMethods = {
   positionDiceHandCursor(clientX, clientY) {
@@ -597,8 +598,23 @@ export const DiceViewMethods = {
     }
 
     const seq = state.activeSequence;
+    if (!state.activeRollRequest) {
+      this._lastMobileRollReqKey = '';
+    }
     if (!seq && state.activeRollRequest) {
       const req = state.activeRollRequest;
+      const reqKey = String(req.id || req.label || 'req');
+      const isMobileViewport = typeof window !== 'undefined' && window.innerWidth < 768;
+      if (
+        isMobileViewport &&
+        reqKey !== this._lastMobileRollReqKey &&
+        (state.sheetOpen || state.gmScreenOpen || state.journalOpen || state.drawerOpen)
+      ) {
+        this._lastMobileRollReqKey = reqKey;
+        this.switchToMobileDiceForRoll?.();
+      } else {
+        this._lastMobileRollReqKey = reqKey;
+      }
       this.els.lblDiceFormula.textContent = req.label || 'Tirada solicitada';
       if (this.els.lblDiceBadge) {
         this.els.lblDiceBadge.className = 'portal-roll-pill shrink-0';
@@ -661,7 +677,26 @@ export const DiceViewMethods = {
     }
 
     const roll = state.dice.lastRoll;
+    if (!this._mobileRollSwitchInitialized) {
+      this._mobileRollSwitchInitialized = true;
+      this._lastMobileAutoSwitchRollId = roll?.rollId || '';
+    }
     if (!roll) return;
+    const isMobileViewport = typeof window !== 'undefined' && window.innerWidth < 768;
+    if (
+      shouldAutoSwitchToMobileDice({
+        isMobile: isMobileViewport,
+        roll,
+        lastHandledRollId: this._lastMobileAutoSwitchRollId,
+        localSeatId: Service.getSelfSeatKey?.() || '',
+        hasOpenDrawer: Boolean(state.sheetOpen || state.gmScreenOpen || state.journalOpen || state.drawerOpen)
+      })
+    ) {
+      this._lastMobileAutoSwitchRollId = roll.rollId;
+      this.switchToMobileDiceForRoll?.();
+    } else if (roll.rollId) {
+      this._lastMobileAutoSwitchRollId = roll.rollId;
+    }
     this.els.lblDiceDetail.classList.remove('hidden');
     if (!Dice3DEngine.isFlying && roll !== this.dismissedRoll) {
       this.els.dice3dOverlay.classList.add('is-open');

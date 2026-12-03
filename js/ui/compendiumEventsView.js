@@ -2,17 +2,19 @@
    COMPENDIUM EVENTS VIEW: FORMULARIOS, PICKERS Y DRAG-AND-DROP DE CARPETAS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261201a1';
-import { Service } from '../core/service.js?v=20261201a1';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261201a1';
+import { Selector } from '../core/selector.js?v=20261203a1';
+import { Service } from '../core/service.js?v=20261203a1';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261203a1';
 import {
   displayValueToMeters,
   normalizeSceneLighting
-} from '../utils/lightingModel.js?v=20261201a1';
-import { clampTokenSize } from '../utils/tokenTemplateSync.js?v=20261201a1';
-import { parseDragSpec } from '../utils/compendiumDragModel.js?v=20261201a1';
+} from '../utils/lightingModel.js?v=20261203a1';
+import { clampTokenSize } from '../utils/tokenTemplateSync.js?v=20261203a1';
+import { parseDragSpec } from '../utils/compendiumDragModel.js?v=20261203a1';
+import { CompendiumTouchDragViewMethods } from './compendiumTouchDragView.js?v=20261203a1';
 
 export const CompendiumEventsViewMethods = {
+  ...CompendiumTouchDragViewMethods,
   bindCompendiumEvents() {
     const setCompendiumBrowseVisible = (visible) => {
       [this.els.compendiumTabs, this.els.inpCompendiumSearch, this.els.tokenTemplatesGrid, this.els.btnNewCompendiumFolder].forEach((el) => {
@@ -480,5 +482,7 @@ export const CompendiumEventsViewMethods = {
       closeAllCompendiumForms();
       this.showActionToast(`${saved.name} guardado en Escenarios.`);
     });
+
+    this.bindMobileCompendiumTouchDrag();
   }
 };

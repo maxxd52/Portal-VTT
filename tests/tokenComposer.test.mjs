@@ -23,6 +23,7 @@ globalThis.localStorage = {
 
 const {
   TOKEN_FRAME_STYLES,
+  TOKEN_OUTPUT_SIZE,
   TokenComposer,
   adjustHexLuminance,
   computeDrawTransform,
@@ -32,10 +33,10 @@ const {
   getHexagonVertices,
   shouldApplyRuntimeCoinRim,
   shouldRenderTokenRim
-} = await import('../js/utils/tokenComposer.js?v=20261201a1');
-const { createInitialState } = await import('../js/core/model.js?v=20261201a1');
-const { Service } = await import('../js/core/service.js?v=20261201a1');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261201a1');
+} = await import('../js/utils/tokenComposer.js?v=20261203a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261203a1');
+const { Service } = await import('../js/core/service.js?v=20261203a1');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261203a1');
 
 function makeRgba(width, height, alphaFn) {
   const buf = new Uint8ClampedArray(width * height * 4);
@@ -302,5 +303,28 @@ test('Cache-busting ?v= tags are synchronized uniformly across HTML, JS, and tes
       versions.add(m[1]);
     }
   }
-  assert.deepEqual([...versions], ['20261201a1']);
+  assert.deepEqual([...versions], ['20261203a1']);
+});
+
+test('S1: TOKEN_OUTPUT_SIZE is 512 and resting token CSS avoids blurry filter/translate3d compositing', () => {
+  assert.equal(TOKEN_OUTPUT_SIZE, 512);
+
+  const root = path.resolve(import.meta.dirname, '..');
+  const css = fs.readFileSync(path.join(root, 'css', 'styles.css'), 'utf8');
+
+  const restingTokenMatch = css.match(/\.vtt-token\s*\{([^}]*)\}/);
+  assert.ok(restingTokenMatch, 'resting .vtt-token rule exists');
+  assert.ok(!/translate3d\(/i.test(restingTokenMatch[1]), 'resting .vtt-token should use 2D translate, not translate3d');
+
+  const restingPieceMatch = css.match(/\.vtt-token-piece\s*\{([^}]*)\}/);
+  assert.ok(restingPieceMatch, 'resting .vtt-token-piece rule exists');
+  assert.ok(!/translate3d\(/i.test(restingPieceMatch[1]), 'resting .vtt-token-piece must not force translate3d');
+
+  const activePieceMatch = css.match(/\.vtt-token\.is-dragging\s*>\s*\.vtt-token-piece,\s*\.vtt-token\.is-gliding\s*>\s*\.vtt-token-piece,\s*\.vtt-token\.is-dropping\s*>\s*\.vtt-token-piece\s*\{([^}]*)\}/);
+  assert.ok(activePieceMatch, 'active physics .vtt-token-piece rule exists');
+  assert.ok(/translate3d\(/i.test(activePieceMatch[1]), 'active physics .vtt-token-piece applies translate3d');
+
+  const restingAvatarMatch = css.match(/\.vtt-token\.has-image\s*>\s*\.vtt-token-piece\s*>\s*\.vtt-token-avatar\s*\{([^}]*)\}/);
+  assert.ok(restingAvatarMatch, 'resting .vtt-token.has-image avatar rule exists');
+  assert.ok(!/filter\s*:\s*drop-shadow/i.test(restingAvatarMatch[1]), 'resting image token avatar must not apply filter: drop-shadow');
 });

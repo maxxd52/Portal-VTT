@@ -1,16 +1,15 @@
 # Project Status — RattleVTT
-- **Goal:** Client-side minimalist 2.5D hybrid VTT ("Shake the fate.") with unified sheets, dynamic lighting, 3D dice, weather FX, GM screen, combat tracker, map zones, zero-leak journal, theme SFX, P2P voice + music, and mobile player-first shell (`?v=20261130a3`).
+- **Goal:** Client-side minimalist 2.5D hybrid VTT ("Shake the fate.") with unified sheets, dynamic lighting, 3D dice, weather FX, GM screen, combat tracker, map zones, zero-leak journal, theme SFX, P2P voice + music, and mobile player-first shell (`?v=20261203a1`).
 - **Completed:**
-  - Production Infra, Auth, Brand & Mobile Shell (`1947473`–`76a5df3`): `dist/` live on `https://portal-vtt.pages.dev`, RattleVTT landing, desktop polish, and `<768px` player-first mobile shell.
-  - R1 (Infra, Auth & Build): TURN fallback (`Authorization` + `X-Room-Pass`), landing `&tp=` preservation, `AuthService` `_authSeq` race guard, Worker upstream `502` + header-only `X-Room-Pass`, `X-Frame-Options: DENY`, and strict `build.mjs` assertions.
-  - R2 (P2P, Redaction & Audio): Zero-leak hidden non-owned tokens in `WORLD_SYNC`, host-enforced `role: 'player'` + GM-only relay block + `TOKEN_MOVE` ownership check, `isHostNetwork()` decoupling, PeerJS `reconnect()`, and `MediaStream` leak guards in voice/music.
-  - R3 (Persistence & `.portal`): Fixed `packTokenImage` crash in `CartridgePacker`, safe non-`fflate` JSON fallback, `gmScreen.pins` packing, `sceneWeathers` persistence, cached `BrowserVault` `IDBDatabase`, serialized `gmScreenService` saves, and `GmHostLock` catch fallback.
-  - R4 & R5 (Dice/Combat/Lighting/UI): `hostOnly` private player rolls, `CombatService` host guards, throttled `getActiveLightPolygons()`, `webglcontextlost` recovery, `peer:<id>` roll-dismiss fix, `seatColor`/`t.id` sanitization, and mobile whisper unread + spectator chat access.
-  - Verified: **414/414** unit tests passing (`node --test tests/*.test.mjs`, +15 RED->GREEN tests) and `npm run build` OK (`dist/`).
+  - Production Infra, Auth, P2P Redaction & R1–R5 Hardening (`ac55efe`): `dist/` live on `https://portal-vtt.pages.dev`.
+  - Mobile Bottom-Nav, Chat Top-Anchor & Adaptive Dice (`6ff8e8c`, `ffe9bc8`, `9ee5863`): Centered `Dados`, top-bar chat anchored via `--mobile-chat-top`, `resolveLocalDiceLandingZone`.
+  - Token Sharpness & Mobile UX Polish (`?v=20261203a1`): Removed resting `filter: drop-shadow`/`translate3d` on tokens + `TOKEN_OUTPUT_SIZE=512`; auto-switch to mobile `Dados` tab on local rolls & roll requests; removed obsolete `--mobile-dice-dock-bottom`/`syncMobileDiceDockOffset`; added mobile Vault long-press touch drag (`compendiumTouchDragView.js`) to board, `Ficha` (with target pill), and `Pantalla` (`pinToGmScreen`).
+  - Verified: **431/431** unit tests passing (`node --test tests/*.test.mjs`), `npm run build` OK (`dist/`), and browser checks (`390x844`, `1280x800`) clean (`0` JS console errors).
 - **Closed Decisions:**
-  - Hybrid Core/Pro infrastructure: Cloudflare (Pages `dist/` + TURN + `vtt-turn` Worker) + Google (Firebase Auth/Firestore `portal-vtt-mk`); `pro_sub` Host GM unlocks voice/music/TURN via `&tp=` HMAC room pass.
-  - Single-app responsive mobile shell (`app.html` + `@media (max-width: 767px)` + `md:hidden` `#mobileBottomNav`) instead of a separate mobile frontend.
+  - Hybrid Core/Pro infra: Cloudflare (Pages `dist/` + TURN + `vtt-turn` Worker) + Google (Firebase Auth/Firestore `portal-vtt-mk`).
+  - Single-app responsive mobile shell (`#mobileBottomNav`) keeping all player seats visible in `#tablePresenceBar` (discarded facepile `+N` and hidden-popover variants).
+  - Removed Google Drive integration in favor of future paid Pro/Plus cloud storage.
 - **Open Risks / Gotchas:**
-  - `workers/vtt-turn/worker.js` changes require `wrangler deploy` separately from Cloudflare Pages (`dist/`).
-  - Uncommitted R1–R5 changes are currently in the working tree awaiting local manual verification before commit/deploy.
-- **Next Step:** Verify R1–R5 changes locally at `http://localhost:8080/app.html`, then commit and deploy both Cloudflare Pages (`dist/`) and `workers/vtt-turn` (`wrangler deploy`).
+  - `workers/vtt-turn/worker.js` changes require `wrangler deploy` separately; non-interactive shell lacks `CLOUDFLARE_API_TOKEN` (Pages deploys via `git push origin main`).
+- **Next Step:**
+  - Redesign the mobile top-bar layout from scratch keeping all players visible, and plan Pro/Plus cloud persistence when ready.

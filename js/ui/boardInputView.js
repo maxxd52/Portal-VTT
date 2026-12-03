@@ -2,18 +2,91 @@
    BOARD INPUT VIEW: DBLCLICK, CONTEXT MENU, WHEEL, DRAG-AND-DROP & SHORTCUTS
    ========================================================================== */
 
-import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS, COMPENDIUM_MAPS } from '../data/compendium.js?v=20261201a1';
-import { CartridgePacker } from '../services/cartridgePacker.js?v=20261201a1';
-import { WebPConverter } from '../utils/webpConverter.js?v=20261201a1';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261201a1';
-import { resolveTokenDoubleClickAction } from '../utils/worldRedaction.js?v=20261201a1';
-import { findWallNearPoint, resolveWallDrawPoint } from '../utils/wallGeometry.js?v=20261201a1';
-import { dedupePolygonDraftPoints, findMapZoneAtPoint } from '../utils/mapZoneModel.js?v=20261201a1';
-import { resolveDropAction } from '../utils/compendiumDragModel.js?v=20261201a1';
-import { Selector } from '../core/selector.js?v=20261201a1';
-import { Service } from '../core/service.js?v=20261201a1';
+import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS, COMPENDIUM_MAPS } from '../data/compendium.js?v=20261203a1';
+import { CartridgePacker } from '../services/cartridgePacker.js?v=20261203a1';
+import { WebPConverter } from '../utils/webpConverter.js?v=20261203a1';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261203a1';
+import { resolveTokenDoubleClickAction } from '../utils/worldRedaction.js?v=20261203a1';
+import { findWallNearPoint, resolveWallDrawPoint } from '../utils/wallGeometry.js?v=20261203a1';
+import { dedupePolygonDraftPoints, findMapZoneAtPoint } from '../utils/mapZoneModel.js?v=20261203a1';
+import { resolveDropAction } from '../utils/compendiumDragModel.js?v=20261203a1';
+import { Selector } from '../core/selector.js?v=20261203a1';
+import { Service } from '../core/service.js?v=20261203a1';
 
 export const BoardInputViewMethods = {
+  async executeCompendiumDrop(dragSpec, { clientX = 0, clientY = 0, target = null } = {}) {
+    if (!dragSpec || (!dragSpec.startsWith('actor:') && !dragSpec.startsWith('map:') && !dragSpec.startsWith('item:'))) {
+      return { action: 'cancel' };
+    }
+    const inTokenDrawer = Boolean(target?.closest?.('#tokenDrawer'));
+    const inUiChrome = Boolean(
+      target?.closest?.('#tokenDrawer, #characterSheetDrawer, #gmScreenDrawer, #journalDrawer, header, nav, .portal-modal, .portal-context-menu')
+    );
+    const inStage = Boolean(target?.closest?.('#vttStage')) && !inUiChrome;
+    const tokEl = target?.closest?.('[data-token-id]');
+    const resolved = resolveDropAction({
+      dragSpec,
+      inStage,
+      inTokenDrawer,
+      tokenId: tokEl?.dataset?.tokenId || '',
+      inCharacterSheet: Boolean(target?.closest?.('#characterSheetDrawer')),
+      inMapNote: Boolean(target?.closest?.('[data-map-note]')),
+      inMobileSheetTab: Boolean(target?.closest?.('#mobileBottomNav [data-mobile-tab="sheet"]')),
+      inMobileGmScreenTab: Boolean(target?.closest?.('#mobileBottomNav [data-mobile-tab="gmScreen"]'))
+    });
+
+    if (resolved.action === 'activate_map') {
+      const allMaps = [...(Service.state.customMaps || []), ...COMPENDIUM_MAPS];
+      const mapTpl = allMaps.find((m) => m.key === resolved.key);
+      await Service.activateMapTemplate(mapTpl || { key: resolved.key });
+      this.showActionToast('Escenario cambiado.');
+    } else if (resolved.action === 'spawn_actor') {
+      const worldPt = Selector.screenToWorld(Service.state, clientX, clientY);
+      const allActors = [...(Service.state.customActors || []), ...COMPENDIUM_ACTORS];
+      const tpl = allActors.find((a) => a.key === resolved.key);
+      if (tpl) {
+        const existedBefore =
+          tpl.isAlly !== false &&
+          (Service.state.tokens || []).some((t) => t && t.isAlly !== false && t.actorKey === tpl.key);
+        const spawned = await Service.spawnActorFromTemplate(tpl, worldPt.x, worldPt.y);
+        this.showActionToast(
+          existedBefore
+            ? `${spawned?.name || tpl.name} reubicado en el tablero.`
+            : `${spawned?.name || tpl.name} desplegado en el tablero.`
+        );
+      }
+    } else if (resolved.action === 'equip_item' || resolved.action === 'equip_item_selected') {
+      const targetId = resolved.action === 'equip_item' ? resolved.tokenId : Service.state.selectedTokenId;
+      if (!targetId) {
+        this.showActionToast('Selecciona un token primero para equipar el objeto.');
+        return resolved;
+      }
+      const allItems = [...(Service.state.customItems || []), ...COMPENDIUM_ITEMS];
+      const itemTpl = allItems.find((i) => i.key === resolved.key);
+      if (itemTpl) {
+        this.activeSheetTab = this.getItemCategory(itemTpl.kind);
+        const res = Service.equipItemToToken(targetId, itemTpl);
+        if (res) this.showActionToast(`${itemTpl.name} equipado en ${res.token.name}.`);
+      }
+    } else if (resolved.action === 'pin_gm_screen') {
+      const pool =
+        resolved.kind === 'actor'
+          ? [...(Service.state.customActors || []), ...COMPENDIUM_ACTORS]
+          : resolved.kind === 'item'
+            ? [...(Service.state.customItems || []), ...COMPENDIUM_ITEMS]
+            : [...(Service.state.customMaps || []), ...COMPENDIUM_MAPS];
+      const entry = pool.find((x) => x.key === resolved.key);
+      const title = entry?.name || resolved.key;
+      const res = Service.pinToGmScreen({ kind: resolved.kind, key: resolved.key, title });
+      if (res?.alreadyPinned) {
+        this.showActionToast(`"${title}" ya está en ${res.tab.label}.`);
+      } else if (res) {
+        this.showActionToast(`"${title}" fijado en Pantalla del DJ.`);
+      }
+    }
+    return resolved;
+  },
+
   bindBoardAuxEvents({ getMovedDistance = () => 0 } = {}) {
     // Doble clic en un token abre su ficha de personaje (o cierra polígono de zona en dibujo)
     this.els.stage.addEventListener('dblclick', (e) => {
@@ -188,52 +261,11 @@ export const BoardInputViewMethods = {
         ? (e.dataTransfer.getData('application/x-portal-drag') || e.dataTransfer.getData('text/plain') || '')
         : '';
       if (dragSpec.startsWith('actor:') || dragSpec.startsWith('map:') || dragSpec.startsWith('item:')) {
-        const target = e.target;
-        const inTokenDrawer = Boolean(target?.closest?.('#tokenDrawer'));
-        const inUiChrome = Boolean(
-          target?.closest?.('#tokenDrawer, #characterSheetDrawer, #gmScreenDrawer, #journalDrawer, header, .portal-modal, .portal-context-menu')
-        );
-        const inStage = Boolean(target?.closest?.('#vttStage')) && !inUiChrome;
-        const tokEl = target?.closest?.('[data-token-id]');
-        const resolved = resolveDropAction({
-          dragSpec,
-          inStage,
-          inTokenDrawer,
-          tokenId: tokEl?.dataset?.tokenId || '',
-          inCharacterSheet: Boolean(target?.closest?.('#characterSheetDrawer')),
-          inMapNote: Boolean(target?.closest?.('[data-map-note]'))
+        await this.executeCompendiumDrop(dragSpec, {
+          clientX: e.clientX,
+          clientY: e.clientY,
+          target: e.target
         });
-
-        if (resolved.action === 'activate_map') {
-          const allMaps = [...(Service.state.customMaps || []), ...COMPENDIUM_MAPS];
-          const mapTpl = allMaps.find((m) => m.key === resolved.key);
-          await Service.activateMapTemplate(mapTpl || { key: resolved.key });
-          this.showActionToast('Escenario cambiado.');
-        } else if (resolved.action === 'spawn_actor') {
-          const worldPt = Selector.screenToWorld(Service.state, e.clientX, e.clientY);
-          const allActors = [...(Service.state.customActors || []), ...COMPENDIUM_ACTORS];
-          const tpl = allActors.find((a) => a.key === resolved.key);
-          if (tpl) {
-            const existedBefore =
-              tpl.isAlly !== false &&
-              (Service.state.tokens || []).some((t) => t && t.isAlly !== false && t.actorKey === tpl.key);
-            const spawned = await Service.spawnActorFromTemplate(tpl, worldPt.x, worldPt.y);
-            this.showActionToast(
-              existedBefore
-                ? `${spawned?.name || tpl.name} reubicado en el tablero.`
-                : `${spawned?.name || tpl.name} desplegado en el tablero.`
-            );
-          }
-        } else if (resolved.action === 'equip_item' || resolved.action === 'equip_item_selected') {
-          const targetId = resolved.action === 'equip_item' ? resolved.tokenId : Service.state.selectedTokenId;
-          const allItems = [...(Service.state.customItems || []), ...COMPENDIUM_ITEMS];
-          const itemTpl = allItems.find((i) => i.key === resolved.key);
-          if (itemTpl && targetId) {
-            this.activeSheetTab = this.getItemCategory(itemTpl.kind);
-            const res = Service.equipItemToToken(targetId, itemTpl);
-            if (res) this.showActionToast(`${itemTpl.name} equipado en ${res.token.name}.`);
-          }
-        }
         return;
       }
 

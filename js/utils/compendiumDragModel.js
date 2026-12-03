@@ -27,6 +27,20 @@ export function resolveEntryFolder(entry, tab, folderOverrides = null) {
   return String(entry.folder || '');
 }
 
+export function getMobileDragTargetTabs(dragSpec = '') {
+  const parsed = parseDragSpec(dragSpec);
+  if (!parsed) return [];
+  if (parsed.kind === 'item') return ['sheet', 'gmScreen'];
+  if (parsed.kind === 'actor' || parsed.kind === 'map') return ['gmScreen'];
+  return [];
+}
+
+export function shouldCollapseVaultOnMobileDrag(dragSpec = '') {
+  const parsed = parseDragSpec(dragSpec);
+  if (!parsed) return false;
+  return parsed.kind === 'map' || parsed.kind === 'actor';
+}
+
 export function resolveDropAction({
   dragSpec = '',
   inStage = false,
@@ -35,10 +49,22 @@ export function resolveDropAction({
   inDrawerRoot = false,
   tokenId = '',
   inCharacterSheet = false,
-  inMapNote = false
+  inMapNote = false,
+  inMobileSheetTab = false,
+  inMobileGmScreenTab = false
 } = {}) {
   const parsed = parseDragSpec(dragSpec);
   if (!parsed) return { action: 'cancel' };
+
+  if (inMobileGmScreenTab) {
+    return { action: 'pin_gm_screen', kind: parsed.kind, key: parsed.key };
+  }
+
+  if (inMobileSheetTab) {
+    return parsed.kind === 'item'
+      ? { action: 'equip_item_selected', key: parsed.key }
+      : { action: 'cancel' };
+  }
 
   if (inTokenDrawer) {
     const cleanFolder = String(folderTarget || '').trim();

@@ -2,15 +2,15 @@
    SCENE SERVICE: SCENES, MAPS, GRIDS, EXPLORED FOG, LIGHTING & WEATHER
    ========================================================================== */
 
-import { BrowserVault } from './browserVault.js?v=20261201a1';
-import { Selector } from '../core/selector.js?v=20261201a1';
+import { BrowserVault } from './browserVault.js?v=20261203a1';
+import { Selector } from '../core/selector.js?v=20261203a1';
 import { DriveUrlHelper } from '../utils/driveUrlHelper.js';
-import { WebPConverter } from '../utils/webpConverter.js?v=20261201a1';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261201a1';
-import { normalizeAmbientLight, normalizeSceneLighting } from '../utils/lightingModel.js?v=20261201a1';
-import { mergeAssignedTokensForScene } from '../utils/scenePartySync.js?v=20261201a1';
-import { normalizeWalls } from '../utils/wallGeometry.js?v=20261201a1';
-import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261201a1';
+import { WebPConverter } from '../utils/webpConverter.js?v=20261203a1';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261203a1';
+import { normalizeAmbientLight, normalizeSceneLighting } from '../utils/lightingModel.js?v=20261203a1';
+import { mergeAssignedTokensForScene } from '../utils/scenePartySync.js?v=20261203a1';
+import { normalizeWalls } from '../utils/wallGeometry.js?v=20261203a1';
+import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261203a1';
 
 export const SceneServiceMethods = {
   loadExternalMapImage(url) {

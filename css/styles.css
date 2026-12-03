@@ -1606,7 +1606,7 @@ select.portal-input optgroup {
   align-items: center;
   justify-content: center;
   cursor: grab;
-  transform: translate3d(var(--tx, 0px), var(--ty, 0px), 0);
+  transform: translate(var(--tx, 0px), var(--ty, 0px));
   transition: opacity 180ms var(--ease-mac);
   background: transparent;
   box-shadow: none;
@@ -1667,9 +1667,6 @@ select.portal-input optgroup {
   width: 100%;
   height: 100%;
   border-radius: inherit;
-  transform: translate3d(0, calc(var(--lift-y, 0px) * -1), 0)
-    rotate(var(--drag-tilt, 0deg))
-    scale(var(--phys-scale, 1));
   transition:
     transform 180ms var(--ease-mac),
     box-shadow 180ms var(--ease-mac);
@@ -1678,10 +1675,17 @@ select.portal-input optgroup {
 
 .vtt-token.is-dragging,
 .vtt-token.is-gliding,
-.vtt-token.is-dropping,
+.vtt-token.is-dropping {
+  transform: translate3d(var(--tx, 0px), var(--ty, 0px), 0);
+  will-change: transform;
+}
+
 .vtt-token.is-dragging > .vtt-token-piece,
 .vtt-token.is-gliding > .vtt-token-piece,
 .vtt-token.is-dropping > .vtt-token-piece {
+  transform: translate3d(0, calc(var(--lift-y, 0px) * -1), 0)
+    rotate(var(--drag-tilt, 0deg))
+    scale(var(--phys-scale, 1));
   will-change: transform;
 }
 
@@ -1799,7 +1803,6 @@ select.portal-input optgroup {
 }
 
 .vtt-token.has-image > .vtt-token-piece > .vtt-token-avatar {
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.32));
   transition: filter 160ms var(--ease-mac);
 }
 
@@ -3217,9 +3220,8 @@ html[data-rails-swapped="true"] .portal-drawer-right:not(.is-open) {
   }
 
   #diceDockContainer {
-    bottom: var(--mobile-dice-dock-bottom, calc(64px + env(safe-area-inset-bottom)));
+    bottom: calc(64px + env(safe-area-inset-bottom));
     max-width: calc(100vw - 16px);
-    transition: bottom 180ms var(--ease-mac);
   }
 
   #diceDockContainer:not(.is-mobile-open) #diceTrayBar {
@@ -3293,5 +3295,78 @@ html[data-rails-swapped="true"] .portal-drawer-right:not(.is-open) {
   30% { transform: scale(1.12) rotate(-7deg); }
   65% { transform: scale(1.08) rotate(6deg); }
   100% { transform: scale(1) rotate(0deg); }
+}
+
+/* Mobile touch drag-and-drop from Baúl */
+.mobile-drag-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9999;
+  pointer-events: none;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  background: var(--bg-panel);
+  border: 1px solid var(--accent-primary);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.36);
+  margin: -18px 0 0 -48px;
+  max-width: 180px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#tokenDrawer.is-mobile-drag-collapsed {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms var(--ease-mac);
+}
+
+@keyframes mobileDropPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-primary) 55%, transparent), 0 0 10px color-mix(in srgb, var(--accent-primary) 26%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-primary) 85%, transparent), 0 0 16px color-mix(in srgb, var(--accent-primary) 42%, transparent);
+  }
+}
+
+#mobileBottomNav [data-mobile-tab] {
+  position: relative;
+}
+
+#mobileBottomNav [data-mobile-tab].is-mobile-drag-target {
+  color: var(--accent-primary);
+  background: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+  animation: mobileDropPulse 1.15s ease-in-out infinite;
+}
+
+#mobileBottomNav [data-mobile-tab].is-mobile-drop-hover {
+  transform: scale(1.06);
+  background: color-mix(in srgb, var(--accent-primary) 26%, transparent);
+  box-shadow: 0 0 0 2px var(--accent-primary), 0 6px 16px color-mix(in srgb, var(--accent-primary) 38%, transparent);
+}
+
+.mobile-drop-target-pill {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: var(--bg-panel);
+  border: 1px solid var(--accent-primary);
+  color: var(--text-primary);
+  font-size: 9.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
 }
 

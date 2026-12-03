@@ -2,12 +2,12 @@
    HUD OVERLAY VIEW: HUD CONTROLS, FLOATING OVERLAY DISMISSAL & ESC/SPACE
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261201a1';
-import { Service } from '../core/service.js?v=20261201a1';
-import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261201a1';
-import { resolveContextualHint } from '../utils/tooltipModel.js?v=20261201a1';
-import { resolveMobileActiveTab } from '../utils/mobileShellModel.js?v=20261201a1';
-import { normalizeWallKind } from '../utils/wallGeometry.js?v=20261201a1';
+import { Selector } from '../core/selector.js?v=20261203a1';
+import { Service } from '../core/service.js?v=20261203a1';
+import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261203a1';
+import { resolveContextualHint } from '../utils/tooltipModel.js?v=20261203a1';
+import { resolveMobileActiveTab } from '../utils/mobileShellModel.js?v=20261203a1';
+import { normalizeWallKind } from '../utils/wallGeometry.js?v=20261203a1';
 
 export const HudOverlayViewMethods = {
   renderHudControls(state) {
@@ -293,42 +293,22 @@ export const HudOverlayViewMethods = {
       els.lblMobileJournalUnread.textContent = jUnread > 9 ? '9+' : String(jUnread);
       els.lblMobileJournalUnread.classList?.toggle('hidden', jUnread <= 0);
     }
-    this.syncMobileDiceDockOffset?.();
   },
 
-  syncMobileDiceDockOffset() {
-    const els = this.els || {};
-    const dock = els.diceDockContainer;
-    if (!dock?.style) return;
-    const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
-    const openDrawer = [
-      els.characterSheetDrawer,
-      els.gmScreenDrawer,
-      els.journalDrawer,
-      els.tokenDrawer
-    ].find((el) => el?.classList?.contains('is-open'));
-
-    if (!isMobile || !openDrawer) {
-      dock.style.removeProperty('--mobile-dice-dock-bottom');
-      return;
-    }
-
-    const rect = openDrawer.getBoundingClientRect?.();
-    const headerEl = els.header || (typeof document !== 'undefined' ? document.querySelector?.('header') : null);
-    const headerBottom = headerEl?.getBoundingClientRect?.()?.bottom || 72;
-    const rawBottom = rect && rect.height > 0
-      ? Math.round(window.innerHeight - rect.top + 8)
-      : Math.round(window.innerHeight * 0.64 + 72);
-    const maxBottom = Math.max(64, Math.round(window.innerHeight - headerBottom - 128));
-    const clamped = Math.max(64, Math.min(maxBottom, rawBottom));
-    dock.style.setProperty('--mobile-dice-dock-bottom', `${clamped}px`);
-
-    if ((!rect || rect.height === 0) && !this._mobileDockOffsetRaf && typeof requestAnimationFrame === 'function') {
-      this._mobileDockOffsetRaf = requestAnimationFrame(() => {
-        this._mobileDockOffsetRaf = null;
-        this.syncMobileDiceDockOffset?.();
-      });
-    }
+  switchToMobileDiceForRoll() {
+    const state = Service.state;
+    if (!state) return;
+    state.sheetOpen = false;
+    state.gmScreenOpen = false;
+    state.journalOpen = false;
+    state.drawerOpen = false;
+    this._mobileDiceOpen = true;
+    this.closeFloatingOverlays?.();
+    this.els?.characterSheetDrawer?.classList?.remove('is-open');
+    this.els?.tokenDrawer?.classList?.remove('is-open');
+    this.els?.gmScreenDrawer?.classList?.remove('is-open');
+    this.els?.journalDrawer?.classList?.remove('is-open');
+    this.syncMobileBottomNav?.(state);
   },
 
   activateMobileTab(tab) {

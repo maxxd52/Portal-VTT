@@ -2,13 +2,13 @@
    CANVAS LIGHTING VIEW: AMBIENT LAYER, ANIMATION LOOP & OFFSCREEN CACHES
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261201a1';
-import { Service } from '../core/service.js?v=20261201a1';
-import { fillFogMist } from '../utils/fogShader.js?v=20261201a1';
+import { Selector } from '../core/selector.js?v=20261203a1';
+import { Service } from '../core/service.js?v=20261203a1';
+import { fillFogMist } from '../utils/fogShader.js?v=20261203a1';
 import {
   computeLightAnimationSample,
   MAP_LIGHT_TONE_META
-} from '../utils/lightingModel.js?v=20261201a1';
+} from '../utils/lightingModel.js?v=20261203a1';
 
 export const CanvasLightingViewMethods = {
   getFogResolution() {

@@ -56,3 +56,24 @@ export function isLongPressEligible({
 }) {
   return pointerType === 'touch' && activeTouchCount === 1 && movedDistance <= maxMovePx;
 }
+
+/**
+ * Return true when a new local non-silent roll on mobile should auto-close
+ * any open drawer and switch the bottom dock to the Dice tab.
+ */
+export function shouldAutoSwitchToMobileDice({
+  isMobile = false,
+  roll = null,
+  lastHandledRollId = '',
+  localSeatId = '',
+  hasOpenDrawer = false
+} = {}) {
+  if (!isMobile || !hasOpenDrawer || !roll || typeof roll !== 'object') return false;
+  if (roll.isRemote === true || roll.remote === true || roll.silent === true) return false;
+  const rollId = String(roll.rollId || '').trim();
+  if (!rollId || rollId === String(lastHandledRollId || '').trim()) return false;
+  const rollSeat = String(roll.rollerSeatKey || roll.seatId || '').trim();
+  const selfSeat = String(localSeatId || '').trim();
+  if (rollSeat && selfSeat && rollSeat !== selfSeat) return false;
+  return true;
+}

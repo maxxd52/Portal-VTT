@@ -6,10 +6,10 @@ import path from 'node:path';
 const {
   createWeatherSimulation,
   resolveWeatherFrameBudget
-} = await import('../js/utils/weatherEngine.js?v=20261201a1');
+} = await import('../js/utils/weatherEngine.js?v=20261203a1');
 
 test('OPT-2: graphicsProfileModel normalizes, migrates, detects auto tier, and resolves presets', async () => {
-  const mod = await import('../js/utils/graphicsProfileModel.js?v=20261201a1');
+  const mod = await import('../js/utils/graphicsProfileModel.js?v=20261203a1');
 
   assert.equal(mod.normalizeGraphicsQuality('auto'), 'auto');
   assert.equal(mod.normalizeGraphicsQuality('high'), 'high');
