@@ -2,9 +2,16 @@
    SCENERY SERVICE: MAP LIGHTS, MAP ZONES & SCENERY SELECTION
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261204a1';
-import { normalizeMapLight } from '../utils/lightingModel.js?v=20261204a1';
-import { normalizeMapZone, translateMapZone } from '../utils/mapZoneModel.js?v=20261204a1';
+import { Selector } from '../core/selector.js?v=20261217a1';
+import { normalizeMapLight } from '../utils/lightingModel.js?v=20261217a1';
+import {
+  MAX_PLAYER_TEMPLATES_PER_SCENE,
+  buildTacticalTemplateZoneSpec,
+  canEditMapZone,
+  normalizeMapZone,
+  translateMapZone
+} from '../utils/mapZoneModel.js?v=20261217a1';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261217a1';
 
 export const SceneryServiceMethods = {
   addMapLight(x, y, opts = {}) {
@@ -80,8 +87,191 @@ export const SceneryServiceMethods = {
     return clean;
   },
 
+  _resolveLocalZoneActor() {
+    const isHost = this.isHostNetwork();
+    if (isHost) return { isHost: true, seatId: '', label: 'DJ' };
+    const seatId = String(this.state.activeInviteId || '').trim();
+    const inv = Array.isArray(this.state.playerInvites)
+      ? this.state.playerInvites.find((p) => p && p.id === seatId)
+      : null;
+    const label = String(inv?.label || '').trim() || 'Jugador';
+    return { isHost: false, seatId, label };
+  },
+
+  setRulerPinMode(enabled) {
+    this.state.rulerPinMode = Boolean(enabled);
+    this.notify({ skipVaultSave: true, skipPeerSync: true });
+    return this.state.rulerPinMode;
+  },
+
+  pinTacticalTemplate({ shape = 'circle', x1 = 0, y1 = 0, x2 = 0, y2 = 0, tone = 'amber', fx = 'perimeter' } = {}) {
+    const actor = this._resolveLocalZoneActor();
+    const spec = buildTacticalTemplateZoneSpec({
+      shape,
+      x1,
+      y1,
+      x2,
+      y2,
+      cellSize: this.state.grid?.cellSize || 80,
+      tone,
+      fx,
+      ownerSeatId: actor.seatId,
+      ownerLabel: actor.label
+    });
+    if (!spec) return null;
+
+    if (actor.isHost) {
+      return this.addMapZone(spec);
+    }
+
+    if (!actor.seatId) return null;
+    const key = this.getActiveSceneKey();
+    if (!Array.isArray(this.state.mapZones)) this.state.mapZones = [];
+    const ownCount = this.state.mapZones.filter(
+      (z) => z && z.sceneKey === key && z.category === 'template' && z.ownerSeatId === actor.seatId
+    ).length;
+    if (ownCount >= MAX_PLAYER_TEMPLATES_PER_SCENE) return null;
+
+    const zone = normalizeMapZone(
+      {
+        ...spec,
+        id: `mz-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+        sceneKey: key
+      },
+      key
+    );
+    this.state.mapZones.push(zone);
+    RealtimeBridge.send({
+      kind: 'ZONE_TEMPLATE_OP',
+      op: 'add',
+      clientId: this.clientId,
+      seatId: actor.seatId,
+      ownerLabel: actor.label,
+      spec: zone
+    });
+    this.notify({ redrawZones: true, skipVaultSave: true, skipPeerSync: true });
+    return zone;
+  },
+
+  clearTacticalTemplates({ ownerSeatId = null } = {}) {
+    const actor = this._resolveLocalZoneActor();
+    const key = this.getActiveSceneKey();
+    if (!Array.isArray(this.state.mapZones)) return 0;
+
+    if (!actor.isHost) {
+      if (!actor.seatId) return 0;
+      const before = this.state.mapZones.length;
+      this.state.mapZones = this.state.mapZones.filter(
+        (z) => !(z && z.sceneKey === key && z.category === 'template' && z.ownerSeatId === actor.seatId)
+      );
+      const removed = before - this.state.mapZones.length;
+      if (removed > 0) {
+        RealtimeBridge.send({ kind: 'ZONE_TEMPLATE_OP', op: 'clear', clientId: this.clientId, seatId: actor.seatId });
+        this.notify({ redrawZones: true, skipVaultSave: true, skipPeerSync: true });
+      }
+      return removed;
+    }
+
+    const filterOwner = ownerSeatId !== null && ownerSeatId !== undefined;
+    const targetOwner = filterOwner ? String(ownerSeatId) : null;
+    const matching = this.state.mapZones.filter(
+      (z) =>
+        z &&
+        z.sceneKey === key &&
+        z.category === 'template' &&
+        (!filterOwner || (z.ownerSeatId || '') === targetOwner)
+    );
+    if (matching.length === 0) return 0;
+    this.pushUndoSnapshot();
+    const removeIds = new Set(matching.map((z) => z.id));
+    this.state.mapZones = this.state.mapZones.filter((z) => !z || !removeIds.has(z.id));
+    if (Array.isArray(this.state.selectedMapZoneIds)) {
+      this.state.selectedMapZoneIds = this.state.selectedMapZoneIds.filter((id) => !removeIds.has(id));
+    }
+    this.syncWorldToPeers();
+    this.notify({ redrawZones: true, redrawFog: true });
+    return matching.length;
+  },
+
+  applyRemoteZoneTemplateOp(msg = {}, senderSeatId = '') {
+    if (!this.isHostNetwork() || !msg || typeof msg !== 'object') return false;
+    const peer = msg.clientId && this.peers instanceof Map ? this.peers.get(msg.clientId) : null;
+    if (peer && peer.inviteId && msg.seatId && String(msg.seatId).trim() !== String(peer.inviteId).trim()) {
+      return false;
+    }
+    const seatId = String(senderSeatId || peer?.inviteId || msg.seatId || '').trim();
+    if (!seatId) return false;
+    const key = this.getActiveSceneKey();
+    if (!Array.isArray(this.state.mapZones)) this.state.mapZones = [];
+
+    if (msg.op === 'add' && msg.spec) {
+      const ownCount = this.state.mapZones.filter(
+        (z) => z && z.sceneKey === key && z.category === 'template' && z.ownerSeatId === seatId
+      ).length;
+      if (ownCount >= MAX_PLAYER_TEMPLATES_PER_SCENE) return false;
+      const zone = normalizeMapZone(
+        {
+          ...msg.spec,
+          id: msg.spec.id || `mz-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+          sceneKey: key,
+          category: 'template',
+          ownerSeatId: seatId,
+          ownerLabel: String(msg.ownerLabel || msg.spec.ownerLabel || 'Jugador').trim() || 'Jugador',
+          hidden: false,
+          borderWall: 'none',
+          emitLight: false
+        },
+        key
+      );
+      this.state.mapZones.push(zone);
+      this.syncWorldToPeers();
+      this.notify({ redrawZones: true });
+      return true;
+    }
+
+    if (msg.op === 'update' && msg.zoneId && msg.patch) {
+      const idx = this.state.mapZones.findIndex(
+        (z) => z && z.id === msg.zoneId && z.category === 'template' && z.ownerSeatId === seatId
+      );
+      if (idx < 0) return false;
+      const prev = this.state.mapZones[idx];
+      const safePatch = {};
+      for (const k of ['tone', 'fx', 'x', 'y', 'w', 'h', 'points']) {
+        if (msg.patch[k] !== undefined) safePatch[k] = msg.patch[k];
+      }
+      this.state.mapZones[idx] = normalizeMapZone({ ...prev, ...safePatch, id: prev.id, sceneKey: prev.sceneKey }, prev.sceneKey);
+      this.syncWorldToPeers();
+      this.notify({ redrawZones: true });
+      return true;
+    }
+
+    if (msg.op === 'delete' && msg.zoneId) {
+      const idx = this.state.mapZones.findIndex(
+        (z) => z && z.id === msg.zoneId && z.category === 'template' && z.ownerSeatId === seatId
+      );
+      if (idx < 0) return false;
+      this.state.mapZones.splice(idx, 1);
+      this.syncWorldToPeers();
+      this.notify({ redrawZones: true, redrawFog: true });
+      return true;
+    }
+
+    if (msg.op === 'clear') {
+      const before = this.state.mapZones.length;
+      this.state.mapZones = this.state.mapZones.filter(
+        (z) => !(z && z.sceneKey === key && z.category === 'template' && z.ownerSeatId === seatId)
+      );
+      if (this.state.mapZones.length === before) return false;
+      this.syncWorldToPeers();
+      this.notify({ redrawZones: true, redrawFog: true });
+      return true;
+    }
+
+    return false;
+  },
+
   addMapZone(spec = {}, opts = {}) {
-    if (this.state.role !== 'gm') return null;
+    if (!this.isHostNetwork()) return null;
     const key = String(opts.sceneKey || spec.sceneKey || '').trim() || this.getActiveSceneKey();
     if (!Array.isArray(this.state.mapZones)) this.state.mapZones = [];
     this.pushUndoSnapshot();
@@ -100,31 +290,62 @@ export const SceneryServiceMethods = {
   },
 
   updateMapZone(zoneId, patch = {}, opts = {}) {
-    if (this.state.role !== 'gm') return null;
+    const actor = this._resolveLocalZoneActor();
     const list = Array.isArray(this.state.mapZones) ? this.state.mapZones : [];
     const idx = list.findIndex((z) => z && z.id === zoneId);
     if (idx < 0) return null;
-    if (!opts.skipUndo) this.pushUndoSnapshot();
     const prev = list[idx];
-    const next = normalizeMapZone({ ...prev, ...patch, id: prev.id, sceneKey: prev.sceneKey }, prev.sceneKey);
+    if (!canEditMapZone(prev, actor)) return null;
+
+    let cleanPatch = patch;
+    if (!actor.isHost) {
+      cleanPatch = {};
+      for (const k of ['tone', 'fx', 'x', 'y', 'w', 'h', 'points']) {
+        if (patch[k] !== undefined) cleanPatch[k] = patch[k];
+      }
+      const next = normalizeMapZone({ ...prev, ...cleanPatch, id: prev.id, sceneKey: prev.sceneKey }, prev.sceneKey);
+      list[idx] = next;
+      RealtimeBridge.send({ kind: 'ZONE_TEMPLATE_OP', op: 'update', zoneId, patch: cleanPatch, clientId: this.clientId, seatId: actor.seatId });
+      this.notify({ redrawZones: true, skipVaultSave: true, skipPeerSync: true });
+      return next;
+    }
+
+    if (!opts.skipUndo) this.pushUndoSnapshot();
+    const next = normalizeMapZone({ ...prev, ...cleanPatch, id: prev.id, sceneKey: prev.sceneKey }, prev.sceneKey);
     list[idx] = next;
+    const affectsVision =
+      prev.borderWall !== next.borderWall ||
+      prev.emitLight !== next.emitLight ||
+      prev.lightRadiusMeters !== next.lightRadiusMeters ||
+      prev.hidden !== next.hidden ||
+      prev.tone !== next.tone;
     this.syncWorldToPeers();
-    this.notify({ redrawZones: true });
+    this.notify({ redrawZones: true, redrawFog: affectsVision });
     return next;
   },
 
   deleteMapZone(zoneId) {
-    if (this.state.role !== 'gm') return false;
+    const actor = this._resolveLocalZoneActor();
     const list = Array.isArray(this.state.mapZones) ? this.state.mapZones : [];
     const idx = list.findIndex((z) => z && z.id === zoneId);
     if (idx < 0) return false;
+    const prev = list[idx];
+    if (!canEditMapZone(prev, actor)) return false;
+
+    if (!actor.isHost) {
+      list.splice(idx, 1);
+      RealtimeBridge.send({ kind: 'ZONE_TEMPLATE_OP', op: 'delete', zoneId, clientId: this.clientId, seatId: actor.seatId });
+      this.notify({ redrawZones: true, skipVaultSave: true, skipPeerSync: true });
+      return true;
+    }
+
     this.pushUndoSnapshot();
     list.splice(idx, 1);
     if (Array.isArray(this.state.selectedMapZoneIds)) {
       this.state.selectedMapZoneIds = this.state.selectedMapZoneIds.filter((id) => id !== zoneId);
     }
     this.syncWorldToPeers();
-    this.notify({ redrawZones: true });
+    this.notify({ redrawZones: true, redrawFog: prev.borderWall !== 'none' || prev.emitLight });
     return true;
   },
 
@@ -144,7 +365,7 @@ export const SceneryServiceMethods = {
     );
     this.state.mapZones.push(copy);
     this.syncWorldToPeers();
-    this.notify({ redrawZones: true });
+    this.notify({ redrawZones: true, redrawFog: copy.borderWall !== 'none' || copy.emitLight });
     return copy;
   },
 

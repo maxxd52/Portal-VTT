@@ -11,16 +11,16 @@ globalThis.localStorage = {
   removeItem(k) { this._store.delete(k); }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261204a1');
-const { Selector } = await import('../js/core/selector.js?v=20261204a1');
-const { Service } = await import('../js/core/service.js?v=20261204a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261217a1');
+const { Selector } = await import('../js/core/selector.js?v=20261217a1');
+const { Service } = await import('../js/core/service.js?v=20261217a1');
 const {
   getMobileDragTargetTabs,
   parseDragSpec,
   resolveDropAction,
   resolveEntryFolder,
   shouldCollapseVaultOnMobileDrag
-} = await import('../js/utils/compendiumDragModel.js?v=20261204a1');
+} = await import('../js/utils/compendiumDragModel.js?v=20261217a1');
 
 test('S1-DND: resolveDropAction enforces strict drop targets for map, actor, item, and Baúl folders', () => {
   assert.deepEqual(parseDragSpec('map:bastion'), { kind: 'map', tab: 'maps', key: 'bastion' });
@@ -154,7 +154,7 @@ test('REVISION: CompendiumTouchDragViewMethods hit-tests before cleanup, ignores
   const lines = src.split(/\r?\n/).length;
   assert.ok(lines <= 600, `compendiumEventsView.js must stay <= 600 lines (got ${lines})`);
 
-  const { CompendiumTouchDragViewMethods } = await import('../js/ui/compendiumTouchDragView.js?v=20261204a1');
+  const { CompendiumTouchDragViewMethods } = await import('../js/ui/compendiumTouchDragView.js?v=20261217a1');
 
   const listeners = new Map();
   const winListeners = new Map();

@@ -2,10 +2,10 @@
    VIEW EVENTS: GLOBAL HUD, RAIL, STAGE & OVERLAY EVENT BINDINGS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261204a1';
-import { Service } from '../core/service.js?v=20261204a1';
-import { TabletopAudio } from '../services/tabletopAudio.js?v=20261204a1';
-import { shouldAllowNativeContextMenu } from '../utils/contextMenuModel.js?v=20261204a1';
+import { Selector } from '../core/selector.js?v=20261217a1';
+import { Service } from '../core/service.js?v=20261217a1';
+import { TabletopAudio } from '../services/tabletopAudio.js?v=20261217a1';
+import { shouldAllowNativeContextMenu } from '../utils/contextMenuModel.js?v=20261217a1';
 
 export const ViewEventsMethods = {
   bindEvents() {
@@ -131,6 +131,22 @@ export const ViewEventsMethods = {
       if (!btn) return;
       Service.state.rulerShape = btn.dataset.rulerShape;
       Service.notify();
+    });
+
+    this.els.btnRulerPin?.addEventListener('click', () => {
+      const next = Service.setRulerPinMode(!Service.state.rulerPinMode);
+      this.showActionToast(next ? 'Fijar armado: la siguiente área quedará en el mapa.' : 'Fijar cancelado.');
+    });
+
+    this.els.btnRulerClearTemplates?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!Service.isHostNetwork?.()) {
+        const count = Service.clearTacticalTemplates();
+        if (count > 0) this.showActionToast(`🗑 ${count} plantilla(s) eliminada(s).`);
+        return;
+      }
+      const rect = this.els.btnRulerClearTemplates.getBoundingClientRect();
+      this.openClearTemplatesContextMenu?.(rect.left + rect.width / 2, rect.bottom + 6);
     });
 
     this.els.drawColorRow?.addEventListener('click', (e) => {

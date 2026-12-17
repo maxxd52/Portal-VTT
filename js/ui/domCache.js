@@ -385,6 +385,8 @@ export function collectViewElements() {
     btnSaveProfile: byId('btnSaveProfile'),
     rulerShapePill: byId('rulerShapePill'),
     rulerShapeSeg: byId('rulerShapeSeg'),
+    btnRulerPin: byId('btnRulerPin'),
+    btnRulerClearTemplates: byId('btnRulerClearTemplates'),
     drawToolPill: byId('drawToolPill'),
     drawColorRow: byId('drawColorRow'),
     btnClearDrawStrokes: byId('btnClearDrawStrokes'),

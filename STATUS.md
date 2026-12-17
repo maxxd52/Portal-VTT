@@ -1,18 +1,16 @@
 # Project Status — RattleVTT
-- **Goal:** Client-side minimalist 2.5D hybrid VTT ("Shake the fate.") with unified sheets, dynamic lighting, 3D dice, weather FX, GM screen, combat tracker, map zones, zero-leak journal, theme SFX, P2P voice + music, and mobile player-first shell (`?v=20261204a1`).
+- **Goal:** Client-side minimalist 2.5D hybrid VTT ("Shake the fate.") with unified sheets, dynamic lighting, 3D dice, weather FX, GM screen, combat tracker, map zones, tactical templates, zero-leak journal, theme SFX, P2P voice + music, and mobile player-first shell (`?v=20261217a1`).
 - **Completed:**
   - Production Infra, Auth, P2P Redaction & R1–R5 Hardening (`ac55efe`): `dist/` live on `https://portal-vtt.pages.dev`.
-  - Mobile Polish & Single-Surface Shell (`?v=20261204a1`, uncommitted): Unified `[data-hscroll-bar]` horizontal scroll, `reconcileMobileSurface` single-surface exclusivity preserving `dice.hand`, `60dvh` mobile drawers, and bottom-anchored `[data-mobile-notice]`.
-  - Grid-First Map Calibration (`?v=20261204a1`, uncommitted): Replaced pixel-first cell size & redundant X/Y offset steppers in `#mapGridModal` with live `Cols × Filas` (`computeMapContentBounds`, `computeGridDimensionsFromBounds`), direct drag-to-align + 1px arrow-key nudge, `Calibrar 3×3`/`5×5` box-drag (`calibrateGridFromBox` + live preview guide), and collapsed-by-default `Ajuste fino` (`±0.5px`) preserving manual offset; kept `Escala (1 ficha)` visible in `Sin grilla`.
-  - Marquee Selection Clipping Fix (`?v=20261204a1`, uncommitted): Added `overflow: visible;` to `#overlayVectorSvg` so multi-token selection marquees (and ruler/area/zone overlays) render unclipped when dragging outside `2400×1600` map bounds.
-  - Verified: **445/445** unit tests passing (`node --test tests/*.test.mjs`), `npm run build` OK (`dist/`), `/revision` findings resolved, and browser checks clean (`0` JS console errors).
+  - Mobile Polish, Grid-First Calibration, Marquee Clipping & Native `.dd2vtt`/`.uvtt` Importer (`baf747f`): Pure `js/utils/uvttImporter.js` + drag-and-drop & Vault upload.
+  - Unified Tactical Templates & Zone Borders/Area Lighting (`?v=20261217a1`): One-shot `Fijar` + `Shift` pin on Ruler (`circle`/`cone`/`cube`/`line`), selective `Limpiar` by owner, P2P `ZONE_TEMPLATE_OP` with peer `inviteId` validation, unified `borderWall` (`none`/`wall`/`terrain`/`invisible`), and single-raycast `zone-area` Gaussian blur lighting (`lightRadiusMeters` 1–40m).
+  - Verified: **468/468** unit tests passing (`node --test tests/*.test.mjs`), `npm run build` OK (`dist/`), and `/revision` findings resolved.
 - **Closed Decisions:**
   - Hybrid Core/Pro infra: Cloudflare (Pages `dist/` + TURN + `vtt-turn` Worker) + Google (Firebase Auth/Firestore `portal-vtt-mk`).
-  - Grid calibration UX: `Cols × Filas` + drag-to-align + `Calibrar 3×3` by default, with collapsed `Ajuste fino` (`px` + `5×5`) escape hatch (discarded always-visible pixel/offset steppers).
-  - Top Foundry-parity feature priority: Native `.dd2vtt` / `.uvtt` Universal VTT map importer (`js/utils/uvttImporter.js`) before persistent tactical templates or tiles.
+  - Tactical templates & zone effects unified on `mapZones` + `zoneFxEngine` (no duplicate template system) with `borderWall` using `WALL_KINDS` and `zone-area` blur lighting.
 - **Open Risks / Gotchas:**
   - `workers/vtt-turn/worker.js` changes require `wrangler deploy` separately; non-interactive shell lacks `CLOUDFLARE_API_TOKEN` (Pages deploys via `git push origin main`).
   - Never set `display: none` on `#dice3dOverlay:not(.is-open)` (`Dice3DEngine` reads its closed `getBoundingClientRect()`).
-  - `js/ui/mapGridEditorView.js` is at 745 lines (above `~600` guideline); extract calibration handlers if expanded further.
+  - `js/ui/mapGridEditorView.js` (745 lines) and `js/ui/contextMenuView.js` (~720 lines) are above `~600` guideline; extract helpers if expanded further.
 - **Next Step:**
-  - Commit the `?v=20261204a1` uncommitted work when ready, then build the native `.dd2vtt`/`.uvtt` importer (`js/utils/uvttImporter.js` + drag-and-drop/Vault upload wiring) or tackle the mobile top-bar redesign.
+  - Placeable map tiles (furniture/props/roof layers) or mobile top-bar redesign.

@@ -2,13 +2,13 @@
    CANVAS LIGHTING VIEW: AMBIENT LAYER, ANIMATION LOOP & OFFSCREEN CACHES
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261204a1';
-import { Service } from '../core/service.js?v=20261204a1';
-import { fillFogMist } from '../utils/fogShader.js?v=20261204a1';
+import { Selector } from '../core/selector.js?v=20261217a1';
+import { Service } from '../core/service.js?v=20261217a1';
+import { fillFogMist } from '../utils/fogShader.js?v=20261217a1';
 import {
   computeLightAnimationSample,
   MAP_LIGHT_TONE_META
-} from '../utils/lightingModel.js?v=20261204a1';
+} from '../utils/lightingModel.js?v=20261217a1';
 
 export const CanvasLightingViewMethods = {
   getFogResolution() {
@@ -88,6 +88,16 @@ export const CanvasLightingViewMethods = {
     return true;
   },
 
+  _traceZoneLightShape(ctx, lp) {
+    if (lp?.zoneRect && typeof ctx?.roundRect === 'function') {
+      const { x, y, w, h, r } = lp.zoneRect;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r || 12);
+      return true;
+    }
+    return this._tracePolyPath(ctx, lp?.zonePoly);
+  },
+
   _getLightSeed(id) {
     const s = String(id || '');
     let h = 0;
@@ -98,7 +108,7 @@ export const CanvasLightingViewMethods = {
   _syncLightAnimationLoop(state, lightPolys = [], { fromAnimLoop = false } = {}) {
     const hasAnimated =
       !Selector.isNarrativeScene(state) &&
-      lightPolys.some((lp) => lp.kind === 'map' && lp.animation && lp.animation !== 'steady');
+      lightPolys.some((lp) => (lp.kind === 'map' || lp.kind === 'zone-area') && lp.animation && lp.animation !== 'steady');
 
     if (!hasAnimated) {
       if (this._lightAnimRafId && typeof cancelAnimationFrame === 'function') {
@@ -122,7 +132,7 @@ export const CanvasLightingViewMethods = {
       const curLights = Selector.getActiveLightPolygons(Service.state);
       const stillActive =
         !Selector.isNarrativeScene(Service.state) &&
-        curLights.some((lp) => lp.kind === 'map' && lp.animation && lp.animation !== 'steady');
+        curLights.some((lp) => (lp.kind === 'map' || lp.kind === 'zone-area') && lp.animation && lp.animation !== 'steady');
       if (!stillActive) return;
       lastDraw = now;
       this.drawFogCanvas(Service.state, now, { fromAnimLoop: true, precomputedLightPolys: curLights });
@@ -201,11 +211,37 @@ export const CanvasLightingViewMethods = {
           targetCtx.restore();
         };
 
+        const maskScale = mctx ? res.softMaskScale : res.scale;
+        const punchZoneArea = (lp, edgeRadius, alpha = 1) => {
+          if (!(edgeRadius > 0) || !this._tracePolyPath(targetCtx, lp.poly)) return;
+          const blurPx = Math.min(32, Math.max(4, Math.round(edgeRadius * 0.36 * maskScale)));
+          targetCtx.save();
+          targetCtx.clip();
+          if (this._traceZoneLightShape(targetCtx, lp)) {
+            targetCtx.lineJoin = 'round';
+            targetCtx.lineCap = 'round';
+            targetCtx.globalAlpha = alpha;
+            if ('filter' in targetCtx) targetCtx.filter = `blur(${blurPx}px)`;
+            targetCtx.fillStyle = 'rgba(0, 0, 0, 1)';
+            targetCtx.fill();
+            targetCtx.strokeStyle = 'rgba(0, 0, 0, 1)';
+            targetCtx.lineWidth = Math.max(2, edgeRadius * 1.15);
+            targetCtx.stroke();
+            if ('filter' in targetCtx) targetCtx.filter = 'none';
+          }
+          targetCtx.restore();
+        };
+
         for (const lp of lightPolys) {
           const sample = computeLightAnimationSample(lp.animation || 'steady', nowMs, this._getLightSeed(lp.id));
-          const effR = Math.max(10, lp.radiusPx * sample.radiusScale);
           const punchAlpha = lp.animation === 'faulty' ? Math.min(1, sample.alphaScale) : 1;
-          punchRadial(lp.x, lp.y, effR, lp.poly, punchAlpha, lp.occupiedHalfPx || null);
+          if (lp.kind === 'zone-area' && Array.isArray(lp.zonePoly)) {
+            const effEdge = Math.max(8, (lp.edgeRadiusPx || 80) * sample.radiusScale);
+            punchZoneArea(lp, effEdge, punchAlpha);
+          } else {
+            const effR = Math.max(10, lp.radiusPx * sample.radiusScale);
+            punchRadial(lp.x, lp.y, effR, lp.poly, punchAlpha, lp.occupiedHalfPx || null);
+          }
         }
 
         if ((plan.ambientId === 'darkness' || plan.ambientId === 'night') && visSources.length > 0) {
@@ -255,10 +291,31 @@ export const CanvasLightingViewMethods = {
       if (!(lp.radiusPx > 0) || !this._tracePolyPath(actx, lp.poly)) continue;
       const tone = MAP_LIGHT_TONE_META[lp.tone] || MAP_LIGHT_TONE_META.warm;
       const sample = computeLightAnimationSample(lp.animation || 'steady', nowMs, this._getLightSeed(lp.id));
-      const effR = Math.max(10, lp.radiusPx * sample.radiusScale);
       actx.save();
       actx.clip();
-      actx.globalAlpha = Math.max(0.15, Math.min(1, sample.alphaScale));
+      const baseAlpha = Math.max(0.15, Math.min(1, sample.alphaScale));
+      if (lp.kind === 'zone-area' && Array.isArray(lp.zonePoly)) {
+        const effEdge = Math.max(8, (lp.edgeRadiusPx || 80) * sample.radiusScale);
+        const glowBlur = Math.min(28, Math.max(4, Math.round(effEdge * 0.34 * res.scale)));
+        if (this._traceZoneLightShape(actx, lp)) {
+          actx.lineJoin = 'round';
+          actx.lineCap = 'round';
+          if ('filter' in actx) actx.filter = `blur(${glowBlur}px)`;
+          actx.strokeStyle = tone.midRgba;
+          actx.globalAlpha = baseAlpha * 0.55;
+          actx.lineWidth = Math.max(2, effEdge * 1.15);
+          actx.stroke();
+          actx.globalAlpha = baseAlpha * 0.62;
+          actx.fillStyle = tone.coreRgba;
+          actx.fill();
+          if ('filter' in actx) actx.filter = 'none';
+        }
+        actx.restore();
+        continue;
+      }
+
+      const effR = Math.max(10, lp.radiusPx * sample.radiusScale);
+      actx.globalAlpha = baseAlpha;
       const grad = actx.createRadialGradient(lp.x, lp.y, effR * 0.04, lp.x, lp.y, effR);
       grad.addColorStop(0, tone.coreRgba);
       grad.addColorStop(0.48, tone.midRgba);

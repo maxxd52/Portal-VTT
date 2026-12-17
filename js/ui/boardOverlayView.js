@@ -2,20 +2,20 @@
    BOARD OVERLAY VIEW: ZONES CANVAS, FX LOOP & VECTOR OVERLAY SVG
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261204a1';
-import { Service } from '../core/service.js?v=20261204a1';
-import { measureGridDistance, normalizeGridConfig } from '../utils/gridGeometry.js?v=20261204a1';
-import { formatDistance } from '../utils/lightingModel.js?v=20261204a1';
+import { Selector } from '../core/selector.js?v=20261217a1';
+import { Service } from '../core/service.js?v=20261217a1';
+import { measureGridDistance, normalizeGridConfig } from '../utils/gridGeometry.js?v=20261217a1';
+import { formatDistance } from '../utils/lightingModel.js?v=20261217a1';
 import {
   MAP_ZONE_TONE_META,
   getMapZoneBounds,
   getMapZonePolygon,
   isZoneFxAnimated
-} from '../utils/mapZoneModel.js?v=20261204a1';
+} from '../utils/mapZoneModel.js?v=20261217a1';
 import {
   drawZoneFxInBounds,
   resolveZoneFxFrameBudget
-} from '../utils/zoneFxEngine.js?v=20261204a1';
+} from '../utils/zoneFxEngine.js?v=20261217a1';
 import {
   computeDoorPlacementOnWall,
   findWallEndpointNearPoint,
@@ -27,7 +27,7 @@ import {
   normalizeWallKind,
   resolveWallDrawPoint,
   shouldShowWallBlueprint
-} from '../utils/wallGeometry.js?v=20261204a1';
+} from '../utils/wallGeometry.js?v=20261217a1';
 
 export const BoardOverlayViewMethods = {
   drawZoneCanvas(state, { nowMs = null, force = false, fromLoop = false, precomputedZones = null } = {}) {
@@ -473,12 +473,14 @@ export const BoardOverlayViewMethods = {
       const cells = measureGridDistance(grid, x1, y1, x2, y2);
       const distLabel = formatDistance(cells * grid.metersPerUnit, visionCfg.distanceUnit);
       const shape = state.rulerShape || 'line';
+      const isPinPreview = Boolean(state.rulerPinMode);
+      const dashAttr = isPinPreview ? '' : 'stroke-dasharray="6 4"';
       const mx = (x1 + x2) / 2;
       const my = (y1 + y2) / 2;
 
       if (shape === 'circle') {
         parts.push(`
-          <circle cx="${x1}" cy="${y1}" r="${dist}" fill="rgba(245, 158, 11, 0.16)" stroke="#f59e0b" stroke-width="3" stroke-dasharray="6 4" />
+          <circle cx="${x1}" cy="${y1}" r="${dist}" fill="rgba(245, 158, 11, 0.16)" stroke="#f59e0b" stroke-width="3" ${dashAttr} />
           <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="4 4" />
         `);
       } else if (shape === 'cone') {
@@ -489,7 +491,7 @@ export const BoardOverlayViewMethods = {
         const bx = x1 + Math.cos(ang + half) * dist;
         const by = y1 + Math.sin(ang + half) * dist;
         parts.push(`
-          <polygon points="${x1},${y1} ${ax},${ay} ${bx},${by}" fill="rgba(245, 158, 11, 0.18)" stroke="#f59e0b" stroke-width="3" stroke-linejoin="round" />
+          <path d="M ${x1},${y1} L ${ax},${ay} A ${dist},${dist} 0 0,1 ${bx},${by} Z" fill="rgba(245, 158, 11, 0.18)" stroke="#f59e0b" stroke-width="3" stroke-linejoin="round" ${dashAttr} />
         `);
       } else if (shape === 'cube') {
         const isAreaCentered = state.tool === 'areaSelect' && state.areaSelectConfig;
@@ -504,14 +506,15 @@ export const BoardOverlayViewMethods = {
         const sideDist = formatDistance(sideCells * grid.metersPerUnit, visionCfg.distanceUnit);
         const cubeText = grid.type === 'none' ? sideDist : `${sideCells}×${sideCells} cas`;
         parts.push(`
-          <rect x="${rx}" y="${ry}" width="${side}" height="${side}" fill="rgba(245, 158, 11, 0.16)" stroke="#f59e0b" stroke-width="3" stroke-dasharray="6 4" />
+          <rect x="${rx}" y="${ry}" width="${side}" height="${side}" rx="12" ry="12" fill="rgba(245, 158, 11, 0.16)" stroke="#f59e0b" stroke-width="3" ${dashAttr} />
           ${isAreaCentered ? `<circle cx="${x1}" cy="${y1}" r="5" fill="#f59e0b" />` : ''}
           <rect x="${labelX - 62}" y="${labelY - 26}" width="124" height="22" rx="11" fill="#0f172a" stroke="#f59e0b" stroke-width="2" />
           <text x="${labelX}" y="${labelY - 11}" fill="#ffffff" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">${cubeText}</text>
         `);
       } else {
-        if (state.tool === 'areaSelect' && state.areaSelectConfig && dist > 1) {
-          const halfW = (grid.cellSize || 80) * 0.5;
+        const isAreaBeam = state.tool === 'areaSelect' && state.areaSelectConfig;
+        if ((isAreaBeam || isPinPreview) && dist > 1) {
+          const halfW = isAreaBeam ? (grid.cellSize || 80) * 0.5 : Math.max(12, (grid.cellSize || 80) * 0.25);
           const nx = -(y2 - y1) / dist;
           const ny = (x2 - x1) / dist;
           const p1x = x1 + nx * halfW, p1y = y1 + ny * halfW;
@@ -519,7 +522,7 @@ export const BoardOverlayViewMethods = {
           const p3x = x2 - nx * halfW, p3y = y2 - ny * halfW;
           const p4x = x1 - nx * halfW, p4y = y1 - ny * halfW;
           parts.push(`
-            <polygon points="${p1x},${p1y} ${p2x},${p2y} ${p3x},${p3y} ${p4x},${p4y}" fill="rgba(245, 158, 11, 0.16)" stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="6 4" stroke-linejoin="round" />
+            <polygon points="${p1x},${p1y} ${p2x},${p2y} ${p3x},${p3y} ${p4x},${p4y}" fill="rgba(245, 158, 11, 0.16)" stroke="#f59e0b" stroke-width="2.5" ${dashAttr} stroke-linejoin="round" />
           `);
         }
         parts.push(`

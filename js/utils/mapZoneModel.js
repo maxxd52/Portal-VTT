@@ -4,6 +4,23 @@
 
 export const MAP_ZONE_SHAPES = ['rect', 'poly'];
 
+export const MAP_ZONE_CATEGORIES = ['scenery', 'template'];
+
+export const MAP_ZONE_BORDER_WALLS = ['none', 'wall', 'terrain', 'invisible'];
+
+export const TACTICAL_TEMPLATE_SHAPES = ['circle', 'cone', 'cube', 'line'];
+
+export const MAX_PLAYER_TEMPLATES_PER_SCENE = 8;
+
+const ZONE_TONE_TO_LIGHT_TONE = {
+  slate: 'neutral',
+  amber: 'warm',
+  emerald: 'cool',
+  cyan: 'cool',
+  violet: 'magic',
+  rose: 'danger'
+};
+
 export const MAP_ZONE_TONES = ['slate', 'amber', 'emerald', 'cyan', 'violet', 'rose'];
 
 export const MAP_ZONE_TONE_META = {
@@ -193,6 +210,21 @@ export function normalizeMapZone(raw = {}, fallbackSceneKey = 'bastion') {
     y = Math.round(y1);
   }
 
+  const category = raw?.category === 'template' ? 'template' : 'scenery';
+  const ownerSeatId = String(raw?.ownerSeatId || '').trim();
+  const ownerLabel = String(raw?.ownerLabel || '').trim();
+  const templateShape = TACTICAL_TEMPLATE_SHAPES.includes(raw?.templateShape) ? raw.templateShape : '';
+  const borderWall = MAP_ZONE_BORDER_WALLS.includes(raw?.borderWall)
+    ? raw.borderWall
+    : raw?.vision === 'block_sight'
+      ? 'wall'
+      : raw?.vision === 'obscure'
+        ? 'terrain'
+        : 'none';
+  const emitLight = Boolean(raw?.emitLight);
+  const rawLightR = Number(raw?.lightRadiusMeters);
+  const lightRadiusMeters = Number.isFinite(rawLightR) && rawLightR > 0 ? Math.round(clamp(rawLightR, 1, 40) * 10) / 10 : 9;
+
   return {
     id: String(raw?.id || '').trim(),
     sceneKey,
@@ -204,7 +236,14 @@ export function normalizeMapZone(raw = {}, fallbackSceneKey = 'bastion') {
     points,
     tone,
     fx,
-    hidden: Boolean(raw?.hidden)
+    hidden: Boolean(raw?.hidden),
+    category,
+    ownerSeatId,
+    ownerLabel,
+    templateShape,
+    borderWall,
+    emitLight,
+    lightRadiusMeters
   };
 }
 
@@ -309,4 +348,204 @@ export function dedupePolygonDraftPoints(points = [], minDistPx = 2) {
     }
   }
   return out;
+}
+
+export function buildTacticalTemplateZoneSpec({
+  shape = 'circle',
+  x1 = 0,
+  y1 = 0,
+  x2 = 0,
+  y2 = 0,
+  cellSize = 80,
+  tone = 'amber',
+  fx = 'perimeter',
+  ownerSeatId = '',
+  ownerLabel = ''
+} = {}) {
+  const ax = Number(x1) || 0;
+  const ay = Number(y1) || 0;
+  const bx = Number(x2) || 0;
+  const by = Number(y2) || 0;
+  const dist = Math.hypot(bx - ax, by - ay);
+  if (dist < 12) return null;
+
+  const tShape = TACTICAL_TEMPLATE_SHAPES.includes(shape) ? shape : 'circle';
+  const cs = Math.max(24, Number(cellSize) || 80);
+  const cleanTone = MAP_ZONE_TONES.includes(tone) ? tone : 'amber';
+  const cleanFx = normalizeZoneFx(fx);
+  const base = {
+    category: 'template',
+    templateShape: tShape,
+    tone: cleanTone,
+    fx: cleanFx,
+    ownerSeatId: String(ownerSeatId || '').trim(),
+    ownerLabel: String(ownerLabel || '').trim(),
+    hidden: false,
+    borderWall: 'none',
+    emitLight: false
+  };
+
+  if (tShape === 'cube') {
+    const side = Math.max(Math.abs(bx - ax), Math.abs(by - ay), cs * 0.5);
+    const rx = bx >= ax ? ax : ax - side;
+    const ry = by >= ay ? ay : ay - side;
+    return { ...base, shape: 'rect', x: Math.round(rx), y: Math.round(ry), w: Math.round(side), h: Math.round(side) };
+  }
+
+  if (tShape === 'cone') {
+    const ang = Math.atan2(by - ay, bx - ax);
+    const half = 0.46;
+    const arcSteps = 8;
+    const points = [{ x: Math.round(ax), y: Math.round(ay) }];
+    for (let i = 0; i <= arcSteps; i++) {
+      const a = ang - half + (2 * half * i) / arcSteps;
+      points.push({
+        x: Math.round(ax + Math.cos(a) * dist),
+        y: Math.round(ay + Math.sin(a) * dist)
+      });
+    }
+    return { ...base, shape: 'poly', points };
+  }
+
+  if (tShape === 'line') {
+    const halfW = Math.max(12, cs * 0.25);
+    const nx = -(by - ay) / dist;
+    const ny = (bx - ax) / dist;
+    const points = [
+      { x: Math.round(ax + nx * halfW), y: Math.round(ay + ny * halfW) },
+      { x: Math.round(bx + nx * halfW), y: Math.round(by + ny * halfW) },
+      { x: Math.round(bx - nx * halfW), y: Math.round(by - ny * halfW) },
+      { x: Math.round(ax - nx * halfW), y: Math.round(ay - ny * halfW) }
+    ];
+    return { ...base, shape: 'poly', points };
+  }
+
+  // 'circle'
+  const segs = 24;
+  const points = [];
+  for (let i = 0; i < segs; i++) {
+    const a = (Math.PI * 2 * i) / segs;
+    points.push({
+      x: Math.round(ax + Math.cos(a) * dist),
+      y: Math.round(ay + Math.sin(a) * dist)
+    });
+  }
+  return { ...base, shape: 'poly', points };
+}
+
+export function canEditMapZone(zone, { isHost = false, seatId = '' } = {}) {
+  if (!zone) return false;
+  if (isHost) return true;
+  const cleanSeat = String(seatId || '').trim();
+  return Boolean(cleanSeat && zone.category === 'template' && zone.ownerSeatId === cleanSeat);
+}
+
+export function groupTacticalTemplatesByOwner(zones = []) {
+  if (!Array.isArray(zones)) return [];
+  const byOwner = new Map();
+  for (const z of zones) {
+    if (!z || z.category !== 'template') continue;
+    const seat = String(z.ownerSeatId || '').trim();
+    const cur = byOwner.get(seat) || {
+      ownerSeatId: seat,
+      ownerLabel: String(z.ownerLabel || '').trim() || (seat ? 'Jugador' : 'DJ'),
+      count: 0
+    };
+    cur.count += 1;
+    byOwner.set(seat, cur);
+  }
+  return Array.from(byOwner.values());
+}
+
+export function getZoneVirtualWallSegments(zone) {
+  if (!zone || zone.hidden) return [];
+  const kind = MAP_ZONE_BORDER_WALLS.includes(zone.borderWall)
+    ? zone.borderWall
+    : zone.vision === 'block_sight'
+      ? 'wall'
+      : zone.vision === 'obscure'
+        ? 'terrain'
+        : 'none';
+  if (kind === 'none') return [];
+  const poly = getMapZonePolygon(zone);
+  if (poly.length < 3) return [];
+  const segs = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i];
+    const b = poly[(i + 1) % poly.length];
+    if (Math.hypot(b.x - a.x, b.y - a.y) < 1) continue;
+    segs.push({
+      id: `zw-${zone.id}-${i}`,
+      sourceZoneId: zone.id,
+      x1: a.x,
+      y1: a.y,
+      x2: b.x,
+      y2: b.y,
+      kind,
+      door: 'none',
+      open: false,
+      locked: false
+    });
+  }
+  return segs;
+}
+
+export function getZoneVirtualLights(zone, { maxEmitters = 10, spacingPx = 140 } = {}) {
+  if (!zone || zone.hidden || !zone.emitLight) return [];
+  const poly = getMapZonePolygon(zone);
+  if (poly.length < 3) return [];
+
+  const edges = [];
+  let totalLen = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i];
+    const b = poly[(i + 1) % poly.length];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len < 1) continue;
+    edges.push({ a, b, len });
+    totalLen += len;
+  }
+  if (totalLen < 1) return [];
+
+  const cap = Math.max(1, Number(maxEmitters) || 10);
+  const step = Math.max(96, Number(spacingPx) || 140);
+  const desired = Math.max(2, Math.min(cap, Math.round(totalLen / step)));
+  const interval = totalLen / desired;
+
+  const points = [];
+  let accum = 0;
+  let nextSample = interval * 0.5;
+  for (const edge of edges) {
+    while (nextSample <= accum + edge.len + 1e-6 && points.length < desired) {
+      const t = Math.max(0, Math.min(1, (nextSample - accum) / edge.len));
+      points.push({
+        x: Math.round(edge.a.x + (edge.b.x - edge.a.x) * t),
+        y: Math.round(edge.a.y + (edge.b.y - edge.a.y) * t)
+      });
+      nextSample += interval;
+    }
+    accum += edge.len;
+  }
+
+  const radiusMeters = Number(zone.lightRadiusMeters) > 0 ? Number(zone.lightRadiusMeters) : 9;
+  const tone = ZONE_TONE_TO_LIGHT_TONE[zone.tone] || 'warm';
+  const animation = zone.fx === 'sparks' ? 'flame' : 'steady';
+  const sceneKey = zone.sceneKey || 'bastion';
+
+  return points.map((pt, idx) => ({
+    id: `zl-${zone.id}-${idx}`,
+    sourceZoneId: zone.id,
+    sceneKey,
+    x: pt.x,
+    y: pt.y,
+    radiusMeters,
+    tone,
+    enabled: true,
+    animation,
+    virtual: true
+  }));
+}
+
+export function getZoneVirtualLight(zone) {
+  return getZoneVirtualLights(zone, { maxEmitters: 1 })[0] || null;
 }

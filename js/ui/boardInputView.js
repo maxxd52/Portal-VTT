@@ -2,17 +2,17 @@
    BOARD INPUT VIEW: DBLCLICK, CONTEXT MENU, WHEEL, DRAG-AND-DROP & SHORTCUTS
    ========================================================================== */
 
-import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS, COMPENDIUM_MAPS } from '../data/compendium.js?v=20261204a1';
-import { CartridgePacker } from '../services/cartridgePacker.js?v=20261204a1';
-import { WebPConverter } from '../utils/webpConverter.js?v=20261204a1';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261204a1';
-import { resolveTokenDoubleClickAction } from '../utils/worldRedaction.js?v=20261204a1';
-import { findWallNearPoint, resolveWallDrawPoint } from '../utils/wallGeometry.js?v=20261204a1';
-import { dedupePolygonDraftPoints, findMapZoneAtPoint } from '../utils/mapZoneModel.js?v=20261204a1';
-import { resolveDropAction } from '../utils/compendiumDragModel.js?v=20261204a1';
-import { isUvttFileName } from '../utils/uvttImporter.js?v=20261204a1';
-import { Selector } from '../core/selector.js?v=20261204a1';
-import { Service } from '../core/service.js?v=20261204a1';
+import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS, COMPENDIUM_MAPS } from '../data/compendium.js?v=20261217a1';
+import { CartridgePacker } from '../services/cartridgePacker.js?v=20261217a1';
+import { WebPConverter } from '../utils/webpConverter.js?v=20261217a1';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261217a1';
+import { resolveTokenDoubleClickAction } from '../utils/worldRedaction.js?v=20261217a1';
+import { findWallNearPoint, resolveWallDrawPoint } from '../utils/wallGeometry.js?v=20261217a1';
+import { findMapZoneAtPoint, canEditMapZone } from '../utils/mapZoneModel.js?v=20261217a1';
+import { resolveDropAction } from '../utils/compendiumDragModel.js?v=20261217a1';
+import { isUvttFileName } from '../utils/uvttImporter.js?v=20261217a1';
+import { Selector } from '../core/selector.js?v=20261217a1';
+import { Service } from '../core/service.js?v=20261217a1';
 
 export const BoardInputViewMethods = {
   async executeCompendiumDrop(dragSpec, { clientX = 0, clientY = 0, target = null } = {}) {
@@ -174,6 +174,18 @@ export const BoardInputViewMethods = {
             this.openMapZoneContextMenu?.(e.clientX, e.clientY, hitZone);
             return;
           }
+        }
+      }
+      if (!this.ctxTargetTokenId) {
+        const isHost = Service.isHostNetwork?.() ?? false;
+        const seatId = isHost ? '' : String(Service.state.activeInviteId || '').trim();
+        const activeTemplates = Selector.getActiveMapZones(Service.state, { includeHidden: isHost }).filter(
+          (z) => z && z.category === 'template' && canEditMapZone(z, { isHost, seatId })
+        );
+        const hitTpl = findMapZoneAtPoint(activeTemplates, this.ctxWorldPos.x, this.ctxWorldPos.y);
+        if (hitTpl) {
+          this.openMapZoneContextMenu?.(e.clientX, e.clientY, hitTpl);
+          return;
         }
       }
       if (this.ctxTargetTokenId) {

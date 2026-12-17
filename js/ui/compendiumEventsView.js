@@ -2,17 +2,17 @@
    COMPENDIUM EVENTS VIEW: FORMULARIOS, PICKERS Y DRAG-AND-DROP DE CARPETAS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261204a1';
-import { Service } from '../core/service.js?v=20261204a1';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261204a1';
+import { Selector } from '../core/selector.js?v=20261217a1';
+import { Service } from '../core/service.js?v=20261217a1';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261217a1';
 import {
   displayValueToMeters,
   normalizeSceneLighting
-} from '../utils/lightingModel.js?v=20261204a1';
-import { clampTokenSize } from '../utils/tokenTemplateSync.js?v=20261204a1';
-import { parseDragSpec } from '../utils/compendiumDragModel.js?v=20261204a1';
-import { isUvttFileName } from '../utils/uvttImporter.js?v=20261204a1';
-import { CompendiumTouchDragViewMethods } from './compendiumTouchDragView.js?v=20261204a1';
+} from '../utils/lightingModel.js?v=20261217a1';
+import { clampTokenSize } from '../utils/tokenTemplateSync.js?v=20261217a1';
+import { parseDragSpec } from '../utils/compendiumDragModel.js?v=20261217a1';
+import { isUvttFileName } from '../utils/uvttImporter.js?v=20261217a1';
+import { CompendiumTouchDragViewMethods } from './compendiumTouchDragView.js?v=20261217a1';
 
 export const CompendiumEventsViewMethods = {
   ...CompendiumTouchDragViewMethods,

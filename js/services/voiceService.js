@@ -8,8 +8,8 @@ import {
   normalizeVoicePrefs,
   optimizeOpusVoiceSdp,
   sanitizeVoiceStatePayload
-} from '../utils/audioMeshModel.js?v=20261204a1';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261204a1';
+} from '../utils/audioMeshModel.js?v=20261217a1';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261217a1';
 
 const VOICE_PREFS_STORAGE_KEY = 'portal_voice_prefs_v1';
 

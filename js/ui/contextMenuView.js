@@ -2,8 +2,8 @@
    CONTEXT MENU VIEW: APPLE-STYLE UNIFIED CONTEXTUAL MENU ENGINE
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261204a1';
-import { Service } from '../core/service.js?v=20261204a1';
+import { Selector } from '../core/selector.js?v=20261217a1';
+import { Service } from '../core/service.js?v=20261217a1';
 import {
   AMBIENT_LIGHT_META,
   MAP_LIGHT_ANIMATION_META,
@@ -12,25 +12,26 @@ import {
   MAP_LIGHT_TONES,
   formatDistance,
   stepDistanceMeters
-} from '../utils/lightingModel.js?v=20261204a1';
+} from '../utils/lightingModel.js?v=20261217a1';
 import {
   MAP_ZONE_FX,
   MAP_ZONE_FX_META,
   MAP_ZONE_TONES,
   MAP_ZONE_TONE_META,
   normalizeZoneFx
-} from '../utils/mapZoneModel.js?v=20261204a1';
+} from '../utils/mapZoneModel.js?v=20261217a1';
 import {
   computeContextMenuPosition,
   buildDiceDieMenuSpec,
   buildDiceBarMenuSpec,
   buildMapMenuSpec,
   buildMapLightMenuSpec,
+  buildClearTemplatesMenuSpec,
   buildMapZoneMenuSpec,
   buildWallMenuSpec
-} from '../utils/contextMenuModel.js?v=20261204a1';
-import { WEATHER_META, normalizeWeatherType } from '../utils/weatherEngine.js?v=20261204a1';
-import { renderUiLineIcon, hasUiLineIcon } from '../utils/uiIcons.js?v=20261204a1';
+} from '../utils/contextMenuModel.js?v=20261217a1';
+import { WEATHER_META, normalizeWeatherType } from '../utils/weatherEngine.js?v=20261217a1';
+import { renderUiLineIcon, hasUiLineIcon } from '../utils/uiIcons.js?v=20261217a1';
 
 export const ContextMenuViewMethods = {
   positionContextMenu(clientX, clientY) {
@@ -516,8 +517,18 @@ export const ContextMenuViewMethods = {
 
   openMapZoneContextMenu(clientX, clientY, zone) {
     if (!zone || !zone.id) return;
+    const isHost = Service.isHostNetwork?.() ?? Service.state.role === 'gm';
     const renderZoneMenu = (curZone) => {
-      const spec = buildMapZoneMenuSpec(curZone);
+      const activeKey = Service.getActiveSceneKey?.() || '';
+      const ownerSeat = String(curZone.ownerSeatId || '').trim();
+      const ownerTemplateCount = (Service.state.mapZones || []).filter(
+        (z) =>
+          z &&
+          z.sceneKey === activeKey &&
+          z.category === 'template' &&
+          String(z.ownerSeatId || '').trim() === ownerSeat
+      ).length;
+      const spec = buildMapZoneMenuSpec(curZone, { isHost, ownerTemplateCount });
       if (this.els.contextToolsRow) {
         this.els.contextToolsRow.classList.add('hidden');
         this.els.contextToolsRow.classList.remove('grid');
@@ -546,12 +557,46 @@ export const ContextMenuViewMethods = {
         return `<button type="button" data-ctx-zone-fx="${fxId}" class="portal-seg-btn py-1 px-1 text-[9.5px] font-semibold flex items-center justify-center ${active ? 'is-active' : ''}">${this.escapeHtml(meta.label)}</button>`;
       }).join('');
 
+      const curBorder = curZone.borderWall || 'none';
+      const borderOptions = [
+        ['none', 'Sin muro'],
+        ['wall', 'Sólido'],
+        ['terrain', 'Relieve'],
+        ['invisible', 'Invisible']
+      ];
+      const borderPills = isHost
+        ? `<div class="portal-seg grid grid-cols-4 gap-0.5">${borderOptions
+            .map(
+              ([bId, bLabel]) =>
+                `<button type="button" data-ctx-zone-border="${bId}" class="portal-seg-btn py-1 px-1 text-[9.5px] font-semibold flex items-center justify-center ${curBorder === bId ? 'is-active' : ''}">${bLabel}</button>`
+            )
+            .join('')}</div>`
+        : '';
+      const unit = Selector.getSystemVisionConfig(Service.state).distanceUnit;
+      const curLightRadius = Number(curZone.lightRadiusMeters) || 9;
+      const lightRow = isHost
+        ? `<div class="flex items-center gap-1">
+            <button type="button" data-ctx-zone-light class="portal-seg-btn flex-1 py-1 px-2 text-[10px] font-semibold flex items-center justify-center rounded-lg ${curZone.emitLight ? 'is-active' : ''}">Emite luz</button>
+            ${
+              curZone.emitLight
+                ? `<div class="portal-seg flex items-center gap-0.5 px-1 py-0.5 shrink-0" title="Radio de luz (Shift: ±5)">
+                    <button type="button" data-ctx-zone-light-step="-1" class="portal-seg-btn px-1.5 py-0.5 text-[10.5px] font-bold">−</button>
+                    <span class="font-mono-tech text-[10px] font-semibold px-1 min-w-[34px] text-center">${this.escapeHtml(formatDistance(curLightRadius, unit))}</span>
+                    <button type="button" data-ctx-zone-light-step="1" class="portal-seg-btn px-1.5 py-0.5 text-[10.5px] font-bold">+</button>
+                  </div>`
+                : ''
+            }
+          </div>`
+        : '';
+
       this.els.contextSubOptionsRow.className = 'flex flex-col gap-1.5 pt-1';
       this.els.contextSubOptionsRow.style.order = '1';
       this.els.contextDynamicRow.style.order = '2';
       this.els.contextSubOptionsRow.innerHTML = `
         <div class="portal-seg grid grid-cols-6 gap-0.5">${tonePills}</div>
         <div class="portal-seg grid grid-cols-3 gap-0.5">${fxPills}</div>
+        ${borderPills}
+        ${lightRow}
       `;
 
       const refresh = () => {
@@ -575,6 +620,30 @@ export const ContextMenuViewMethods = {
         });
       });
 
+      this.els.contextSubOptionsRow.querySelectorAll('[data-ctx-zone-border]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          Service.updateMapZone(curZone.id, { borderWall: btn.dataset.ctxZoneBorder });
+          refresh();
+        });
+      });
+
+      this.els.contextSubOptionsRow.querySelector('[data-ctx-zone-light]')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        Service.updateMapZone(curZone.id, { emitLight: !curZone.emitLight });
+        refresh();
+      });
+
+      this.els.contextSubOptionsRow.querySelectorAll('[data-ctx-zone-light-step]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const dir = Number(btn.dataset.ctxZoneLightStep) || 0;
+          const nextR = stepDistanceMeters(curLightRadius, dir, { unit, shift: Boolean(e.shiftKey), min: 1, max: 40 });
+          Service.updateMapZone(curZone.id, { lightRadiusMeters: nextR });
+          refresh();
+        });
+      });
+
       this.renderContextMenuSections(this.els.contextDynamicRow, spec.sections, (act) => {
         if (act === 'toggle-hidden') {
           Service.updateMapZone(curZone.id, { hidden: !curZone.hidden });
@@ -584,12 +653,51 @@ export const ContextMenuViewMethods = {
           if (copy) this.showActionToast?.('⧉ Zona duplicada');
         } else if (act === 'delete-zone') {
           Service.deleteMapZone(curZone.id);
-          this.showActionToast?.('🗑 Zona eliminada');
+          this.showActionToast?.('🗑 Eliminada');
+        } else if (act === 'clear-owner-templates') {
+          const count = Service.clearTacticalTemplates({ ownerSeatId: curZone.ownerSeatId || '' });
+          this.showActionToast?.(`🗑 ${count} plantilla(s) eliminada(s)`);
         }
       });
     };
 
     renderZoneMenu(zone);
+    this.positionContextMenu(clientX, clientY);
+  },
+
+  openClearTemplatesContextMenu(clientX, clientY) {
+    const activeTemplates = Selector.getActiveMapZones(Service.state, { includeHidden: true }).filter(
+      (z) => z && z.category === 'template'
+    );
+    if (activeTemplates.length === 0) return;
+    const spec = buildClearTemplatesMenuSpec(activeTemplates);
+    if (this.els.contextToolsRow) {
+      this.els.contextToolsRow.classList.add('hidden');
+      this.els.contextToolsRow.classList.remove('grid');
+    }
+    if (this.els.contextSubOptionsRow) {
+      this.els.contextSubOptionsRow.className = 'hidden';
+      this.els.contextSubOptionsRow.innerHTML = '';
+    }
+    if (this.els.contextTokenHeader) {
+      this.els.contextTokenHeader.style.order = '0';
+      this.els.contextTokenHeader.className = 'flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-[11px]';
+      this.els.contextTokenHeader.innerHTML = `
+        <span class="font-semibold truncate max-w-[165px]">${this.escapeHtml(spec.header.title)}</span>
+        <span class="opacity-65 text-[10px] font-mono-tech shrink-0">${this.escapeHtml(spec.header.subtitle)}</span>
+      `;
+    }
+    this.els.contextDynamicRow.style.order = '1';
+    this.renderContextMenuSections(this.els.contextDynamicRow, spec.sections, (act) => {
+      if (act === 'clear-all-templates') {
+        const count = Service.clearTacticalTemplates();
+        this.showActionToast?.(`🗑 ${count} plantilla(s) eliminada(s)`);
+      } else if (act.startsWith('clear-owner:')) {
+        const seatId = act.slice('clear-owner:'.length);
+        const count = Service.clearTacticalTemplates({ ownerSeatId: seatId });
+        this.showActionToast?.(`🗑 ${count} plantilla(s) eliminada(s)`);
+      }
+    });
     this.positionContextMenu(clientX, clientY);
   }
 };

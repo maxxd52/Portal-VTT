@@ -2,9 +2,9 @@
    SELECTOR: CONSULTAS PURAS DE COORDENADAS, RAYCASTING 2D Y SERIALIZACIÓN
    ========================================================================== */
 
-import { createDefaultGmScreen } from '../data/gmScreenPresets.js?v=20261204a1';
-import { normalizeGridConfig, snapToGrid } from '../utils/gridGeometry.js?v=20261204a1';
-import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261204a1';
+import { createDefaultGmScreen } from '../data/gmScreenPresets.js?v=20261217a1';
+import { normalizeGridConfig, snapToGrid } from '../utils/gridGeometry.js?v=20261217a1';
+import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261217a1';
 import {
   castVisibilityRay,
   clipSegmentToRect,
@@ -14,7 +14,7 @@ import {
   isWallOpenDoor,
   normalizeWallKind,
   redactWallsForPlayer
-} from '../utils/wallGeometry.js?v=20261204a1';
+} from '../utils/wallGeometry.js?v=20261217a1';
 import {
   FULL_MAP_LOS_PX,
   NIGHT_DETECTION_METERS,
@@ -26,7 +26,7 @@ import {
   resolveTokenVisionMeters,
   resolveTokenLightMeters,
   metersToPixels
-} from '../utils/lightingModel.js?v=20261204a1';
+} from '../utils/lightingModel.js?v=20261217a1';
 import {
   canSeatSeeJournalBlock,
   collectPlayerAuthorizedMedia,
@@ -39,11 +39,17 @@ import {
   normalizeMediaAssets,
   redactCombatForSeat,
   redactTokenForNonOwner
-} from '../utils/worldRedaction.js?v=20261204a1';
-import { normalizeMapZone } from '../utils/mapZoneModel.js?v=20261204a1';
-import { FormulaSelectorMethods } from '../utils/formulaSelector.js?v=20261204a1';
-import { SheetSchemaSelectorMethods } from '../utils/sheetSchemaSelector.js?v=20261204a1';
-import { TokenPathGeometryMethods } from '../utils/tokenPathGeometry.js?v=20261204a1';
+} from '../utils/worldRedaction.js?v=20261217a1';
+import {
+  getMapZoneBounds,
+  getMapZonePolygon,
+  getZoneVirtualLight,
+  getZoneVirtualWallSegments,
+  normalizeMapZone
+} from '../utils/mapZoneModel.js?v=20261217a1';
+import { FormulaSelectorMethods } from '../utils/formulaSelector.js?v=20261217a1';
+import { SheetSchemaSelectorMethods } from '../utils/sheetSchemaSelector.js?v=20261217a1';
+import { TokenPathGeometryMethods } from '../utils/tokenPathGeometry.js?v=20261217a1';
 
 export const Selector = {
   ...FormulaSelectorMethods,
@@ -259,7 +265,7 @@ export const Selector = {
     return normalizeAmbientLight(state?.sceneAmbientLight || state?.sceneLighting?.[key]?.ambient, 'day');
   },
 
-  getActiveMapLights(state, { includeDisabled = false } = {}) {
+  getActiveMapLights(state, { includeDisabled = false, includeZoneLights = false } = {}) {
     const key = state?.activeMapKey || state?.mapId || 'bastion';
     const raw = Array.isArray(state?.mapLights) ? state.mapLights : [];
     const out = [];
@@ -271,7 +277,33 @@ export const Selector = {
       if (!includeDisabled && norm.enabled === false) continue;
       out.push(norm);
     }
+    if (includeZoneLights) {
+      const zones = this.getActiveMapZones(state, { includeHidden: false });
+      for (const z of zones) {
+        const vl = getZoneVirtualLight(z);
+        if (vl) out.push(vl);
+      }
+    }
     return out;
+  },
+
+  getEffectiveVisionWalls(state) {
+    const base = Array.isArray(state?.walls) ? state.walls : [];
+    const zones = this.getActiveMapZones(state, { includeHidden: false });
+    let extra = null;
+    for (const z of zones) {
+      if (z.borderWall === 'none') continue;
+      const segs = getZoneVirtualWallSegments(z);
+      if (segs.length > 0) {
+        if (!extra) extra = [...base];
+        extra.push(...segs);
+      }
+    }
+    return extra || base;
+  },
+
+  getEffectiveWalls(state) {
+    return this.getEffectiveVisionWalls(state);
   },
 
   getActiveMapZones(state, { includeHidden = false } = {}) {
@@ -320,8 +352,9 @@ export const Selector = {
 
   getActiveLightPolygons(state) {
     const grid = normalizeGridConfig(state?.grid);
-    const walls = this._ensureVisPolyCache(state?.walls);
-    const mapLights = this.getActiveMapLights(state, { includeDisabled: false });
+    const walls = this._ensureVisPolyCache(this.getEffectiveVisionWalls(state));
+    const mapLights = this.getActiveMapLights(state, { includeDisabled: false, includeZoneLights: false });
+    const litZones = this.getActiveMapZones(state, { includeHidden: false }).filter((z) => z.emitLight);
     const tokens = Array.isArray(state?.tokens) ? state.tokens : [];
     const sceneKey = state?.activeMapKey || state?.mapId || 'bastion';
 
@@ -329,6 +362,10 @@ export const Selector = {
     for (let i = 0; i < mapLights.length; i++) {
       const ml = mapLights[i];
       sig += `;ml:${ml.id},${Math.round(ml.x * 2)},${Math.round(ml.y * 2)},${ml.radiusMeters},${ml.tone},${ml.animation}`;
+    }
+    for (let i = 0; i < litZones.length; i++) {
+      const z = litZones[i];
+      sig += `;zl:${z.id},${z.x},${z.y},${z.w},${z.h},${(z.points || []).length},${z.lightRadiusMeters},${z.tone},${z.fx}`;
     }
     const litTokens = [];
     for (let i = 0; i < tokens.length; i++) {
@@ -349,11 +386,13 @@ export const Selector = {
     for (const ml of mapLights) {
       const radiusPx = metersToPixels(ml.radiusMeters, grid);
       if (radiusPx <= 0) continue;
+      const lightWalls = ml.sourceZoneId ? walls.filter((w) => w?.sourceZoneId !== ml.sourceZoneId) : walls;
       const cacheKey = `ml|${ml.id}|${Math.round(ml.x * 2)}|${Math.round(ml.y * 2)}|${Math.round(radiusPx * 2)}`;
-      const poly = this._getCachedVisPoly(cacheKey, { x: ml.x, y: ml.y }, radiusPx, walls);
+      const poly = this._getCachedVisPoly(cacheKey, { x: ml.x, y: ml.y }, radiusPx, lightWalls);
       out.push({
         id: ml.id,
         kind: 'map',
+        sourceZoneId: ml.sourceZoneId || '',
         x: ml.x,
         y: ml.y,
         radiusPx,
@@ -362,6 +401,37 @@ export const Selector = {
         animation: ml.animation || 'steady',
         flicker: ml.flicker,
         poly
+      });
+    }
+
+    for (const z of litZones) {
+      const zonePoly = getMapZonePolygon(z);
+      if (zonePoly.length < 3) continue;
+      const b = getMapZoneBounds(z);
+      const cx = Math.round(b.x + b.w / 2);
+      const cy = Math.round(b.y + b.h / 2);
+      const radiusMeters = Number(z.lightRadiusMeters) > 0 ? Number(z.lightRadiusMeters) : 9;
+      const edgeRadiusPx = metersToPixels(radiusMeters, grid);
+      const clipRadiusPx = Math.hypot(b.w, b.h) * 0.5 + edgeRadiusPx;
+      const zoneWalls = walls.filter((w) => w?.sourceZoneId !== z.id);
+      const cacheKey = `za|${z.id}|${cx}|${cy}|${Math.round(clipRadiusPx * 2)}`;
+      const poly = this._getCachedVisPoly(cacheKey, { x: cx, y: cy }, clipRadiusPx, zoneWalls);
+      const toneMap = { slate: 'neutral', amber: 'warm', emerald: 'cool', cyan: 'cool', violet: 'magic', rose: 'danger' };
+      out.push({
+        id: `za-${z.id}`,
+        kind: 'zone-area',
+        sourceZoneId: z.id,
+        x: cx,
+        y: cy,
+        radiusPx: clipRadiusPx,
+        edgeRadiusPx,
+        radiusMeters,
+        tone: toneMap[z.tone] || 'warm',
+        animation: z.fx === 'sparks' ? 'flame' : 'steady',
+        flicker: z.fx === 'sparks',
+        poly,
+        zonePoly,
+        zoneRect: z.shape === 'rect' ? { x: z.x, y: z.y, w: z.w, h: z.h, r: 12 } : null
       });
     }
 
@@ -404,7 +474,7 @@ export const Selector = {
       }
     }
 
-    const walls = this._ensureVisPolyCache(state?.walls);
+    const walls = this._ensureVisPolyCache(this.getEffectiveVisionWalls(state));
     const out = [];
     for (const tok of viewers) {
       const visionMeters = resolveTokenVisionMeters(tok, visionCfg);

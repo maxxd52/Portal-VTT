@@ -2,16 +2,16 @@
    HUD OVERLAY VIEW: HUD CONTROLS, FLOATING OVERLAY DISMISSAL & ESC/SPACE
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261204a1';
-import { Service } from '../core/service.js?v=20261204a1';
-import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261204a1';
-import { resolveContextualHint } from '../utils/tooltipModel.js?v=20261204a1';
+import { Selector } from '../core/selector.js?v=20261217a1';
+import { Service } from '../core/service.js?v=20261217a1';
+import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261217a1';
+import { resolveContextualHint } from '../utils/tooltipModel.js?v=20261217a1';
 import {
   computeHorizontalWheelScrollDelta,
   reconcileMobileSurface,
   resolveMobileActiveTab
-} from '../utils/mobileShellModel.js?v=20261204a1';
-import { normalizeWallKind } from '../utils/wallGeometry.js?v=20261204a1';
+} from '../utils/mobileShellModel.js?v=20261217a1';
+import { normalizeWallKind } from '../utils/wallGeometry.js?v=20261217a1';
 
 export const HudOverlayViewMethods = {
   renderHudControls(state) {
@@ -70,13 +70,27 @@ export const HudOverlayViewMethods = {
       this.els.btnToggleCombat.classList.toggle('portal-btn-active', Boolean(state.combat?.active));
     }
     if (this.els.rulerShapePill) {
-      const showRuler = state.tool === 'ruler' && !state.combat?.active;
+      const showRuler = state.tool === 'ruler';
       this.els.rulerShapePill.classList.toggle('hidden', !showRuler);
       this.els.rulerShapePill.classList.toggle('flex', showRuler);
       const shape = state.rulerShape || 'line';
       this.els.rulerShapeSeg.querySelectorAll('[data-ruler-shape]').forEach((b) => {
         b.classList.toggle('is-active', b.dataset.rulerShape === shape);
       });
+      if (this.els.btnRulerPin) {
+        const pinOn = Boolean(state.rulerPinMode);
+        this.els.btnRulerPin.classList.toggle('is-active', pinOn);
+        this.els.btnRulerPin.classList.toggle('portal-btn-accent', pinOn);
+      }
+      if (this.els.btnRulerClearTemplates) {
+        const isHost = Service.isHostNetwork?.() ?? !isPlayer;
+        const selfSeat = String(state.activeInviteId || '').trim();
+        const activeZones = Selector.getActiveMapZones(state, { includeHidden: isHost });
+        const clearableCount = activeZones.filter(
+          (z) => z && z.category === 'template' && (isHost || (selfSeat && z.ownerSeatId === selfSeat))
+        ).length;
+        this.els.btnRulerClearTemplates.classList.toggle('hidden', clearableCount === 0);
+      }
     }
     if (this.els.drawToolPill) {
       const showDraw = !isPlayer && !isSpectator && state.tool === 'draw';

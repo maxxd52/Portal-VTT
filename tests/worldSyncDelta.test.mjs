@@ -19,10 +19,10 @@ globalThis.localStorage = globalThis.localStorage || {
   }
 };
 
-const { compactWorldForSeatWire, hydrateWorldFromWire } = await import('../js/utils/worldSyncDelta.js?v=20261204a1');
-const { Service } = await import('../js/core/service.js?v=20261204a1');
-const { createInitialState } = await import('../js/core/model.js?v=20261204a1');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261204a1');
+const { compactWorldForSeatWire, hydrateWorldFromWire } = await import('../js/utils/worldSyncDelta.js?v=20261217a1');
+const { Service } = await import('../js/core/service.js?v=20261217a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261217a1');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261217a1');
 
 function makeBigDataUrl(tag, repeat = 400) {
   return `data:image/webp;base64,${tag}_${'ABCD1234'.repeat(repeat)}`;

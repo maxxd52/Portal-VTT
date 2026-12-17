@@ -2,16 +2,16 @@
    TOKEN SERVICE: FICHAS, INVENTARIO, STATS, HABILIDADES Y VISIBILIDAD
    ========================================================================== */
 
-import { COMPENDIUM_ITEMS } from '../data/compendium.js?v=20261204a1';
+import { COMPENDIUM_ITEMS } from '../data/compendium.js?v=20261217a1';
 import { DriveUrlHelper } from '../utils/driveUrlHelper.js';
-import { Selector } from '../core/selector.js?v=20261204a1';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261204a1';
+import { Selector } from '../core/selector.js?v=20261217a1';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261217a1';
 import {
   DEFAULT_DARKVISION_METERS,
   formatDistance,
   legacyLightPxToMeters,
   resolveTokenDarkvisionMeters
-} from '../utils/lightingModel.js?v=20261204a1';
+} from '../utils/lightingModel.js?v=20261217a1';
 import {
   buildActorTemplateFromToken,
   clampTokenSize,
@@ -20,8 +20,8 @@ import {
   normalizeTemplateStats,
   resolveNextInstanceName,
   resolveStarterItemsInventory
-} from '../utils/tokenTemplateSync.js?v=20261204a1';
-import { resolveMovementAgainstWalls } from '../utils/wallGeometry.js?v=20261204a1';
+} from '../utils/tokenTemplateSync.js?v=20261217a1';
+import { resolveMovementAgainstWalls } from '../utils/wallGeometry.js?v=20261217a1';
 
 export const TokenServiceMethods = {
   selectToken(tokenId, openSheet = true) {
@@ -71,12 +71,13 @@ export const TokenServiceMethods = {
     const rawTarget = commit ? Selector.snapPosition(this.state, wx, wy, tok.size) : { x: wx, y: wy };
     let nextX = Math.max(40, Math.min(2360, rawTarget.x));
     let nextY = Math.max(40, Math.min(1560, rawTarget.y));
-    if (this.state.role === 'player' && Array.isArray(this.state.walls) && this.state.walls.length > 0) {
-      const hit = resolveMovementAgainstWalls(tok.x, tok.y, nextX, nextY, this.state.walls);
+    const effectiveWalls = this.state.role === 'player' ? Selector.getEffectiveWalls(this.state) : [];
+    if (effectiveWalls.length > 0) {
+      const hit = resolveMovementAgainstWalls(tok.x, tok.y, nextX, nextY, effectiveWalls);
       if (hit.blocked) {
         if (commit) {
           const safeSnap = Selector.snapPosition(this.state, hit.x, hit.y, tok.size);
-          const snapCheck = resolveMovementAgainstWalls(tok.x, tok.y, safeSnap.x, safeSnap.y, this.state.walls);
+          const snapCheck = resolveMovementAgainstWalls(tok.x, tok.y, safeSnap.x, safeSnap.y, effectiveWalls);
           nextX = snapCheck.blocked ? hit.x : safeSnap.x;
           nextY = snapCheck.blocked ? hit.y : safeSnap.y;
         } else {

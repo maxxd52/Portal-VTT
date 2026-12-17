@@ -2,7 +2,7 @@
    BOARD STAGE POINTER VIEW: WALLS, DOORS, LIGHTS & ZONES AUTHORING POINTERS
    ========================================================================== */
 
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261204a1';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261217a1';
 import {
   computeDoorResizePoint,
   computeDoorSlideOffset,
@@ -13,13 +13,13 @@ import {
   findWallsInRect,
   isWallDoor,
   resolveWallDrawPoint
-} from '../utils/wallGeometry.js?v=20261204a1';
+} from '../utils/wallGeometry.js?v=20261217a1';
 import {
   findMapZoneAtPoint,
   findMapZonesInRect
-} from '../utils/mapZoneModel.js?v=20261204a1';
-import { Selector } from '../core/selector.js?v=20261204a1';
-import { Service } from '../core/service.js?v=20261204a1';
+} from '../utils/mapZoneModel.js?v=20261217a1';
+import { Selector } from '../core/selector.js?v=20261217a1';
+import { Service } from '../core/service.js?v=20261217a1';
 
 export const BoardStagePointerViewMethods = {
   createStagePointerController() {
@@ -527,8 +527,11 @@ export const BoardStagePointerViewMethods = {
         }
         if (mode === 'zoneMove') {
           if (zoneDragCtx?.moved) {
+            const affectsFog =
+              Array.isArray(zoneDragCtx.origZones) &&
+              zoneDragCtx.origZones.some((z) => z && (z.borderWall !== 'none' || z.emitLight));
             Service.syncWorldToPeers();
-            Service.notify({ redrawZones: true });
+            Service.notify({ redrawZones: true, redrawFog: affectsFog });
           }
           zoneDragCtx = null;
           return true;

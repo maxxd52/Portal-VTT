@@ -1,24 +1,24 @@
 
 
-import { TabletopAudio } from '../services/tabletopAudio.js?v=20261204a1';
+import { TabletopAudio } from '../services/tabletopAudio.js?v=20261217a1';
 
 import {
   findMapZoneAtPoint,
   isZoneFxAnimated
-} from '../utils/mapZoneModel.js?v=20261204a1';
-import { findTokensInRect } from '../utils/contextMenuModel.js?v=20261204a1';
+} from '../utils/mapZoneModel.js?v=20261217a1';
+import { findTokensInRect } from '../utils/contextMenuModel.js?v=20261217a1';
 
 import {
   clampMeasureBadgePosition,
   createDragMeasureSession,
   updateDragMeasureSession
-} from '../utils/dragMeasureModel.js?v=20261204a1';
-import { Selector } from '../core/selector.js?v=20261204a1';
-import { Service } from '../core/service.js?v=20261204a1';
-import { computePinchCameraStep, isLongPressEligible } from '../utils/mobileShellModel.js?v=20261204a1';
-import { BoardInputViewMethods } from './boardInputView.js?v=20261204a1';
-import { BoardStagePointerViewMethods } from './boardStagePointerView.js?v=20261204a1';
-import { TokenLayerViewMethods } from './tokenLayerView.js?v=20261204a1';
+} from '../utils/dragMeasureModel.js?v=20261217a1';
+import { Selector } from '../core/selector.js?v=20261217a1';
+import { Service } from '../core/service.js?v=20261217a1';
+import { computePinchCameraStep, isLongPressEligible } from '../utils/mobileShellModel.js?v=20261217a1';
+import { BoardInputViewMethods } from './boardInputView.js?v=20261217a1';
+import { BoardStagePointerViewMethods } from './boardStagePointerView.js?v=20261217a1';
+import { TokenLayerViewMethods } from './tokenLayerView.js?v=20261217a1';
 
 /**
  * Board pointer interactions, global drag-and-drop, keyboard shortcuts, context menu & tokens layer.
@@ -626,6 +626,15 @@ export const BoardViewMethods = {
           radiusPx: cfg.radiusPx || 160
         });
       } else if (activePointerMode === 'ruler') {
+        const wasArmed = Boolean(Service.state.rulerPinMode);
+        if ((wasArmed || e?.shiftKey) && Service.state.ruler) {
+          const pinned = Service.pinTacticalTemplate({
+            shape: Service.state.rulerShape || 'line',
+            ...Service.state.ruler
+          });
+          if (pinned) this.showActionToast?.('Plantilla fijada en el mapa.');
+          if (wasArmed) Service.setRulerPinMode(false);
+        }
         Service.state.ruler = null;
         Service.notify({ skipVaultSave: true });
       } else if (activePointerMode === 'draw') {

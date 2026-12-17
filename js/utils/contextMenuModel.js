@@ -2,8 +2,8 @@
    CONTEXT MENU MODEL: PURE APPLE-STYLE SPEC BUILDERS & SMART POSITIONING
    ========================================================================== */
 
-import { normalizeZoneFx } from './mapZoneModel.js?v=20261204a1';
-import { getWallDoorMode, isWallDoor, normalizeWallKind } from './wallGeometry.js?v=20261204a1';
+import { groupTacticalTemplatesByOwner, normalizeZoneFx } from './mapZoneModel.js?v=20261217a1';
+import { getWallDoorMode, isWallDoor, normalizeWallKind } from './wallGeometry.js?v=20261217a1';
 
 const DEFAULT_MARGIN = 8;
 const FLIP_GAP = 6;
@@ -466,8 +466,9 @@ export function buildMultiTokenMenuSpec({ role = 'gm', tokens = [] } = {}) {
   };
 }
 
-export function buildMapZoneMenuSpec(zone = {}) {
+export function buildMapZoneMenuSpec(zone = {}, { isHost = true, ownerTemplateCount = 0 } = {}) {
   const isHidden = Boolean(zone?.hidden);
+  const isTemplate = zone?.category === 'template';
   const fx = normalizeZoneFx(zone?.fx);
   const fxLabels = {
     perimeter: 'Perímetro',
@@ -478,36 +479,83 @@ export function buildMapZoneMenuSpec(zone = {}) {
     sparks: 'Brasas'
   };
   const subtitleParts = [fxLabels[fx] || 'Perímetro'];
+  if (isTemplate) subtitleParts.push(zone?.ownerLabel || (zone?.ownerSeatId ? 'Jugador' : 'DJ'));
   if (isHidden) subtitleParts.push('Solo DJ');
+
+  const topActions = [];
+  if (isHost) {
+    topActions.push({
+      id: 'toggle-hidden',
+      icon: isHidden ? 'eye' : 'eye-off',
+      label: isHidden ? 'Mostrar a jugadores' : 'Ocultar a jugadores',
+      keepOpen: true
+    });
+    topActions.push({
+      id: 'duplicate-zone',
+      icon: 'copy',
+      label: isTemplate ? 'Duplicar plantilla' : 'Duplicar zona'
+    });
+  }
+
+  const dangerActions = [
+    {
+      id: 'delete-zone',
+      icon: 'trash',
+      label: isTemplate ? 'Eliminar plantilla' : 'Eliminar zona',
+      danger: true
+    }
+  ];
+  if (isHost && isTemplate && ownerTemplateCount > 1) {
+    const ownerName = zone?.ownerLabel || (zone?.ownerSeatId ? 'Jugador' : 'DJ');
+    dangerActions.push({
+      id: 'clear-owner-templates',
+      icon: 'trash',
+      label: `Eliminar todas de ${ownerName} (${ownerTemplateCount})`,
+      danger: true
+    });
+  }
+
+  const sections = [];
+  if (topActions.length > 0) sections.push(topActions);
+  sections.push(dangerActions);
 
   return {
     header: {
-      title: 'Zona de escenario',
+      title: isTemplate ? 'Plantilla táctica' : 'Zona de escenario',
       subtitle: subtitleParts.join(' · ')
     },
-    sections: [
-      [
-        {
-          id: 'toggle-hidden',
-          icon: isHidden ? 'eye' : 'eye-off',
-          label: isHidden ? 'Mostrar a jugadores' : 'Ocultar a jugadores',
-          keepOpen: true
-        },
-        {
-          id: 'duplicate-zone',
-          icon: 'copy',
-          label: 'Duplicar zona'
-        }
-      ],
-      [
-        {
-          id: 'delete-zone',
-          icon: 'trash',
-          label: 'Eliminar zona',
-          danger: true
-        }
-      ]
+    sections
+  };
+}
+
+export function buildClearTemplatesMenuSpec(zones = []) {
+  const templates = Array.isArray(zones) ? zones.filter((z) => z && z.category === 'template') : [];
+  const groups = groupTacticalTemplatesByOwner(templates);
+  const sections = [
+    [
+      {
+        id: 'clear-all-templates',
+        icon: 'trash',
+        label: `Todas las plantillas (${templates.length})`,
+        danger: true
+      }
     ]
+  ];
+  if (groups.length > 0) {
+    sections.push(
+      groups.map((g) => ({
+        id: `clear-owner:${g.ownerSeatId}`,
+        icon: 'user',
+        label: `Solo de ${g.ownerLabel} (${g.count})`
+      }))
+    );
+  }
+  return {
+    header: {
+      title: 'Limpiar plantillas',
+      subtitle: `${templates.length} activa(s)`
+    },
+    sections
   };
 }
 

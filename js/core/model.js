@@ -2,7 +2,7 @@
    MODEL: ESTADO INICIAL Y GENERADOR DE CÓDIGOS DE SALA
    ========================================================================== */
 
-import { DEFAULT_VISION_CONFIG } from '../utils/lightingModel.js?v=20261204a1';
+import { DEFAULT_VISION_CONFIG } from '../utils/lightingModel.js?v=20261217a1';
 
 export const DEFAULT_DICE_STYLE = {
   bodyColor: '#8b5cf6',
@@ -119,6 +119,7 @@ export function createInitialState() {
     isHostGm: roleParam !== 'player',
     tool: 'select', // 'select' | 'pan' | 'ruler' | 'draw' | 'wall' | 'ping'
     rulerShape: 'line', // 'line' | 'circle' | 'cone' | 'cube'
+    rulerPinMode: false,
     drawColor: '#ef4444',
     dynamicLighting: true,
     sceneAmbientLight: 'day',
