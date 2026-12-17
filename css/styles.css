@@ -1219,6 +1219,30 @@ select.portal-input optgroup {
   border-radius: 9999px;
 }
 
+[data-hscroll-bar] {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.32) transparent;
+  overscroll-behavior-x: contain;
+}
+
+[data-hscroll-bar]::-webkit-scrollbar {
+  height: 4px;
+}
+
+[data-hscroll-bar]::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 0 14px;
+}
+
+[data-hscroll-bar]::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.32);
+  border-radius: 9999px;
+}
+
+[data-hscroll-bar]::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(148, 163, 184, 0.55);
+}
+
 .portal-roll-close {
   position: absolute;
   top: 8px;
@@ -1585,7 +1609,7 @@ select.portal-input optgroup {
   opacity: var(--board-grain-opacity);
 }
 #fogCanvas { z-index: 7; pointer-events: none; }
-#overlayVectorSvg { z-index: 9; pointer-events: none; }
+#overlayVectorSvg { z-index: 9; pointer-events: none; overflow: visible; }
 #mapNotesLayer { z-index: 10; pointer-events: none; }
 #mapLightsLayer { z-index: 10; pointer-events: none; }
 
@@ -3209,6 +3233,7 @@ html[data-rails-swapped="true"] .portal-drawer-right:not(.is-open) {
     bottom: calc(64px + env(safe-area-inset-bottom)) !important;
     width: auto !important;
     max-width: none !important;
+    height: 60dvh !important;
     max-height: 64dvh !important;
     border-radius: 20px;
     transform: translate3d(0, 24px, 0);
@@ -3259,6 +3284,22 @@ html[data-rails-swapped="true"] .portal-drawer-right:not(.is-open) {
 
   #chatDrawer.is-open {
     transform: translate3d(0, 0, 0) !important;
+  }
+
+  #vttActionToast {
+    left: 50% !important;
+    bottom: calc(74px + env(safe-area-inset-bottom)) !important;
+    transform: translate3d(-50%, 10px, 0) scale(0.96);
+  }
+
+  #vttActionToast.is-open {
+    transform: translate3d(-50%, 0, 0) scale(1);
+  }
+
+  body.is-mobile-drawer-open [data-mobile-notice] {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
   }
 }
 

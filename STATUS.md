@@ -1,15 +1,18 @@
 # Project Status — RattleVTT
-- **Goal:** Client-side minimalist 2.5D hybrid VTT ("Shake the fate.") with unified sheets, dynamic lighting, 3D dice, weather FX, GM screen, combat tracker, map zones, zero-leak journal, theme SFX, P2P voice + music, and mobile player-first shell (`?v=20261203a1`).
+- **Goal:** Client-side minimalist 2.5D hybrid VTT ("Shake the fate.") with unified sheets, dynamic lighting, 3D dice, weather FX, GM screen, combat tracker, map zones, zero-leak journal, theme SFX, P2P voice + music, and mobile player-first shell (`?v=20261204a1`).
 - **Completed:**
   - Production Infra, Auth, P2P Redaction & R1–R5 Hardening (`ac55efe`): `dist/` live on `https://portal-vtt.pages.dev`.
-  - Mobile Bottom-Nav, Chat Top-Anchor & Adaptive Dice (`6ff8e8c`, `ffe9bc8`, `9ee5863`): Centered `Dados`, top-bar chat anchored via `--mobile-chat-top`, `resolveLocalDiceLandingZone`.
-  - Token Sharpness & Mobile UX Polish (`?v=20261203a1`): Removed resting `filter: drop-shadow`/`translate3d` on tokens + `TOKEN_OUTPUT_SIZE=512`; auto-switch to mobile `Dados` tab on local rolls & roll requests; removed obsolete `--mobile-dice-dock-bottom`/`syncMobileDiceDockOffset`; added mobile Vault long-press touch drag (`compendiumTouchDragView.js`) to board, `Ficha` (with target pill), and `Pantalla` (`pinToGmScreen`).
-  - Verified: **431/431** unit tests passing (`node --test tests/*.test.mjs`), `npm run build` OK (`dist/`), and browser checks (`390x844`, `1280x800`) clean (`0` JS console errors).
+  - Mobile Polish & Single-Surface Shell (`?v=20261204a1`, uncommitted): Unified `[data-hscroll-bar]` horizontal scroll, `reconcileMobileSurface` single-surface exclusivity preserving `dice.hand`, `60dvh` mobile drawers, and bottom-anchored `[data-mobile-notice]`.
+  - Grid-First Map Calibration (`?v=20261204a1`, uncommitted): Replaced pixel-first cell size & redundant X/Y offset steppers in `#mapGridModal` with live `Cols × Filas` (`computeMapContentBounds`, `computeGridDimensionsFromBounds`), direct drag-to-align + 1px arrow-key nudge, `Calibrar 3×3`/`5×5` box-drag (`calibrateGridFromBox` + live preview guide), and collapsed-by-default `Ajuste fino` (`±0.5px`) preserving manual offset; kept `Escala (1 ficha)` visible in `Sin grilla`.
+  - Marquee Selection Clipping Fix (`?v=20261204a1`, uncommitted): Added `overflow: visible;` to `#overlayVectorSvg` so multi-token selection marquees (and ruler/area/zone overlays) render unclipped when dragging outside `2400×1600` map bounds.
+  - Verified: **445/445** unit tests passing (`node --test tests/*.test.mjs`), `npm run build` OK (`dist/`), `/revision` findings resolved, and browser checks clean (`0` JS console errors).
 - **Closed Decisions:**
   - Hybrid Core/Pro infra: Cloudflare (Pages `dist/` + TURN + `vtt-turn` Worker) + Google (Firebase Auth/Firestore `portal-vtt-mk`).
-  - Single-app responsive mobile shell (`#mobileBottomNav`) keeping all player seats visible in `#tablePresenceBar` (discarded facepile `+N` and hidden-popover variants).
-  - Removed Google Drive integration in favor of future paid Pro/Plus cloud storage.
+  - Grid calibration UX: `Cols × Filas` + drag-to-align + `Calibrar 3×3` by default, with collapsed `Ajuste fino` (`px` + `5×5`) escape hatch (discarded always-visible pixel/offset steppers).
+  - Top Foundry-parity feature priority: Native `.dd2vtt` / `.uvtt` Universal VTT map importer (`js/utils/uvttImporter.js`) before persistent tactical templates or tiles.
 - **Open Risks / Gotchas:**
   - `workers/vtt-turn/worker.js` changes require `wrangler deploy` separately; non-interactive shell lacks `CLOUDFLARE_API_TOKEN` (Pages deploys via `git push origin main`).
+  - Never set `display: none` on `#dice3dOverlay:not(.is-open)` (`Dice3DEngine` reads its closed `getBoundingClientRect()`).
+  - `js/ui/mapGridEditorView.js` is at 745 lines (above `~600` guideline); extract calibration handlers if expanded further.
 - **Next Step:**
-  - Redesign the mobile top-bar layout from scratch keeping all players visible, and plan Pro/Plus cloud persistence when ready.
+  - Commit the `?v=20261204a1` uncommitted work when ready, then build the native `.dd2vtt`/`.uvtt` importer (`js/utils/uvttImporter.js` + drag-and-drop/Vault upload wiring) or tackle the mobile top-bar redesign.

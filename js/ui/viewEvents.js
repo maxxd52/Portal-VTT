@@ -2,10 +2,10 @@
    VIEW EVENTS: GLOBAL HUD, RAIL, STAGE & OVERLAY EVENT BINDINGS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261203a1';
-import { Service } from '../core/service.js?v=20261203a1';
-import { TabletopAudio } from '../services/tabletopAudio.js?v=20261203a1';
-import { shouldAllowNativeContextMenu } from '../utils/contextMenuModel.js?v=20261203a1';
+import { Selector } from '../core/selector.js?v=20261204a1';
+import { Service } from '../core/service.js?v=20261204a1';
+import { TabletopAudio } from '../services/tabletopAudio.js?v=20261204a1';
+import { shouldAllowNativeContextMenu } from '../utils/contextMenuModel.js?v=20261204a1';
 
 export const ViewEventsMethods = {
   bindEvents() {
@@ -13,6 +13,7 @@ export const ViewEventsMethods = {
     this.bindBoardEvents();
     this.bindAudioControlEvents?.();
     this.bindUnifiedTooltips?.();
+    this.bindHorizontalScrollBars?.();
 
     // Selector de Escena / Mesas Enlazadas (dentro de Sala)
     this.els.mapSelector.addEventListener('change', async (e) => {

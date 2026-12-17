@@ -2,11 +2,14 @@
    DICE VIEW: DOCK, HISTORIAL, OVERLAY 3D Y PERSONALIZACIÓN DE DADOS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261203a1';
-import { Service } from '../core/service.js?v=20261203a1';
-import { Dice3DEngine } from '../services/dice3dEngine.js?v=20261203a1';
-import { resolveDiceBarContextAction } from '../utils/contextMenuModel.js?v=20261203a1';
-import { shouldAutoSwitchToMobileDice } from '../utils/mobileShellModel.js?v=20261203a1';
+import { Selector } from '../core/selector.js?v=20261204a1';
+import { Service } from '../core/service.js?v=20261204a1';
+import { Dice3DEngine } from '../services/dice3dEngine.js?v=20261204a1';
+import { resolveDiceBarContextAction } from '../utils/contextMenuModel.js?v=20261204a1';
+import {
+  computeHorizontalWheelScrollDelta,
+  shouldAutoSwitchToMobileDice
+} from '../utils/mobileShellModel.js?v=20261204a1';
 
 export const DiceViewMethods = {
   positionDiceHandCursor(clientX, clientY) {
@@ -91,6 +94,33 @@ export const DiceViewMethods = {
         this.openDiceBarContextMenu?.(e.clientX, e.clientY, null);
       }
     });
+    if (typeof this.bindHorizontalWheelScroll === 'function') {
+      this.bindHorizontalWheelScroll(this.els.diceTrayBar);
+    } else if (!this.els.diceTrayBar._hscrollWheelBound) {
+      this.els.diceTrayBar._hscrollWheelBound = true;
+      this.els.diceTrayBar.addEventListener(
+        'wheel',
+        (e) => {
+          const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+          if (activeEl && e.target === activeEl && activeEl.tagName === 'INPUT' && activeEl.type === 'number') {
+            return;
+          }
+          const bar = this.els.diceTrayBar;
+          const delta = computeHorizontalWheelScrollDelta({
+            deltaX: e.deltaX,
+            deltaY: e.deltaY,
+            deltaMode: e.deltaMode,
+            clientWidth: bar.clientWidth,
+            scrollWidth: bar.scrollWidth
+          });
+          if (!delta) return;
+          e.preventDefault();
+          e.stopPropagation();
+          bar.scrollLeft += delta;
+        },
+        { passive: false }
+      );
+    }
     const shuffleBtn = this.els.btnDiceShuffleDeck || document.getElementById('btnDiceShuffleDeck');
     if (shuffleBtn) {
       shuffleBtn.addEventListener('click', () => {

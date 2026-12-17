@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 
 globalThis.window = {
   location: { search: '' },
@@ -19,9 +21,9 @@ globalThis.localStorage = {
   }
 };
 
-const { findTokensInRect, buildMultiTokenMenuSpec } = await import('../js/utils/contextMenuModel.js?v=20261203a1');
-const { createInitialState } = await import('../js/core/model.js?v=20261203a1');
-const { Service } = await import('../js/core/service.js?v=20261203a1');
+const { findTokensInRect, buildMultiTokenMenuSpec } = await import('../js/utils/contextMenuModel.js?v=20261204a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261204a1');
+const { Service } = await import('../js/core/service.js?v=20261204a1');
 
 const flattenIds = (spec) => [
   ...(spec.quickActions || []).map((q) => q.id),
@@ -129,4 +131,9 @@ test('Service batch token operations enforce player permissions and support sing
   assert.equal(Service.state.tokens.length, 1);
   Service.undo();
   assert.equal(Service.state.tokens.length, 3, 'Undo must restore all batch-deleted tokens');
+});
+
+test('overlayVectorSvg uses overflow: visible so marquee selection outside map bounds is not clipped', () => {
+  const css = fs.readFileSync(path.resolve('css/styles.css'), 'utf8');
+  assert.match(css, /#overlayVectorSvg\s*\{[^}]*overflow:\s*visible\s*;/);
 });

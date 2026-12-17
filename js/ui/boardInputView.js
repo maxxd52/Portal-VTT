@@ -2,16 +2,17 @@
    BOARD INPUT VIEW: DBLCLICK, CONTEXT MENU, WHEEL, DRAG-AND-DROP & SHORTCUTS
    ========================================================================== */
 
-import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS, COMPENDIUM_MAPS } from '../data/compendium.js?v=20261203a1';
-import { CartridgePacker } from '../services/cartridgePacker.js?v=20261203a1';
-import { WebPConverter } from '../utils/webpConverter.js?v=20261203a1';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261203a1';
-import { resolveTokenDoubleClickAction } from '../utils/worldRedaction.js?v=20261203a1';
-import { findWallNearPoint, resolveWallDrawPoint } from '../utils/wallGeometry.js?v=20261203a1';
-import { dedupePolygonDraftPoints, findMapZoneAtPoint } from '../utils/mapZoneModel.js?v=20261203a1';
-import { resolveDropAction } from '../utils/compendiumDragModel.js?v=20261203a1';
-import { Selector } from '../core/selector.js?v=20261203a1';
-import { Service } from '../core/service.js?v=20261203a1';
+import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS, COMPENDIUM_MAPS } from '../data/compendium.js?v=20261204a1';
+import { CartridgePacker } from '../services/cartridgePacker.js?v=20261204a1';
+import { WebPConverter } from '../utils/webpConverter.js?v=20261204a1';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261204a1';
+import { resolveTokenDoubleClickAction } from '../utils/worldRedaction.js?v=20261204a1';
+import { findWallNearPoint, resolveWallDrawPoint } from '../utils/wallGeometry.js?v=20261204a1';
+import { dedupePolygonDraftPoints, findMapZoneAtPoint } from '../utils/mapZoneModel.js?v=20261204a1';
+import { resolveDropAction } from '../utils/compendiumDragModel.js?v=20261204a1';
+import { isUvttFileName } from '../utils/uvttImporter.js?v=20261204a1';
+import { Selector } from '../core/selector.js?v=20261204a1';
+import { Service } from '../core/service.js?v=20261204a1';
 
 export const BoardInputViewMethods = {
   async executeCompendiumDrop(dragSpec, { clientX = 0, clientY = 0, target = null } = {}) {
@@ -271,8 +272,28 @@ export const BoardInputViewMethods = {
 
       if (wasInternal) return;
 
-      // 2. Archivos externos soltados desde el sistema operativo (.portal / .json / Imágenes de mapa)
+      // 2. Archivos externos soltados desde el sistema operativo (.dd2vtt / .uvtt / .portal / .json / Imágenes de mapa)
       const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file && isUvttFileName(file.name)) {
+        if (!Service.isHostNetwork?.()) {
+          this.showActionToast('Solo el DJ puede importar mapas.');
+          return;
+        }
+        try {
+          const rawText = await file.text();
+          const res = await Service.importUvttMap(rawText, file.name, { activate: true });
+          if (res?.entry) {
+            const wallTotal = (res.stats?.wallCount || 0) + (res.stats?.terrainCount || 0);
+            this.showActionToast(
+              `Mapa "${res.entry.name}" importado (${wallTotal} muros, ${res.stats?.doorCount || 0} puertas, ${res.stats?.lightCount || 0} luces).`
+            );
+          }
+        } catch (err) {
+          this.showActionToast(err.message || 'Error al importar mapa UVTT.');
+        }
+        return;
+      }
+
       if (file && /\.(portal|zip|json)$/i.test(file.name)) {
         try {
           const buffer = await file.arrayBuffer();

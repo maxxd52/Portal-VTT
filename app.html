@@ -24,7 +24,7 @@
     rel="stylesheet"
   />
 
-  <link rel="stylesheet" href="css/styles.css?v=20261203a1" />
+  <link rel="stylesheet" href="css/styles.css?v=20261204a1" />
 </head>
 <body>
   <!-- ========================================================================
@@ -1082,10 +1082,10 @@
       </div>
       <div class="flex items-center gap-1.5">
         <input type="text" id="inpCustomMapImg" placeholder="URL imagen o sube archivo local..." required class="portal-input px-2.5 py-1 text-[11px] min-w-0 flex-1" />
-        <label for="fileCustomMapImg" class="portal-btn portal-subpanel w-7 h-7 p-0 rounded-lg flex items-center justify-center cursor-pointer shrink-0" title="Subir mapa local">
+        <label for="fileCustomMapImg" class="portal-btn portal-subpanel w-7 h-7 p-0 rounded-lg flex items-center justify-center cursor-pointer shrink-0" title="Subir mapa local o .dd2vtt / .uvtt">
           <svg class="w-3.5 h-3.5 opacity-75" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10V3M5 6l3-3 3 3M3 12.5h10" /></svg>
         </label>
-        <input type="file" id="fileCustomMapImg" accept="image/*" class="hidden" />
+        <input type="file" id="fileCustomMapImg" accept="image/*,.dd2vtt,.uvtt" class="hidden" />
       </div>
       <div id="customMapGridSection" class="portal-subpanel rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
         <div class="min-w-0">
@@ -1138,7 +1138,7 @@
       </div>
     </div>
 
-    <div id="gmScreenTabsBar" class="portal-seg gap-0.5 shrink-0"></div>
+    <div id="gmScreenTabsBar" data-hscroll-bar class="portal-seg gap-0.5 shrink-0 max-w-full overflow-x-auto"></div>
     <div id="gmScreenContent" class="flex-1 min-h-[160px] overflow-y-auto flex flex-col gap-2.5 pr-0.5"></div>
   </aside>
 
@@ -1201,15 +1201,6 @@
        5. BANDEJA INFERIOR DE DADOS 3D & VISOR THREE.JS
        ======================================================================== -->
   <div id="diceDockContainer" class="portal-ui-scaled fixed bottom-3 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-2 pointer-events-none w-max max-w-[calc(100vw-24px)]">
-    <div
-      id="stageContextHintPill"
-      class="hidden portal-panel rounded-full px-3 py-1 items-center gap-2 text-[11px] pointer-events-none max-w-[calc(100vw-24px)]"
-      role="status"
-      aria-live="polite"
-    >
-      <span id="stageContextHintText" class="truncate opacity-85"></span>
-      <kbd id="stageContextHintKbd" class="portal-tooltip-kbd"></kbd>
-    </div>
     <!-- Visor Numérico Flotante de Tirada (Dynamic HUD de tamaño estándar) -->
     <div
       id="dice3dOverlay"
@@ -1241,8 +1232,19 @@
     <!-- Panel Contextual de Secuencias y Solicitudes de Tirada -->
     <div id="sequenceFloatingPanel" class="hidden portal-panel portal-pop rounded-2xl px-3.5 py-2.5 flex-col gap-2 max-w-[min(92vw,360px)] pointer-events-auto"></div>
 
+    <div
+      id="stageContextHintPill"
+      data-mobile-notice
+      class="hidden portal-panel rounded-full px-3 py-1 items-center gap-2 text-[11px] pointer-events-none max-w-[calc(100vw-24px)]"
+      role="status"
+      aria-live="polite"
+    >
+      <span id="stageContextHintText" class="truncate opacity-85"></span>
+      <kbd id="stageContextHintKbd" class="portal-tooltip-kbd"></kbd>
+    </div>
+
     <!-- Barra Compacta de Dados (Dock estilo Apple) -->
-    <div id="diceTrayBar" class="portal-panel portal-dock rounded-2xl px-2 py-1.5 flex flex-nowrap items-center justify-start md:justify-center gap-1.5 pointer-events-auto max-w-[calc(100vw-16px)] overflow-x-auto">
+    <div id="diceTrayBar" data-hscroll-bar class="portal-panel portal-dock rounded-2xl px-2 py-1.5 flex flex-nowrap items-center justify-start md:justify-center gap-1.5 pointer-events-auto max-w-[calc(100vw-16px)] overflow-x-auto">
       <div class="flex items-center gap-0.5 shrink-0">
         <button type="button" data-die="4" class="portal-die-btn" title="Dado d4 · Clic añade a la mano">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><polygon points="12 3.5 21 19.5 3 19.5" /></svg>
@@ -1556,9 +1558,10 @@
   <!-- Selector de plantilla de área para Regla (solo visible cuando tool === 'ruler') -->
   <div
     id="rulerShapePill"
-    class="portal-ui-scaled hidden portal-panel rounded-full p-1 items-center gap-1 fixed top-[72px] left-1/2 -translate-x-1/2 z-30 pointer-events-auto max-w-[calc(100vw-24px)]"
+    data-hscroll-bar
+    class="portal-ui-scaled hidden portal-panel rounded-2xl p-1 flex-nowrap items-center justify-start md:justify-center gap-1 fixed top-[72px] left-1/2 -translate-x-1/2 z-30 pointer-events-auto w-max max-w-[calc(100vw-16px)] overflow-x-auto"
   >
-    <div id="rulerShapeSeg" class="portal-seg grid-cols-4 min-w-[232px]">
+    <div id="rulerShapeSeg" class="portal-seg grid-cols-4 min-w-[232px] shrink-0">
       <button type="button" data-ruler-shape="line" class="portal-seg-btn is-active" title="Medir distancia en línea">Línea</button>
       <button type="button" data-ruler-shape="circle" class="portal-seg-btn" title="Plantilla circular">Esfera</button>
       <button type="button" data-ruler-shape="cone" class="portal-seg-btn" title="Plantilla de cono">Cono</button>
@@ -1569,20 +1572,21 @@
   <!-- Píldora contextual para Marcador Táctico (solo visible cuando tool === 'draw' para DJ) -->
   <div
     id="drawToolPill"
-    class="portal-ui-scaled hidden portal-panel rounded-full px-2 py-1 items-center gap-1.5 fixed top-[72px] left-1/2 -translate-x-1/2 z-30 pointer-events-auto max-w-[calc(100vw-24px)]"
+    data-hscroll-bar
+    class="portal-ui-scaled hidden portal-panel rounded-2xl px-2 py-1 flex-nowrap items-center justify-start md:justify-center gap-1.5 fixed top-[72px] left-1/2 -translate-x-1/2 z-30 pointer-events-auto w-max max-w-[calc(100vw-16px)] overflow-x-auto"
   >
-    <div id="drawColorRow" class="flex items-center gap-1.5 px-1">
+    <div id="drawColorRow" class="flex items-center gap-1.5 px-1 shrink-0">
       <button type="button" data-draw-color="#ef4444" class="w-5 h-5 rounded-full border-2 border-white scale-110 transition-transform" style="background:#ef4444;" title="Rojo"></button>
       <button type="button" data-draw-color="#3b82f6" class="w-5 h-5 rounded-full border-2 border-transparent transition-transform" style="background:#3b82f6;" title="Azul"></button>
       <button type="button" data-draw-color="#10b981" class="w-5 h-5 rounded-full border-2 border-transparent transition-transform" style="background:#10b981;" title="Verde"></button>
       <button type="button" data-draw-color="#f59e0b" class="w-5 h-5 rounded-full border-2 border-transparent transition-transform" style="background:#f59e0b;" title="Ámbar"></button>
       <button type="button" data-draw-color="#8b5cf6" class="w-5 h-5 rounded-full border-2 border-transparent transition-transform" style="background:#8b5cf6;" title="Violeta"></button>
     </div>
-    <span class="portal-dock-sep"></span>
+    <span class="portal-dock-sep shrink-0"></span>
     <button
       type="button"
       id="btnClearDrawStrokes"
-      class="portal-btn portal-subpanel inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold text-rose-400 hover:opacity-100 disabled:opacity-35 disabled:pointer-events-none"
+      class="portal-btn portal-subpanel inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold text-rose-400 hover:opacity-100 disabled:opacity-35 disabled:pointer-events-none shrink-0"
       title="Borrar todos los trazos del marcador"
     >
       <svg class="w-3.5 h-3.5 shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1598,7 +1602,8 @@
   <!-- Píldora unificada para Escenografía (Muros | Luces | Seleccionar) -->
   <div
     id="wallModePill"
-    class="portal-ui-scaled hidden portal-panel rounded-full px-1.5 py-1 items-center gap-1 fixed top-[72px] left-1/2 -translate-x-1/2 z-30 pointer-events-auto w-max max-w-[calc(100vw-24px)]"
+    data-hscroll-bar
+    class="portal-ui-scaled hidden portal-panel rounded-2xl px-1.5 py-1 flex-nowrap items-center justify-start md:justify-center gap-1 fixed top-[72px] left-1/2 -translate-x-1/2 z-30 pointer-events-auto w-max max-w-[calc(100vw-16px)] overflow-x-auto"
   >
     <div id="stageLayerSeg" class="portal-seg grid-cols-4 shrink-0" title="Modo de Escenografía">
       <button type="button" data-stage-layer="walls" class="portal-seg-btn is-active" title="Trazar muros y colocar puertas">Muros</button>
@@ -1607,9 +1612,9 @@
       <button type="button" data-stage-layer="select" class="portal-seg-btn" title="Seleccionar, mover o editar muros, puertas, luces y zonas">Seleccionar</button>
     </div>
 
-    <span id="stageLayerSep" class="portal-dock-sep"></span>
+    <span id="stageLayerSep" class="portal-dock-sep shrink-0"></span>
 
-    <div id="stageWallsControls" class="flex items-center gap-1">
+    <div id="stageWallsControls" class="flex items-center gap-1 shrink-0">
       <div id="wallDrawToolSeg" class="portal-seg grid-cols-4 shrink-0" title="Tipo de trazo o puerta">
         <button type="button" data-wall-kind="wall" class="portal-seg-btn is-active" title="Sólido (bloquea luz y paso)">
           <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="12" y1="4" x2="12" y2="10"/><line x1="8" y1="10" x2="8" y2="15"/><line x1="16" y1="10" x2="16" y2="15"/><line x1="12" y1="15" x2="12" y2="20"/></svg>
@@ -1630,7 +1635,7 @@
       </div>
     </div>
 
-    <div id="stageLightsControls" class="hidden items-center gap-1.5 px-1">
+    <div id="stageLightsControls" class="hidden items-center gap-1.5 px-1 shrink-0">
       <svg class="w-3.5 h-3.5 shrink-0 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
       <span class="text-[11px] opacity-70 select-none whitespace-nowrap">Clic para colocar</span>
       <span class="portal-dock-sep"></span>
@@ -1646,7 +1651,7 @@
       </button>
     </div>
 
-    <div id="stageZonesControls" class="hidden items-center gap-1.5 px-1">
+    <div id="stageZonesControls" class="hidden items-center gap-1.5 px-1 shrink-0">
       <div id="zoneDrawShapeSeg" class="portal-seg grid-cols-2 shrink-0" title="Forma de la zona">
         <button type="button" data-zone-shape="rect" class="portal-seg-btn is-active" title="Arrastra para dibujar una zona rectangular">
           <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/></svg>
@@ -1661,7 +1666,7 @@
       <span id="lblStageZonesCount" class="font-mono-tech text-[10px] opacity-65 tabular-nums whitespace-nowrap">0 zonas</span>
     </div>
 
-    <div id="stageSelectControls" class="hidden items-center gap-1">
+    <div id="stageSelectControls" class="hidden items-center gap-1 shrink-0">
       <div id="stageSelectFilterSeg" class="portal-seg grid-cols-4 shrink-0" title="Filtrar qué elementos seleccionar">
         <button type="button" data-select-filter="all" class="portal-seg-btn is-active" title="Seleccionar muros, puertas, luces y zonas">
           <span>Todo</span>
@@ -1730,6 +1735,7 @@
   <!-- Toast flotante de feedback (al costado derecho de la tarjeta de tirada, sobre la barra de dados) -->
   <div
     id="vttActionToast"
+    data-mobile-notice
     class="portal-ui-scaled portal-panel portal-toast fixed bottom-16 z-40 px-3.5 py-2 rounded-2xl text-xs font-medium pointer-events-none max-w-[min(88vw,250px)] text-center"
     style="overflow-wrap: anywhere;"
   ></div>
@@ -2191,7 +2197,7 @@
   <!-- ========================================================================
        10. MOTOR DE APLICACIÓN (ES MODULES)
        ======================================================================== -->
-  <script type="module" src="js/main.js?v=20261203a1"></script>
+  <script type="module" src="js/main.js?v=20261204a1"></script>
 
   <!-- Visor flotante de Handout compartido en mesa -->
   <div id="handoutModal" class="fixed inset-0 bg-black/75 z-50 flex portal-modal-backdrop items-center justify-center p-4" role="dialog" aria-modal="true">
@@ -2390,21 +2396,21 @@
               </div>
             </div>
 
-            <div class="flex flex-col gap-1.5">
+            <div id="mapNoGridSizeRow" class="hidden flex-col gap-1.5">
               <div class="flex items-center justify-between">
-                <span id="lblMapGridSizeTitle" class="font-semibold">Tamaño de celda</span>
+                <span id="lblMapGridSizeTitle" class="font-semibold">Tamaño de ficha</span>
                 <span id="lblMapGridSizeDetail" class="text-[10.5px] opacity-65 tabular-nums">80px · 1.5m</span>
               </div>
               <div class="portal-stepper justify-between w-full px-1 py-0.5">
                 <button type="button" id="btnMapGridSizeMinus" class="portal-btn w-6 h-6 p-0 rounded-full flex items-center justify-center" title="-1px (Shift: -5px)">
-                  <svg class="w-2.5 h-2.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3.5 8h9" /></svg>
+                  <svg width="10" height="10" class="w-2.5 h-2.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3.5 8h9" /></svg>
                 </button>
                 <div class="flex items-center gap-0.5">
                   <input type="number" id="inpMapGridSize" min="16" max="300" step="0.1" value="80" class="portal-num-input w-12 text-xs font-semibold" />
                   <span class="text-[10px] opacity-55">px</span>
                 </div>
                 <button type="button" id="btnMapGridSizePlus" class="portal-btn w-6 h-6 p-0 rounded-full flex items-center justify-center" title="+1px (Shift: +5px)">
-                  <svg class="w-2.5 h-2.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3.5v9M3.5 8h9" /></svg>
+                  <svg width="10" height="10" class="w-2.5 h-2.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3.5v9M3.5 8h9" /></svg>
                 </button>
               </div>
             </div>
@@ -2416,60 +2422,87 @@
               </div>
               <div class="portal-stepper justify-between w-full px-1 py-0.5">
                 <button type="button" id="btnMapScaleMinus" class="portal-btn w-6 h-6 p-0 rounded-full flex items-center justify-center" title="Reducir escala">
-                  <svg class="w-2.5 h-2.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3.5 8h9" /></svg>
+                  <svg width="10" height="10" class="w-2.5 h-2.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3.5 8h9" /></svg>
                 </button>
                 <div class="flex items-center gap-0.5">
                   <input type="number" id="inpMapScaleVal" min="0.5" max="150" step="0.5" value="1.5" class="portal-num-input w-12 text-xs font-semibold" />
                   <span id="lblMapScaleUnit" class="text-[10px] opacity-55">m</span>
                 </div>
                 <button type="button" id="btnMapScalePlus" class="portal-btn w-6 h-6 p-0 rounded-full flex items-center justify-center" title="Aumentar escala">
-                  <svg class="w-2.5 h-2.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3.5v9M3.5 8h9" /></svg>
+                  <svg width="10" height="10" class="w-2.5 h-2.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3.5v9M3.5 8h9" /></svg>
                 </button>
               </div>
             </div>
 
             <div id="mapGridOnlyControls" class="flex flex-col gap-2.5">
               <div class="flex flex-col gap-1.5">
-                <span class="font-semibold">Ajustar al mapa (Cols × Filas)</span>
-                <div class="flex items-center gap-1.5">
-                  <input type="number" id="inpMapGridCols" min="2" max="150" placeholder="Cols" class="portal-input px-2 py-1 text-[11px] font-semibold w-14 text-center" />
-                  <span class="text-[10px] opacity-55">×</span>
-                  <input type="number" id="inpMapGridRows" min="2" max="150" placeholder="Filas" class="portal-input px-2 py-1 text-[11px] font-semibold w-14 text-center" />
-                  <button type="button" id="btnFitMapGrid" class="portal-btn portal-btn-accent px-2.5 py-1 rounded-lg text-[11px] font-semibold ml-auto">Ajustar</button>
-                </div>
-              </div>
-
-              <div class="flex flex-col gap-1.5">
                 <div class="flex items-center justify-between">
-                  <span class="font-semibold">Desfase</span>
-                  <button type="button" id="btnMapGridResetOffset" class="text-[10px] opacity-60 hover:opacity-100 transition-opacity">Centrar</button>
+                  <span class="font-semibold">Cuadrículas</span>
+                  <span id="lblMapGridDimsDetail" class="text-[10.5px] opacity-65 tabular-nums">30 × 20 · 1.5m</span>
                 </div>
                 <div class="grid grid-cols-2 gap-1.5">
                   <div class="portal-stepper justify-between px-1 py-0.5">
-                    <button type="button" id="btnMapGridOffXMinus" class="portal-btn w-5 h-5 p-0 rounded-full flex items-center justify-center" title="Izquierda">
-                      <svg class="w-2 h-2" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3.5 8h9" /></svg>
+                    <button type="button" id="btnMapGridColsMinus" class="portal-btn w-5 h-5 p-0 rounded-full flex items-center justify-center" title="-1 col (Shift: -5)">
+                      <svg width="8" height="8" class="w-2 h-2" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3.5 8h9" /></svg>
                     </button>
                     <div class="flex items-center gap-0.5">
-                      <span class="text-[10px] opacity-50">X</span>
-                      <input type="number" id="inpMapGridOffX" min="-300" max="300" step="1" value="0" class="portal-num-input w-8 text-[11px] font-semibold" />
+                      <span class="text-[10px] opacity-50">Col</span>
+                      <input type="number" id="inpMapGridCols" min="2" max="150" step="any" value="30" class="portal-num-input w-9 text-[11px] font-semibold" />
                     </div>
-                    <button type="button" id="btnMapGridOffXPlus" class="portal-btn w-5 h-5 p-0 rounded-full flex items-center justify-center" title="Derecha">
-                      <svg class="w-2 h-2" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3.5v9M3.5 8h9" /></svg>
+                    <button type="button" id="btnMapGridColsPlus" class="portal-btn w-5 h-5 p-0 rounded-full flex items-center justify-center" title="+1 col (Shift: +5)">
+                      <svg width="8" height="8" class="w-2 h-2" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3.5v9M3.5 8h9" /></svg>
                     </button>
                   </div>
                   <div class="portal-stepper justify-between px-1 py-0.5">
-                    <button type="button" id="btnMapGridOffYMinus" class="portal-btn w-5 h-5 p-0 rounded-full flex items-center justify-center" title="Arriba">
-                      <svg class="w-2 h-2" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3.5 8h9" /></svg>
+                    <button type="button" id="btnMapGridRowsMinus" class="portal-btn w-5 h-5 p-0 rounded-full flex items-center justify-center" title="-1 fila (Shift: -5)">
+                      <svg width="8" height="8" class="w-2 h-2" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3.5 8h9" /></svg>
                     </button>
                     <div class="flex items-center gap-0.5">
-                      <span class="text-[10px] opacity-50">Y</span>
-                      <input type="number" id="inpMapGridOffY" min="-300" max="300" step="1" value="0" class="portal-num-input w-8 text-[11px] font-semibold" />
+                      <span class="text-[10px] opacity-50">Fil</span>
+                      <input type="number" id="inpMapGridRows" min="2" max="150" step="any" value="20" class="portal-num-input w-9 text-[11px] font-semibold" />
                     </div>
-                    <button type="button" id="btnMapGridOffYPlus" class="portal-btn w-5 h-5 p-0 rounded-full flex items-center justify-center" title="Abajo">
-                      <svg class="w-2 h-2" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3.5v9M3.5 8h9" /></svg>
+                    <button type="button" id="btnMapGridRowsPlus" class="portal-btn w-5 h-5 p-0 rounded-full flex items-center justify-center" title="+1 fila (Shift: +5)">
+                      <svg width="8" height="8" class="w-2 h-2" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3.5v9M3.5 8h9" /></svg>
                     </button>
                   </div>
                 </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <button type="button" id="btnMapGridCalibrateBox" class="portal-btn portal-subpanel py-1.5 px-2 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1" title="Traza un cuadro sobre casillas del mapa para ajustar tamaño y posición">
+                    <svg width="11" height="11" class="w-2.5 h-2.5 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 5.5v-3h3M10.5 2.5h3v3M13.5 10.5v3h-3M5.5 13.5h-3v-3" /></svg>
+                    <span id="lblMapGridCalibrateBtn">Calibrar 3×3</span>
+                  </button>
+                  <button type="button" id="btnMapGridResetOffset" class="portal-btn portal-subpanel py-1.5 px-2 rounded-lg text-[11px] font-medium" title="Alinear el origen de la grilla al borde del mapa">Centrar</button>
+                </div>
+                <details id="mapGridFineDetails" class="portal-subpanel rounded-xl px-2 py-1.5">
+                  <summary class="cursor-pointer select-none flex items-center justify-between text-[11px] font-medium opacity-80 hover:opacity-100">
+                    <span>Ajuste fino</span>
+                    <span id="lblMapGridFinePx" class="text-[10px] opacity-65 tabular-nums">80px</span>
+                  </summary>
+                  <div class="pt-2 flex flex-col gap-2">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-[10.5px] opacity-75 shrink-0">Tamaño exacto</span>
+                      <div class="portal-stepper justify-between flex-1 px-1 py-0.5">
+                        <button type="button" id="btnMapGridFineSizeMinus" class="portal-btn w-5 h-5 p-0 rounded-full flex items-center justify-center" title="-0.5px (Shift: -5px · Alt: -0.1px)">
+                          <svg width="8" height="8" class="w-2 h-2" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3.5 8h9" /></svg>
+                        </button>
+                        <div class="flex items-center gap-0.5">
+                          <input type="number" id="inpMapGridFineSize" min="16" max="300" step="0.5" value="80" class="portal-num-input w-11 text-[11px] font-semibold" />
+                          <span class="text-[9.5px] opacity-55">px</span>
+                        </div>
+                        <button type="button" id="btnMapGridFineSizePlus" class="portal-btn w-5 h-5 p-0 rounded-full flex items-center justify-center" title="+0.5px (Shift: +5px · Alt: +0.1px)">
+                          <svg width="8" height="8" class="w-2 h-2" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3.5v9M3.5 8h9" /></svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-[10.5px] opacity-75 shrink-0">Caja de calibración</span>
+                      <div id="mapGridCalibrateSpanSeg" class="portal-seg grid-cols-2 flex-1">
+                        <button type="button" data-calibrate-cells="3" class="portal-seg-btn is-active">3×3</button>
+                        <button type="button" data-calibrate-cells="5" class="portal-seg-btn">5×5</button>
+                      </div>
+                    </div>
+                  </div>
+                </details>
               </div>
 
               <div class="flex flex-col gap-1.5">

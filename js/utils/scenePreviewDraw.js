@@ -2,10 +2,10 @@
    SCENE PREVIEW DRAW: RENDER VISUAL DE GRILLA, TOKEN DE PRUEBA Y LUZ EN PREVIEW
    ========================================================================== */
 
-import { fillFogMist } from './fogShader.js?v=20261203a1';
-import { drawGridOverlay, normalizeGridConfig } from './gridGeometry.js?v=20261203a1';
-import { formatDistance, metersToPixels } from './lightingModel.js?v=20261203a1';
-import { isWallDoor, isWallSecretDoor, normalizeWallKind } from './wallGeometry.js?v=20261203a1';
+import { fillFogMist } from './fogShader.js?v=20261204a1';
+import { computeMapContentBounds, drawGridOverlay, normalizeGridConfig } from './gridGeometry.js?v=20261204a1';
+import { formatDistance, metersToPixels } from './lightingModel.js?v=20261204a1';
+import { isWallDoor, isWallSecretDoor, normalizeWallKind } from './wallGeometry.js?v=20261204a1';
 
 function drawWorldWalls(ctx, walls, invZoom) {
   for (const w of walls || []) {
@@ -90,6 +90,67 @@ function drawProbeToken(ctx, pos, diameter, invZoom, label = 'PJ') {
   ctx.restore();
 }
 
+function drawCalibrationOverlay(ctx, rect, gridType, invZoom) {
+  if (!rect) return;
+  const minX = Math.min(rect.x1, rect.x2);
+  const minY = Math.min(rect.y1, rect.y2);
+  const w = Math.abs(rect.x2 - rect.x1);
+  const h = Math.abs(rect.y2 - rect.y1);
+  if (w < 4 && h < 4) return;
+
+  const cells = Math.max(1, Number(rect.cells) || 3);
+  ctx.save();
+  ctx.fillStyle = 'rgba(245, 158, 11, 0.14)';
+  ctx.fillRect(minX, minY, w, h);
+
+  ctx.strokeStyle = '#f59e0b';
+  ctx.lineWidth = Math.max(2, 2.5 * invZoom);
+  ctx.setLineDash([10 * invZoom, 6 * invZoom]);
+  ctx.strokeRect(minX, minY, w, h);
+
+  ctx.strokeStyle = 'rgba(245, 158, 11, 0.65)';
+  ctx.lineWidth = Math.max(1, 1.5 * invZoom);
+  ctx.setLineDash([5 * invZoom, 5 * invZoom]);
+  ctx.beginPath();
+  for (let i = 1; i < cells; i++) {
+    if (gridType !== 'hex-h') {
+      const gx = minX + (w * i) / cells;
+      ctx.moveTo(gx, minY);
+      ctx.lineTo(gx, minY + h);
+    }
+    if (gridType !== 'hex-v') {
+      const gy = minY + (h * i) / cells;
+      ctx.moveTo(minX, gy);
+      ctx.lineTo(minX + w, gy);
+    }
+  }
+  ctx.stroke();
+
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#fbbf24';
+  const dotR = Math.max(4, 5 * invZoom);
+  for (const [cx, cy] of [
+    [minX, minY],
+    [minX + w, minY],
+    [minX, minY + h],
+    [minX + w, minY + h]
+  ]) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, dotR, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  drawPreviewPill(
+    ctx,
+    minX + w / 2,
+    Math.max(36, minY - 24 * invZoom),
+    `${cells}×${cells} casillas`,
+    '#f59e0b',
+    invZoom
+  );
+}
+
 export function drawScenePreview({
   ctx,
   bgCanvas,
@@ -107,7 +168,8 @@ export function drawScenePreview({
   theme = 'slate',
   activeTab = 'grid',
   fogPreviewCanvas = null,
-  computeVisibilityPolygon = null
+  computeVisibilityPolygon = null,
+  calibrateRect = null
 }) {
   if (!ctx) return;
   const g = normalizeGridConfig(grid);
@@ -124,10 +186,8 @@ export function drawScenePreview({
   if (iw > 0 && ih > 0) {
     ctx.fillStyle = '#0b0e14';
     ctx.fillRect(0, 0, 2400, 1600);
-    const fit = Math.min(2400 / iw, 1600 / ih);
-    const dw = iw * fit;
-    const dh = ih * fit;
-    ctx.drawImage(img, (2400 - dw) / 2, (1600 - dh) / 2, dw, dh);
+    const bounds = computeMapContentBounds(iw, ih, 2400, 1600);
+    ctx.drawImage(img, bounds.x, bounds.y, bounds.width, bounds.height);
   } else if (bgCanvas) {
     ctx.drawImage(bgCanvas, 0, 0, 2400, 1600);
   }
@@ -227,6 +287,8 @@ export function drawScenePreview({
       'rgba(167, 139, 250, 0.78)',
       invZoom
     );
+  } else if (activeTab === 'grid' && calibrateRect) {
+    drawCalibrationOverlay(ctx, calibrateRect, g.type, invZoom);
   }
 
   ctx.restore();

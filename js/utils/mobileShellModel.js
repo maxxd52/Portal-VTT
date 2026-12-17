@@ -77,3 +77,68 @@ export function shouldAutoSwitchToMobileDice({
   if (rollSeat && selfSeat && rollSeat !== selfSeat) return false;
   return true;
 }
+
+/**
+ * Convert a vertical mouse-wheel event into a horizontal scroll delta
+ * when the target container actually overflows horizontally.
+ */
+export function computeHorizontalWheelScrollDelta({
+  deltaX = 0,
+  deltaY = 0,
+  deltaMode = 0,
+  clientWidth = 0,
+  scrollWidth = 0
+} = {}) {
+  const cw = Number(clientWidth) || 0;
+  const sw = Number(scrollWidth) || 0;
+  if (sw <= cw + 1) return 0;
+  const scale =
+    deltaMode === 1
+      ? 24
+      : deltaMode === 2
+        ? Math.max(100, cw || 300)
+        : 1;
+  const dx = (Number(deltaX) || 0) * scale;
+  const dy = (Number(deltaY) || 0) * scale;
+  if (!dy || Math.abs(dx) >= Math.abs(dy)) return 0;
+  return dy;
+}
+
+/**
+ * Enforce a single active mobile surface (`sheet | gmScreen | journal | vault | dice | null`)
+ * with last-opened-wins semantics so drawers and the dice tray never overlap on <768px.
+ */
+export function reconcileMobileSurface({
+  prevSurface = null,
+  sheetOpen = false,
+  gmScreenOpen = false,
+  journalOpen = false,
+  drawerOpen = false,
+  diceOpen = false
+} = {}) {
+  const flags = {
+    sheet: Boolean(sheetOpen),
+    gmScreen: Boolean(gmScreenOpen),
+    journal: Boolean(journalOpen),
+    vault: Boolean(drawerOpen),
+    dice: Boolean(diceOpen)
+  };
+  const order = ['sheet', 'gmScreen', 'journal', 'vault', 'dice'];
+  const openSurfaces = order.filter((k) => flags[k]);
+  let activeSurface = null;
+  if (openSurfaces.length === 1) {
+    activeSurface = openSurfaces[0];
+  } else if (openSurfaces.length > 1) {
+    const newlyOpened = openSurfaces.filter((k) => k !== prevSurface);
+    activeSurface = newlyOpened.length > 0 ? newlyOpened[0] : openSurfaces[0];
+  }
+  return {
+    activeSurface,
+    sheetOpen: activeSurface === 'sheet',
+    gmScreenOpen: activeSurface === 'gmScreen',
+    journalOpen: activeSurface === 'journal',
+    drawerOpen: activeSurface === 'vault',
+    diceOpen: activeSurface === 'dice',
+    changed: openSurfaces.length > 1
+  };
+}

@@ -1,19 +1,21 @@
-import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS } from '../data/compendium.js?v=20261203a1';
-import { Selector } from '../core/selector.js?v=20261203a1';
-import { BrowserVault } from './browserVault.js?v=20261203a1';
-import { CartridgePacker } from './cartridgePacker.js?v=20261203a1';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261203a1';
+import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS } from '../data/compendium.js?v=20261204a1';
+import { Selector } from '../core/selector.js?v=20261204a1';
+import { BrowserVault } from './browserVault.js?v=20261204a1';
+import { CartridgePacker } from './cartridgePacker.js?v=20261204a1';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261204a1';
 import { DriveUrlHelper } from '../utils/driveUrlHelper.js';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261203a1';
-import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261203a1';
-import { normalizeSceneLighting, resolveTokenDarkvisionMeters } from '../utils/lightingModel.js?v=20261203a1';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261204a1';
+import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261204a1';
+import { normalizeSceneLighting, resolveTokenDarkvisionMeters } from '../utils/lightingModel.js?v=20261204a1';
+import { parseUvttMap } from '../utils/uvttImporter.js?v=20261204a1';
+import { WebPConverter } from '../utils/webpConverter.js?v=20261204a1';
 import {
   applyActorTemplateToLiveToken,
   clampTokenSize,
   normalizeItemUsage,
   normalizeTemplateStats,
   reconcileInventoryWithStarterItems
-} from '../utils/tokenTemplateSync.js?v=20261203a1';
+} from '../utils/tokenTemplateSync.js?v=20261204a1';
 
 /**
  * Custom compendium CRUD, folder management & .portal cartridge/shelf methods mixed into Service.
@@ -449,6 +451,83 @@ export const CompendiumServiceMethods = {
     });
     await this.activateMapTemplate(entry);
     return entry;
+  },
+
+  async importUvttMap(rawText, rawFileName = '', { activate = true, converter = WebPConverter } = {}) {
+    if (!this.isHostNetwork()) return null;
+
+    const parsed = parseUvttMap(rawText, {
+      fileName: rawFileName,
+      metersPerUnit: this.state.grid?.metersPerUnit || 1.5
+    });
+
+    let finalImageUrl = parsed.imageDataUrl;
+    if (converter?.sourceToWebPDataUrl) {
+      try {
+        const compressed = await converter.sourceToWebPDataUrl(
+          parsed.imageDataUrl,
+          WebPConverter.MAP_MAX_DIM,
+          WebPConverter.MAP_QUALITY
+        );
+        if (compressed) finalImageUrl = compressed;
+      } catch (_) {
+        // Keep original inline data URL if WebP conversion is unavailable
+      }
+    }
+
+    const rememberExplored = Selector.getSystemVisionConfig(this.state).rememberExplored;
+    const entry = this.saveCustomMap({
+      name: parsed.name,
+      desc: 'Mapa importado (Universal VTT)',
+      imageUrl: finalImageUrl,
+      sceneMode: 'tactical',
+      grid: parsed.grid,
+      lighting: {
+        dynamicLighting: true,
+        rememberExplored
+      }
+    });
+
+    if (!this.state.sceneLighting || typeof this.state.sceneLighting !== 'object') {
+      this.state.sceneLighting = {};
+    }
+    this.state.sceneLighting[entry.key] = normalizeSceneLighting({
+      dynamicLighting: true,
+      rememberExplored,
+      ambient: parsed.ambient,
+      exploredMask: '',
+      exploredRev: 0
+    });
+
+    if (!this.state.sceneLayers || typeof this.state.sceneLayers !== 'object') {
+      this.state.sceneLayers = {};
+    }
+    this.state.sceneLayers[entry.key] = {
+      tokens: [],
+      walls: parsed.walls,
+      strokes: []
+    };
+
+    if (!Array.isArray(this.state.mapLights)) {
+      this.state.mapLights = [];
+    }
+    if (parsed.mapLights.length > 0) {
+      this.state.mapLights.push(
+        ...parsed.mapLights.map((light) => ({
+          ...light,
+          sceneKey: entry.key
+        }))
+      );
+    }
+
+    if (activate) {
+      this.loadExternalMapImage(finalImageUrl);
+      await this.activateMapTemplate(entry);
+    } else {
+      this.notify({ flushVault: true });
+    }
+
+    return { entry, stats: parsed.stats };
   },
 
   ensureCompendiumFolder(tab, folderName, silent = false) {

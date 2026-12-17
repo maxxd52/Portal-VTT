@@ -2,19 +2,25 @@
    MAP GRID EDITOR VIEW: ESCENARIO UNIFICADO (GRILLA/ESCALA + ILUMINACIÓN)
    ========================================================================== */
 
-import { COMPENDIUM_MAPS, buildPresetWallsForMap } from '../data/compendium.js?v=20261203a1';
-import { Selector } from '../core/selector.js?v=20261203a1';
-import { Service } from '../core/service.js?v=20261203a1';
+import { COMPENDIUM_MAPS, buildPresetWallsForMap } from '../data/compendium.js?v=20261204a1';
+import { Selector } from '../core/selector.js?v=20261204a1';
+import { Service } from '../core/service.js?v=20261204a1';
 import { DriveUrlHelper } from '../utils/driveUrlHelper.js';
-import { fitGridToBounds, normalizeGridConfig } from '../utils/gridGeometry.js?v=20261203a1';
+import {
+  calibrateGridFromBox,
+  computeGridDimensionsFromBounds,
+  computeMapContentBounds,
+  fitGridToBounds,
+  normalizeGridConfig
+} from '../utils/gridGeometry.js?v=20261204a1';
 import {
   displayValueToMeters,
   formatDistance,
   metersToDisplayValue,
   normalizeSceneLighting
-} from '../utils/lightingModel.js?v=20261203a1';
-import { drawScenePreview } from '../utils/scenePreviewDraw.js?v=20261203a1';
-import { drawPresetMapBackground } from './canvasView.js?v=20261203a1';
+} from '../utils/lightingModel.js?v=20261204a1';
+import { drawScenePreview } from '../utils/scenePreviewDraw.js?v=20261204a1';
+import { drawPresetMapBackground } from './canvasView.js?v=20261204a1';
 
 export const MapGridEditorViewMethods = {
   _ensureMapGridEditorState() {
@@ -36,6 +42,9 @@ export const MapGridEditorViewMethods = {
         viewZoom: 1,
         viewX: 0,
         viewY: 0,
+        calibrateMode: false,
+        calibrateCells: 3,
+        calibrateRect: null,
         onApply: null,
         loadSeq: 0
       };
@@ -77,10 +86,60 @@ export const MapGridEditorViewMethods = {
       patchGrid({ metersPerUnit: displayValueToMeters(nextDisp, unit) });
     };
 
+    const getContentBounds = () => {
+      const iw = ed.img?.naturalWidth || ed.img?.width || 0;
+      const ih = ed.img?.naturalHeight || ed.img?.height || 0;
+      return computeMapContentBounds(iw, ih, 2400, 1600);
+    };
+
+    const getCenteredOffsets = (cellSize, bounds) => {
+      const cs = Math.max(16, Number(cellSize) || 80);
+      if (ed.grid.type === 'square') {
+        return {
+          offsetX: Math.round((((bounds.x % cs) + cs) % cs) * 100) / 100,
+          offsetY: Math.round((((bounds.y % cs) + cs) % cs) * 100) / 100
+        };
+      }
+      return {
+        offsetX: Math.round(Math.max(-300, Math.min(300, bounds.x)) * 100) / 100,
+        offsetY: Math.round(Math.max(-300, Math.min(300, bounds.y)) * 100) / 100
+      };
+    };
+
+    const applyGridCount = ({ cols = 0, rows = 0 }) => {
+      const b = getContentBounds();
+      const fitted = fitGridToBounds({
+        cols,
+        rows,
+        type: ed.grid.type,
+        boundsWidth: b.width,
+        boundsHeight: b.height,
+        boundsX: b.x,
+        boundsY: b.y
+      });
+      patchGrid({ cellSize: fitted.cellSize });
+    };
+
+    const stepCols = (delta) => {
+      const cur = computeGridDimensionsFromBounds(ed.grid, getContentBounds()).cols;
+      const next = Math.max(2, Math.min(150, Math.round(cur) + delta));
+      applyGridCount({ cols: next });
+    };
+
+    const stepRows = (delta) => {
+      const cur = computeGridDimensionsFromBounds(ed.grid, getContentBounds()).rows;
+      const next = Math.max(2, Math.min(150, Math.round(cur) + delta));
+      applyGridCount({ rows: next });
+    };
+
     this.els.sceneEditorTabSeg?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-scene-tab]');
       if (!btn) return;
       ed.activeTab = btn.dataset.sceneTab === 'lighting' ? 'lighting' : 'grid';
+      if (ed.activeTab !== 'grid') {
+        ed.calibrateMode = false;
+        ed.calibrateRect = null;
+      }
       this.syncMapGridControls();
       this.renderMapGridPreview();
     });
@@ -97,6 +156,10 @@ export const MapGridEditorViewMethods = {
               ? 'hex-h'
               : 'hex-v'
             : 'square';
+      if (nextType === 'none') {
+        ed.calibrateMode = false;
+        ed.calibrateRect = null;
+      }
       patchGrid({ type: nextType });
     });
 
@@ -128,51 +191,47 @@ export const MapGridEditorViewMethods = {
       patchGrid({ metersPerUnit: displayValueToMeters(Number(e.target.value) || 1.5, unit) });
     });
 
-    this.els.btnMapGridOffXMinus?.addEventListener('click', (e) => {
-      patchGrid({ offsetX: ed.grid.offsetX - (e.shiftKey ? 5 : 1) });
+    this.els.btnMapGridColsMinus?.addEventListener('click', (e) => stepCols(-(e.shiftKey ? 5 : 1)));
+    this.els.btnMapGridColsPlus?.addEventListener('click', (e) => stepCols(e.shiftKey ? 5 : 1));
+    this.els.inpMapGridCols?.addEventListener('change', (e) => {
+      const val = Math.max(2, Math.min(150, Number(e.target.value) || 0));
+      if (val >= 2) applyGridCount({ cols: val });
     });
-    this.els.btnMapGridOffXPlus?.addEventListener('click', (e) => {
-      patchGrid({ offsetX: ed.grid.offsetX + (e.shiftKey ? 5 : 1) });
-    });
-    this.els.inpMapGridOffX?.addEventListener('change', (e) => patchGrid({ offsetX: e.target.value }));
 
-    this.els.btnMapGridOffYMinus?.addEventListener('click', (e) => {
-      patchGrid({ offsetY: ed.grid.offsetY - (e.shiftKey ? 5 : 1) });
+    this.els.btnMapGridRowsMinus?.addEventListener('click', (e) => stepRows(-(e.shiftKey ? 5 : 1)));
+    this.els.btnMapGridRowsPlus?.addEventListener('click', (e) => stepRows(e.shiftKey ? 5 : 1));
+    this.els.inpMapGridRows?.addEventListener('change', (e) => {
+      const val = Math.max(2, Math.min(150, Number(e.target.value) || 0));
+      if (val >= 2) applyGridCount({ rows: val });
     });
-    this.els.btnMapGridOffYPlus?.addEventListener('click', (e) => {
-      patchGrid({ offsetY: ed.grid.offsetY + (e.shiftKey ? 5 : 1) });
+
+    this.els.btnMapGridCalibrateBox?.addEventListener('click', () => {
+      ed.calibrateMode = !ed.calibrateMode;
+      ed.calibrateRect = null;
+      this.syncMapGridControls();
+      this.renderMapGridPreview();
     });
-    this.els.inpMapGridOffY?.addEventListener('change', (e) => patchGrid({ offsetY: e.target.value }));
 
-    this.els.btnMapGridResetOffset?.addEventListener('click', () => patchGrid({ offsetX: 0, offsetY: 0 }));
+    this.els.btnMapGridResetOffset?.addEventListener('click', () => {
+      patchGrid(getCenteredOffsets(ed.grid.cellSize, getContentBounds()));
+    });
 
-    this.els.btnFitMapGrid?.addEventListener('click', () => {
-      const cols = Number(this.els.inpMapGridCols?.value) || 0;
-      const rows = Number(this.els.inpMapGridRows?.value) || 0;
-      if (cols < 2 && rows < 2) return;
-      let boundsX = 0;
-      let boundsY = 0;
-      let boundsWidth = 2400;
-      let boundsHeight = 1600;
-      const iw = ed.img?.naturalWidth || ed.img?.width || 0;
-      const ih = ed.img?.naturalHeight || ed.img?.height || 0;
-      if (iw > 0 && ih > 0) {
-        const scale = Math.min(2400 / iw, 1600 / ih);
-        boundsWidth = iw * scale;
-        boundsHeight = ih * scale;
-        boundsX = (2400 - boundsWidth) / 2;
-        boundsY = (1600 - boundsHeight) / 2;
-      }
-      const fitted = fitGridToBounds({
-        cols,
-        rows,
-        type: ed.grid.type,
-        boundsWidth,
-        boundsHeight,
-        boundsX,
-        boundsY
-      });
-      patchGrid(fitted);
+    const stepFineSize = (dir, e) => {
+      const step = e?.altKey ? 0.1 : e?.shiftKey ? 5 : 0.5;
+      patchGrid({ cellSize: Math.round((ed.grid.cellSize + dir * step) * 100) / 100 });
+    };
+    this.els.btnMapGridFineSizeMinus?.addEventListener('click', (e) => stepFineSize(-1, e));
+    this.els.btnMapGridFineSizePlus?.addEventListener('click', (e) => stepFineSize(1, e));
+    this.els.inpMapGridFineSize?.addEventListener('change', (e) => {
+      patchGrid({ cellSize: e.target.value });
+    });
+
+    this.els.mapGridCalibrateSpanSeg?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-calibrate-cells]');
+      if (!btn) return;
+      ed.calibrateCells = btn.dataset.calibrateCells === '5' ? 5 : 3;
+      this.syncMapGridControls();
+      this.renderMapGridPreview();
     });
 
     this.els.rngMapGridOpacity?.addEventListener('input', (e) => {
@@ -239,18 +298,19 @@ export const MapGridEditorViewMethods = {
     });
 
     const canvas = this.els.mapGridCanvas;
-    let dragMode = ''; // 'offset' | 'probe'
+    let dragMode = ''; // 'offset' | 'probe' | 'calibrate'
     let startClient = { x: 0, y: 0 };
     let startOffset = { x: 0, y: 0 };
     let startProbe = { x: 0, y: 0 };
+    let startCalibrate = { x: 0, y: 0 };
 
-    const clientToPreviewWorld = (clientX, clientY) => {
+    const clientToPreviewWorld = (clientX, clientY, { margin = 24 } = {}) => {
       const rect = canvas.getBoundingClientRect();
       const rx = (clientX - rect.left) / Math.max(1, rect.width);
       const ry = (clientY - rect.top) / Math.max(1, rect.height);
       return {
-        x: Math.max(24, Math.min(2376, ed.viewX + rx * (2400 / ed.viewZoom))),
-        y: Math.max(24, Math.min(1576, ed.viewY + ry * (1600 / ed.viewZoom)))
+        x: Math.max(margin, Math.min(2400 - margin, ed.viewX + rx * (2400 / ed.viewZoom))),
+        y: Math.max(margin, Math.min(1600 - margin, ed.viewY + ry * (1600 / ed.viewZoom)))
       };
     };
 
@@ -267,6 +327,17 @@ export const MapGridEditorViewMethods = {
           this.renderMapGridPreview();
         }
         startProbe = { x: ed.probePos.x, y: ed.probePos.y };
+      } else if (ed.calibrateMode) {
+        dragMode = 'calibrate';
+        startCalibrate = clientToPreviewWorld(e.clientX, e.clientY, { margin: 0 });
+        ed.calibrateRect = {
+          x1: startCalibrate.x,
+          y1: startCalibrate.y,
+          x2: startCalibrate.x,
+          y2: startCalibrate.y,
+          cells: ed.calibrateCells || 3
+        };
+        this.renderMapGridPreview();
       } else {
         dragMode = 'offset';
         startOffset = { x: ed.grid.offsetX, y: ed.grid.offsetY };
@@ -287,6 +358,16 @@ export const MapGridEditorViewMethods = {
           y: Math.max(24, Math.min(1576, startProbe.y + dyWorld))
         };
         this.renderMapGridPreview();
+      } else if (dragMode === 'calibrate') {
+        const pt = clientToPreviewWorld(e.clientX, e.clientY, { margin: 0 });
+        ed.calibrateRect = {
+          x1: startCalibrate.x,
+          y1: startCalibrate.y,
+          x2: pt.x,
+          y2: pt.y,
+          cells: ed.calibrateCells || 3
+        };
+        this.renderMapGridPreview();
       } else {
         patchGrid({
           offsetX: startOffset.x + dxWorld,
@@ -297,15 +378,61 @@ export const MapGridEditorViewMethods = {
 
     const endDrag = (e) => {
       if (!dragMode) return;
+      const finishedMode = dragMode;
       dragMode = '';
       try {
         if (canvas?.hasPointerCapture?.(e.pointerId)) {
           canvas.releasePointerCapture(e.pointerId);
         }
       } catch (_) {}
+      if (finishedMode === 'calibrate') {
+        const rect = ed.calibrateRect;
+        ed.calibrateRect = null;
+        const calibrated = rect ? calibrateGridFromBox({ ...rect, type: ed.grid.type }) : null;
+        if (calibrated) {
+          ed.calibrateMode = false;
+          patchGrid(calibrated);
+        } else {
+          this.renderMapGridPreview();
+        }
+      }
     };
     window.addEventListener('pointerup', endDrag);
     window.addEventListener('pointercancel', endDrag);
+
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (!modal.classList.contains('is-open')) return;
+        if (e.key === 'Escape' && ed.calibrateMode) {
+          e.preventDefault();
+          e.stopPropagation();
+          ed.calibrateMode = false;
+          ed.calibrateRect = null;
+          this.syncMapGridControls();
+          this.renderMapGridPreview();
+          return;
+        }
+        if (ed.activeTab !== 'grid' || ed.grid.type === 'none') return;
+        const tag = document.activeElement?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        const step = e.shiftKey ? 5 : 1;
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          patchGrid({ offsetX: ed.grid.offsetX - step });
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          patchGrid({ offsetX: ed.grid.offsetX + step });
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          patchGrid({ offsetY: ed.grid.offsetY - step });
+        } else if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          patchGrid({ offsetY: ed.grid.offsetY + step });
+        }
+      },
+      true
+    );
 
     this.els.mapGridStage?.addEventListener(
       'wheel',
@@ -367,6 +494,10 @@ export const MapGridEditorViewMethods = {
     ed.viewZoom = 1;
     ed.viewX = 0;
     ed.viewY = 0;
+    ed.calibrateMode = false;
+    ed.calibrateCells = 3;
+    ed.calibrateRect = null;
+    if (this.els.mapGridFineDetails) this.els.mapGridFineDetails.open = false;
     ed.onApply = onApply;
 
     if (typeof document !== 'undefined') {
@@ -399,6 +530,7 @@ export const MapGridEditorViewMethods = {
       img.onload = () => {
         if (seq !== ed.loadSeq) return;
         ed.img = img;
+        this.syncMapGridControls();
         this.renderMapGridPreview();
       };
       img.src = direct;
@@ -442,6 +574,8 @@ export const MapGridEditorViewMethods = {
   closeMapGridEditor() {
     const ed = this._ensureMapGridEditorState();
     ed.loadSeq += 1;
+    ed.calibrateMode = false;
+    ed.calibrateRect = null;
     ed.onApply = null;
     this.els.mapGridModal?.classList.remove('is-open');
   },
@@ -464,12 +598,15 @@ export const MapGridEditorViewMethods = {
     this.els.scenePaneLighting?.classList.toggle('flex', ed.activeTab === 'lighting');
 
     if (this.els.lblMapGridStageHint) {
+      const calSpan = ed.calibrateCells || 3;
       this.els.lblMapGridStageHint.textContent =
         ed.activeTab === 'lighting'
           ? 'Toca o arrastra "PJ" para probar el alcance de visión y muros'
           : isNone
             ? 'Arrastra "PJ" sobre una puerta o pasillo para comparar su tamaño real'
-            : 'Arrastra para alinear la grilla · Rueda para acercar';
+            : ed.calibrateMode
+              ? `Arrastra un cuadro sobre ${calSpan}×${calSpan} casillas del mapa`
+              : 'Arrastra para alinear · Flechas 1px · Rueda para acercar';
     }
 
     this.els.mapGridTypeSeg?.querySelectorAll('[data-grid-type-mode]').forEach((btn) => {
@@ -482,6 +619,8 @@ export const MapGridEditorViewMethods = {
       btn.classList.toggle('is-active', btn.dataset.gridHexOrient === g.type);
     });
 
+    this.els.mapNoGridSizeRow?.classList.toggle('hidden', !isNone);
+    this.els.mapNoGridSizeRow?.classList.toggle('flex', isNone);
     this.els.mapGridOnlyControls?.classList.toggle('hidden', isNone);
     if (this.els.lblMapGridSizeTitle) {
       this.els.lblMapGridSizeTitle.textContent = isNone ? 'Tamaño de ficha' : 'Tamaño de celda';
@@ -494,6 +633,39 @@ export const MapGridEditorViewMethods = {
     if (this.els.inpMapGridSize && document.activeElement !== this.els.inpMapGridSize) {
       this.els.inpMapGridSize.value = String(g.cellSize);
     }
+
+    const iw = ed.img?.naturalWidth || ed.img?.width || 0;
+    const ih = ed.img?.naturalHeight || ed.img?.height || 0;
+    const dims = computeGridDimensionsFromBounds(g, computeMapContentBounds(iw, ih, 2400, 1600));
+    if (this.els.lblMapGridDimsDetail) {
+      this.els.lblMapGridDimsDetail.textContent = `${dims.cols} × ${dims.rows} · ${formatDistance(g.metersPerUnit, unit)}`;
+    }
+    if (this.els.inpMapGridCols && document.activeElement !== this.els.inpMapGridCols) {
+      this.els.inpMapGridCols.value = String(dims.cols);
+    }
+    if (this.els.inpMapGridRows && document.activeElement !== this.els.inpMapGridRows) {
+      this.els.inpMapGridRows.value = String(dims.rows);
+    }
+
+    const calSpan = ed.calibrateCells || 3;
+    const isCalibrating = Boolean(ed.calibrateMode) && !isNone && ed.activeTab === 'grid';
+    this.els.btnMapGridCalibrateBox?.classList.toggle('portal-btn-active', isCalibrating);
+    if (this.els.lblMapGridCalibrateBtn) {
+      this.els.lblMapGridCalibrateBtn.textContent = `Calibrar ${calSpan}×${calSpan}`;
+    }
+    if (this.els.lblMapGridFinePx) {
+      this.els.lblMapGridFinePx.textContent = `${Number(g.cellSize.toFixed(1))}px`;
+    }
+    if (this.els.inpMapGridFineSize && document.activeElement !== this.els.inpMapGridFineSize) {
+      this.els.inpMapGridFineSize.value = String(Number(g.cellSize.toFixed(1)));
+    }
+    this.els.mapGridCalibrateSpanSeg?.querySelectorAll('[data-calibrate-cells]').forEach((btn) => {
+      btn.classList.toggle('is-active', Number(btn.dataset.calibrateCells) === calSpan);
+    });
+    if (this.els.mapGridCanvas) {
+      this.els.mapGridCanvas.style.cursor = isCalibrating ? 'crosshair' : '';
+    }
+
     if (this.els.inpMapScaleVal && document.activeElement !== this.els.inpMapScaleVal) {
       this.els.inpMapScaleVal.value = String(scaleDisp);
       this.els.inpMapScaleVal.step = unit === 'ft' ? '5' : '0.5';
@@ -505,13 +677,6 @@ export const MapGridEditorViewMethods = {
       this.els.inpLightingScaleVal.step = unit === 'ft' ? '5' : '0.5';
     }
     if (this.els.lblLightingScaleUnit) this.els.lblLightingScaleUnit.textContent = unit;
-
-    if (this.els.inpMapGridOffX && document.activeElement !== this.els.inpMapGridOffX) {
-      this.els.inpMapGridOffX.value = String(Math.round(g.offsetX * 10) / 10);
-    }
-    if (this.els.inpMapGridOffY && document.activeElement !== this.els.inpMapGridOffY) {
-      this.els.inpMapGridOffY.value = String(Math.round(g.offsetY * 10) / 10);
-    }
 
     const opPct = Math.round(g.opacity * 100);
     if (this.els.lblMapGridOpacity) this.els.lblMapGridOpacity.textContent = `${opPct}%`;
@@ -573,7 +738,8 @@ export const MapGridEditorViewMethods = {
       theme: Service.state.theme,
       activeTab: ed.activeTab,
       fogPreviewCanvas: ed.fogPreviewCanvas,
-      computeVisibilityPolygon: (origin, rad, walls) => Selector.computeVisibilityPolygon(origin, rad, walls)
+      computeVisibilityPolygon: (origin, rad, walls) => Selector.computeVisibilityPolygon(origin, rad, walls),
+      calibrateRect: ed.calibrateRect
     });
   }
 };

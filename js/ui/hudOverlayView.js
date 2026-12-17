@@ -2,12 +2,16 @@
    HUD OVERLAY VIEW: HUD CONTROLS, FLOATING OVERLAY DISMISSAL & ESC/SPACE
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261203a1';
-import { Service } from '../core/service.js?v=20261203a1';
-import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261203a1';
-import { resolveContextualHint } from '../utils/tooltipModel.js?v=20261203a1';
-import { resolveMobileActiveTab } from '../utils/mobileShellModel.js?v=20261203a1';
-import { normalizeWallKind } from '../utils/wallGeometry.js?v=20261203a1';
+import { Selector } from '../core/selector.js?v=20261204a1';
+import { Service } from '../core/service.js?v=20261204a1';
+import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261204a1';
+import { resolveContextualHint } from '../utils/tooltipModel.js?v=20261204a1';
+import {
+  computeHorizontalWheelScrollDelta,
+  reconcileMobileSurface,
+  resolveMobileActiveTab
+} from '../utils/mobileShellModel.js?v=20261204a1';
+import { normalizeWallKind } from '../utils/wallGeometry.js?v=20261204a1';
 
 export const HudOverlayViewMethods = {
   renderHudControls(state) {
@@ -188,6 +192,8 @@ export const HudOverlayViewMethods = {
       }
     }
 
+    this.reconcileMobileHudSurfaces?.(state);
+
     const selTok = Selector.getSelectedToken(state);
     const sheetOpen = Boolean(!isSpectator && state.sheetOpen && selTok && Service.canControlToken(selTok));
     const leftOpen = Boolean(sheetOpen || (!isPlayer && state.gmScreenOpen));
@@ -208,8 +214,21 @@ export const HudOverlayViewMethods = {
     this.els.tokenDrawer.classList.toggle('is-open', Boolean(!isPlayer && state.drawerOpen));
     this.els.gmScreenDrawer?.classList.toggle('is-open', Boolean(!isPlayer && state.gmScreenOpen));
     this.els.journalDrawer?.classList.toggle('is-open', Boolean(state.journalOpen));
+
+    const mobileDrawerOpen =
+      typeof window !== 'undefined' &&
+      window.innerWidth < 768 &&
+      Boolean(leftOpen || rightOpen);
+    if (typeof document !== 'undefined') {
+      document.body?.classList?.toggle('is-mobile-drawer-open', mobileDrawerOpen);
+    }
+    if (mobileDrawerOpen && this.els.vttActionToast?.classList?.contains('is-open')) {
+      this.els.vttActionToast.classList.remove('is-open');
+      clearTimeout(this._toastTimer);
+    }
+
     if (this.els.stageContextHintPill) {
-      const hint = isSpectator ? null : resolveContextualHint(state);
+      const hint = isSpectator || mobileDrawerOpen ? null : resolveContextualHint(state);
       this.els.stageContextHintPill.classList.toggle('hidden', !hint);
       this.els.stageContextHintPill.classList.toggle('inline-flex', Boolean(hint));
       if (hint) {
@@ -250,10 +269,79 @@ export const HudOverlayViewMethods = {
     this.syncMobileBottomNav?.(state);
   },
 
+  bindHorizontalWheelScroll(el) {
+    if (!el || el._hscrollWheelBound) return;
+    el._hscrollWheelBound = true;
+    el.addEventListener(
+      'wheel',
+      (e) => {
+        const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+        if (activeEl && e.target === activeEl && activeEl.tagName === 'INPUT' && activeEl.type === 'number') {
+          return;
+        }
+        const delta = computeHorizontalWheelScrollDelta({
+          deltaX: e.deltaX,
+          deltaY: e.deltaY,
+          deltaMode: e.deltaMode,
+          clientWidth: el.clientWidth,
+          scrollWidth: el.scrollWidth
+        });
+        if (!delta) return;
+        e.preventDefault();
+        e.stopPropagation();
+        el.scrollLeft += delta;
+      },
+      { passive: false }
+    );
+  },
+
+  bindHorizontalScrollBars() {
+    if (typeof document === 'undefined') return;
+    document.querySelectorAll('[data-hscroll-bar]').forEach((el) => {
+      this.bindHorizontalWheelScroll(el);
+    });
+  },
+
+  reconcileMobileHudSurfaces(state = Service.state) {
+    if (!state || typeof window === 'undefined' || window.innerWidth >= 768) return null;
+    const isPlayer = state.role === 'player';
+    const isSpectator = Selector.isSpectator(state);
+    const selTok = Selector.getSelectedToken(state);
+    const effectiveSheetOpen = Boolean(!isSpectator && state.sheetOpen && selTok && Service.canControlToken(selTok));
+    const effectiveGmScreenOpen = Boolean(!isPlayer && state.gmScreenOpen);
+    const effectiveDrawerOpen = Boolean(!isPlayer && state.drawerOpen);
+    const effectiveJournalOpen = Boolean(state.journalOpen);
+
+    const res = reconcileMobileSurface({
+      prevSurface: this._lastMobileSurface || null,
+      sheetOpen: effectiveSheetOpen,
+      gmScreenOpen: effectiveGmScreenOpen,
+      journalOpen: effectiveJournalOpen,
+      drawerOpen: effectiveDrawerOpen,
+      diceOpen: Boolean(this._mobileDiceOpen)
+    });
+    this._lastMobileSurface = res.activeSurface;
+
+    if (res.changed) {
+      if (state.sheetOpen && !res.sheetOpen) state.sheetOpen = false;
+      if (state.gmScreenOpen && !res.gmScreenOpen) state.gmScreenOpen = false;
+      if (state.journalOpen && !res.journalOpen) state.journalOpen = false;
+      if (state.drawerOpen && !res.drawerOpen) state.drawerOpen = false;
+      this._mobileDiceOpen = res.diceOpen;
+      if (res.activeSurface && res.activeSurface !== 'dice') {
+        this.closeFloatingOverlays?.();
+        this.dismissFreeRollCard?.();
+      }
+    }
+    return res;
+  },
+
   syncMobileBottomNav(state = Service.state) {
     const els = this.els || {};
     const nav = els.mobileBottomNav;
     if (!nav) return;
+
+    const reconciled = this.reconcileMobileHudSurfaces?.(state);
 
     const isPlayer = state?.role === 'player';
     const isSpectator = Selector.isSpectator(state);
@@ -261,8 +349,7 @@ export const HudOverlayViewMethods = {
     nav.classList?.toggle('grid-cols-3', isPlayer);
     nav.classList?.toggle('grid-cols-5', !isPlayer);
 
-    const diceHandActive = Array.isArray(state?.dice?.hand) && state.dice.hand.length > 0;
-    const diceOpen = Boolean(this._mobileDiceOpen || diceHandActive);
+    const diceOpen = reconciled ? reconciled.diceOpen : Boolean(this._mobileDiceOpen);
     els.diceDockContainer?.classList?.toggle('is-mobile-open', diceOpen);
 
     const selTok = Selector.getSelectedToken(state);
@@ -303,6 +390,10 @@ export const HudOverlayViewMethods = {
     state.journalOpen = false;
     state.drawerOpen = false;
     this._mobileDiceOpen = true;
+    this._lastMobileSurface = 'dice';
+    if (typeof document !== 'undefined') {
+      document.body?.classList?.remove('is-mobile-drawer-open');
+    }
     this.closeFloatingOverlays?.();
     this.els?.characterSheetDrawer?.classList?.remove('is-open');
     this.els?.tokenDrawer?.classList?.remove('is-open');
@@ -322,8 +413,11 @@ export const HudOverlayViewMethods = {
         state.journalOpen = false;
         state.drawerOpen = false;
         this._mobileDiceOpen = false;
+        this._lastMobileSurface = 'gmScreen';
         this.closeFloatingOverlays?.();
         this.dismissFreeRollCard?.();
+      } else {
+        this._lastMobileSurface = null;
       }
       Service.toggleGmScreen(next);
       return;
@@ -351,8 +445,11 @@ export const HudOverlayViewMethods = {
         state.gmScreenOpen = false;
         state.drawerOpen = false;
         this._mobileDiceOpen = false;
+        this._lastMobileSurface = 'sheet';
         this.closeFloatingOverlays?.();
         this.dismissFreeRollCard?.();
+      } else {
+        this._lastMobileSurface = null;
       }
       Service.notify({ skipVaultSave: true, skipPeerSync: true });
       return;
@@ -365,7 +462,10 @@ export const HudOverlayViewMethods = {
         state.journalOpen = false;
         state.drawerOpen = false;
         state.gmScreenOpen = false;
+        this._lastMobileSurface = 'dice';
         this.closeFloatingOverlays?.();
+      } else {
+        this._lastMobileSurface = null;
       }
       Service.notify({ skipVaultSave: true, skipPeerSync: true });
       return;
@@ -377,8 +477,11 @@ export const HudOverlayViewMethods = {
         state.drawerOpen = false;
         state.gmScreenOpen = false;
         this._mobileDiceOpen = false;
+        this._lastMobileSurface = 'journal';
         this.closeFloatingOverlays?.();
         this.dismissFreeRollCard?.();
+      } else {
+        this._lastMobileSurface = null;
       }
       Service.toggleJournal(next);
       return;
@@ -392,8 +495,11 @@ export const HudOverlayViewMethods = {
         state.journalOpen = false;
         state.gmScreenOpen = false;
         this._mobileDiceOpen = false;
+        this._lastMobileSurface = 'vault';
         this.closeFloatingOverlays?.();
         this.dismissFreeRollCard?.();
+      } else {
+        this._lastMobileSurface = null;
       }
       Service.notify({ skipVaultSave: true, skipPeerSync: true });
     }

@@ -119,6 +119,85 @@ export function measureGridDistance(grid, x1, y1, x2, y2) {
   return Math.round((dist / g.cellSize) * 10) / 10;
 }
 
+export function computeMapContentBounds(imgWidth, imgHeight, worldWidth = 2400, worldHeight = 1600) {
+  const iw = Number(imgWidth) || 0;
+  const ih = Number(imgHeight) || 0;
+  if (iw <= 0 || ih <= 0) {
+    return { x: 0, y: 0, width: worldWidth, height: worldHeight };
+  }
+  const scale = Math.min(worldWidth / iw, worldHeight / ih);
+  const width = Math.round(iw * scale * 100) / 100;
+  const height = Math.round(ih * scale * 100) / 100;
+  const x = Math.round(((worldWidth - width) / 2) * 100) / 100;
+  const y = Math.round(((worldHeight - height) / 2) * 100) / 100;
+  return { x, y, width, height };
+}
+
+function roundDimValue(val) {
+  const safe = Math.max(1, Number(val) || 1);
+  const nearest = Math.round(safe);
+  if (Math.abs(safe - nearest) <= 0.05) return nearest;
+  return Math.round(safe * 10) / 10;
+}
+
+export function computeGridDimensionsFromBounds(grid, bounds = { width: 2400, height: 1600 }) {
+  const g = normalizeGridConfig(grid);
+  const cs = g.cellSize;
+  const bw = Math.max(1, Number(bounds?.width) || 2400);
+  const bh = Math.max(1, Number(bounds?.height) || 1600);
+  let rawCols = bw / cs;
+  let rawRows = bh / cs;
+  if (g.type === 'hex-v') {
+    rawCols = bw / cs;
+    rawRows = ((bh * SQRT3) / cs - 0.5) / 1.5;
+  } else if (g.type === 'hex-h') {
+    rawCols = ((bw * SQRT3) / cs - 0.5) / 1.5;
+    rawRows = bh / cs;
+  }
+  return {
+    cols: roundDimValue(rawCols),
+    rows: roundDimValue(rawRows)
+  };
+}
+
+function wrapOffset(pos, period) {
+  if (!Number.isFinite(period) || period <= 0) return 0;
+  const wrapped = ((pos % period) + period) % period;
+  return Math.round(Math.max(-300, Math.min(300, wrapped)) * 100) / 100;
+}
+
+export function calibrateGridFromBox({
+  x1 = 0,
+  y1 = 0,
+  x2 = 0,
+  y2 = 0,
+  cells = 3,
+  type = 'square'
+} = {}) {
+  const minX = Math.min(Number(x1) || 0, Number(x2) || 0);
+  const minY = Math.min(Number(y1) || 0, Number(y2) || 0);
+  const w = Math.abs((Number(x2) || 0) - (Number(x1) || 0));
+  const h = Math.abs((Number(y2) || 0) - (Number(y1) || 0));
+  const t = GRID_TYPES.includes(type) ? type : 'square';
+  if ((t === 'hex-v' && w < 12) || (t === 'hex-h' && h < 12) || (w < 12 && h < 12)) return null;
+
+  const n = Math.max(1, Number(cells) || 3);
+  let rawCell = 80;
+  if (t === 'hex-v') {
+    rawCell = w / n;
+  } else if (t === 'hex-h') {
+    rawCell = h / n;
+  } else {
+    rawCell = w >= 12 && h >= 12 ? ((w + h) / 2) / n : Math.max(w, h) / n;
+  }
+
+  const cellSize = Math.round(Math.max(16, Math.min(300, rawCell)) * 100) / 100;
+  const R = cellSize / SQRT3;
+  const offsetX = t === 'hex-h' ? wrapOffset(minX, 3 * R) : wrapOffset(minX, cellSize);
+  const offsetY = t === 'hex-v' ? wrapOffset(minY, 3 * R) : wrapOffset(minY, cellSize);
+  return { cellSize, offsetX, offsetY };
+}
+
 export function fitGridToBounds({
   cols = 0,
   rows = 0,

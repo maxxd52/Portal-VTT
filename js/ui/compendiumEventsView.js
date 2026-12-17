@@ -2,16 +2,17 @@
    COMPENDIUM EVENTS VIEW: FORMULARIOS, PICKERS Y DRAG-AND-DROP DE CARPETAS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261203a1';
-import { Service } from '../core/service.js?v=20261203a1';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261203a1';
+import { Selector } from '../core/selector.js?v=20261204a1';
+import { Service } from '../core/service.js?v=20261204a1';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261204a1';
 import {
   displayValueToMeters,
   normalizeSceneLighting
-} from '../utils/lightingModel.js?v=20261203a1';
-import { clampTokenSize } from '../utils/tokenTemplateSync.js?v=20261203a1';
-import { parseDragSpec } from '../utils/compendiumDragModel.js?v=20261203a1';
-import { CompendiumTouchDragViewMethods } from './compendiumTouchDragView.js?v=20261203a1';
+} from '../utils/lightingModel.js?v=20261204a1';
+import { clampTokenSize } from '../utils/tokenTemplateSync.js?v=20261204a1';
+import { parseDragSpec } from '../utils/compendiumDragModel.js?v=20261204a1';
+import { isUvttFileName } from '../utils/uvttImporter.js?v=20261204a1';
+import { CompendiumTouchDragViewMethods } from './compendiumTouchDragView.js?v=20261204a1';
 
 export const CompendiumEventsViewMethods = {
   ...CompendiumTouchDragViewMethods,
@@ -154,9 +155,21 @@ export const CompendiumEventsViewMethods = {
         const file = e.target.files?.[0];
         if (!file) return;
         try {
-          this.els.inpCustomMapImg.value = await Service.compressImageFile(file);
-          if (this.selectedCustomMapMode !== 'narrative') {
-            openCustomMapGridCalibrator();
+          if (isUvttFileName(file.name)) {
+            const rawText = await file.text();
+            const res = await Service.importUvttMap(rawText, file.name, { activate: true });
+            closeAllCompendiumForms();
+            if (res?.entry) {
+              const wallTotal = (res.stats?.wallCount || 0) + (res.stats?.terrainCount || 0);
+              this.showActionToast(
+                `Mapa "${res.entry.name}" importado (${wallTotal} muros, ${res.stats?.doorCount || 0} puertas, ${res.stats?.lightCount || 0} luces).`
+              );
+            }
+          } else {
+            this.els.inpCustomMapImg.value = await Service.compressImageFile(file);
+            if (this.selectedCustomMapMode !== 'narrative') {
+              openCustomMapGridCalibrator();
+            }
           }
         } catch (err) {
           this.showActionToast(err.message);

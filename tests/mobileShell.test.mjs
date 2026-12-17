@@ -21,13 +21,18 @@ globalThis.localStorage = globalThis.localStorage || {
   }
 };
 
-const { resolveMobileActiveTab, computePinchCameraStep, isLongPressEligible, shouldAutoSwitchToMobileDice } = await import(
-  '../js/utils/mobileShellModel.js?v=20261203a1'
-);
-const { createInitialState } = await import('../js/core/model.js?v=20261203a1');
-const { Service } = await import('../js/core/service.js?v=20261203a1');
-const { HudOverlayViewMethods } = await import('../js/ui/hudOverlayView.js?v=20261203a1');
-const { PresenceViewMethods } = await import('../js/ui/presenceView.js?v=20261203a1');
+const {
+  resolveMobileActiveTab,
+  computePinchCameraStep,
+  isLongPressEligible,
+  shouldAutoSwitchToMobileDice,
+  computeHorizontalWheelScrollDelta,
+  reconcileMobileSurface
+} = await import('../js/utils/mobileShellModel.js?v=20261204a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261204a1');
+const { Service } = await import('../js/core/service.js?v=20261204a1');
+const { HudOverlayViewMethods } = await import('../js/ui/hudOverlayView.js?v=20261204a1');
+const { PresenceViewMethods } = await import('../js/ui/presenceView.js?v=20261204a1');
 
 function createMockEl({ id = '', dataset = {} } = {}) {
   const classSet = new Set();
@@ -192,8 +197,17 @@ test('HudOverlayViewMethods removes syncMobileDiceDockOffset and switchToMobileD
     journalDrawer
   };
 
-  view.switchToMobileDiceForRoll();
+  const prevDoc = globalThis.document;
+  const bodyEl = createMockEl({ id: 'body' });
+  bodyEl.classList.add('is-mobile-drawer-open');
+  globalThis.document = { body: bodyEl };
+  try {
+    view.switchToMobileDiceForRoll();
+  } finally {
+    globalThis.document = prevDoc;
+  }
 
+  assert.equal(bodyEl.classList.contains('is-mobile-drawer-open'), false);
   assert.equal(Service.state.sheetOpen, false);
   assert.equal(Service.state.gmScreenOpen, false);
   assert.equal(Service.state.journalOpen, false);
@@ -473,7 +487,7 @@ test('S2: shouldAutoSwitchToMobileDice triggers only for new local non-silent ro
 });
 
 test('REVISION: DiceViewMethods.renderDiceReadout resets _lastMobileRollReqKey when activeRollRequest clears', async () => {
-  const { DiceViewMethods } = await import('../js/ui/diceView.js?v=20261203a1');
+  const { DiceViewMethods } = await import('../js/ui/diceView.js?v=20261204a1');
   const prevW = globalThis.window.innerWidth;
   globalThis.window.innerWidth = 390;
   try {
@@ -522,4 +536,447 @@ test('REVISION: DiceViewMethods.renderDiceReadout resets _lastMobileRollReqKey w
   } finally {
     globalThis.window.innerWidth = prevW;
   }
+});
+
+test('computeHorizontalWheelScrollDelta maps vertical wheel to horizontal scroll only on overflow', () => {
+  assert.equal(
+    computeHorizontalWheelScrollDelta({ deltaX: 0, deltaY: 120, deltaMode: 0, clientWidth: 360, scrollWidth: 360 }),
+    0
+  );
+  assert.equal(
+    computeHorizontalWheelScrollDelta({ deltaX: 0, deltaY: 120, deltaMode: 0, clientWidth: 360, scrollWidth: 361 }),
+    0
+  );
+  assert.equal(
+    computeHorizontalWheelScrollDelta({ deltaX: 0, deltaY: 120, deltaMode: 0, clientWidth: 360, scrollWidth: 700 }),
+    120
+  );
+  assert.equal(
+    computeHorizontalWheelScrollDelta({ deltaX: 0, deltaY: -60, deltaMode: 0, clientWidth: 360, scrollWidth: 700 }),
+    -60
+  );
+  assert.equal(
+    computeHorizontalWheelScrollDelta({ deltaX: 0, deltaY: 3, deltaMode: 1, clientWidth: 360, scrollWidth: 700 }),
+    72
+  );
+  assert.equal(
+    computeHorizontalWheelScrollDelta({ deltaX: 0, deltaY: 1, deltaMode: 2, clientWidth: 360, scrollWidth: 700 }),
+    360
+  );
+  assert.equal(
+    computeHorizontalWheelScrollDelta({ deltaX: 40, deltaY: 10, deltaMode: 0, clientWidth: 360, scrollWidth: 700 }),
+    0
+  );
+  assert.equal(
+    computeHorizontalWheelScrollDelta({ deltaX: 0, deltaY: 0, deltaMode: 0, clientWidth: 360, scrollWidth: 700 }),
+    0
+  );
+});
+
+test('DiceViewMethods.bindDiceEvents scrolls diceTrayBar horizontally on wheel when overflowing', async () => {
+  const { DiceViewMethods } = await import('../js/ui/diceView.js?v=20261204a1');
+  const prevWinAdd = globalThis.window.addEventListener;
+  const prevDoc = globalThis.document;
+  globalThis.window.addEventListener = () => {};
+  globalThis.document = { activeElement: null, getElementById: () => null };
+
+  try {
+    const listeners = [];
+    const noopEl = { addEventListener: () => {} };
+    const diceTrayBar = {
+      clientWidth: 360,
+      scrollWidth: 680,
+      scrollLeft: 0,
+      addEventListener(type, fn, opts) {
+        listeners.push({ type, fn, opts });
+      }
+    };
+    const view = {
+      ...DiceViewMethods,
+      els: {
+        diceTrayBar,
+        btnDiceModMinus: noopEl,
+        btnDiceModPlus: noopEl,
+        btnCloseDice3d: noopEl
+      }
+    };
+
+    view.bindDiceEvents();
+
+    const wheelEntry = listeners.find((l) => l.type === 'wheel');
+    assert.ok(wheelEntry, 'diceTrayBar must register a wheel listener');
+    assert.equal(wheelEntry.opts?.passive, false, 'wheel listener must use { passive: false }');
+
+    let prevented = false;
+    let stopped = false;
+    wheelEntry.fn({
+      deltaX: 0,
+      deltaY: 100,
+      deltaMode: 0,
+      target: {},
+      preventDefault: () => { prevented = true; },
+      stopPropagation: () => { stopped = true; }
+    });
+    assert.equal(prevented, true);
+    assert.equal(stopped, true);
+    assert.equal(diceTrayBar.scrollLeft, 100);
+
+    // Non-overflowing bar must not intercept wheel or change scrollLeft
+    diceTrayBar.clientWidth = 700;
+    diceTrayBar.scrollLeft = 0;
+    prevented = false;
+    stopped = false;
+    wheelEntry.fn({
+      deltaX: 0,
+      deltaY: 100,
+      deltaMode: 0,
+      target: {},
+      preventDefault: () => { prevented = true; },
+      stopPropagation: () => { stopped = true; }
+    });
+    assert.equal(prevented, false);
+    assert.equal(stopped, false);
+    assert.equal(diceTrayBar.scrollLeft, 0);
+  } finally {
+    globalThis.window.addEventListener = prevWinAdd;
+    globalThis.document = prevDoc;
+  }
+});
+
+test('reconcileMobileSurface enforces single active mobile surface with last-opened-wins semantics', () => {
+  assert.deepEqual(
+    reconcileMobileSurface({ prevSurface: null, diceOpen: true }),
+    {
+      activeSurface: 'dice',
+      sheetOpen: false,
+      gmScreenOpen: false,
+      journalOpen: false,
+      drawerOpen: false,
+      diceOpen: true,
+      changed: false
+    }
+  );
+
+  assert.deepEqual(
+    reconcileMobileSurface({ prevSurface: 'dice', diceOpen: true, sheetOpen: true }),
+    {
+      activeSurface: 'sheet',
+      sheetOpen: true,
+      gmScreenOpen: false,
+      journalOpen: false,
+      drawerOpen: false,
+      diceOpen: false,
+      changed: true
+    }
+  );
+
+  assert.deepEqual(
+    reconcileMobileSurface({ prevSurface: 'journal', journalOpen: true, sheetOpen: true }),
+    {
+      activeSurface: 'sheet',
+      sheetOpen: true,
+      gmScreenOpen: false,
+      journalOpen: false,
+      drawerOpen: false,
+      diceOpen: false,
+      changed: true
+    }
+  );
+
+  assert.deepEqual(
+    reconcileMobileSurface({ prevSurface: 'sheet', sheetOpen: true, drawerOpen: true }),
+    {
+      activeSurface: 'vault',
+      sheetOpen: false,
+      gmScreenOpen: false,
+      journalOpen: false,
+      drawerOpen: true,
+      diceOpen: false,
+      changed: true
+    }
+  );
+
+  assert.deepEqual(
+    reconcileMobileSurface({ prevSurface: 'sheet', sheetOpen: true, diceOpen: true }),
+    {
+      activeSurface: 'dice',
+      sheetOpen: false,
+      gmScreenOpen: false,
+      journalOpen: false,
+      drawerOpen: false,
+      diceOpen: true,
+      changed: true
+    }
+  );
+});
+
+test('HudOverlayViewMethods.reconcileMobileHudSurfaces closes dice tray and cross-rail drawers on mobile while preserving dice hand', () => {
+  const prevW = globalThis.window.innerWidth;
+  try {
+    globalThis.window.innerWidth = 390;
+    Service.state = createInitialState();
+    Service.state.role = 'gm';
+    Service.state.tokens = [{ id: 'tok-p1', name: 'Hero', isAlly: true, x: 100, y: 100, size: 1 }];
+    Service.state.selectedTokenId = 'tok-p1';
+    Service.state.sheetOpen = false;
+    Service.state.gmScreenOpen = false;
+    Service.state.journalOpen = false;
+    Service.state.drawerOpen = false;
+    Service.state.dice.hand = [20, 6];
+
+    const tabs = ['gmScreen', 'sheet', 'dice', 'journal', 'vault'].map((t) =>
+      createMockEl({ dataset: { mobileTab: t } })
+    );
+    const mobileBottomNav = createMockEl({ id: 'mobileBottomNav' });
+    mobileBottomNav.querySelectorAll = () => tabs;
+
+    const view = Object.create(HudOverlayViewMethods);
+    view.els = {
+      mobileBottomNav,
+      diceDockContainer: createMockEl({ id: 'diceDockContainer' }),
+      lblMobileJournalUnread: createMockEl({ id: 'lblMobileJournalUnread' })
+    };
+    view._mobileDiceOpen = true;
+
+    // 1. Dice active first
+    view.syncMobileBottomNav(Service.state);
+    assert.equal(view._lastMobileSurface, 'dice');
+    assert.equal(view.els.diceDockContainer.classList.contains('is-mobile-open'), true);
+
+    // 2. External trigger (e.g. token dblclick) sets sheetOpen = true while dice hand is loaded:
+    //    tray closes without clearing dice.hand
+    Service.state.sheetOpen = true;
+    view.reconcileMobileHudSurfaces(Service.state);
+    view.syncMobileBottomNav(Service.state);
+    assert.equal(view._mobileDiceOpen, false);
+    assert.equal(view.els.diceDockContainer.classList.contains('is-mobile-open'), false);
+    assert.deepEqual(Service.state.dice.hand, [20, 6]);
+    assert.equal(Service.state.sheetOpen, true);
+    assert.equal(tabs.find((b) => b.dataset.mobileTab === 'sheet').classList.contains('is-active'), true);
+
+    // 3. Cross-rail conflict: journal open -> token dblclick sets sheetOpen = true
+    Service.state.sheetOpen = false;
+    Service.state.journalOpen = true;
+    view.reconcileMobileHudSurfaces(Service.state);
+    assert.equal(view._lastMobileSurface, 'journal');
+    Service.state.sheetOpen = true;
+    view.reconcileMobileHudSurfaces(Service.state);
+    assert.equal(Service.state.journalOpen, false);
+    assert.equal(Service.state.sheetOpen, true);
+
+    // 4. Toggle Dados tab off while hand is loaded closes tray bar while preserving dice.hand
+    Service.state.sheetOpen = false;
+    view._mobileDiceOpen = true;
+    Service.state.dice.hand = [20];
+    view.activateMobileTab('dice');
+    assert.equal(view._mobileDiceOpen, false);
+    assert.equal(view.els.diceDockContainer.classList.contains('is-mobile-open'), false);
+    assert.deepEqual(Service.state.dice.hand, [20]);
+
+    // 5. Desktop (>= 768px) untouched
+    globalThis.window.innerWidth = 1280;
+    Service.state.sheetOpen = true;
+    Service.state.journalOpen = true;
+    Service.state.dice.hand = [12];
+    const desktopRes = view.reconcileMobileHudSurfaces(Service.state);
+    assert.equal(desktopRes, null);
+    assert.equal(Service.state.sheetOpen, true);
+    assert.equal(Service.state.journalOpen, true);
+    assert.deepEqual(Service.state.dice.hand, [12]);
+  } finally {
+    globalThis.window.innerWidth = prevW;
+  }
+});
+
+test('app.html applies unified data-hscroll-bar + overflow-x-auto contract across all horizontal toolbars', () => {
+  const html = fs.readFileSync(path.resolve('app.html'), 'utf8');
+  for (const id of ['diceTrayBar', 'wallModePill', 'drawToolPill', 'rulerShapePill', 'gmScreenTabsBar']) {
+    const tagMatch = html.match(new RegExp(`<div[^>]*id="${id}"[^>]*>`));
+    assert.ok(tagMatch, `app.html must define #${id}`);
+    assert.match(tagMatch[0], /\bdata-hscroll-bar\b/, `#${id} must carry data-hscroll-bar`);
+    assert.match(tagMatch[0], /\boverflow-x-auto\b/, `#${id} must include overflow-x-auto`);
+  }
+  for (const id of ['wallModePill', 'drawToolPill', 'rulerShapePill']) {
+    const tagMatch = html.match(new RegExp(`<div[^>]*id="${id}"[^>]*>`));
+    assert.match(tagMatch[0], /\bflex-nowrap\b/, `#${id} must include flex-nowrap`);
+    assert.match(tagMatch[0], /max-w-\[calc\(100vw-16px\)\]/, `#${id} must clamp to calc(100vw-16px)`);
+  }
+  for (const childId of [
+    'stageWallsControls',
+    'stageLightsControls',
+    'stageZonesControls',
+    'stageSelectControls',
+    'drawColorRow',
+    'rulerShapeSeg'
+  ]) {
+    const childMatch = html.match(new RegExp(`<(?:div|span|button)[^>]*id="${childId}"[^>]*>`));
+    assert.ok(childMatch, `app.html must define #${childId}`);
+    assert.match(childMatch[0], /\bshrink-0\b/, `#${childId} must include shrink-0`);
+  }
+});
+
+test('HudOverlayViewMethods.bindHorizontalScrollBars binds idempotent wheel-to-horizontal scroll on [data-hscroll-bar]', () => {
+  const prevDoc = globalThis.document;
+  const makeBar = ({ clientWidth, scrollWidth }) => {
+    const listeners = [];
+    return {
+      clientWidth,
+      scrollWidth,
+      scrollLeft: 0,
+      listeners,
+      addEventListener(type, fn, opts) {
+        listeners.push({ type, fn, opts });
+      }
+    };
+  };
+  const overflowBar = makeBar({ clientWidth: 360, scrollWidth: 720 });
+  const fitBar = makeBar({ clientWidth: 360, scrollWidth: 360 });
+  globalThis.document = {
+    activeElement: null,
+    querySelectorAll: (sel) => (sel === '[data-hscroll-bar]' ? [overflowBar, fitBar] : [])
+  };
+
+  try {
+    const view = Object.create(HudOverlayViewMethods);
+    view.bindHorizontalScrollBars();
+    view.bindHorizontalScrollBars();
+
+    assert.equal(overflowBar.listeners.length, 1, 'must bind wheel only once per element');
+    assert.equal(fitBar.listeners.length, 1, 'must bind wheel only once per element');
+    assert.equal(overflowBar.listeners[0].opts?.passive, false);
+
+    let prevented = false;
+    let stopped = false;
+    overflowBar.listeners[0].fn({
+      deltaX: 0,
+      deltaY: 90,
+      deltaMode: 0,
+      target: {},
+      preventDefault: () => { prevented = true; },
+      stopPropagation: () => { stopped = true; }
+    });
+    assert.equal(prevented, true);
+    assert.equal(stopped, true);
+    assert.equal(overflowBar.scrollLeft, 90);
+
+    prevented = false;
+    stopped = false;
+    fitBar.listeners[0].fn({
+      deltaX: 0,
+      deltaY: 90,
+      deltaMode: 0,
+      target: {},
+      preventDefault: () => { prevented = true; },
+      stopPropagation: () => { stopped = true; }
+    });
+    assert.equal(prevented, false);
+    assert.equal(stopped, false);
+    assert.equal(fitBar.scrollLeft, 0);
+  } finally {
+    globalThis.document = prevDoc;
+  }
+});
+
+test('css/styles.css defines slim inset [data-hscroll-bar] scrollbars, preserves #dice3dOverlay layout rect, and standardizes mobile drawer height + centered toast', () => {
+  const css = fs.readFileSync(path.resolve('css/styles.css'), 'utf8');
+  assert.equal(/#dice3dOverlay:not\(\.is-open\)\s*\{[^}]*display:\s*none/i.test(css), false);
+  assert.match(css, /\[data-hscroll-bar\]\s*\{[^}]*scrollbar-width:\s*thin/i);
+  assert.match(css, /\[data-hscroll-bar\]::-webkit-scrollbar\s*\{[^}]*height:\s*4px/i);
+  assert.match(css, /\[data-hscroll-bar\]::-webkit-scrollbar-track\s*\{[^}]*margin:\s*0\s+14px/i);
+
+  const html = fs.readFileSync(path.resolve('app.html'), 'utf8');
+  const idxOverlay = html.indexOf('id="dice3dOverlay"');
+  const idxHint = html.indexOf('id="stageContextHintPill"');
+  const idxTray = html.indexOf('id="diceTrayBar"');
+  assert.ok(idxOverlay > 0 && idxHint > idxOverlay && idxTray > idxHint, '#stageContextHintPill must sit after #dice3dOverlay and before #diceTrayBar');
+
+  const mobileMediaMatch = css.match(/@media\s*\(\s*max-width:\s*767px\s*\)\s*\{([\s\S]*?)\n\}/);
+  assert.ok(mobileMediaMatch, 'mobile media query must exist');
+  const mobileCss = mobileMediaMatch[1];
+  assert.match(mobileCss, /\.portal-drawer-left,\s*\.portal-drawer-right\s*\{[^}]*height:\s*60dvh\s*!important/i);
+  assert.match(mobileCss, /#vttActionToast\s*\{[^}]*left:\s*50%\s*!important/i);
+  assert.match(mobileCss, /#vttActionToast\s*\{[^}]*bottom:\s*calc\(74px \+ env\(safe-area-inset-bottom\)\)\s*!important/i);
+});
+
+test('HudOverlayViewMethods.renderHudControls hides all mobile notices when any drawer is open', () => {
+  const prevW = globalThis.window.innerWidth;
+  const prevDoc = globalThis.document;
+  const bodyEl = createMockEl({ id: 'body' });
+  globalThis.document = { body: bodyEl };
+  try {
+    Service.state = createInitialState();
+    Service.state.role = 'gm';
+    Service.state.tool = 'wall';
+    Service.state.gmScreenOpen = false;
+    Service.state.sheetOpen = false;
+    Service.state.journalOpen = false;
+    Service.state.drawerOpen = false;
+
+    const stageContextHintPill = createMockEl({ id: 'stageContextHintPill' });
+    const vttActionToast = createMockEl({ id: 'vttActionToast' });
+    vttActionToast.classList.add('is-open');
+    const view = Object.create(HudOverlayViewMethods);
+    view.els = {
+      lblActiveTokensCount: createMockEl(),
+      btnRoleGM: createMockEl(),
+      btnRolePlayer: createMockEl(),
+      characterSheetDrawer: createMockEl(),
+      tokenDrawer: createMockEl(),
+      stageContextHintPill,
+      stageContextHintText: createMockEl(),
+      stageContextHintKbd: createMockEl(),
+      vttActionToast
+    };
+
+    // Mobile with no drawer open -> hint visible, toast stays open, body unmarked
+    globalThis.window.innerWidth = 390;
+    view.renderHudControls(Service.state);
+    assert.equal(bodyEl.classList.contains('is-mobile-drawer-open'), false);
+    assert.equal(stageContextHintPill.classList.contains('hidden'), false);
+    assert.equal(stageContextHintPill.classList.contains('inline-flex'), true);
+    assert.equal(vttActionToast.classList.contains('is-open'), true);
+
+    // Mobile with gmScreenOpen -> body marked, hint hidden, active toast dismissed
+    Service.state.gmScreenOpen = true;
+    view.renderHudControls(Service.state);
+    assert.equal(bodyEl.classList.contains('is-mobile-drawer-open'), true);
+    assert.equal(stageContextHintPill.classList.contains('hidden'), true);
+    assert.equal(stageContextHintPill.classList.contains('inline-flex'), false);
+    assert.equal(vttActionToast.classList.contains('is-open'), false);
+
+    // Desktop with gmScreenOpen -> body unmarked, hint stays visible
+    globalThis.window.innerWidth = 1280;
+    view.renderHudControls(Service.state);
+    assert.equal(bodyEl.classList.contains('is-mobile-drawer-open'), false);
+    assert.equal(stageContextHintPill.classList.contains('hidden'), false);
+    assert.equal(stageContextHintPill.classList.contains('inline-flex'), true);
+  } finally {
+    globalThis.window.innerWidth = prevW;
+    globalThis.document = prevDoc;
+  }
+});
+
+test('app.html and css/styles.css wire [data-mobile-notice] auto-hide on body.is-mobile-drawer-open', () => {
+  const html = fs.readFileSync(path.resolve('app.html'), 'utf8');
+  for (const id of ['stageContextHintPill', 'vttActionToast']) {
+    const tagMatch = html.match(new RegExp(`<div[^>]*id="${id}"[\\s\\S]*?>`));
+    assert.ok(tagMatch, `app.html must define #${id}`);
+    assert.match(tagMatch[0], /\bdata-mobile-notice\b/, `#${id} must carry data-mobile-notice`);
+  }
+
+  const css = fs.readFileSync(path.resolve('css/styles.css'), 'utf8');
+  const mobileMediaMatch = css.match(/@media\s*\(\s*max-width:\s*767px\s*\)\s*\{([\s\S]*?)\n\}/);
+  assert.ok(mobileMediaMatch, 'mobile media query must exist');
+  assert.match(
+    mobileMediaMatch[1],
+    /body\.is-mobile-drawer-open\s+\[data-mobile-notice\]\s*\{[^}]*opacity:\s*0\s*!important/i
+  );
+  assert.match(
+    mobileMediaMatch[1],
+    /body\.is-mobile-drawer-open\s+\[data-mobile-notice\]\s*\{[^}]*visibility:\s*hidden\s*!important/i
+  );
+  assert.match(
+    mobileMediaMatch[1],
+    /body\.is-mobile-drawer-open\s+\[data-mobile-notice\]\s*\{[^}]*pointer-events:\s*none\s*!important/i
+  );
 });
