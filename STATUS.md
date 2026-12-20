@@ -1,17 +1,16 @@
 # Project Status — RattleVTT
-- **Goal:** Client-side minimalist 2.5D hybrid VTT ("Shake the fate.") with unified sheets, multi-sheet types, dynamic lighting, 3D dice, weather FX, GM screen, combat tracker, map zones, tactical templates, placeable map tiles/prop packs, zero-leak journal, theme SFX, P2P voice + music, and mobile player-first shell (`?v=20261218a1`).
+- **Goal:** Client-side minimalist 2.5D hybrid VTT ("Shake the fate.") with unified sheets, multi-sheet types, portable System Packages, dynamic lighting, 3D dice, weather FX, GM screen, combat tracker, map zones, tactical templates, placeable map tiles/prop packs, zero-leak journal, theme SFX, P2P voice + music, and mobile player-first shell (`?v=20261218a1`).
 - **Completed:**
-  - Production Infra, Auth, P2P Redaction, Mobile Polish, `.dd2vtt`/`.uvtt` Importer & Tactical Zones (`ac55efe`, `baf747f`, `d5e1b02`): `dist/` live on `https://portal-vtt.pages.dev`.
-  - Blank Tactical Scenes (`bgColor`) & Tile Position Lock (`locked`) (`b3cf4bd`): `Lienzo` empty scenes with swatches/hex + `Bloquear posición` (disables drag/resize/rotate/marquee/delete).
-  - Multi-Sheet Types (`systemConfig.sheetTypes`): independent `Tipos de ficha` builder (`Vacía` / `Duplicar`), Baúl + Token sheet selectors, per-token formula/stat resolution & P2P sync.
-  - Verified: **496/496** unit tests passing (`node --test tests/*.test.mjs`), `npm run build` OK (`dist/`), `/revision` resolved, and browser checks clean (0 console errors).
+  - Production Infra, Blank Tactical Scenes (`bgColor`), Tile Position Lock (`locked`) & Multi-Sheet Types (`sheetTypes`) (`8278004`): `dist/` live on `https://portal-vtt.pages.dev`.
+  - System Packages v1 (`.rattle-system.json`): `systemPackageModel.js`, `systemPackages.js` (3 built-ins: Genérico, Fantasía D20, Narrativo 2d6), `systemPackageView.js`, read-only `locked` mode + `Clonar para editar`, local library (`localStorage`), and Export/Import with optional Baúl compendium.
+  - P0.1 Static Tailwind v3 (`scripts/build.mjs`): compiled `dist/css/tailwind.<hash>.css` (`30,499` B) and removed `cdn.tailwindcss.com` from `dist/app.html`.
+  - Verified: **502/502** unit tests passing (`node --test tests/*.test.mjs`), `npm run build` OK (`dist/`), and browser check on `dist/app.html` clean (0 console errors, 0 CDN requests).
 - **Closed Decisions:**
-  - Kept Maps/Scenes separate from Props (`under` / `over` / `roof` layers unchanged; empty `Lienzo` + `locked` tiles cover modular maps).
-  - Kept `Protagonista / Secundario` (`isAlly` permissions/fog/HP) separate from `Tipo de ficha` (`sheetTypeId` layout).
-  - `default` sheet type stays mirrored to top-level `sheetTabs`/`sheetBlocks` for 100% `.portal` and System Package backward compatibility.
+  - Kept Maps/Scenes separate from Props; kept `Protagonista / Secundario` (`isAlly`) separate from `Tipo de ficha` (`sheetTypeId`).
+  - System Packages (`.rattle-system.json`, `schemaVersion: 1`) strictly separate rules/`sheetTypes`/`gmScreen`/optional Baúl from campaign world data (`.portal`).
 - **Open Risks / Gotchas:**
   - `workers/vtt-turn/worker.js` changes require `wrangler deploy` separately; non-interactive shell lacks `CLOUDFLARE_API_TOKEN`.
   - Never set `display: none` on `#dice3dOverlay:not(.is-open)` (`Dice3DEngine` reads its closed `getBoundingClientRect()`).
-  - `mapGridEditorView.js` (745 lines), `contextMenuView.js` (~720 lines), `compendiumView.js` (~715 lines), and `systemOptionsView.js` (~672 lines) are above `~600` guideline.
+  - `mapGridEditorView.js` (745), `contextMenuView.js` (~720), `compendiumView.js` (~715), and `systemOptionsView.js` (~680) are above `~600`-line guideline.
 - **Next Step:**
-  - Tackle mobile top-bar redesign or Pro/Plus cloud persistence.
+  - P0.3 real-world NAT check (`PC Wi-Fi <-> Mobile 4G/5G` on `https://portal-vtt.pages.dev`), then P1 launch polish (SEO/OG/manifest, landing Pro/legal polish, cold-start check).

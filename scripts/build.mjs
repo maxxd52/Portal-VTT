@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
 
@@ -36,9 +38,39 @@ function replaceRequired(source, pattern, replacement, label) {
   return source.replace(pattern, replacement);
 }
 
+async function buildTailwindCss() {
+  const tailwindCliPath = path.join(ROOT_DIR, 'node_modules', 'tailwindcss', 'lib', 'cli.js');
+  const tmpTailwindPath = path.join(DIST_DIR, 'css', 'tailwind.tmp.css');
+  fs.mkdirSync(path.dirname(tmpTailwindPath), { recursive: true });
+
+  execFileSync(
+    process.execPath,
+    [
+      tailwindCliPath,
+      '-c',
+      path.join(ROOT_DIR, 'tailwind.config.cjs'),
+      '-i',
+      path.join(ROOT_DIR, 'css', 'tailwind.input.css'),
+      '-o',
+      tmpTailwindPath,
+      '--minify'
+    ],
+    { cwd: ROOT_DIR, stdio: 'pipe' }
+  );
+
+  const cssBuf = fs.readFileSync(tmpTailwindPath);
+  const hash = crypto.createHash('sha256').update(cssBuf).digest('hex').slice(0, 8).toUpperCase();
+  const outRel = `css/tailwind.${hash}.css`;
+  fs.writeFileSync(path.join(DIST_DIR, outRel), cssBuf);
+  fs.rmSync(tmpTailwindPath, { force: true });
+  return outRel;
+}
+
 async function build() {
   fs.rmSync(DIST_DIR, { recursive: true, force: true });
   fs.mkdirSync(DIST_DIR, { recursive: true });
+
+  const tailwindCssOut = await buildTailwindCss();
 
   const jsResult = await esbuild.build({
     absWorkingDir: ROOT_DIR,
@@ -77,7 +109,13 @@ async function build() {
   fs.writeFileSync(path.join(DIST_DIR, 'index.html'), distIndex, 'utf8');
 
   const rawApp = fs.readFileSync(path.join(ROOT_DIR, 'app.html'), 'utf8');
-  let distApp = replaceRequired(rawApp, /css\/styles\.css\?v=[^"'`]+/, stylesCssOut, 'app.html styles.css');
+  let distApp = replaceRequired(
+    rawApp,
+    /<script\s+src="https:\/\/cdn\.tailwindcss\.com"><\/script>/,
+    `<link rel="stylesheet" href="${tailwindCssOut}" />`,
+    'app.html tailwind CDN'
+  );
+  distApp = replaceRequired(distApp, /css\/styles\.css\?v=[^"'`]+/, stylesCssOut, 'app.html styles.css');
   distApp = replaceRequired(distApp, /js\/main\.js\?v=[^"'`]+/, mainJsOut, 'app.html main.js');
   fs.writeFileSync(path.join(DIST_DIR, 'app.html'), distApp, 'utf8');
 
@@ -89,7 +127,7 @@ async function build() {
   }
 
   console.log(
-    `Built dist/: ${landingCssOut}, ${landingJsOut}, ${stylesCssOut}, ${mainJsOut}`
+    `Built dist/: ${landingCssOut}, ${landingJsOut}, ${tailwindCssOut}, ${stylesCssOut}, ${mainJsOut}`
   );
 }
 

@@ -30,7 +30,8 @@ test('scripts/build.mjs produces a minified hashed dist/ excluding internal docs
     'firestore.rules',
     'firebase.json',
     'package.json',
-    'scripts'
+    'scripts',
+    'tailwind.config.cjs'
   ]) {
     assert.equal(
       fs.existsSync(path.join(DIST_DIR, forbidden)),
@@ -48,12 +49,26 @@ test('scripts/build.mjs produces a minified hashed dist/ excluding internal docs
   assert.equal(fs.existsSync(path.join(DIST_DIR, landingJsMatch[1])), true);
 
   const appHtml = fs.readFileSync(path.join(DIST_DIR, 'app.html'), 'utf8');
+  assert.doesNotMatch(appHtml, /cdn\.tailwindcss\.com/, 'dist/app.html must not load Tailwind Play CDN');
+
+  const tailwindCssMatch = appHtml.match(/href="(css\/tailwind\.[A-Za-z0-9_-]+\.css)"/);
   const appCssMatch = appHtml.match(/href="(css\/styles\.[A-Za-z0-9_-]+\.css)"/);
   const appJsMatch = appHtml.match(/src="(js\/main\.[A-Za-z0-9_-]+\.js)"/);
+  assert.ok(tailwindCssMatch, 'dist/app.html must reference hashed Tailwind CSS');
   assert.ok(appCssMatch, 'dist/app.html must reference hashed app CSS');
   assert.ok(appJsMatch, 'dist/app.html must reference hashed main JS');
+  assert.ok(
+    appHtml.indexOf(tailwindCssMatch[1]) < appHtml.indexOf(appCssMatch[1]),
+    'dist/app.html must load Tailwind CSS before styles.css'
+  );
+  assert.equal(fs.existsSync(path.join(DIST_DIR, tailwindCssMatch[1])), true);
   assert.equal(fs.existsSync(path.join(DIST_DIR, appCssMatch[1])), true);
   assert.equal(fs.existsSync(path.join(DIST_DIR, appJsMatch[1])), true);
+
+  const tailwindCss = fs.readFileSync(path.join(DIST_DIR, tailwindCssMatch[1]), 'utf8');
+  for (const utilPattern of [/\.flex\b/, /\.hidden\b/, /\.grid\b/, /\.fixed\b/]) {
+    assert.match(tailwindCss, utilPattern, `compiled Tailwind CSS must include ${utilPattern}`);
+  }
 
   const mainBundle = fs.readFileSync(path.join(DIST_DIR, appJsMatch[1]), 'utf8');
   assert.doesNotMatch(mainBundle, /ENTRYPOINT: INICIALIZACIÓN/);
