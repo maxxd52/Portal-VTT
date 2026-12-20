@@ -414,7 +414,9 @@ export const View = {
       this.startPresenceHeartbeat();
     }
 
-    this.render(Service.state, { redrawMap: true, redrawGrid: true, redrawDraw: true, redrawFog: true });
+    if (!guestConnectedEarly || !this._guestInitialSyncReceived) {
+      this.render(Service.state, { redrawMap: true, redrawGrid: true, redrawDraw: true, redrawFog: true });
+    }
   },
 
   startPresenceHeartbeat() {

@@ -152,11 +152,21 @@ export const Dice3DEngine = {
     } catch (_) {}
   },
 
+  getCanvasViewportSize() {
+    const rect = this.canvas?.getBoundingClientRect?.();
+    const fallbackW = typeof window !== 'undefined' ? window.innerWidth : 390;
+    const fallbackH = typeof window !== 'undefined' ? window.innerHeight : 640;
+    return {
+      vw: rect && rect.width > 0 ? Math.round(rect.width) : fallbackW,
+      vh: rect && rect.height > 0 ? Math.round(rect.height) : fallbackH,
+      topOffset: rect && Number.isFinite(rect.top) ? rect.top : 0
+    };
+  },
+
   handleResize() {
     if (!this.renderer || !this.camera || typeof window === 'undefined') return;
     if (!Array.isArray(this.activeFlights) || this.activeFlights.length === 0) return;
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
+    const { vw, vh } = this.getCanvasViewportSize();
     if (vw <= 0 || vh <= 0) return;
     this._lastVw = vw;
     this._lastVh = vh;
@@ -1413,8 +1423,7 @@ export const Dice3DEngine = {
     this.canvas.style.opacity = '';
     this.canvas.classList.remove('hidden');
 
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
+    const { vw, vh, topOffset } = this.getCanvasViewportSize();
     const flyCamZ = 24;
     const tanHalfFov = Math.tan((20 * Math.PI) / 180);
 
@@ -1453,22 +1462,36 @@ export const Dice3DEngine = {
     const rows = packedRows.length;
 
     const headerEl = typeof document !== 'undefined' ? document.querySelector?.('header') : null;
-    const headerBottom = headerEl?.getBoundingClientRect?.()?.bottom || 64;
+    const headerBottom = (headerEl?.getBoundingClientRect?.()?.bottom || 64) - topOffset;
     const rawCardRect = this.overlayEl?.getBoundingClientRect?.();
     let cardRect = null;
     if (rawCardRect && rawCardRect.height > 0 && rawCardRect.width > 0) {
-      const closedOffset = this.overlayEl.classList.contains('is-open') ? 0 : 6;
+      const isOpen = this.overlayEl.classList.contains('is-open');
+      const closedOffset = isOpen ? 0 : 6;
+      const effHeight = isOpen ? rawCardRect.height : Math.max(rawCardRect.height, 120);
+      const adjBottom = rawCardRect.bottom - closedOffset - topOffset;
+      const adjTop = Math.min(rawCardRect.top - closedOffset - topOffset, adjBottom - effHeight);
       cardRect = {
         left: rawCardRect.left,
         right: rawCardRect.right,
-        top: rawCardRect.top - closedOffset,
-        bottom: rawCardRect.bottom - closedOffset,
+        top: adjTop,
+        bottom: adjBottom,
         width: rawCardRect.width,
-        height: rawCardRect.height
+        height: effHeight
       };
     }
     const rawTrayRect = this.trayEl?.getBoundingClientRect?.();
-    const trayRect = rawTrayRect && rawTrayRect.height > 0 && rawTrayRect.top > 0 ? rawTrayRect : null;
+    const trayRect =
+      rawTrayRect && rawTrayRect.height > 0 && rawTrayRect.top > 0
+        ? {
+            left: rawTrayRect.left,
+            right: rawTrayRect.right,
+            top: rawTrayRect.top - topOffset,
+            bottom: rawTrayRect.bottom - topOffset,
+            width: rawTrayRect.width,
+            height: rawTrayRect.height
+          }
+        : null;
 
     const { zoneCx, zoneCy, cellPx, cellStepX, cellStepY, zoneH } = resolveLocalDiceLandingZone({
       vw,
@@ -1485,7 +1508,7 @@ export const Dice3DEngine = {
 
     const isRemoteMode = mode === 'remote';
     const aimX = targetX !== null ? targetX : vw * 0.5;
-    const aimY = targetY !== null ? targetY : vh * 0.35;
+    const aimY = targetY !== null ? targetY - topOffset : vh * 0.35;
     const anchorX = Number.isFinite(Number(originX)) ? Number(originX) : aimX;
     const remoteZoneHalfW = (cols * cellStepX) * 0.5 + 36;
     let remoteCx = Math.max(remoteZoneHalfW, Math.min(vw - remoteZoneHalfW, anchorX));
