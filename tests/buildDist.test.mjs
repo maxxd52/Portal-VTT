@@ -15,9 +15,13 @@ test('scripts/build.mjs produces a minified hashed dist/ excluding internal docs
 
   execFileSync(process.execPath, [scriptPath], { cwd: ROOT_DIR, stdio: 'pipe' });
 
-  for (const rel of ['index.html', 'app.html', '_headers']) {
+  for (const rel of ['index.html', 'app.html', '_headers', 'robots.txt', 'manifest.json']) {
     assert.equal(fs.existsSync(path.join(DIST_DIR, rel)), true, `dist/${rel} must exist`);
   }
+
+  const manifest = JSON.parse(fs.readFileSync(path.join(DIST_DIR, 'manifest.json'), 'utf8'));
+  assert.ok(manifest.name && manifest.start_url && manifest.display && Array.isArray(manifest.icons) && manifest.icons.length > 0);
+  assert.equal(fs.existsSync(path.join(DIST_DIR, manifest.icons[0].src)), true, 'dist/ manifest icon must exist');
 
   // Must NOT expose internal repo files, docs, rules, or tests
   for (const forbidden of [

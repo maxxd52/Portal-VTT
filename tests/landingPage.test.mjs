@@ -56,3 +56,25 @@ test('landing.js preserves &tp= room pass when pasting invite URLs', async () =>
     './app.html?room=PORTAL-ABCD&role=player'
   );
 });
+
+test('index.html and app.html include SEO, Open Graph, Twitter Card, theme-color, and manifest metadata', () => {
+  for (const file of ['index.html', 'app.html']) {
+    const html = fs.readFileSync(path.join(ROOT_DIR, file), 'utf8');
+    assert.match(html, /<meta\s+name=["']description["']\s+content=["'][^"']+["']/i, `${file} must have meta description`);
+    assert.match(html, /<meta\s+property=["']og:title["']\s+content=["'][^"']+["']/i, `${file} must have og:title`);
+    assert.match(html, /<meta\s+property=["']og:description["']\s+content=["'][^"']+["']/i, `${file} must have og:description`);
+    assert.match(html, /<meta\s+name=["']twitter:card["']\s+content=["'][^"']+["']/i, `${file} must have twitter:card`);
+    assert.match(html, /<meta\s+name=["']theme-color["']\s+content=["']#[0-9a-fA-F]{6}["']/i, `${file} must have theme-color`);
+    assert.match(html, /<link\s+rel=["']manifest["']\s+href=["']manifest\.json["']/i, `${file} must link manifest.json`);
+  }
+});
+
+test('index.html aligns Pro card for Open Beta, uses PORTAL-8B5H, and exposes Privacidad and Términos', () => {
+  const html = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
+  assert.match(html, /PORTAL-8B5H/);
+  assert.doesNotMatch(html, /RATTLE-8B5H/);
+  assert.match(html, /Próximamente/);
+  assert.match(html, /Beta Abierta/);
+  assert.match(html, /Privacidad/);
+  assert.match(html, /Términos/);
+});

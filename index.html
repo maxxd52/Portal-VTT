@@ -4,6 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>RattleVTT — Shake the fate.</title>
+  <meta name="description" content="Mesa de rol virtual 2.5D minimalista y gratuita: luz y niebla dinámica, dados 3D, fichas editables, diario anti-spoiler y conexión P2P sin descargas." />
+  <meta name="theme-color" content="#05070a" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="RattleVTT — Shake the fate." />
+  <meta property="og:description" content="Tu mesa de rol 2.5D lista en segundos. Tus jugadores entran con un enlace P2P, sin cuentas ni descargas." />
+  <meta name="twitter:card" content="summary" />
+  <link rel="manifest" href="manifest.json" />
   <link
     rel="icon"
     type="image/svg+xml"
@@ -107,7 +114,7 @@
             <div class="stage-hud-top">
               <div class="stage-pill font-mono-tech">
                 <span class="stage-dot-gold"></span>
-                <span>RATTLE-8B5H</span>
+                <span>PORTAL-8B5H</span>
               </div>
               <div class="stage-presence">
                 <span class="stage-avatar stage-avatar--gm">GM</span>
@@ -268,7 +275,7 @@
         <article class="plan-card plan-card--pro glass-panel">
           <div class="plan-header">
             <h3 class="plan-name">Pro</h3>
-            <div class="plan-price">Mensual <span>Host GM</span></div>
+            <div class="plan-price">Próximamente <span>Beta Abierta</span></div>
           </div>
           <ul class="plan-list">
             <li>Todo lo incluido en Core</li>
@@ -276,15 +283,31 @@
             <li>Relay TURN garantizado para conexiones móviles o NAT estrictos</li>
             <li>Autoría de sistemas personalizados y futura nube de mundos</li>
           </ul>
-          <button type="button" data-landing-auth="signin" class="btn btn-primary">Crear cuenta para Pro</button>
+          <button type="button" data-landing-auth="signin" class="btn btn-primary">Reservar cuenta (Google)</button>
         </article>
       </div>
     </section>
   </main>
 
-  <footer class="landing-shell landing-footer">
-    <span>RattleVTT · Shake the fate.</span>
-    <span><a href="./app.html">Entrar directo a la mesa →</a></span>
+  <footer class="landing-shell landing-footer" style="flex-direction:column;align-items:stretch;gap:12px;">
+    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+      <span>RattleVTT · Shake the fate. · Beta Abierta</span>
+      <span><a href="./app.html">Entrar directo a la mesa →</a></span>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:14px;font-size:12px;opacity:0.78;">
+      <details>
+        <summary style="cursor:pointer;">Privacidad</summary>
+        <p style="margin-top:6px;max-width:68ch;line-height:1.5;">
+          RattleVTT guarda tus mapas, fichas y cartuchos <code>.portal</code> localmente en tu navegador (IndexedDB) y sincroniza las sesiones directamente entre participantes vía P2P sin rastreadores ni cookies publicitarias. Si decides iniciar sesión con Google, solo almacenamos tu identificador y plan de cuenta.
+        </p>
+      </details>
+      <details>
+        <summary style="cursor:pointer;">Términos</summary>
+        <p style="margin-top:6px;max-width:68ch;line-height:1.5;">
+          Servicio en fase de Beta Abierta tal como se ofrece. Eres responsable del contenido, mapas y sistemas que importes o compartas en tu mesa. Exporta copias <code>.portal</code> periódicas de tus campañas importantes.
+        </p>
+      </details>
+    </div>
   </footer>
 
   <script type="module" src="js/landing.js?v=20261218a1"></script>

@@ -125,6 +125,8 @@ async function build() {
   fs.writeFileSync(path.join(DIST_DIR, 'app.html'), distApp, 'utf8');
 
   fs.copyFileSync(path.join(ROOT_DIR, '_headers'), path.join(DIST_DIR, '_headers'));
+  fs.copyFileSync(path.join(ROOT_DIR, 'robots.txt'), path.join(DIST_DIR, 'robots.txt'));
+  fs.copyFileSync(path.join(ROOT_DIR, 'manifest.json'), path.join(DIST_DIR, 'manifest.json'));
 
   const assetsSrc = path.join(ROOT_DIR, 'assets');
   if (fs.existsSync(assetsSrc)) {
