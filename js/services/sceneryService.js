@@ -479,7 +479,13 @@ export const SceneryServiceMethods = {
     const lightIds = Array.isArray(this.state.selectedMapLightIds) ? [...this.state.selectedMapLightIds] : [];
     const zoneIds = Array.isArray(this.state.selectedMapZoneIds) ? [...this.state.selectedMapZoneIds] : [];
     const tileIds = Array.isArray(this.state.selectedMapTileIds) ? [...this.state.selectedMapTileIds] : [];
-    if (wallIds.length === 0 && lightIds.length === 0 && zoneIds.length === 0 && tileIds.length === 0) {
+    const tSet = new Set(tileIds);
+    const removableTileIds = new Set(
+      (Array.isArray(this.state.mapTiles) ? this.state.mapTiles : [])
+        .filter((t) => t && tSet.has(t.id) && !t.locked)
+        .map((t) => t.id)
+    );
+    if (wallIds.length === 0 && lightIds.length === 0 && zoneIds.length === 0 && removableTileIds.size === 0) {
       return { walls: 0, lights: 0, zones: 0, total: 0 };
     }
     this.pushUndoSnapshot();
@@ -509,11 +515,12 @@ export const SceneryServiceMethods = {
     }
     let tiles = 0;
     if (tileIds.length > 0 && Array.isArray(this.state.mapTiles)) {
-      const tSet = new Set(tileIds);
-      const beforeT = this.state.mapTiles.length;
-      this.state.mapTiles = this.state.mapTiles.filter((t) => !t || !tSet.has(t.id));
-      tiles = beforeT - this.state.mapTiles.length;
-      this.state.selectedMapTileIds = [];
+      if (removableTileIds.size > 0) {
+        const beforeT = this.state.mapTiles.length;
+        this.state.mapTiles = this.state.mapTiles.filter((t) => !t || !removableTileIds.has(t.id));
+        tiles = beforeT - this.state.mapTiles.length;
+      }
+      this.state.selectedMapTileIds = tileIds.filter((id) => !removableTileIds.has(id));
     }
     const total = walls + lights + zones + tiles;
     if (total > 0) {

@@ -190,6 +190,12 @@ export const WorldLifecycleServiceMethods = {
     }
     this.state.sceneMode = world.sceneMode === 'narrative' ? 'narrative' : 'tactical';
     this.state.sceneWeather = normalizeWeatherType(world.sceneWeather);
+    const activeSceneMeta = Array.isArray(world.customMaps)
+      ? world.customMaps.find((m) => m && m.key === this.state.activeMapKey)
+      : null;
+    this.state.sceneBgColor = String(
+      world.sceneBgColor !== undefined ? world.sceneBgColor : (activeSceneMeta?.bgColor || '')
+    );
     if (world.mapGrids && typeof world.mapGrids === 'object') this.state.mapGrids = world.mapGrids;
     if (typeof world.dynamicLighting === 'boolean') this.state.dynamicLighting = world.dynamicLighting;
     if (world.sceneAmbientLight !== undefined) {

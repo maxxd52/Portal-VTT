@@ -384,6 +384,7 @@ export const SceneServiceMethods = {
     const nextMode = customMap?.sceneMode === 'narrative' ? 'narrative' : 'tactical';
     this.state.sceneMode = nextMode;
     this.state.sceneWeather = normalizeWeatherType(this.state.sceneWeathers?.[nextKey] || customMap?.weather || 'none');
+    this.state.sceneBgColor = String(customMap?.bgColor || '');
     if (nextMode === 'narrative') {
       this.state.tool = 'select';
       this.state.ruler = null;

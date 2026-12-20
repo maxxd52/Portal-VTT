@@ -795,3 +795,178 @@ test('REV2-RED: partial applyFullWorldState preserves customPropPacks, edit form
   assert.ok(compEvents.includes('this.openPropPackKey'), 'compendiumEventsView must route + to openPropPackKey');
   assert.equal(packView.includes('data-add-pack-prop'), false, 'pack sub-header must not duplicate + button');
 });
+
+test('normalizeMapTile and findMapTilesInRect support locked tiles', () => {
+  const unlocked = normalizeMapTile({ id: 't-free', x: 200, y: 200, width: 100, height: 100 });
+  const locked = normalizeMapTile({ id: 't-lock', x: 200, y: 200, width: 100, height: 100, locked: true });
+  assert.equal(unlocked.locked, false);
+  assert.equal(locked.locked, true);
+
+  const box = { x1: 120, y1: 120, x2: 280, y2: 280 };
+  assert.equal(findMapTilesInRect([unlocked, locked], box).length, 2);
+  const filtered = findMapTilesInRect([unlocked, locked], box, { excludeLocked: true });
+  assert.deepEqual(filtered.map((t) => t.id), ['t-free']);
+});
+
+test('TileService deleteMapTile, deleteSelectedMapTiles, and duplicateMapTile respect locked flag', () => {
+  const prevState = Service.state;
+  const prevNotify = Service.notify;
+  const prevSync = Service.syncWorldToPeers;
+  try {
+    Service.state = createInitialState();
+    Service.state.role = 'gm';
+    Service.state.activeMapKey = 'blank-1';
+    Service.notify = () => {};
+    Service.syncWorldToPeers = () => {};
+
+    const lockedTile = Service.addMapTile({
+      id: 'tile-locked',
+      label: 'Floor',
+      x: 400,
+      y: 400,
+      locked: true,
+      imageUrl: 'data:image/webp;base64,FLOOR'
+    });
+    const freeTile = Service.addMapTile({
+      id: 'tile-free',
+      label: 'Barrel',
+      x: 450,
+      y: 450,
+      locked: false,
+      imageUrl: 'data:image/webp;base64,BARREL'
+    });
+    assert.equal(lockedTile.locked, true);
+    assert.equal(Service.deleteMapTile(lockedTile.id), false);
+    assert.equal(Service.state.mapTiles.length, 2);
+
+    Service.state.selectedMapTileIds = [lockedTile.id, freeTile.id];
+    const removed = Service.deleteSelectedMapTiles();
+    assert.equal(removed, 1);
+    assert.deepEqual(Service.state.mapTiles.map((t) => t.id), [lockedTile.id]);
+
+    // deleteSelectedScenery (Delete key / toolbar button) also skips locked tiles
+    Service.state.selectedMapTileIds = [lockedTile.id];
+    const sceneryDel = Service.deleteSelectedScenery();
+    assert.equal(sceneryDel.total, 0);
+    assert.deepEqual(Service.state.mapTiles.map((t) => t.id), [lockedTile.id]);
+
+    const dup = Service.duplicateMapTile(lockedTile.id);
+    assert.ok(dup && dup.id !== lockedTile.id);
+    assert.equal(dup.locked, false);
+  } finally {
+    Service.state = prevState;
+    Service.notify = prevNotify;
+    Service.syncWorldToPeers = prevSync;
+  }
+});
+
+test('saveCustomMap supports blank tactical scene with bgColor and activateMapTemplate isolates sceneKey', async () => {
+  const prevState = Service.state;
+  const prevNotify = Service.notify;
+  const prevSync = Service.syncWorldToPeers;
+  try {
+    Service.state = createInitialState();
+    Service.state.role = 'gm';
+    Service.notify = () => {};
+    Service.syncWorldToPeers = () => {};
+    Service.loadExternalMapImage = () => {};
+
+    const blankA = Service.saveCustomMap({
+      key: 'cmap-blank-a',
+      name: 'Modular A',
+      imageUrl: '',
+      bgColor: '#14261c',
+      sceneMode: 'tactical'
+    });
+    const blankB = Service.saveCustomMap({
+      key: 'cmap-blank-b',
+      name: 'Modular B',
+      imageUrl: '',
+      bgColor: 'not-a-color',
+      sceneMode: 'tactical'
+    });
+    assert.equal(blankA.imageUrl, '');
+    assert.equal(blankA.bgColor, '#14261c');
+    assert.equal(blankB.bgColor, '#0f172a');
+
+    await Service.activateMapTemplate(blankA);
+    assert.equal(Service.state.mapId, 'custom');
+    assert.equal(Service.state.customMapUrl, '');
+    assert.equal(Service.state.activeMapKey, 'cmap-blank-a');
+
+    Service.addMapTile({ id: 'tile-a', x: 100, y: 100, imageUrl: 'data:image/webp;base64,AAA' });
+    await Service.activateMapTemplate(blankB);
+    assert.equal(Service.state.activeMapKey, 'cmap-blank-b');
+    assert.equal(Selector.getActiveMapTiles(Service.state).length, 0);
+  } finally {
+    Service.state = prevState;
+    Service.notify = prevNotify;
+    Service.syncWorldToPeers = prevSync;
+  }
+});
+
+test('REV3-RED: sceneBgColor syncs via extractWorldForSeat, active saveCustomMap redraws map, and locked deleteSelectedScenery skips undo', async () => {
+  const prevState = Service.state;
+  const prevNotify = Service.notify;
+  const prevSync = Service.syncWorldToPeers;
+  const notifyCalls = [];
+  try {
+    Service.state = createInitialState();
+    Service.state.role = 'gm';
+    Service.state.playerInvites = [{ id: 'seat-1', label: 'Ana', tokenIds: [] }];
+    Service.notify = (opts = {}) => notifyCalls.push(opts);
+    Service.syncWorldToPeers = () => {};
+    Service.loadExternalMapImage = () => {};
+
+    const blank = Service.saveCustomMap({
+      key: 'cmap-p2p-bg',
+      name: 'Bosque',
+      imageUrl: '',
+      bgColor: '#14261c',
+      sceneMode: 'tactical'
+    });
+    await Service.activateMapTemplate(blank);
+    assert.equal(Service.state.sceneBgColor, '#14261c');
+
+    const seatWorld = Selector.extractWorldForSeat(Service.state, 'seat-1');
+    assert.equal(seatWorld.sceneBgColor, '#14261c');
+    assert.deepEqual(seatWorld.customMaps, []);
+
+    // Simulate player receiving seatWorld
+    Service.state.role = 'player';
+    Service.applyFullWorldState(seatWorld, { isPartial: false });
+    assert.equal(Service.state.sceneBgColor, '#14261c');
+
+    // Editing active scene bgColor as GM updates state.sceneBgColor and triggers redrawMap
+    Service.state.role = 'gm';
+    Service.state.customMaps = [blank];
+    notifyCalls.length = 0;
+    Service.saveCustomMap({
+      key: 'cmap-p2p-bg',
+      name: 'Bosque',
+      imageUrl: '',
+      bgColor: '#1e1b2e',
+      sceneMode: 'tactical'
+    });
+    assert.equal(Service.state.sceneBgColor, '#1e1b2e');
+    assert.equal(notifyCalls.some((c) => c && c.redrawMap === true), true);
+
+    // deleteSelectedScenery with only locked tiles does NOT push an undo snapshot
+    Service.addMapTile({
+      id: 'tile-locked-only',
+      x: 200,
+      y: 200,
+      locked: true,
+      imageUrl: 'data:image/webp;base64,LOCKED'
+    });
+    Service.state.undoStack = [];
+    Service.state.selectedMapTileIds = ['tile-locked-only'];
+    const delRes = Service.deleteSelectedScenery();
+    assert.equal(delRes.total, 0);
+    assert.equal(Service.state.undoStack.length, 0);
+  } finally {
+    Service.state = prevState;
+    Service.notify = prevNotify;
+    Service.syncWorldToPeers = prevSync;
+  }
+});

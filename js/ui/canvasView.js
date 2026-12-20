@@ -44,9 +44,12 @@ function clipToActiveMapBounds(ctx, bounds) {
   return true;
 }
 
-export function drawPresetMapBackground(ctx, _mapId) {
+export function drawPresetMapBackground(ctx, _mapId, bgColor = '#0f172a') {
   ctx.clearRect(0, 0, 2400, 1600);
-  ctx.fillStyle = '#0f172a';
+  const safeBg = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(bgColor || '').trim())
+    ? String(bgColor).trim()
+    : '#0f172a';
+  ctx.fillStyle = safeBg;
   ctx.fillRect(0, 0, 2400, 1600);
 }
 
@@ -345,7 +348,8 @@ export const CanvasViewMethods = {
 
     this._setCanvasActive(this.els.mapCanvas, true, 2400, 1600);
     const ctx = this.els.mapCanvas.getContext('2d');
-    drawPresetMapBackground(ctx, state.mapId);
+    const activeScene = (state.customMaps || []).find((m) => m.key === state.activeMapKey);
+    drawPresetMapBackground(ctx, state.mapId, state.sceneBgColor || activeScene?.bgColor || '#0f172a');
     this.syncBoardBoundsToDom(state);
     this.syncSceneAtmosphere?.(state);
     this.syncWeatherOverlay?.(state);

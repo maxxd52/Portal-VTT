@@ -93,10 +93,22 @@ export const MapTilesViewMethods = {
     for (const tile of selectedTiles) {
       const h = getMapTileHandlePositions(tile, zoom);
       const pts = `${h.nw.x},${h.nw.y} ${h.ne.x},${h.ne.y} ${h.se.x},${h.se.y} ${h.sw.x},${h.sw.y}`;
+      const isLocked = Boolean(tile.locked);
+      const strokeColor = isLocked ? '#f59e0b' : '#a855f7';
+      const fillColor = isLocked ? 'rgba(245,158,11,0.06)' : 'rgba(168,85,247,0.08)';
       out.push(
-        `<polygon points="${pts}" fill="rgba(168,85,247,0.08)" stroke="#a855f7" stroke-width="${sw}" stroke-dasharray="${4 / zoom} ${3 / zoom}" />`
+        `<polygon points="${pts}" fill="${fillColor}" stroke="${strokeColor}" stroke-width="${sw}" stroke-dasharray="${4 / zoom} ${3 / zoom}" />`
       );
-      if (selectedTiles.length === 1) {
+      if (isLocked) {
+        const badgeR = Math.max(7, 10 / zoom);
+        const cx = h.nw.x;
+        const cy = h.nw.y;
+        const fs = Math.max(8, 11 / zoom);
+        out.push(
+          `<circle cx="${cx}" cy="${cy}" r="${badgeR}" fill="#1e1b2e" stroke="#f59e0b" stroke-width="${sw}" />`,
+          `<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-size="${fs}" fill="#fbbf24">🔒</text>`
+        );
+      } else if (selectedTiles.length === 1) {
         out.push(
           `<line x1="${h.topCenter.x}" y1="${h.topCenter.y}" x2="${h.rotate.x}" y2="${h.rotate.y}" stroke="#a855f7" stroke-width="${sw}" />`
         );
@@ -122,7 +134,7 @@ export const MapTilesViewMethods = {
     // 1. Always check handles of a single currently selected tile first (when filter allows tiles)
     if ((filter === 'all' || filter === 'tiles') && curTileIds.length === 1) {
       const selTile = activeTiles.find((t) => t.id === curTileIds[0]);
-      if (selTile) {
+      if (selTile && !selTile.locked) {
         const handle = findMapTileHandleAtPoint(selTile, worldPt.x, worldPt.y, zoom);
         if (handle) {
           const nextMode = handle === 'rotate' ? 'tileRotate' : 'tileResize';
@@ -173,7 +185,10 @@ export const MapTilesViewMethods = {
       }
     }
     const dragSet = new Set(nextTileIds);
-    const origTiles = activeTiles.filter((t) => dragSet.has(t.id)).map((t) => ({ ...t }));
+    const origTiles = activeTiles.filter((t) => dragSet.has(t.id) && !t.locked).map((t) => ({ ...t }));
+    if (origTiles.length === 0) {
+      return true;
+    }
     setMode('tileMove');
     resetMovedDistance();
     this._tileDragCtx = {
@@ -239,7 +254,7 @@ export const MapTilesViewMethods = {
       return;
     }
     const activeTiles = Selector.getActiveMapTiles(Service.state, { includeHidden: true });
-    const hits = findMapTilesInRect(activeTiles, box).map((t) => t.id);
+    const hits = findMapTilesInRect(activeTiles, box, { excludeLocked: true }).map((t) => t.id);
     if (shift) {
       const merged = new Set([...(Service.state.selectedMapTileIds || []), ...hits]);
       Service.setSelectedMapTiles(Array.from(merged));

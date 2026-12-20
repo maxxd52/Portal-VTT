@@ -145,6 +145,7 @@ export function createInitialState() {
     sceneMode: 'tactical',
     sceneWeather: 'none',
     sceneWeathers: {},
+    sceneBgColor: '',
     customMapUrl: '',
     customMapSourceUrl: '',
     mapGrids: {},

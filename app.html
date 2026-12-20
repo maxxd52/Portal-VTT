@@ -1088,11 +1088,22 @@
         <button type="button" data-map-mode="narrative" class="portal-seg-btn py-1 font-semibold">Narrativo</button>
       </div>
       <div class="flex items-center gap-1.5">
-        <input type="text" id="inpCustomMapImg" placeholder="URL imagen o sube archivo local..." required class="portal-input px-2.5 py-1 text-[11px] min-w-0 flex-1" />
+        <input type="text" id="inpCustomMapImg" placeholder="URL imagen, subir archivo, o dejar vacío (lienzo limpio)..." class="portal-input px-2.5 py-1 text-[11px] min-w-0 flex-1" />
         <label for="fileCustomMapImg" class="portal-btn portal-subpanel w-7 h-7 p-0 rounded-lg flex items-center justify-center cursor-pointer shrink-0" title="Subir mapa local o .dd2vtt / .uvtt">
           <svg class="w-3.5 h-3.5 opacity-75" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10V3M5 6l3-3 3 3M3 12.5h10" /></svg>
         </label>
         <input type="file" id="fileCustomMapImg" accept="image/*,.dd2vtt,.uvtt" class="hidden" />
+      </div>
+      <div id="customMapBgRow" class="portal-subpanel rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
+        <span class="text-[10px] opacity-75 shrink-0">Fondo si está vacío</span>
+        <div class="flex items-center gap-1.5">
+          <button type="button" data-map-bg-swatch="#0f172a" class="w-4 h-4 rounded-full border border-white/25 cursor-pointer" style="background:#0f172a" title="Pizarra"></button>
+          <button type="button" data-map-bg-swatch="#1c1917" class="w-4 h-4 rounded-full border border-white/25 cursor-pointer" style="background:#1c1917" title="Piedra"></button>
+          <button type="button" data-map-bg-swatch="#14261c" class="w-4 h-4 rounded-full border border-white/25 cursor-pointer" style="background:#14261c" title="Bosque"></button>
+          <button type="button" data-map-bg-swatch="#1e1b2e" class="w-4 h-4 rounded-full border border-white/25 cursor-pointer" style="background:#1e1b2e" title="Arcano"></button>
+          <button type="button" data-map-bg-swatch="#e5dcc5" class="w-4 h-4 rounded-full border border-white/25 cursor-pointer" style="background:#e5dcc5" title="Pergamino"></button>
+          <input type="color" id="inpCustomMapBgColor" value="#0f172a" class="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0" title="Color personalizado" />
+        </div>
       </div>
       <div id="customMapGridSection" class="portal-subpanel rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
         <div class="min-w-0">

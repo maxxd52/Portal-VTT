@@ -77,40 +77,60 @@ export const TileContextMenuViewMethods = {
         });
       }
 
+      const isLocked = Boolean(curTile.locked);
       const actions = [
         {
-          id: 'rot90',
-          label: 'Rotar 90°',
-          icon: 'refresh-cw',
-          action: () => {
-            const nextRot = normalizeRotationDeg((Number(curTile.rotation) || 0) + 90);
-            const updated = Service.updateMapTile(curTile.id, { rotation: nextRot }, { pushUndo: true });
+          id: 'lock',
+          label: isLocked ? 'Desbloquear posición' : 'Bloquear posición',
+          icon: isLocked ? 'unlock' : 'lock',
+          checked: isLocked,
+          keepOpen: true,
+          onClick: () => {
+            const updated = Service.updateMapTile(curTile.id, { locked: !curTile.locked }, { pushUndo: true });
             if (updated) renderTileMenu(updated);
           }
         },
-        {
-          id: 'flipX',
-          label: curTile.flipX ? 'Voltear H (Activo)' : 'Voltear H',
-          icon: 'rotate-ccw',
-          action: () => {
-            const updated = Service.updateMapTile(curTile.id, { flipX: !curTile.flipX }, { pushUndo: true });
-            if (updated) renderTileMenu(updated);
-          }
-        },
-        {
-          id: 'flipY',
-          label: curTile.flipY ? 'Voltear V (Activo)' : 'Voltear V',
-          icon: 'rotate-ccw',
-          action: () => {
-            const updated = Service.updateMapTile(curTile.id, { flipY: !curTile.flipY }, { pushUndo: true });
-            if (updated) renderTileMenu(updated);
-          }
-        },
+        ...(!isLocked
+          ? [
+              {
+                id: 'rot90',
+                label: 'Rotar 90°',
+                icon: 'refresh-cw',
+                keepOpen: true,
+                onClick: () => {
+                  const nextRot = normalizeRotationDeg((Number(curTile.rotation) || 0) + 90);
+                  const updated = Service.updateMapTile(curTile.id, { rotation: nextRot }, { pushUndo: true });
+                  if (updated) renderTileMenu(updated);
+                }
+              },
+              {
+                id: 'flipX',
+                label: curTile.flipX ? 'Voltear H (Activo)' : 'Voltear H',
+                icon: 'rotate-ccw',
+                keepOpen: true,
+                onClick: () => {
+                  const updated = Service.updateMapTile(curTile.id, { flipX: !curTile.flipX }, { pushUndo: true });
+                  if (updated) renderTileMenu(updated);
+                }
+              },
+              {
+                id: 'flipY',
+                label: curTile.flipY ? 'Voltear V (Activo)' : 'Voltear V',
+                icon: 'rotate-ccw',
+                keepOpen: true,
+                onClick: () => {
+                  const updated = Service.updateMapTile(curTile.id, { flipY: !curTile.flipY }, { pushUndo: true });
+                  if (updated) renderTileMenu(updated);
+                }
+              }
+            ]
+          : []),
         {
           id: 'hidden',
           label: curTile.hidden ? 'Mostrar a jugadores' : 'Ocultar a jugadores',
           icon: curTile.hidden ? 'eye' : 'eye-off',
-          action: () => {
+          keepOpen: true,
+          onClick: () => {
             const updated = Service.updateMapTile(curTile.id, { hidden: !curTile.hidden }, { pushUndo: true });
             if (updated) renderTileMenu(updated);
           }
@@ -119,7 +139,7 @@ export const TileContextMenuViewMethods = {
           id: 'saveProp',
           label: 'Guardar en Baúl (Props)',
           icon: 'plus',
-          action: () => {
+          onClick: () => {
             const cellSize = Service.state.grid?.cellSize || 80;
             const snapHalf = (px) => Math.max(0.5, Math.min(20, Math.round((px / cellSize) * 2) / 2));
             const packKey = this.openPropPackKey || Service.ensureDefaultPropPack()?.key || '';
@@ -143,21 +163,25 @@ export const TileContextMenuViewMethods = {
           id: 'duplicate',
           label: 'Duplicar',
           icon: 'copy',
-          action: () => {
+          onClick: () => {
             Service.duplicateMapTile(curTile.id);
             this.hideContextMenu();
           }
         },
-        {
-          id: 'delete',
-          label: 'Eliminar tile',
-          icon: 'trash',
-          danger: true,
-          action: () => {
-            Service.deleteMapTile(curTile.id);
-            this.hideContextMenu();
-          }
-        }
+        ...(!isLocked
+          ? [
+              {
+                id: 'delete',
+                label: 'Eliminar tile',
+                icon: 'trash',
+                danger: true,
+                onClick: () => {
+                  Service.deleteMapTile(curTile.id);
+                  this.hideContextMenu();
+                }
+              }
+            ]
+          : [])
       ];
 
       const normal = actions.filter((a) => !a.danger);

@@ -469,7 +469,7 @@ export const CompendiumFormsViewMethods = {
     this.els.customPropPackFields?.classList.toggle('hidden', kind !== 'propPack');
     this.els.customPropPackFields?.classList.toggle('flex', kind === 'propPack');
     if (this.els.inpCustomMapImg) {
-      this.els.inpCustomMapImg.required = kind !== 'propPack';
+      this.els.inpCustomMapImg.required = false;
     }
     if (this.els.inpCustomMapName) {
       this.els.inpCustomMapName.placeholder = kind === 'propPack' ? 'Nombre del pack de props...' : 'Nombre del escenario...';
@@ -502,6 +502,7 @@ export const CompendiumFormsViewMethods = {
       btn.classList.toggle('is-active', btn.dataset.mapMode === mode);
     });
     this.els.customMapGridSection?.classList.toggle('hidden', mode === 'narrative');
+    this.els.customMapBgRow?.classList.toggle('hidden', mode === 'narrative');
   },
 
   renderCustomTokenPreview() {

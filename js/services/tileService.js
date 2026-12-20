@@ -80,6 +80,7 @@ export const TileServiceMethods = {
     return this.addMapTile({
       ...orig,
       id: '',
+      locked: false,
       x: (Number(orig.x) || 0) + 32,
       y: (Number(orig.y) || 0) + 32,
       zIndex: (Number(orig.zIndex) || 0) + 1
@@ -91,6 +92,7 @@ export const TileServiceMethods = {
     const list = Array.isArray(this.state.mapTiles) ? this.state.mapTiles : [];
     const idx = list.findIndex((t) => t && t.id === tileId);
     if (idx < 0) return false;
+    if (list[idx].locked && !opts.force) return false;
     if (!opts.skipUndo && typeof this.pushUndoSnapshot === 'function') {
       this.pushUndoSnapshot();
     }
@@ -108,12 +110,17 @@ export const TileServiceMethods = {
     const ids = Array.isArray(this.state.selectedMapTileIds) ? [...this.state.selectedMapTileIds] : [];
     if (!ids.length) return 0;
     const idSet = new Set(ids);
+    const list = Array.isArray(this.state.mapTiles) ? this.state.mapTiles : [];
+    const removableIds = new Set(
+      list.filter((t) => t && idSet.has(t.id) && !t.locked).map((t) => t.id)
+    );
+    if (!removableIds.size) return 0;
     if (typeof this.pushUndoSnapshot === 'function') {
       this.pushUndoSnapshot();
     }
-    const before = Array.isArray(this.state.mapTiles) ? this.state.mapTiles.length : 0;
-    this.state.mapTiles = (this.state.mapTiles || []).filter((t) => t && !idSet.has(t.id));
-    this.state.selectedMapTileIds = [];
+    const before = list.length;
+    this.state.mapTiles = list.filter((t) => t && !removableIds.has(t.id));
+    this.state.selectedMapTileIds = ids.filter((id) => !removableIds.has(id));
     const removed = before - this.state.mapTiles.length;
     if (removed > 0) {
       this.syncWorldToPeers();

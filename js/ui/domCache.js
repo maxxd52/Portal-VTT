@@ -309,6 +309,8 @@ export function collectViewElements() {
     selCustomMapWeather: byId('selCustomMapWeather'),
     inpCustomMapImg: byId('inpCustomMapImg'),
     fileCustomMapImg: byId('fileCustomMapImg'),
+    customMapBgRow: byId('customMapBgRow'),
+    inpCustomMapBgColor: byId('inpCustomMapBgColor'),
     btnCustomMapGridConfig: byId('btnCustomMapGridConfig'),
     lblCustomMapGridSummary: byId('lblCustomMapGridSummary'),
     inpCustomMapDesc: byId('inpCustomMapDesc'),

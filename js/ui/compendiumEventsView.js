@@ -61,6 +61,7 @@ export const CompendiumEventsViewMethods = {
       this.selectedItemUsageMode = 'permanent';
       this.syncCustomItemUsageSeg(true);
       if (this.els.selCustomMapWeather) this.els.selCustomMapWeather.value = 'none';
+      if (this.els.inpCustomMapBgColor) this.els.inpCustomMapBgColor.value = '#0f172a';
       this.renderCustomMapGridSummary();
       if (this.els.btnToggleCustomToken) this.els.btnToggleCustomToken.classList.remove('portal-btn-accent');
       if (this.els.btnNewCompendiumFolder) this.els.btnNewCompendiumFolder.classList.remove('portal-btn-accent');
@@ -161,6 +162,13 @@ export const CompendiumEventsViewMethods = {
       btn.addEventListener('click', () => {
         this.selectedCustomMapMode = btn.dataset.mapMode === 'narrative' ? 'narrative' : 'tactical';
         this.syncCustomMapModeSeg();
+      });
+    });
+    this.els.customMapBgRow?.querySelectorAll('[data-map-bg-swatch]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (this.els.inpCustomMapBgColor) {
+          this.els.inpCustomMapBgColor.value = btn.dataset.mapBgSwatch || '#0f172a';
+        }
       });
     });
 
@@ -529,21 +537,27 @@ export const CompendiumEventsViewMethods = {
         await this.submitCustomPropPackFromForm?.(name, closeAllCompendiumForms);
         return;
       }
+      const sceneMode = this.selectedCustomMapMode || 'tactical';
       const imageUrl = this.els.inpCustomMapImg.value.trim();
-      if (!imageUrl) return;
+      if (sceneMode === 'narrative' && !imageUrl) {
+        this.showActionToast('Los escenarios narrativos requieren una imagen.');
+        return;
+      }
       const saved = Service.saveCustomMap({
         key: this.editingCompendiumKey || undefined,
         name,
         imageUrl,
+        bgColor: this.els.inpCustomMapBgColor?.value || '#0f172a',
         desc: this.els.inpCustomMapDesc.value.trim() || 'Escenario personalizado',
         folder: this.els.inpCustomMapFolder.value.trim(),
-        sceneMode: this.selectedCustomMapMode || 'tactical',
+        sceneMode,
         weather: this.els.selCustomMapWeather?.value || 'none',
         grid: this.pendingCustomMapGrid,
         lighting: this.pendingCustomMapLighting
       });
       this.els.inpCustomMapName.value = '';
       this.els.inpCustomMapImg.value = '';
+      if (this.els.inpCustomMapBgColor) this.els.inpCustomMapBgColor.value = '#0f172a';
       this.els.inpCustomMapDesc.value = '';
       this.els.inpCustomMapFolder.value = '';
       closeAllCompendiumForms();

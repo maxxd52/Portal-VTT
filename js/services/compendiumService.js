@@ -264,13 +264,18 @@ export const CompendiumServiceMethods = {
           : existing?.sceneMode === 'narrative'
             ? 'narrative'
             : 'tactical';
+    const rawBg = String(tpl.bgColor !== undefined ? tpl.bgColor : existing?.bgColor || '').trim();
+    const validHex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(rawBg) ? rawBg.toLowerCase() : '';
+    const imageUrl = String(tpl.imageUrl !== undefined ? tpl.imageUrl : existing?.imageUrl || '').trim();
+    const bgColor = validHex || (!imageUrl && sceneMode === 'tactical' ? '#0f172a' : '');
     const entry = {
       key: tpl.key || `cmap-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
       isCustom: true,
       folder,
       name: String(tpl.name || 'Escenario').trim(),
       desc: String(tpl.desc || 'Escenario personalizado').trim(),
-      imageUrl: String(tpl.imageUrl || '').trim(),
+      imageUrl,
+      ...(bgColor ? { bgColor } : {}),
       sceneMode,
       weather: normalizeWeatherType(tpl.weather ?? existing?.weather ?? 'none'),
       ...(rawGrid ? { grid: normalizeGridConfig(rawGrid) } : {}),
@@ -291,6 +296,15 @@ export const CompendiumServiceMethods = {
     if (isActive) {
       this.state.sceneMode = entry.sceneMode;
       this.state.sceneWeather = entry.weather;
+      this.state.sceneBgColor = entry.bgColor || '';
+      if (this.state.mapId === 'custom' && entry.imageUrl !== this.state.customMapUrl) {
+        this.state.customMapUrl = entry.imageUrl;
+        if (entry.imageUrl) {
+          this.loadExternalMapImage(entry.imageUrl);
+        } else {
+          this.loadedMapImage = null;
+        }
+      }
       if (entry.sceneMode === 'narrative') {
         this.state.tool = 'select';
         this.state.ruler = null;
@@ -324,7 +338,7 @@ export const CompendiumServiceMethods = {
     }
     if (folder) this.ensureCompendiumFolder('maps', folder, true);
     this.recordEvent('COMPENDIO', `Escenario guardado: ${entry.name}`);
-    this.notify({ redrawGrid: isActive, redrawFog: isActive, flushVault: true });
+    this.notify({ redrawMap: isActive, redrawGrid: isActive, redrawFog: isActive, flushVault: true });
     return entry;
   },
 
@@ -445,8 +459,8 @@ export const CompendiumServiceMethods = {
 
   async activateMapTemplate(tpl) {
     if (!tpl) return;
-    if (tpl.isCustom && tpl.imageUrl) {
-      await this.changeMap('custom', tpl.imageUrl, tpl.key);
+    if (tpl.isCustom) {
+      await this.changeMap('custom', tpl.imageUrl || '', tpl.key);
     } else {
       await this.changeMap(tpl.key, '', tpl.key);
     }

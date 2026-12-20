@@ -266,6 +266,7 @@ export const CompendiumViewMethods = {
       if (this.els.lblCustomMapFormTitle) this.els.lblCustomMapFormTitle.textContent = 'Editar escenario';
       this.els.inpCustomMapName.value = m.name || '';
       this.els.inpCustomMapImg.value = m.imageUrl || '';
+      if (this.els.inpCustomMapBgColor) this.els.inpCustomMapBgColor.value = m.bgColor || '#0f172a';
       this.els.inpCustomMapDesc.value = m.desc || '';
       this.els.inpCustomMapFolder.value = m.folder || '';
       this.pendingCustomMapGrid = normalizeGridConfig(m.grid || Service.state.mapGrids?.[m.key] || {});
@@ -533,9 +534,11 @@ export const CompendiumViewMethods = {
               : card.kind === 'preset'
                 ? this.getPresetMapThumbnail(card.presetId)
                 : '';
+          const rawBg = String(m.bgColor || '').trim();
+          const previewBg = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(rawBg) ? rawBg : '#0f172a';
           const previewHtml = thumbSrc
             ? `<img src="${esc(thumbSrc)}" alt="${esc(card.name)}" loading="lazy" draggable="false" class="w-full h-full object-cover pointer-events-none select-none" />`
-            : `<div class="w-full h-full flex items-center justify-center opacity-35"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" /><line x1="9" y1="3" x2="9" y2="18" /><line x1="15" y1="6" x2="15" y2="21" /></svg></div>`;
+            : `<div class="w-full h-full flex items-center justify-center relative" style="background-color:${previewBg};background-image:linear-gradient(to right, rgba(255,255,255,0.08) 1px, transparent 1px),linear-gradient(to bottom, rgba(255,255,255,0.08) 1px, transparent 1px);background-size:18px 18px;"><span class="px-2 py-0.5 rounded-full text-[9.5px] font-semibold bg-black/40 text-white/80 border border-white/15">Lienzo</span></div>`;
           const activePill = card.isActive
             ? `<span class="portal-map-active-pill"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Activo</span>`
             : '';

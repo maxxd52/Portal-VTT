@@ -53,7 +53,8 @@ export function normalizeMapTile(raw = {}, fallbackSceneKey = '') {
     opacity,
     flipX: Boolean(src.flipX),
     flipY: Boolean(src.flipY),
-    hidden: Boolean(src.hidden)
+    hidden: Boolean(src.hidden),
+    locked: Boolean(src.locked)
   };
 }
 
@@ -135,7 +136,7 @@ export function findMapTileAtPoint(tiles = [], px, py) {
  * @param {{ x1: number, y1: number, x2: number, y2: number }} rect
  * @returns {Array<object>}
  */
-export function findMapTilesInRect(tiles = [], rect) {
+export function findMapTilesInRect(tiles = [], rect, { excludeLocked = false } = {}) {
   if (!rect) return [];
   const minX = Math.min(Number(rect.x1) || 0, Number(rect.x2) || 0);
   const maxX = Math.max(Number(rect.x1) || 0, Number(rect.x2) || 0);
@@ -144,6 +145,7 @@ export function findMapTilesInRect(tiles = [], rect) {
 
   return (Array.isArray(tiles) ? tiles : []).filter((tile) => {
     if (!tile) return false;
+    if (excludeLocked && tile.locked) return false;
     const rad = ((Number(tile.rotation) || 0) * Math.PI) / 180;
     const cos = Math.abs(Math.cos(rad));
     const sin = Math.abs(Math.sin(rad));
