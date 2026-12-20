@@ -6,6 +6,7 @@ This document defines the canonical interaction and visual design rules for Port
 
 ## 1. Core Philosophy: Minimalist Apple-Style Ergonomics
 - **Two-layer workspace:** Keep the tactical tabletop canvas uncluttered. Only the minimal top bar, discrete edge rails, and dice dock stay permanently visible; all drawers and forms open contextually on demand and start collapsed (`false`).
+- **3 Pillars + Polymorphic Behavior (`Baúl`):** Keep the Vault permanently divided into three top-level pillars (`Personajes`, `Complementos`, `Escenarios`). New element types (such as Prop Packs in `Escenarios`) live as behavior variants inside their matching pillar—sharing folders, search, and `+` creation—rather than adding new top-level tabs or nested sub-drawers.
 - **Calm visual hierarchy:** Generous spacing, clear typography, subtle hairlines, and a single accent color (`--accent-primary` / `portal-btn-accent`, purple) reserved for active toggles and primary confirmation actions.
 - **Natural affordances over hidden tricks:** Clicking an item opens it cleanly for reading/inspection. Secondary configuration controls stay hidden until explicitly requested.
 

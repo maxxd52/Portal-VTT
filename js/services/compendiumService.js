@@ -1,21 +1,21 @@
-import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS } from '../data/compendium.js?v=20261217a1';
-import { Selector } from '../core/selector.js?v=20261217a1';
-import { BrowserVault } from './browserVault.js?v=20261217a1';
-import { CartridgePacker } from './cartridgePacker.js?v=20261217a1';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261217a1';
+import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS } from '../data/compendium.js?v=20261218a1';
+import { Selector } from '../core/selector.js?v=20261218a1';
+import { BrowserVault } from './browserVault.js?v=20261218a1';
+import { CartridgePacker } from './cartridgePacker.js?v=20261218a1';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261218a1';
 import { DriveUrlHelper } from '../utils/driveUrlHelper.js';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261217a1';
-import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261217a1';
-import { normalizeSceneLighting, resolveTokenDarkvisionMeters } from '../utils/lightingModel.js?v=20261217a1';
-import { parseUvttMap } from '../utils/uvttImporter.js?v=20261217a1';
-import { WebPConverter } from '../utils/webpConverter.js?v=20261217a1';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261218a1';
+import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261218a1';
+import { normalizeSceneLighting, resolveTokenDarkvisionMeters } from '../utils/lightingModel.js?v=20261218a1';
+import { parseUvttMap } from '../utils/uvttImporter.js?v=20261218a1';
+import { WebPConverter } from '../utils/webpConverter.js?v=20261218a1';
 import {
   applyActorTemplateToLiveToken,
   clampTokenSize,
   normalizeItemUsage,
   normalizeTemplateStats,
   reconcileInventoryWithStarterItems
-} from '../utils/tokenTemplateSync.js?v=20261217a1';
+} from '../utils/tokenTemplateSync.js?v=20261218a1';
 
 /**
  * Custom compendium CRUD, folder management & .portal cartridge/shelf methods mixed into Service.
@@ -426,6 +426,19 @@ export const CompendiumServiceMethods = {
       }
     }
 
+    if (Array.isArray(this.state.mapTiles) && this.state.mapTiles.length > 0) {
+      const clonedTiles = this.state.mapTiles
+        .filter((t) => t && t.sceneKey === key)
+        .map((t, idx) => ({
+          ...JSON.parse(JSON.stringify(t)),
+          id: `tile-${Date.now().toString(36)}-${idx}-${Math.random().toString(36).slice(2, 5)}`,
+          sceneKey: copy.key
+        }));
+      if (clonedTiles.length > 0) {
+        this.state.mapTiles.push(...clonedTiles);
+      }
+    }
+
     this.notify({ flushVault: true });
     return copy;
   },
@@ -551,7 +564,10 @@ export const CompendiumServiceMethods = {
     const cleanFolder = String(targetFolder || '').trim();
     const mapField = tab === 'actors' ? 'customActors' : tab === 'items' ? 'customItems' : 'customMaps';
     const customList = Array.isArray(this.state[mapField]) ? this.state[mapField] : [];
-    const customEntry = customList.find((e) => e && e.key === key);
+    let customEntry = customList.find((e) => e && e.key === key);
+    if (!customEntry && tab === 'maps' && Array.isArray(this.state.customPropPacks)) {
+      customEntry = this.state.customPropPacks.find((p) => p && (p.key === key || p.id === key));
+    }
 
     if (cleanFolder) {
       this.ensureCompendiumFolder(tab, cleanFolder, true);
@@ -606,6 +622,11 @@ export const CompendiumServiceMethods = {
         if (entry && entry.folder === prev) entry.folder = next;
       });
     }
+    if (tab === 'maps' && Array.isArray(this.state.customPropPacks)) {
+      this.state.customPropPacks.forEach((pack) => {
+        if (pack && pack.folder === prev) pack.folder = next;
+      });
+    }
     const ov = this.state.compendiumFolderOverrides?.[tab];
     if (ov && typeof ov === 'object') {
       for (const [k, v] of Object.entries(ov)) {
@@ -625,6 +646,11 @@ export const CompendiumServiceMethods = {
     if (Array.isArray(this.state[mapField])) {
       this.state[mapField].forEach((entry) => {
         if (entry.folder === folderName) entry.folder = '';
+      });
+    }
+    if (tab === 'maps' && Array.isArray(this.state.customPropPacks)) {
+      this.state.customPropPacks.forEach((pack) => {
+        if (pack && pack.folder === folderName) pack.folder = '';
       });
     }
     const ov = this.state.compendiumFolderOverrides?.[tab];

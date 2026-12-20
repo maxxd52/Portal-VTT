@@ -2,16 +2,16 @@
    SCENERY SERVICE: MAP LIGHTS, MAP ZONES & SCENERY SELECTION
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261217a1';
-import { normalizeMapLight } from '../utils/lightingModel.js?v=20261217a1';
+import { Selector } from '../core/selector.js?v=20261218a1';
+import { normalizeMapLight } from '../utils/lightingModel.js?v=20261218a1';
 import {
   MAX_PLAYER_TEMPLATES_PER_SCENE,
   buildTacticalTemplateZoneSpec,
   canEditMapZone,
   normalizeMapZone,
   translateMapZone
-} from '../utils/mapZoneModel.js?v=20261217a1';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261217a1';
+} from '../utils/mapZoneModel.js?v=20261218a1';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261218a1';
 
 export const SceneryServiceMethods = {
   addMapLight(x, y, opts = {}) {
@@ -72,6 +72,7 @@ export const SceneryServiceMethods = {
       this.state.selectedWallIds = [];
       this.state.selectedMapLightIds = [];
       this.state.selectedMapZoneIds = [];
+      this.state.selectedMapTileIds = [];
       if (next === 'walls' && this.state.wallMode === 'select') {
         this.state.wallMode = 'draw';
       }
@@ -396,17 +397,33 @@ export const SceneryServiceMethods = {
   },
 
   setStageSelectFilter(filter = 'all') {
-    const clean = filter === 'walls' ? 'walls' : filter === 'lights' ? 'lights' : filter === 'zones' ? 'zones' : 'all';
+    const clean =
+      filter === 'walls'
+        ? 'walls'
+        : filter === 'lights'
+          ? 'lights'
+          : filter === 'zones'
+            ? 'zones'
+            : filter === 'tiles'
+              ? 'tiles'
+              : 'all';
     this.state.stageSelectFilter = clean;
     if (clean === 'lights') {
       this.state.selectedWallIds = [];
       this.state.selectedMapZoneIds = [];
+      this.state.selectedMapTileIds = [];
     } else if (clean === 'walls') {
       this.state.selectedMapLightIds = [];
       this.state.selectedMapZoneIds = [];
+      this.state.selectedMapTileIds = [];
     } else if (clean === 'zones') {
       this.state.selectedWallIds = [];
       this.state.selectedMapLightIds = [];
+      this.state.selectedMapTileIds = [];
+    } else if (clean === 'tiles') {
+      this.state.selectedWallIds = [];
+      this.state.selectedMapLightIds = [];
+      this.state.selectedMapZoneIds = [];
     }
     this.notify({ skipVaultSave: true, skipPeerSync: true });
     return clean;
@@ -461,7 +478,8 @@ export const SceneryServiceMethods = {
     const wallIds = Array.isArray(this.state.selectedWallIds) ? [...this.state.selectedWallIds] : [];
     const lightIds = Array.isArray(this.state.selectedMapLightIds) ? [...this.state.selectedMapLightIds] : [];
     const zoneIds = Array.isArray(this.state.selectedMapZoneIds) ? [...this.state.selectedMapZoneIds] : [];
-    if (wallIds.length === 0 && lightIds.length === 0 && zoneIds.length === 0) {
+    const tileIds = Array.isArray(this.state.selectedMapTileIds) ? [...this.state.selectedMapTileIds] : [];
+    if (wallIds.length === 0 && lightIds.length === 0 && zoneIds.length === 0 && tileIds.length === 0) {
       return { walls: 0, lights: 0, zones: 0, total: 0 };
     }
     this.pushUndoSnapshot();
@@ -489,13 +507,21 @@ export const SceneryServiceMethods = {
       zones = beforeZ - this.state.mapZones.length;
       this.state.selectedMapZoneIds = [];
     }
-    const total = walls + lights + zones;
+    let tiles = 0;
+    if (tileIds.length > 0 && Array.isArray(this.state.mapTiles)) {
+      const tSet = new Set(tileIds);
+      const beforeT = this.state.mapTiles.length;
+      this.state.mapTiles = this.state.mapTiles.filter((t) => !t || !tSet.has(t.id));
+      tiles = beforeT - this.state.mapTiles.length;
+      this.state.selectedMapTileIds = [];
+    }
+    const total = walls + lights + zones + tiles;
     if (total > 0) {
       this.recordEvent('ESCENOGRAFIA', `${total} elemento${total > 1 ? 's' : ''} eliminado${total > 1 ? 's' : ''}`);
       this.syncWorldToPeers();
-      this.notify({ redrawFog: true, redrawZones: zones > 0 });
+      this.notify({ redrawMap: tiles > 0, redrawFog: true, redrawZones: zones > 0 });
     }
-    return { walls, lights, zones, total };
+    return tiles > 0 ? { walls, lights, zones, tiles, total } : { walls, lights, zones, total };
   },
 
   setAllSceneMapLightsEnabled(enabled) {

@@ -2,8 +2,8 @@
    WORLD REDACTION & MEDIA AUTHORIZATION (PURE HELPERS)
    ========================================================================== */
 
-import { DriveUrlHelper } from './driveUrlHelper.js?v=20261217a1';
-import { resolveTokenDarkvisionMeters, resolveTokenLightMeters } from './lightingModel.js?v=20261217a1';
+import { DriveUrlHelper } from './driveUrlHelper.js?v=20261218a1';
+import { resolveTokenDarkvisionMeters, resolveTokenLightMeters } from './lightingModel.js?v=20261218a1';
 
 /**
  * Computes a deterministic short asset identifier for an image URL or Data URL.
@@ -200,6 +200,25 @@ export function filterVisibleMapZones(mapZones, sceneKey = '', { includeHidden =
 }
 
 /**
+ * Filters placeable map tiles by scene and hidden state for P2P redaction.
+ * @param {Array<object>} mapTiles
+ * @param {string} sceneKey
+ * @param {{ includeHidden?: boolean }} [opts]
+ * @returns {Array<object>}
+ */
+export function filterVisibleMapTiles(mapTiles, sceneKey = '', { includeHidden = false } = {}) {
+  if (!Array.isArray(mapTiles)) return [];
+  const key = String(sceneKey || '').trim();
+  const filtered = mapTiles.filter((t) => {
+    if (!t) return false;
+    if (key && t.sceneKey && t.sceneKey !== key) return false;
+    if (!includeHidden && t.hidden === true) return false;
+    return true;
+  });
+  return JSON.parse(JSON.stringify(filtered));
+}
+
+/**
  * Collects every mediaId (plus URL-derived hashes) still referenced anywhere in state,
  * including tokens, scenes, compendium, GM Screen pins, and ALL GM/player journals.
  * @param {object} state
@@ -228,6 +247,12 @@ export function collectReferencedMediaIds(state) {
   }
   for (const map of state?.customMaps || []) {
     if (map) addRef(map.mediaId, map.imageUrl);
+  }
+  for (const prop of state?.customProps || []) {
+    if (prop) addRef(prop.mediaId, prop.imageUrl);
+  }
+  for (const tile of state?.mapTiles || []) {
+    if (tile) addRef(tile.mediaId, tile.imageUrl);
   }
   if (state?.sceneLayers && typeof state.sceneLayers === 'object') {
     for (const layer of Object.values(state.sceneLayers)) {
@@ -306,6 +331,11 @@ export function collectPlayerAuthorizedMedia(state, seatKey, opts = {}) {
     if (!tok || tok.hidden) continue;
     if (visibleTokenSet && !visibleTokenSet.has(tok.id)) continue;
     registerItem(tok.mediaId, tok.imageUrl, tok.name || 'Token', 'token');
+  }
+
+  const activeSceneKey = String(state?.activeMapKey || state?.mapId || '').trim();
+  for (const tile of filterVisibleMapTiles(state?.mapTiles, activeSceneKey, { includeHidden: false })) {
+    registerItem(tile.mediaId, tile.imageUrl, tile.label || 'Prop', 'tile');
   }
 
   if (state?.activeHandout?.url) {

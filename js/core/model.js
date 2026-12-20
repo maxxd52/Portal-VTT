@@ -2,7 +2,7 @@
    MODEL: ESTADO INICIAL Y GENERADOR DE CÓDIGOS DE SALA
    ========================================================================== */
 
-import { DEFAULT_VISION_CONFIG } from '../utils/lightingModel.js?v=20261217a1';
+import { DEFAULT_VISION_CONFIG } from '../utils/lightingModel.js?v=20261218a1';
 
 export const DEFAULT_DICE_STYLE = {
   bodyColor: '#8b5cf6',
@@ -152,6 +152,8 @@ export function createInitialState() {
     sceneLayers: {},
     mapLights: [],
     mapZones: [],
+    mapTiles: [],
+    selectedMapTileIds: [],
     notes: [],
     combat: { active: false, round: 1, turnIndex: 0, order: [] },
     compendiumTab: 'actors', // 'actors' | 'items' | 'maps'
@@ -159,6 +161,8 @@ export function createInitialState() {
     customActors: [],
     customItems: [],
     customMaps: [],
+    customPropPacks: [],
+    customProps: [],
     compendiumFolders: { actors: [], items: [], maps: [] },
     compendiumFolderOverrides: { actors: {}, items: {}, maps: {} },
     sheetOpen: false,

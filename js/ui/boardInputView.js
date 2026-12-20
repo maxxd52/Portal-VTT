@@ -2,21 +2,22 @@
    BOARD INPUT VIEW: DBLCLICK, CONTEXT MENU, WHEEL, DRAG-AND-DROP & SHORTCUTS
    ========================================================================== */
 
-import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS, COMPENDIUM_MAPS } from '../data/compendium.js?v=20261217a1';
-import { CartridgePacker } from '../services/cartridgePacker.js?v=20261217a1';
-import { WebPConverter } from '../utils/webpConverter.js?v=20261217a1';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261217a1';
-import { resolveTokenDoubleClickAction } from '../utils/worldRedaction.js?v=20261217a1';
-import { findWallNearPoint, resolveWallDrawPoint } from '../utils/wallGeometry.js?v=20261217a1';
-import { findMapZoneAtPoint, canEditMapZone } from '../utils/mapZoneModel.js?v=20261217a1';
-import { resolveDropAction } from '../utils/compendiumDragModel.js?v=20261217a1';
-import { isUvttFileName } from '../utils/uvttImporter.js?v=20261217a1';
-import { Selector } from '../core/selector.js?v=20261217a1';
-import { Service } from '../core/service.js?v=20261217a1';
+import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS, COMPENDIUM_MAPS } from '../data/compendium.js?v=20261218a1';
+import { CartridgePacker } from '../services/cartridgePacker.js?v=20261218a1';
+import { WebPConverter } from '../utils/webpConverter.js?v=20261218a1';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261218a1';
+import { resolveTokenDoubleClickAction } from '../utils/worldRedaction.js?v=20261218a1';
+import { findWallNearPoint, resolveWallDrawPoint } from '../utils/wallGeometry.js?v=20261218a1';
+import { findMapZoneAtPoint, canEditMapZone } from '../utils/mapZoneModel.js?v=20261218a1';
+import { findMapTileAtPoint } from '../utils/mapTileModel.js?v=20261218a1';
+import { resolveDropAction } from '../utils/compendiumDragModel.js?v=20261218a1';
+import { isUvttFileName } from '../utils/uvttImporter.js?v=20261218a1';
+import { Selector } from '../core/selector.js?v=20261218a1';
+import { Service } from '../core/service.js?v=20261218a1';
 
 export const BoardInputViewMethods = {
   async executeCompendiumDrop(dragSpec, { clientX = 0, clientY = 0, target = null } = {}) {
-    if (!dragSpec || (!dragSpec.startsWith('actor:') && !dragSpec.startsWith('map:') && !dragSpec.startsWith('item:'))) {
+    if (!dragSpec || (!dragSpec.startsWith('actor:') && !dragSpec.startsWith('map:') && !dragSpec.startsWith('item:') && !dragSpec.startsWith('prop:'))) {
       return { action: 'cancel' };
     }
     const inTokenDrawer = Boolean(target?.closest?.('#tokenDrawer'));
@@ -41,6 +42,24 @@ export const BoardInputViewMethods = {
       const mapTpl = allMaps.find((m) => m.key === resolved.key);
       await Service.activateMapTemplate(mapTpl || { key: resolved.key });
       this.showActionToast('Escenario cambiado.');
+    } else if (resolved.action === 'place_prop') {
+      const prop = (Service.state.customProps || []).find((p) => p && p.key === resolved.key);
+      if (prop) {
+        const worldPt = Selector.screenToWorld(Service.state, clientX, clientY);
+        const cellSize = Service.state.grid?.cellSize || 80;
+        const url = prop.imageUrl || Service.state.mediaAssets?.[prop.mediaId]?.url || '';
+        Service.addMapTile({
+          label: prop.name,
+          imageUrl: url,
+          mediaId: prop.mediaId,
+          x: Math.round(worldPt.x),
+          y: Math.round(worldPt.y),
+          width: Math.round((prop.cellsW || 2) * cellSize),
+          height: Math.round((prop.cellsH || 2) * cellSize),
+          layer: prop.layer || 'under'
+        });
+        this.showActionToast(`Prop "${prop.name}" colocado.`);
+      }
     } else if (resolved.action === 'spawn_actor') {
       const worldPt = Selector.screenToWorld(Service.state, clientX, clientY);
       const allActors = [...(Service.state.customActors || []), ...COMPENDIUM_ACTORS];
@@ -170,6 +189,19 @@ export const BoardInputViewMethods = {
             this.ctxWorldPos.x,
             this.ctxWorldPos.y
           );
+          if (hitZone && Service.state.stageSelectFilter !== 'tiles') {
+            this.openMapZoneContextMenu?.(e.clientX, e.clientY, hitZone);
+            return;
+          }
+          const hitTile = findMapTileAtPoint(
+            Selector.getActiveMapTiles(Service.state, { includeHidden: true }),
+            this.ctxWorldPos.x,
+            this.ctxWorldPos.y
+          );
+          if (hitTile) {
+            this.openMapTileContextMenu?.(e.clientX, e.clientY, hitTile);
+            return;
+          }
           if (hitZone) {
             this.openMapZoneContextMenu?.(e.clientX, e.clientY, hitZone);
             return;
@@ -273,7 +305,7 @@ export const BoardInputViewMethods = {
       const dragSpec = e.dataTransfer
         ? (e.dataTransfer.getData('application/x-portal-drag') || e.dataTransfer.getData('text/plain') || '')
         : '';
-      if (dragSpec.startsWith('actor:') || dragSpec.startsWith('map:') || dragSpec.startsWith('item:')) {
+      if (dragSpec.startsWith('actor:') || dragSpec.startsWith('map:') || dragSpec.startsWith('item:') || dragSpec.startsWith('prop:')) {
         await this.executeCompendiumDrop(dragSpec, {
           clientX: e.clientX,
           clientY: e.clientY,
@@ -320,10 +352,28 @@ export const BoardInputViewMethods = {
 
       if (file && file.type && file.type.startsWith('image/')) {
         try {
-          const webpUrl = await WebPConverter.fileToWebPDataUrl(file, WebPConverter.MAP_MAX_DIM, WebPConverter.MAP_QUALITY);
-          Service.loadExternalMapImage(webpUrl);
-          await Service.registerAndActivateDirectMap(webpUrl, file.name);
-          this.showActionToast(`Mapa "${file.name}" optimizado a WebP.`);
+          if (Service.state.role === 'gm' && Service.state.tool === 'wall') {
+            const webpUrl = await WebPConverter.fileToWebPDataUrl(file, 1024, 0.88);
+            const worldPt = Selector.screenToWorld(Service.state, e.clientX, e.clientY);
+            const cellSize = Service.state.grid?.cellSize || 80;
+            const defaultSize = Math.round(cellSize * 2.5);
+            Service.addMapTile({
+              label: file.name.replace(/\.[^/.]+$/, '') || 'Prop',
+              imageUrl: webpUrl,
+              x: Math.round(worldPt.x),
+              y: Math.round(worldPt.y),
+              width: defaultSize,
+              height: defaultSize,
+              layer: 'under'
+            });
+            Service.setStageLayer('select');
+            this.showActionToast('Tile colocado — arrastra handles para ajustar.');
+          } else {
+            const webpUrl = await WebPConverter.fileToWebPDataUrl(file, WebPConverter.MAP_MAX_DIM, WebPConverter.MAP_QUALITY);
+            Service.loadExternalMapImage(webpUrl);
+            await Service.registerAndActivateDirectMap(webpUrl, file.name);
+            this.showActionToast(`Mapa "${file.name}" optimizado a WebP.`);
+          }
         } catch (err) {
           this.showActionToast(err.message || 'Error al procesar imagen WebP.');
         }
@@ -433,7 +483,8 @@ export const BoardInputViewMethods = {
         Service.state.tool === 'wall' &&
         ((Array.isArray(Service.state.selectedWallIds) && Service.state.selectedWallIds.length > 0) ||
           (Array.isArray(Service.state.selectedMapLightIds) && Service.state.selectedMapLightIds.length > 0) ||
-          (Array.isArray(Service.state.selectedMapZoneIds) && Service.state.selectedMapZoneIds.length > 0))
+          (Array.isArray(Service.state.selectedMapZoneIds) && Service.state.selectedMapZoneIds.length > 0) ||
+          (Array.isArray(Service.state.selectedMapTileIds) && Service.state.selectedMapTileIds.length > 0))
       ) {
         e.preventDefault();
         const res = Service.deleteSelectedScenery();

@@ -2,13 +2,13 @@
    COMPENDIUM FORMS VIEW: ICON PICKER, PALETAS DE COLOR Y FORMULA CHIPS
    ========================================================================== */
 
-import { COMPENDIUM_ITEMS } from '../data/compendium.js?v=20261217a1';
-import { Selector } from '../core/selector.js?v=20261217a1';
-import { Service } from '../core/service.js?v=20261217a1';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261217a1';
-import { metersToDisplayValue, normalizeSceneLighting } from '../utils/lightingModel.js?v=20261217a1';
-import { clampTokenSize } from '../utils/tokenTemplateSync.js?v=20261217a1';
-import { groupCompendiumItemsForPicker } from '../utils/pickerModel.js?v=20261217a1';
+import { COMPENDIUM_ITEMS, COMPENDIUM_MAPS } from '../data/compendium.js?v=20261218a1';
+import { Selector } from '../core/selector.js?v=20261218a1';
+import { Service } from '../core/service.js?v=20261218a1';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261218a1';
+import { metersToDisplayValue, normalizeSceneLighting } from '../utils/lightingModel.js?v=20261218a1';
+import { clampTokenSize } from '../utils/tokenTemplateSync.js?v=20261218a1';
+import { groupCompendiumItemsForPicker } from '../utils/pickerModel.js?v=20261218a1';
 
 const CURATED_COLORS = [
   ['#ef4444', 'Rojo'],
@@ -458,6 +458,43 @@ export const CompendiumFormsViewMethods = {
     el.textContent = `${label} · ${Number(g.cellSize.toFixed(1))}px · ${lightLabel}`;
   },
 
+  syncCustomSceneryKindSeg() {
+    const kind = this.selectedCustomSceneryKind === 'propPack' ? 'propPack' : 'map';
+    this.selectedCustomSceneryKind = kind;
+    this.els.customSceneryKindSeg?.classList.toggle('hidden', Boolean(this.editingCompendiumKey));
+    this.els.customSceneryKindSeg?.querySelectorAll('[data-scenery-kind]').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.sceneryKind === kind);
+    });
+    this.els.customMapOnlyFields?.classList.toggle('hidden', kind === 'propPack');
+    this.els.customPropPackFields?.classList.toggle('hidden', kind !== 'propPack');
+    this.els.customPropPackFields?.classList.toggle('flex', kind === 'propPack');
+    if (this.els.inpCustomMapImg) {
+      this.els.inpCustomMapImg.required = kind !== 'propPack';
+    }
+    if (this.els.inpCustomMapName) {
+      this.els.inpCustomMapName.placeholder = kind === 'propPack' ? 'Nombre del pack de props...' : 'Nombre del escenario...';
+    }
+    if (!this.editingCompendiumKey && this.els.lblCustomMapFormTitle) {
+      this.els.lblCustomMapFormTitle.textContent = kind === 'propPack' ? 'Nuevo pack de props' : 'Nuevo escenario';
+    }
+  },
+
+  openCustomPropPackFormForEdit(pack) {
+    if (!pack) return;
+    this.editingCompendiumKey = pack.key;
+    this._openCompendiumForm?.(this.els.customMapForm, this.els.btnToggleCustomToken, this.els.inpCustomMapName, true);
+    this.selectedCustomSceneryKind = 'propPack';
+    this.syncCustomSceneryKindSeg();
+    if (this.els.lblCustomMapFormTitle) this.els.lblCustomMapFormTitle.textContent = 'Editar pack de props';
+    if (this.els.inpCustomMapName) this.els.inpCustomMapName.value = pack.name || '';
+    if (this.els.inpCustomMapDesc) this.els.inpCustomMapDesc.value = pack.desc || '';
+    if (this.els.inpCustomMapFolder) this.els.inpCustomMapFolder.value = pack.folder || '';
+    this.pendingPropPackSeedFiles = [];
+    if (this.els.lblPropPackSeedSummary) {
+      this.els.lblPropPackSeedSummary.textContent = 'Añadir imágenes adicionales (opcional)';
+    }
+  },
+
   syncCustomMapModeSeg() {
     const mode = this.selectedCustomMapMode === 'narrative' ? 'narrative' : 'tactical';
     this.selectedCustomMapMode = mode;
@@ -484,5 +521,52 @@ export const CompendiumFormsViewMethods = {
       ? `<img src="${this.escapeHtml(url)}" alt="Token" class="w-full h-full object-contain pointer-events-none" />`
       : `<span>${this.escapeHtml((name || 'PJ').slice(0, 2).toUpperCase())}</span>`;
     this.els.btnEditCustomTokenImg?.classList.toggle('hidden', !hasImg);
+  },
+
+  populateCustomPropMapSelect(selectedPackKey = '') {
+    const sel = this.els.selCustomPropMapKey;
+    if (!sel) return;
+    const packs = Array.isArray(Service.state.customPropPacks) ? Service.state.customPropPacks : [];
+    const opts = packs.length
+      ? packs.map((p) => `<option value="${this.escapeHtml(p.key)}">${this.escapeHtml(p.name || 'Props')}</option>`)
+      : [`<option value="">Props (nuevo pack)</option>`];
+    sel.innerHTML = opts.join('');
+    sel.value = packs.some((p) => p.key === selectedPackKey) ? selectedPackKey : (packs[0]?.key || '');
+  },
+
+  openCustomPropFormForCreate(packKey = '') {
+    this.editingCompendiumKey = null;
+    if (this.els.lblCustomPropFormTitle) this.els.lblCustomPropFormTitle.textContent = 'Nuevo prop / tile';
+    if (this.els.inpCustomPropName) this.els.inpCustomPropName.value = '';
+    if (this.els.selCustomPropLayer) this.els.selCustomPropLayer.value = 'under';
+    if (this.els.inpCustomPropCellsW) this.els.inpCustomPropCellsW.value = '2';
+    if (this.els.inpCustomPropCellsH) this.els.inpCustomPropCellsH.value = '2';
+    this.populateCustomPropMapSelect(packKey);
+    this.pendingCustomPropImageUrl = '';
+    if (this.els.imgCustomPropPreview) {
+      this.els.imgCustomPropPreview.src = '';
+      this.els.imgCustomPropPreview.classList.add('hidden');
+    }
+    this.els.svgCustomPropPlaceholder?.classList.remove('hidden');
+    this._openCompendiumForm?.(this.els.customPropForm, this.els.btnToggleCustomToken, this.els.inpCustomPropName);
+  },
+
+  openCustomPropFormForEdit(prop) {
+    if (!prop) return;
+    this.editingCompendiumKey = prop.key;
+    this._openCompendiumForm?.(this.els.customPropForm, this.els.btnToggleCustomToken, this.els.inpCustomPropName, true);
+    if (this.els.lblCustomPropFormTitle) this.els.lblCustomPropFormTitle.textContent = 'Editar prop';
+    if (this.els.inpCustomPropName) this.els.inpCustomPropName.value = prop.name || '';
+    if (this.els.selCustomPropLayer) this.els.selCustomPropLayer.value = prop.layer || 'under';
+    if (this.els.inpCustomPropCellsW) this.els.inpCustomPropCellsW.value = String(prop.cellsW || 2);
+    if (this.els.inpCustomPropCellsH) this.els.inpCustomPropCellsH.value = String(prop.cellsH || 2);
+    this.populateCustomPropMapSelect(prop.packKey || '');
+    const url = prop.imageUrl || Service.state.mediaAssets?.[prop.mediaId]?.url || '';
+    this.pendingCustomPropImageUrl = url;
+    if (url && this.els.imgCustomPropPreview) {
+      this.els.imgCustomPropPreview.src = url;
+      this.els.imgCustomPropPreview.classList.remove('hidden');
+      this.els.svgCustomPropPlaceholder?.classList.add('hidden');
+    }
   }
 };

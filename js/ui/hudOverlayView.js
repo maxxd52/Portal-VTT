@@ -2,16 +2,16 @@
    HUD OVERLAY VIEW: HUD CONTROLS, FLOATING OVERLAY DISMISSAL & ESC/SPACE
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261217a1';
-import { Service } from '../core/service.js?v=20261217a1';
-import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261217a1';
-import { resolveContextualHint } from '../utils/tooltipModel.js?v=20261217a1';
+import { Selector } from '../core/selector.js?v=20261218a1';
+import { Service } from '../core/service.js?v=20261218a1';
+import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261218a1';
+import { resolveContextualHint } from '../utils/tooltipModel.js?v=20261218a1';
 import {
   computeHorizontalWheelScrollDelta,
   reconcileMobileSurface,
   resolveMobileActiveTab
-} from '../utils/mobileShellModel.js?v=20261217a1';
-import { normalizeWallKind } from '../utils/wallGeometry.js?v=20261217a1';
+} from '../utils/mobileShellModel.js?v=20261218a1';
+import { normalizeWallKind } from '../utils/wallGeometry.js?v=20261218a1';
 
 export const HudOverlayViewMethods = {
   renderHudControls(state) {
@@ -170,7 +170,9 @@ export const HudOverlayViewMethods = {
             ? 'lights'
             : state.stageSelectFilter === 'zones'
               ? 'zones'
-              : 'all';
+              : state.stageSelectFilter === 'tiles'
+                ? 'tiles'
+                : 'all';
       this.els.stageSelectFilterSeg?.querySelectorAll('[data-select-filter]').forEach((b) => {
         b.classList.toggle('is-active', b.dataset.selectFilter === selectFilter);
       });
@@ -184,13 +186,17 @@ export const HudOverlayViewMethods = {
       const selZoneIds = Array.isArray(state.selectedMapZoneIds) ? state.selectedMapZoneIds : [];
       const selZoneSet = new Set(selZoneIds);
       const selectedZones = sceneZones.filter((z) => z && selZoneSet.has(z.id));
+      const selTileIds = Array.isArray(state.selectedMapTileIds) ? state.selectedMapTileIds : [];
+      const selTileSet = new Set(selTileIds);
+      const selectedTiles = Selector.getActiveMapTiles(state, { includeHidden: true }).filter((t) => t && selTileSet.has(t.id));
       const wallCount = selectedWalls.length;
       const lightCount = selectedLights.length;
       const zoneCount = selectedZones.length;
-      const totalCount = wallCount + lightCount + zoneCount;
+      const tileCount = selectedTiles.length;
+      const totalCount = wallCount + lightCount + zoneCount + tileCount;
 
       if (this.els.btnSelectToggleLights) {
-        const showLightToggle = stageLayer === 'select' && lightCount > 0 && wallCount === 0 && zoneCount === 0;
+        const showLightToggle = stageLayer === 'select' && lightCount > 0 && wallCount === 0 && zoneCount === 0 && tileCount === 0;
         this.els.btnSelectToggleLights.classList.toggle('hidden', !showLightToggle);
         if (showLightToggle) {
           const anyEnabled = selectedLights.some((l) => l.enabled !== false);
@@ -672,6 +678,11 @@ export const HudOverlayViewMethods = {
     }
     if (Array.isArray(state.selectedMapZoneIds) && state.selectedMapZoneIds.length > 0) {
       state.selectedMapZoneIds = [];
+      closedOverlay = true;
+      needsNotify = true;
+    }
+    if (Array.isArray(state.selectedMapTileIds) && state.selectedMapTileIds.length > 0) {
+      state.selectedMapTileIds = [];
       closedOverlay = true;
       needsNotify = true;
     }

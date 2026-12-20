@@ -2,26 +2,27 @@
    WORLD LIFECYCLE SERVICE: PORTAL CREATION, OPENING, VAULT RESTORE & HYDRATION
    ========================================================================== */
 
-import { createInitialState, generateRoomCode } from '../core/model.js?v=20261217a1';
-import { Selector } from '../core/selector.js?v=20261217a1';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261217a1';
+import { createInitialState, generateRoomCode } from '../core/model.js?v=20261218a1';
+import { Selector } from '../core/selector.js?v=20261218a1';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261218a1';
 import {
   normalizeAmbientLight,
   normalizeMapLight,
   normalizeSceneLighting,
   normalizeVisionConfig
-} from '../utils/lightingModel.js?v=20261217a1';
-import { normalizeMapZone } from '../utils/mapZoneModel.js?v=20261217a1';
-import { mergeAssignedTokensForScene } from '../utils/scenePartySync.js?v=20261217a1';
-import { normalizeWalls } from '../utils/wallGeometry.js?v=20261217a1';
-import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261217a1';
+} from '../utils/lightingModel.js?v=20261218a1';
+import { normalizeMapZone } from '../utils/mapZoneModel.js?v=20261218a1';
+import { normalizeMapTile } from '../utils/mapTileModel.js?v=20261218a1';
+import { mergeAssignedTokensForScene } from '../utils/scenePartySync.js?v=20261218a1';
+import { normalizeWalls } from '../utils/wallGeometry.js?v=20261218a1';
+import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261218a1';
 import {
   mergeRedactedTokensPreservingGmPrivate,
   normalizeMediaAssets
-} from '../utils/worldRedaction.js?v=20261217a1';
-import { hydrateWorldFromWire } from '../utils/worldSyncDelta.js?v=20261217a1';
-import { BrowserVault } from './browserVault.js?v=20261217a1';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261217a1';
+} from '../utils/worldRedaction.js?v=20261218a1';
+import { hydrateWorldFromWire } from '../utils/worldSyncDelta.js?v=20261218a1';
+import { BrowserVault } from './browserVault.js?v=20261218a1';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261218a1';
 
 export const WorldLifecycleServiceMethods = {
   async restoreFromVault() {
@@ -222,6 +223,40 @@ export const WorldLifecycleServiceMethods = {
     if (Array.isArray(world.customActors)) this.state.customActors = world.customActors;
     if (Array.isArray(world.customItems)) this.state.customItems = world.customItems;
     if (Array.isArray(world.customMaps)) this.state.customMaps = world.customMaps;
+    if (Array.isArray(world.customPropPacks)) {
+      this.state.customPropPacks = world.customPropPacks;
+    } else if (Array.isArray(world.customProps)) {
+      this.state.customPropPacks = [];
+    }
+    if (Array.isArray(world.customProps)) {
+      this.state.customProps = world.customProps;
+      if (this.state.customProps.length > 0) {
+        if (!Array.isArray(this.state.customPropPacks)) this.state.customPropPacks = [];
+        const validPackKeys = new Set(
+          this.state.customPropPacks.filter((p) => p && p.key).map((p) => p.key)
+        );
+        const orphans = this.state.customProps.filter((p) => p && (!p.packKey || !validPackKeys.has(p.packKey)));
+        if (orphans.length > 0) {
+          let migratedPack = this.state.customPropPacks.find((p) => p && p.key === 'pack-migrated');
+          if (!migratedPack) {
+            migratedPack = {
+              id: 'pack-migrated',
+              key: 'pack-migrated',
+              name: 'Props',
+              desc: '',
+              folder: '',
+              isCustom: true
+            };
+            this.state.customPropPacks.unshift(migratedPack);
+          }
+          for (const p of orphans) {
+            p.packKey = migratedPack.key;
+          }
+        }
+      }
+    } else if (Array.isArray(world.customPropPacks)) {
+      this.state.customProps = [];
+    }
     if (world.compendiumFolders) {
       this.state.compendiumFolders = {
         actors: Array.isArray(world.compendiumFolders.actors) ? world.compendiumFolders.actors : [],
@@ -304,6 +339,22 @@ export const WorldLifecycleServiceMethods = {
       }
     } else if (!silent) {
       this.state.mapZones = [];
+    }
+    if (Array.isArray(world.mapTiles)) {
+      const activeKey = this.getActiveSceneKey();
+      const incoming = world.mapTiles
+        .filter((t) => t && t.id)
+        .map((t) => normalizeMapTile(t, activeKey));
+      if (this.isHostNetwork() && world._redactedWorld && Array.isArray(this.state.mapTiles)) {
+        const preserved = this.state.mapTiles.filter(
+          (t) => t && (t.sceneKey !== activeKey || t.hidden === true) && !incoming.some((it) => it.id === t.id)
+        );
+        this.state.mapTiles = [...incoming, ...preserved];
+      } else {
+        this.state.mapTiles = incoming;
+      }
+    } else if (!silent) {
+      this.state.mapTiles = [];
     }
     if (Array.isArray(world.notes)) {
       if (this.isHostNetwork() && Array.isArray(this.state.notes)) {

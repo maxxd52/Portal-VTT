@@ -2,9 +2,9 @@
    SELECTOR: CONSULTAS PURAS DE COORDENADAS, RAYCASTING 2D Y SERIALIZACIÓN
    ========================================================================== */
 
-import { createDefaultGmScreen } from '../data/gmScreenPresets.js?v=20261217a1';
-import { normalizeGridConfig, snapToGrid } from '../utils/gridGeometry.js?v=20261217a1';
-import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261217a1';
+import { createDefaultGmScreen } from '../data/gmScreenPresets.js?v=20261218a1';
+import { normalizeGridConfig, snapToGrid } from '../utils/gridGeometry.js?v=20261218a1';
+import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261218a1';
 import {
   castVisibilityRay,
   clipSegmentToRect,
@@ -14,7 +14,7 @@ import {
   isWallOpenDoor,
   normalizeWallKind,
   redactWallsForPlayer
-} from '../utils/wallGeometry.js?v=20261217a1';
+} from '../utils/wallGeometry.js?v=20261218a1';
 import {
   FULL_MAP_LOS_PX,
   NIGHT_DETECTION_METERS,
@@ -26,30 +26,32 @@ import {
   resolveTokenVisionMeters,
   resolveTokenLightMeters,
   metersToPixels
-} from '../utils/lightingModel.js?v=20261217a1';
+} from '../utils/lightingModel.js?v=20261218a1';
 import {
   canSeatSeeJournalBlock,
   collectPlayerAuthorizedMedia,
   collectReferencedMediaIds,
   filterVisibleMapLights,
   filterVisibleMapNotes,
+  filterVisibleMapTiles,
   filterVisibleMapZones,
   getSeatAllowedTokenIds,
   hashMediaSource,
   normalizeMediaAssets,
   redactCombatForSeat,
   redactTokenForNonOwner
-} from '../utils/worldRedaction.js?v=20261217a1';
+} from '../utils/worldRedaction.js?v=20261218a1';
 import {
   getMapZoneBounds,
   getMapZonePolygon,
   getZoneVirtualLight,
   getZoneVirtualWallSegments,
   normalizeMapZone
-} from '../utils/mapZoneModel.js?v=20261217a1';
-import { FormulaSelectorMethods } from '../utils/formulaSelector.js?v=20261217a1';
-import { SheetSchemaSelectorMethods } from '../utils/sheetSchemaSelector.js?v=20261217a1';
-import { TokenPathGeometryMethods } from '../utils/tokenPathGeometry.js?v=20261217a1';
+} from '../utils/mapZoneModel.js?v=20261218a1';
+import { normalizeMapTile } from '../utils/mapTileModel.js?v=20261218a1';
+import { FormulaSelectorMethods } from '../utils/formulaSelector.js?v=20261218a1';
+import { SheetSchemaSelectorMethods } from '../utils/sheetSchemaSelector.js?v=20261218a1';
+import { TokenPathGeometryMethods } from '../utils/tokenPathGeometry.js?v=20261218a1';
 
 export const Selector = {
   ...FormulaSelectorMethods,
@@ -313,6 +315,21 @@ export const Selector = {
     for (const item of raw) {
       if (!item) continue;
       const norm = normalizeMapZone(item, key);
+      if (!norm.id) continue;
+      if (norm.sceneKey !== key) continue;
+      if (!includeHidden && norm.hidden === true) continue;
+      out.push(norm);
+    }
+    return out;
+  },
+
+  getActiveMapTiles(state, { includeHidden = false } = {}) {
+    const key = state?.activeMapKey || state?.mapId || 'bastion';
+    const raw = Array.isArray(state?.mapTiles) ? state.mapTiles : [];
+    const out = [];
+    for (const item of raw) {
+      if (!item) continue;
+      const norm = normalizeMapTile(item, key);
       if (!norm.id) continue;
       if (norm.sceneKey !== key) continue;
       if (!includeHidden && norm.hidden === true) continue;
@@ -760,10 +777,13 @@ export const Selector = {
         walls: JSON.parse(JSON.stringify(state.walls || [])),
         mapLights: JSON.parse(JSON.stringify(state.mapLights || [])),
         mapZones: JSON.parse(JSON.stringify(state.mapZones || [])),
+        mapTiles: JSON.parse(JSON.stringify(state.mapTiles || [])),
         grid: { ...state.grid },
         customActors: JSON.parse(JSON.stringify(state.customActors || [])),
         customItems: JSON.parse(JSON.stringify(state.customItems || [])),
         customMaps: JSON.parse(JSON.stringify(state.customMaps || [])),
+        customPropPacks: JSON.parse(JSON.stringify(state.customPropPacks || [])),
+        customProps: JSON.parse(JSON.stringify(state.customProps || [])),
         compendiumFolders: JSON.parse(JSON.stringify(state.compendiumFolders || { actors: [], items: [], maps: [] })),
         compendiumFolderOverrides: JSON.parse(
           JSON.stringify(state.compendiumFolderOverrides || { actors: {}, items: {}, maps: {} })
@@ -839,10 +859,15 @@ export const Selector = {
       mapZones: filterVisibleMapZones(state.mapZones, state.activeMapKey || state.mapId || 'bastion', {
         includeHidden: false
       }),
+      mapTiles: filterVisibleMapTiles(state.mapTiles, state.activeMapKey || state.mapId || 'bastion', {
+        includeHidden: false
+      }),
       grid: { ...state.grid },
       customActors: [],
       customItems: [],
       customMaps: [],
+      customPropPacks: [],
+      customProps: [],
       compendiumFolders: { actors: [], items: [], maps: [] },
       compendiumFolderOverrides: { actors: {}, items: {}, maps: {} },
       tokens: redactedTokens,

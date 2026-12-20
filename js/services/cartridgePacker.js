@@ -2,8 +2,8 @@
    EMPAQUETADOR BINARIO .PORTAL (ZIP + WEBP)
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261217a1';
-import { WebPConverter } from '../utils/webpConverter.js?v=20261217a1';
+import { Selector } from '../core/selector.js?v=20261218a1';
+import { WebPConverter } from '../utils/webpConverter.js?v=20261218a1';
 
 function bytesToBase64(bytes) {
   if (typeof Buffer !== 'undefined') {
@@ -80,6 +80,24 @@ export const CartridgePacker = {
         const map = world.customMaps[i];
         if (map?.imageUrl) {
           map.imageUrl = await packImageAsset(map.imageUrl, `assets/maps/custom_${i}.webp`, WebPConverter.MAP_MAX_DIM, WebPConverter.MAP_QUALITY);
+        }
+      }
+    }
+
+    if (Array.isArray(world.customProps)) {
+      for (let i = 0; i < world.customProps.length; i++) {
+        const prop = world.customProps[i];
+        if (prop?.imageUrl) {
+          prop.imageUrl = await packImageAsset(prop.imageUrl, `assets/props/custom_${i}.webp`, 1024, 0.88);
+        }
+      }
+    }
+
+    if (Array.isArray(world.mapTiles)) {
+      for (let i = 0; i < world.mapTiles.length; i++) {
+        const tile = world.mapTiles[i];
+        if (tile?.imageUrl) {
+          tile.imageUrl = await packImageAsset(tile.imageUrl, `assets/tiles/${tile.id || i}.webp`, 1024, 0.88);
         }
       }
     }
@@ -186,6 +204,16 @@ export const CartridgePacker = {
       if (Array.isArray(world.customMaps)) {
         world.customMaps.forEach((m) => {
           if (m?.imageUrl) m.imageUrl = resolveInternalAsset(m.imageUrl);
+        });
+      }
+      if (Array.isArray(world.customProps)) {
+        world.customProps.forEach((p) => {
+          if (p?.imageUrl) p.imageUrl = resolveInternalAsset(p.imageUrl);
+        });
+      }
+      if (Array.isArray(world.mapTiles)) {
+        world.mapTiles.forEach((t) => {
+          if (t?.imageUrl) t.imageUrl = resolveInternalAsset(t.imageUrl);
         });
       }
       if (world.sceneLayers && typeof world.sceneLayers === 'object') {

@@ -33,10 +33,10 @@ const {
   getHexagonVertices,
   shouldApplyRuntimeCoinRim,
   shouldRenderTokenRim
-} = await import('../js/utils/tokenComposer.js?v=20261217a1');
-const { createInitialState } = await import('../js/core/model.js?v=20261217a1');
-const { Service } = await import('../js/core/service.js?v=20261217a1');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261217a1');
+} = await import('../js/utils/tokenComposer.js?v=20261218a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261218a1');
+const { Service } = await import('../js/core/service.js?v=20261218a1');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261218a1');
 
 function makeRgba(width, height, alphaFn) {
   const buf = new Uint8ClampedArray(width * height * 4);
@@ -303,7 +303,7 @@ test('Cache-busting ?v= tags are synchronized uniformly across HTML, JS, and tes
       versions.add(m[1]);
     }
   }
-  assert.deepEqual([...versions], ['20261217a1']);
+  assert.deepEqual([...versions], ['20261218a1']);
 });
 
 test('S1: TOKEN_OUTPUT_SIZE is 512 and resting token CSS avoids blurry filter/translate3d compositing', () => {

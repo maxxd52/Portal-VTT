@@ -5,7 +5,9 @@
 const KIND_TO_TAB = {
   actor: 'actors',
   item: 'items',
-  map: 'maps'
+  map: 'maps',
+  prop: 'maps',
+  propPack: 'maps'
 };
 
 export function parseDragSpec(rawSpec) {
@@ -38,7 +40,7 @@ export function getMobileDragTargetTabs(dragSpec = '') {
 export function shouldCollapseVaultOnMobileDrag(dragSpec = '') {
   const parsed = parseDragSpec(dragSpec);
   if (!parsed) return false;
-  return parsed.kind === 'map' || parsed.kind === 'actor';
+  return parsed.kind === 'map' || parsed.kind === 'actor' || parsed.kind === 'prop';
 }
 
 export function resolveDropAction({
@@ -79,6 +81,14 @@ export function resolveDropAction({
 
   if (parsed.kind === 'map') {
     return inStage ? { action: 'activate_map', key: parsed.key } : { action: 'cancel' };
+  }
+
+  if (parsed.kind === 'propPack') {
+    return { action: 'cancel' };
+  }
+
+  if (parsed.kind === 'prop') {
+    return inStage ? { action: 'place_prop', key: parsed.key } : { action: 'cancel' };
   }
 
   if (parsed.kind === 'actor') {

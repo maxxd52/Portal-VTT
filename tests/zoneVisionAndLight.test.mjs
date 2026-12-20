@@ -20,9 +20,9 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261217a1');
-const { Selector } = await import('../js/core/selector.js?v=20261217a1');
-const { Service } = await import('../js/core/service.js?v=20261217a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261218a1');
+const { Selector } = await import('../js/core/selector.js?v=20261218a1');
+const { Service } = await import('../js/core/service.js?v=20261218a1');
 
 function baseState() {
   const s = createInitialState();

@@ -3411,3 +3411,25 @@ html[data-rails-swapped="true"] .portal-drawer-right:not(.is-open) {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
 }
 
+.map-tile-el {
+  position: absolute;
+  transform-origin: center center;
+  pointer-events: none;
+  user-select: none;
+  transition: opacity 220ms ease;
+}
+
+.map-tile-el img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: fill;
+  pointer-events: none;
+  user-select: none;
+}
+
+.map-tile-el.is-gm-hidden {
+  outline: 2px dashed rgba(168, 85, 247, 0.75);
+  outline-offset: -2px;
+}
+

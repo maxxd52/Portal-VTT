@@ -2,7 +2,7 @@
    BOARD STAGE POINTER VIEW: WALLS, DOORS, LIGHTS & ZONES AUTHORING POINTERS
    ========================================================================== */
 
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261217a1';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261218a1';
 import {
   computeDoorResizePoint,
   computeDoorSlideOffset,
@@ -13,13 +13,13 @@ import {
   findWallsInRect,
   isWallDoor,
   resolveWallDrawPoint
-} from '../utils/wallGeometry.js?v=20261217a1';
+} from '../utils/wallGeometry.js?v=20261218a1';
 import {
   findMapZoneAtPoint,
   findMapZonesInRect
-} from '../utils/mapZoneModel.js?v=20261217a1';
-import { Selector } from '../core/selector.js?v=20261217a1';
-import { Service } from '../core/service.js?v=20261217a1';
+} from '../utils/mapZoneModel.js?v=20261218a1';
+import { Selector } from '../core/selector.js?v=20261218a1';
+import { Service } from '../core/service.js?v=20261218a1';
 
 export const BoardStagePointerViewMethods = {
   createStagePointerController() {
@@ -145,9 +145,19 @@ export const BoardStagePointerViewMethods = {
         }
         if (Service.state.wallMode === 'select' || Service.state.stageLayer === 'select') {
           const filter = Service.state.stageSelectFilter || 'all';
+          if (
+            this.tryTileStagePointerDown?.(e, worldPt, {
+              filter,
+              setMode,
+              resetMovedDistance,
+              preferTilesOnly: filter === 'tiles'
+            })
+          ) {
+            return;
+          }
           const curSelIds = Array.isArray(Service.state.selectedWallIds) ? [...Service.state.selectedWallIds] : [];
           const selWalls = (Service.state.walls || []).filter((w) => w && curSelIds.includes(w.id));
-          if (filter !== 'lights' && !e.shiftKey && selWalls.length > 0) {
+          if (filter !== 'lights' && filter !== 'tiles' && !e.shiftKey && selWalls.length > 0) {
             const epHit = findWallEndpointNearPoint(selWalls, worldPt.x, worldPt.y, 14);
             if (epHit) {
               const linkedEndpoints = findConnectedWallEndpoints(Service.state.walls, epHit.x, epHit.y, {
@@ -169,7 +179,7 @@ export const BoardStagePointerViewMethods = {
               return;
             }
           }
-          const hitWall = filter !== 'lights' ? findWallNearPoint(Service.state.walls, worldPt.x, worldPt.y, 18) : null;
+          const hitWall = filter !== 'lights' && filter !== 'tiles' ? findWallNearPoint(Service.state.walls, worldPt.x, worldPt.y, 18) : null;
           if (hitWall) {
             if (e.shiftKey) {
               const idx = curSelIds.indexOf(hitWall.id);
@@ -247,6 +257,17 @@ export const BoardStagePointerViewMethods = {
             } catch (_) {}
             return;
           }
+          if (
+            filter === 'all' &&
+            this.tryTileStagePointerDown?.(e, worldPt, {
+              filter,
+              setMode,
+              resetMovedDistance,
+              preferTilesOnly: true
+            })
+          ) {
+            return;
+          }
           setMode('wallSelect');
           wallSelectShift = Boolean(e.shiftKey);
           resetMovedDistance();
@@ -276,6 +297,9 @@ export const BoardStagePointerViewMethods = {
       },
 
       handlePointerMove: (mode, e, worldPt, movedDistance) => {
+        if (this.handleTileStagePointerMove?.(mode, e, worldPt, movedDistance)) {
+          return true;
+        }
         if (mode === 'wallVertex' && wallDragCtx) {
           if (movedDistance >= 3) {
             if (!wallDragCtx.pushedUndo) {
@@ -460,6 +484,9 @@ export const BoardStagePointerViewMethods = {
       },
 
       handlePointerUp: (mode, e, movedDistance) => {
+        if (this.handleTileStagePointerUp?.(mode)) {
+          return true;
+        }
         if (mode === 'doorResize' || mode === 'doorSlide') {
           if (doorEditCtx?.moved) {
             Service.recordEvent('PUERTA', mode === 'doorResize' ? 'Puerta redimensionada' : 'Puerta desplazada');
@@ -545,6 +572,7 @@ export const BoardStagePointerViewMethods = {
               Service.setSelectedWallIds([]);
               Service.setSelectedMapLightIds([]);
               Service.setSelectedMapZoneIds([]);
+              Service.setSelectedMapTiles?.([]);
             }
           } else {
             const filter = Service.state.stageSelectFilter || 'all';
@@ -565,6 +593,7 @@ export const BoardStagePointerViewMethods = {
               Service.setSelectedMapLightIds(hitLightIds);
               Service.setSelectedMapZoneIds(hitZoneIds);
             }
+            this.collectMarqueeSelectedTiles?.(box, { filter, shift: wallSelectShift });
           }
           return true;
         }
@@ -576,6 +605,7 @@ export const BoardStagePointerViewMethods = {
         const hadZoneDraft = Boolean(this.zoneRectDraft);
         wallDragCtx = null;
         zoneDragCtx = null;
+        this._tileDragCtx = null;
         this.zoneRectDraft = null;
         doorStampCtx = null;
         doorEditCtx = null;

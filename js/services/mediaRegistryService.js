@@ -2,14 +2,14 @@
    MEDIA REGISTRY SERVICE: POOL DEDUPLICADO Y RETENCIÓN DE IMÁGENES
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261217a1';
-import { DriveUrlHelper } from '../utils/driveUrlHelper.js?v=20261217a1';
+import { Selector } from '../core/selector.js?v=20261218a1';
+import { DriveUrlHelper } from '../utils/driveUrlHelper.js?v=20261218a1';
 import {
   collectPlayerAuthorizedMedia,
   collectReferencedMediaIds,
   hashMediaSource,
   normalizeMediaAssets
-} from '../utils/worldRedaction.js?v=20261217a1';
+} from '../utils/worldRedaction.js?v=20261218a1';
 
 export const MediaRegistryServiceMethods = {
   ensureMediaAssets() {
@@ -76,6 +76,16 @@ export const MediaRegistryServiceMethods = {
         map.mediaId = this.registerMediaAsset(map.imageUrl, { label: map.name, kind: 'map' });
       }
     }
+    for (const prop of this.state.customProps || []) {
+      if (prop?.imageUrl && !prop.mediaId) {
+        prop.mediaId = this.registerMediaAsset(prop.imageUrl, { label: prop.name, kind: 'tile' });
+      }
+    }
+    for (const tile of this.state.mapTiles || []) {
+      if (tile?.imageUrl && !tile.mediaId) {
+        tile.mediaId = this.registerMediaAsset(tile.imageUrl, { label: tile.label, kind: 'tile' });
+      }
+    }
     if (this.state.sceneLayers && typeof this.state.sceneLayers === 'object') {
       for (const layer of Object.values(this.state.sceneLayers)) {
         for (const tok of layer?.tokens || []) {
@@ -126,6 +136,12 @@ export const MediaRegistryServiceMethods = {
     }
     for (const map of this.state.customMaps || []) {
       if (map) add(map.mediaId, map.imageUrl, map.name, 'map');
+    }
+    for (const prop of this.state.customProps || []) {
+      if (prop) add(prop.mediaId, prop.imageUrl, prop.name, 'tile');
+    }
+    for (const tile of this.state.mapTiles || []) {
+      if (tile) add(tile.mediaId, tile.imageUrl, tile.label, 'tile');
     }
     if (this.state.activeHandout?.url) {
       add(this.state.activeHandout.mediaId, this.state.activeHandout.url, this.state.activeHandout.title, 'handout');

@@ -22,9 +22,9 @@ globalThis.localStorage = globalThis.localStorage || {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261217a1');
-const { Service } = await import('../js/core/service.js?v=20261217a1');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261217a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261218a1');
+const { Service } = await import('../js/core/service.js?v=20261218a1');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261218a1');
 
 function setupGmHost() {
   RealtimeBridge.disconnect();

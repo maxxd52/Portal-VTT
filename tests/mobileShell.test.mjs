@@ -28,11 +28,11 @@ const {
   shouldAutoSwitchToMobileDice,
   computeHorizontalWheelScrollDelta,
   reconcileMobileSurface
-} = await import('../js/utils/mobileShellModel.js?v=20261217a1');
-const { createInitialState } = await import('../js/core/model.js?v=20261217a1');
-const { Service } = await import('../js/core/service.js?v=20261217a1');
-const { HudOverlayViewMethods } = await import('../js/ui/hudOverlayView.js?v=20261217a1');
-const { PresenceViewMethods } = await import('../js/ui/presenceView.js?v=20261217a1');
+} = await import('../js/utils/mobileShellModel.js?v=20261218a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261218a1');
+const { Service } = await import('../js/core/service.js?v=20261218a1');
+const { HudOverlayViewMethods } = await import('../js/ui/hudOverlayView.js?v=20261218a1');
+const { PresenceViewMethods } = await import('../js/ui/presenceView.js?v=20261218a1');
 
 function createMockEl({ id = '', dataset = {} } = {}) {
   const classSet = new Set();
@@ -487,7 +487,7 @@ test('S2: shouldAutoSwitchToMobileDice triggers only for new local non-silent ro
 });
 
 test('REVISION: DiceViewMethods.renderDiceReadout resets _lastMobileRollReqKey when activeRollRequest clears', async () => {
-  const { DiceViewMethods } = await import('../js/ui/diceView.js?v=20261217a1');
+  const { DiceViewMethods } = await import('../js/ui/diceView.js?v=20261218a1');
   const prevW = globalThis.window.innerWidth;
   globalThis.window.innerWidth = 390;
   try {
@@ -574,7 +574,7 @@ test('computeHorizontalWheelScrollDelta maps vertical wheel to horizontal scroll
 });
 
 test('DiceViewMethods.bindDiceEvents scrolls diceTrayBar horizontally on wheel when overflowing', async () => {
-  const { DiceViewMethods } = await import('../js/ui/diceView.js?v=20261217a1');
+  const { DiceViewMethods } = await import('../js/ui/diceView.js?v=20261218a1');
   const prevWinAdd = globalThis.window.addEventListener;
   const prevDoc = globalThis.document;
   globalThis.window.addEventListener = () => {};

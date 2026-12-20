@@ -3,18 +3,19 @@ import {
   COMPENDIUM_ITEMS,
   COMPENDIUM_MAPS,
   buildPresetWallsForMap
-} from '../data/compendium.js?v=20261217a1';
-import { Selector } from '../core/selector.js?v=20261217a1';
-import { Service } from '../core/service.js?v=20261217a1';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261217a1';
+} from '../data/compendium.js?v=20261218a1';
+import { Selector } from '../core/selector.js?v=20261218a1';
+import { Service } from '../core/service.js?v=20261218a1';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261218a1';
 import {
   metersToDisplayValue,
   normalizeSceneLighting
-} from '../utils/lightingModel.js?v=20261217a1';
-import { clampTokenSize, normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261217a1';
-import { resolveMapCardDescriptor } from '../utils/compendiumCardModel.js?v=20261217a1';
-import { resolveEntryFolder } from '../utils/compendiumDragModel.js?v=20261217a1';
-import { drawPresetMapBackground } from './canvasView.js?v=20261217a1';
+} from '../utils/lightingModel.js?v=20261218a1';
+import { clampTokenSize, normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261218a1';
+import { resolveMapCardDescriptor } from '../utils/compendiumCardModel.js?v=20261218a1';
+import { resolveEntryFolder } from '../utils/compendiumDragModel.js?v=20261218a1';
+import { groupPropsByPackKey } from '../utils/mapTileModel.js?v=20261218a1';
+import { drawPresetMapBackground } from './canvasView.js?v=20261218a1';
 
 export const CompendiumViewMethods = {
   getPresetMapThumbnail(mapId) {
@@ -259,6 +260,9 @@ export const CompendiumViewMethods = {
       const m = (Service.state.customMaps || []).find((x) => x.key === key);
       if (!m) return;
       this.editingCompendiumKey = m.key;
+      this.openCompendiumForm(this.els.customMapForm, this.els.btnToggleCustomToken, this.els.inpCustomMapName, true);
+      this.selectedCustomSceneryKind = 'map';
+      this.syncCustomSceneryKindSeg?.();
       if (this.els.lblCustomMapFormTitle) this.els.lblCustomMapFormTitle.textContent = 'Editar escenario';
       this.els.inpCustomMapName.value = m.name || '';
       this.els.inpCustomMapImg.value = m.imageUrl || '';
@@ -270,7 +274,6 @@ export const CompendiumViewMethods = {
       this.syncCustomMapModeSeg();
       if (this.els.selCustomMapWeather) this.els.selCustomMapWeather.value = m.weather || 'none';
       this.renderCustomMapGridSummary();
-      this.openCompendiumForm(this.els.customMapForm, this.els.btnToggleCustomToken, this.els.inpCustomMapName, true);
     };
 
     const buildGmPinActions = (kind, key, label) => {
@@ -491,12 +494,38 @@ export const CompendiumViewMethods = {
       });
     } else {
       const allMaps = [...(state.customMaps || []), ...COMPENDIUM_MAPS];
-      const list = allMaps.filter((m) => m.name.toLowerCase().includes(q) || (m.desc || '').toLowerCase().includes(q));
+      const allPacks = Array.isArray(state.customPropPacks) ? state.customPropPacks : [];
+      const allProps = Array.isArray(state.customProps) ? state.customProps : [];
+      const openPack = this.openPropPackKey
+        ? allPacks.find((p) => p && p.key === this.openPropPackKey)
+        : null;
+      if (openPack) {
+        this.renderPropPackReadView(state, openPack, allProps, q);
+        return;
+      }
+
+      const { byPackKey } = groupPropsByPackKey(allProps, allPacks);
+      const packEntries = allPacks.map((p) => ({ ...p, _sceneryKind: 'propPack' }));
+      const mapEntries = allMaps.map((m) => ({ ...m, _sceneryKind: 'map' }));
+      const list = [...packEntries, ...mapEntries].filter((entry) => {
+        if (!q) return true;
+        if ((entry.name || '').toLowerCase().includes(q) || (entry.desc || '').toLowerCase().includes(q)) return true;
+        if (entry._sceneryKind === 'propPack') {
+          const pProps = byPackKey.get(entry.key) || [];
+          return pProps.some((p) => (p.name || '').toLowerCase().includes(q));
+        }
+        return false;
+      });
       const activeSceneKey = Service.getActiveSceneKey();
       const esc = (s) => this.escapeHtml(s);
+
       renderWithFolders(
         list,
-        (m) => {
+        (entry) => {
+          if (entry._sceneryKind === 'propPack') {
+            return this.renderPropPackCardHtml(entry, byPackKey.get(entry.key) || [], state);
+          }
+          const m = entry;
           const card = resolveMapCardDescriptor(m, activeSceneKey);
           const thumbSrc =
             card.kind === 'image'
@@ -516,6 +545,7 @@ export const CompendiumViewMethods = {
           const badgesHtml = (activePill || modePill)
             ? `<div class="portal-map-badges">${activePill}${modePill}</div>`
             : '';
+
           return `
           <div
             draggable="true"
@@ -539,6 +569,27 @@ export const CompendiumViewMethods = {
         `;
         }
       );
+
+      this.els.tokenTemplatesGrid.querySelectorAll('[data-prop-pack-key]').forEach((card) => {
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('[data-prop-pack-menu]')) return;
+          e.stopPropagation();
+          this.openPropPackKey = card.dataset.propPackKey;
+          this.renderCompendium(Service.state);
+        });
+        card.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          this.openPropPackMenu(card.dataset.propPackKey, e.clientX, e.clientY);
+        });
+      });
+      this.els.tokenTemplatesGrid.querySelectorAll('[data-prop-pack-menu]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const r = btn.getBoundingClientRect();
+          this.openPropPackMenu(btn.dataset.propPackMenu, r.right, r.bottom + 4);
+        });
+      });
 
       const openMapMenu = (key, cx, cy) => {
         const m = allMaps.find((x) => x.key === key);
@@ -650,6 +701,7 @@ export const CompendiumViewMethods = {
 
     this.els.tokenTemplatesGrid.querySelectorAll('[data-drag-spec]').forEach((card) => {
       card.addEventListener('dragstart', (e) => {
+        e.stopPropagation();
         if (e.dataTransfer) {
           e.dataTransfer.setData('text/plain', card.dataset.dragSpec);
           e.dataTransfer.setData('application/x-portal-drag', card.dataset.dragSpec);

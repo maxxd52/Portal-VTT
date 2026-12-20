@@ -3,7 +3,7 @@
    Zero DOM access, zero side effects — safe for Node unit tests.
    ========================================================================== */
 
-import { hashMediaSource } from './worldRedaction.js?v=20261217a1';
+import { hashMediaSource } from './worldRedaction.js?v=20261218a1';
 
 const MIN_DEDUP_URL_LEN = 256;
 
@@ -21,6 +21,7 @@ export function createSeatSyncCache() {
     exploredMaskHash: '',
     mediaHashes: new Map(),
     tokenImageHashes: new Map(),
+    tileImageHashes: new Map(),
     hasSyncedFull: false
   };
 }
@@ -97,6 +98,41 @@ export function compactWorldForSeatWire(wireWorld, seatCache = null, { forceFull
           if (canDelta && seatCache.tokenImageHashes?.get(cloned.id) === tokHash) {
             delete cloned.imageUrl;
             cloned._keepImageHash = tokHash;
+            savedBytes += imgUrl.length;
+          }
+        }
+      }
+
+      return cloned;
+    });
+  }
+
+  // Deduplicate mapTiles.imageUrl against mediaAssets[tile.mediaId] and seatCache.tileImageHashes
+  if (Array.isArray(wireWorld.mapTiles)) {
+    compacted.mapTiles = wireWorld.mapTiles.map((tile) => {
+      if (!tile || typeof tile !== 'object') return tile;
+      const cloned = { ...tile };
+      const imgUrl = typeof cloned.imageUrl === 'string' ? cloned.imageUrl : '';
+      if (!imgUrl) return cloned;
+
+      const mediaId = typeof cloned.mediaId === 'string' ? cloned.mediaId : '';
+      if (mediaId && isDedupCandidateUrl(imgUrl) && mediaHashById.has(mediaId)) {
+        const tileHash = hashMediaSource(imgUrl);
+        if (tileHash && tileHash === mediaHashById.get(mediaId)) {
+          delete cloned.imageUrl;
+          cloned._imageFromMediaId = mediaId;
+          savedBytes += imgUrl.length;
+          return cloned;
+        }
+      }
+
+      if (isDedupCandidateUrl(imgUrl)) {
+        const tileHash = hashMediaSource(imgUrl);
+        if (tileHash) {
+          nextCache.tileImageHashes.set(cloned.id, tileHash);
+          if (canDelta && seatCache.tileImageHashes?.get(cloned.id) === tileHash) {
+            delete cloned.imageUrl;
+            cloned._keepImageHash = tileHash;
             savedBytes += imgUrl.length;
           }
         }
@@ -214,6 +250,37 @@ export function hydrateWorldFromWire(incomingWorld, currentState) {
         }
       } else if (cloned._keepImageHash) {
         const prevUrl = typeof prevById.get(cloned.id)?.imageUrl === 'string' ? prevById.get(cloned.id).imageUrl : '';
+        if (prevUrl && hashMediaSource(prevUrl) === cloned._keepImageHash) {
+          cloned.imageUrl = prevUrl;
+          delete cloned._keepImageHash;
+        } else {
+          cacheMiss = true;
+        }
+      }
+      return cloned;
+    });
+  }
+
+  // Hydrate mapTiles
+  if (Array.isArray(out.mapTiles)) {
+    const prevTileById = new Map(
+      (Array.isArray(currentState?.mapTiles) ? currentState.mapTiles : [])
+        .filter((t) => t && t.id)
+        .map((t) => [t.id, t])
+    );
+    out.mapTiles = out.mapTiles.map((tile) => {
+      if (!tile || typeof tile !== 'object') return tile;
+      const cloned = { ...tile };
+      if (cloned._imageFromMediaId) {
+        const mediaUrl = hydratedMedia[cloned._imageFromMediaId]?.url;
+        if (typeof mediaUrl === 'string' && mediaUrl) {
+          cloned.imageUrl = mediaUrl;
+          delete cloned._imageFromMediaId;
+        } else {
+          cacheMiss = true;
+        }
+      } else if (cloned._keepImageHash) {
+        const prevUrl = typeof prevTileById.get(cloned.id)?.imageUrl === 'string' ? prevTileById.get(cloned.id).imageUrl : '';
         if (prevUrl && hashMediaSource(prevUrl) === cloned._keepImageHash) {
           cloned.imageUrl = prevUrl;
           delete cloned._keepImageHash;

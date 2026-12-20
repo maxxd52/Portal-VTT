@@ -2,17 +2,18 @@
    COMPENDIUM EVENTS VIEW: FORMULARIOS, PICKERS Y DRAG-AND-DROP DE CARPETAS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261217a1';
-import { Service } from '../core/service.js?v=20261217a1';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261217a1';
+import { Selector } from '../core/selector.js?v=20261218a1';
+import { Service } from '../core/service.js?v=20261218a1';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261218a1';
 import {
   displayValueToMeters,
   normalizeSceneLighting
-} from '../utils/lightingModel.js?v=20261217a1';
-import { clampTokenSize } from '../utils/tokenTemplateSync.js?v=20261217a1';
-import { parseDragSpec } from '../utils/compendiumDragModel.js?v=20261217a1';
-import { isUvttFileName } from '../utils/uvttImporter.js?v=20261217a1';
-import { CompendiumTouchDragViewMethods } from './compendiumTouchDragView.js?v=20261217a1';
+} from '../utils/lightingModel.js?v=20261218a1';
+import { clampTokenSize } from '../utils/tokenTemplateSync.js?v=20261218a1';
+import { parseDragSpec } from '../utils/compendiumDragModel.js?v=20261218a1';
+import { isUvttFileName } from '../utils/uvttImporter.js?v=20261218a1';
+import { WebPConverter } from '../utils/webpConverter.js?v=20261218a1';
+import { CompendiumTouchDragViewMethods } from './compendiumTouchDragView.js?v=20261218a1';
 
 export const CompendiumEventsViewMethods = {
   ...CompendiumTouchDragViewMethods,
@@ -27,7 +28,8 @@ export const CompendiumEventsViewMethods = {
     // 5. Compendio Derecho Tabs, Carpetas & Formularios
     this.closeAllCompendiumForms = () => {
       this.editingCompendiumKey = null;
-      [this.els.compendiumFolderForm, this.els.customTokenForm, this.els.customItemForm, this.els.customMapForm].forEach((f) => {
+      this.pendingCustomPropImageUrl = '';
+      [this.els.compendiumFolderForm, this.els.customTokenForm, this.els.customItemForm, this.els.customMapForm, this.els.customPropForm].forEach((f) => {
         if (!f) return;
         f.classList.add('hidden');
         f.classList.remove('flex');
@@ -40,8 +42,20 @@ export const CompendiumEventsViewMethods = {
       if (this.els.lblCustomItemFormTitle) this.els.lblCustomItemFormTitle.textContent = 'Nuevo complemento';
       if (this.els.lblCustomFormTitle) this.els.lblCustomFormTitle.textContent = 'Nuevo personaje';
       if (this.els.lblCustomMapFormTitle) this.els.lblCustomMapFormTitle.textContent = 'Nuevo escenario';
+      if (this.els.lblCustomPropFormTitle) this.els.lblCustomPropFormTitle.textContent = 'Nuevo prop / tile';
+      if (this.els.imgCustomPropPreview) {
+        this.els.imgCustomPropPreview.src = '';
+        this.els.imgCustomPropPreview.classList.add('hidden');
+      }
+      this.els.svgCustomPropPlaceholder?.classList.remove('hidden');
       this.pendingCustomMapGrid = normalizeGridConfig({});
       this.pendingCustomMapLighting = normalizeSceneLighting({});
+      this.selectedCustomSceneryKind = 'map';
+      this.pendingPropPackSeedFiles = [];
+      if (this.els.lblPropPackSeedSummary) {
+        this.els.lblPropPackSeedSummary.textContent = 'Añadir imágenes iniciales (opcional)';
+      }
+      this.syncCustomSceneryKindSeg?.();
       this.selectedCustomMapMode = 'tactical';
       this.syncCustomMapModeSeg();
       this.selectedItemUsageMode = 'permanent';
@@ -182,6 +196,7 @@ export const CompendiumEventsViewMethods = {
     this.els.compendiumTabs.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-comp-tab]');
       if (!btn) return;
+      this.openPropPackKey = null;
       closeAllCompendiumForms();
       Service.state.compendiumTab = btn.dataset.compTab;
       Service.notify();
@@ -303,10 +318,18 @@ export const CompendiumEventsViewMethods = {
           openCompendiumForm(this.els.customItemForm, this.els.btnToggleCustomToken, this.els.inpCustomItemName);
         }
         else if (tab === 'maps') {
-          this.pendingCustomMapGrid = normalizeGridConfig({});
-          this.pendingCustomMapLighting = normalizeSceneLighting({});
-          this.renderCustomMapGridSummary();
-          openCompendiumForm(this.els.customMapForm, this.els.btnToggleCustomToken, this.els.inpCustomMapName);
+          if (this.openPropPackKey) {
+            if (this.els.customPropForm && !this.els.customPropForm.classList.contains('hidden')) {
+              closeAllCompendiumForms();
+            } else {
+              this.openCustomPropFormForCreate?.(this.openPropPackKey);
+            }
+          } else {
+            this.pendingCustomMapGrid = normalizeGridConfig({});
+            this.pendingCustomMapLighting = normalizeSceneLighting({});
+            this.renderCustomMapGridSummary();
+            openCompendiumForm(this.els.customMapForm, this.els.btnToggleCustomToken, this.els.inpCustomMapName);
+          }
         }
         else {
           this.resetCustomTokenFormDraft(Service.state);
@@ -317,6 +340,31 @@ export const CompendiumEventsViewMethods = {
     if (this.els.btnCancelCustomToken) this.els.btnCancelCustomToken.addEventListener('click', closeAllCompendiumForms);
     if (this.els.btnCancelCustomItem) this.els.btnCancelCustomItem.addEventListener('click', closeAllCompendiumForms);
     if (this.els.btnCancelCustomMap) this.els.btnCancelCustomMap.addEventListener('click', closeAllCompendiumForms);
+    if (this.els.btnCancelCustomProp) this.els.btnCancelCustomProp.addEventListener('click', closeAllCompendiumForms);
+    this._openCompendiumForm = openCompendiumForm;
+
+    this.els.btnCustomPropPreview?.addEventListener('click', () => {
+      this.els.inpCustomPropFile?.click();
+    });
+    this.els.inpCustomPropFile?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const webpUrl = await WebPConverter.fileToWebPDataUrl(file, 1024, 0.88);
+        this.pendingCustomPropImageUrl = webpUrl;
+        if (this.els.imgCustomPropPreview) {
+          this.els.imgCustomPropPreview.src = webpUrl;
+          this.els.imgCustomPropPreview.classList.remove('hidden');
+          this.els.svgCustomPropPlaceholder?.classList.add('hidden');
+        }
+        if (this.els.inpCustomPropName && !this.els.inpCustomPropName.value.trim()) {
+          this.els.inpCustomPropName.value = file.name.replace(/\.[^/.]+$/, '');
+        }
+      } catch (err) {
+        this.showActionToast(err.message || 'Error al procesar imagen.');
+      }
+      e.target.value = '';
+    });
 
     this.els.customTokenSizeSeg?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-token-size]');
@@ -472,11 +520,17 @@ export const CompendiumEventsViewMethods = {
       this.showActionToast(`${saved.name} guardado en Complementos.`);
     });
 
-    this.els.customMapForm.addEventListener('submit', (e) => {
+    this.bindPropPackFormEvents?.();
+    this.els.customMapForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const name = this.els.inpCustomMapName.value.trim();
+      if (!name) return;
+      if (this.selectedCustomSceneryKind === 'propPack') {
+        await this.submitCustomPropPackFromForm?.(name, closeAllCompendiumForms);
+        return;
+      }
       const imageUrl = this.els.inpCustomMapImg.value.trim();
-      if (!name || !imageUrl) return;
+      if (!imageUrl) return;
       const saved = Service.saveCustomMap({
         key: this.editingCompendiumKey || undefined,
         name,
@@ -494,6 +548,32 @@ export const CompendiumEventsViewMethods = {
       this.els.inpCustomMapFolder.value = '';
       closeAllCompendiumForms();
       this.showActionToast(`${saved.name} guardado en Escenarios.`);
+    });
+
+    this.els.customPropForm?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = this.els.inpCustomPropName?.value.trim() || '';
+      const imageUrl = String(this.pendingCustomPropImageUrl || '').trim();
+      if (!name || !imageUrl) {
+        this.showActionToast('Elige una imagen y nombre para el prop.');
+        return;
+      }
+      const packKey = this.els.selCustomPropMapKey?.value || '';
+      const saved = Service.saveCustomProp({
+        key: this.editingCompendiumKey || undefined,
+        name,
+        imageUrl,
+        layer: this.els.selCustomPropLayer?.value || 'under',
+        cellsW: Number(this.els.inpCustomPropCellsW?.value) || 2,
+        cellsH: Number(this.els.inpCustomPropCellsH?.value) || 2,
+        packKey
+      });
+      closeAllCompendiumForms();
+      if (saved) {
+        this.openPropPackKey = saved.packKey || this.openPropPackKey;
+        this.showActionToast(`${saved.name} guardado en Props.`);
+        this.renderCompendium(Service.state);
+      }
     });
 
     this.bindMobileCompendiumTouchDrag();
