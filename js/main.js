@@ -52,6 +52,18 @@ RealtimeBridge.setIceServerProvider(
 
 if (typeof window !== 'undefined') {
   window.__portalNetStats = () => Service.getFullNetworkTelemetry();
+
+  let lastGlobalErrToastAt = 0;
+  const reportUnexpectedError = (errLike) => {
+    const msg = String(errLike?.message || errLike || '');
+    if (!msg || msg === 'Script error.' || msg.includes('ResizeObserver')) return;
+    const now = Date.now();
+    if (now - lastGlobalErrToastAt < 8000) return;
+    lastGlobalErrToastAt = now;
+    View.showActionToast?.('Ocurrió un error inesperado. Si persiste, exporta tu respaldo .portal y recarga.');
+  };
+  window.addEventListener('error', (e) => reportUnexpectedError(e?.error || e?.message));
+  window.addEventListener('unhandledrejection', (e) => reportUnexpectedError(e?.reason));
 }
 
 window.addEventListener('DOMContentLoaded', () => {
