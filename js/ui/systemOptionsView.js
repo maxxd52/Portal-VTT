@@ -7,9 +7,11 @@ import { Selector } from '../core/selector.js?v=20261218a1';
 import { Service } from '../core/service.js?v=20261218a1';
 import { displayValueToMeters, formatDistance, metersToDisplayValue } from '../utils/lightingModel.js?v=20261218a1';
 import { SVG_ICONS, SystemBlockBuilderViewMethods } from './systemBlockBuilderView.js?v=20261218a1';
+import { SystemPackageViewMethods } from './systemPackageView.js?v=20261218a1';
 
 export const SystemOptionsViewMethods = {
   ...SystemBlockBuilderViewMethods,
+  ...SystemPackageViewMethods,
 
   openSystemModal() {
     if (!this.els.systemModal) return;
@@ -176,6 +178,7 @@ export const SystemOptionsViewMethods = {
     const statuses = Selector.getSystemStatuses(state);
     const iconKeys = DEFAULT_STATUS_DEFS.map((d) => d.icon);
 
+    const lockCls = cfg.locked ? ' pointer-events-none opacity-65' : '';
     const renderRulesPane = () => {
       const oc = Selector.getSystemOutcomeConfig(state);
       const rule = oc.outcomeRule;
@@ -191,7 +194,8 @@ export const SystemOptionsViewMethods = {
       const poolSection = '';
 
       const genericRollAndOutcome = isGeneric
-        ? `<div class="flex flex-col gap-1.5">
+        ? `<div class="flex flex-col gap-3${lockCls}">
+            <div class="flex flex-col gap-1.5">
             <span class="portal-settings-label">Tirada base del sistema</span>
             <div class="portal-settings-group">
               <div class="portal-settings-col">
@@ -346,6 +350,8 @@ export const SystemOptionsViewMethods = {
                 </label>
               </div>
             </div>
+            </div>
+            ${this.renderSystemPackageCard(state)}
           `;
         })()}
       `;
@@ -418,6 +424,7 @@ export const SystemOptionsViewMethods = {
 
     body.innerHTML = `
       <div class="flex flex-col gap-3">
+        ${this.renderSystemLockedBanner(state)}
         <div class="portal-seg grid-cols-4 gap-1">
           <button type="button" data-sys-nav-tab="rules" class="portal-seg-btn py-1.5 text-[11px] font-semibold ${activeSection === 'rules' ? 'is-active' : ''}">Reglas y Dados</button>
           <button type="button" data-sys-nav-tab="sheet" class="portal-seg-btn py-1.5 text-[11px] font-semibold ${activeSection === 'sheet' ? 'is-active' : ''}">${isGeneric ? 'Ficha y Bloques' : 'Opciones de Ficha'}</button>
@@ -428,9 +435,9 @@ export const SystemOptionsViewMethods = {
           ${renderRulesPane()}
         </div>
         <div data-sys-pane="sheet" class="${activeSection === 'sheet' ? 'flex' : 'hidden'} flex-col gap-3">
-          ${isGeneric ? `${this.renderLivePreview(state)}${this.renderGenericSheetPane(state)}` : renderPresetSheetOptions()}
+          ${isGeneric ? `${this.renderLivePreview(state)}<div class="flex flex-col gap-3${lockCls}">${this.renderGenericSheetPane(state)}</div>` : renderPresetSheetOptions()}
         </div>
-        <div data-sys-pane="statuses" class="${activeSection === 'statuses' ? 'flex' : 'hidden'} flex-col gap-3">
+        <div data-sys-pane="statuses" class="${activeSection === 'statuses' ? 'flex' : 'hidden'} flex-col gap-3${lockCls}">
           ${renderGenericStatusesPane()}
         </div>
         <div data-sys-pane="gmscreen" class="${activeSection === 'gmscreen' ? 'flex' : 'hidden'} flex-col gap-3">
@@ -667,6 +674,7 @@ export const SystemOptionsViewMethods = {
     body.querySelector('#btnSysDone')?.addEventListener('click', () => this.els.systemModal?.classList.remove('is-open'));
 
     this.bindSystemBlockBuilderEvents(body);
+    this.bindSystemPackageEvents?.(body);
     this.bindGmScreenConfigEvents?.(body);
   }
 };

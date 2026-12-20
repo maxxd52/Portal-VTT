@@ -6,6 +6,10 @@ import { DEFAULT_STATUS_DEFS, SYSTEM_PRESETS } from '../core/model.js?v=20261218
 import { Selector } from '../core/selector.js?v=20261218a1';
 import { createDefaultGmScreen } from '../data/gmScreenPresets.js?v=20261218a1';
 import { DEFAULT_VISION_CONFIG, normalizeVisionConfig } from '../utils/lightingModel.js?v=20261218a1';
+import { buildSystemPackage, parseSystemPackage } from '../utils/systemPackageModel.js?v=20261218a1';
+import { BUILTIN_SYSTEM_PACKAGES } from '../data/systemPackages.js?v=20261218a1';
+
+const SYSTEM_LIBRARY_STORAGE_KEY = 'portal_vtt_system_library_v1';
 
 export const SystemServiceMethods = {
   applySystemPreset(_presetKey = 'free', targetState = this.state) {
@@ -199,6 +203,24 @@ export const SystemServiceMethods = {
     this.notify();
   },
 
+  isSystemLocked() {
+    return Boolean(this.state.systemConfig?.locked);
+  },
+
+  unlockSystemForEditing() {
+    if (this.state.role !== 'gm' || !this.isSystemLocked()) return false;
+    this.pushUndoSnapshot?.();
+    const curMeta = this.state.systemConfig?.packageMeta || {};
+    const baseName = String(curMeta.name || 'Sistema').trim();
+    const nextName = baseName.includes('(Editable)') ? baseName : `${baseName} (Editable)`;
+    this.updateSystemConfig({
+      locked: false,
+      packageMeta: { ...curMeta, name: nextName }
+    });
+    this.recordEvent('SISTEMA', `Sistema clonado para editar: ${nextName}`);
+    return true;
+  },
+
   getActiveEditSheetTypeId() {
     return Selector.resolveSheetTypeId(this.state, this.activeEditSheetTypeId || 'default');
   },
@@ -244,6 +266,7 @@ export const SystemServiceMethods = {
   },
 
   addSystemSheetType(rawLabel, { mode = 'empty', fromId = 'default' } = {}) {
+    if (this.isSystemLocked()) return null;
     const label = String(rawLabel || '').trim();
     if (!label) return null;
     if (!Array.isArray(this.state.systemConfig?.sheetBlocks)) {
@@ -296,6 +319,7 @@ export const SystemServiceMethods = {
   },
 
   renameSystemSheetType(typeId, rawLabel) {
+    if (this.isSystemLocked()) return false;
     const label = String(rawLabel || '').trim();
     if (!label) return false;
     const resolved = Selector.resolveSheetTypeId(this.state, typeId);
@@ -308,6 +332,7 @@ export const SystemServiceMethods = {
   },
 
   removeSystemSheetType(typeId) {
+    if (this.isSystemLocked()) return false;
     const resolved = Selector.resolveSheetTypeId(this.state, typeId);
     if (resolved === 'default') return false;
     const types = JSON.parse(JSON.stringify(Selector.getSystemSheetTypes(this.state)));
@@ -332,6 +357,7 @@ export const SystemServiceMethods = {
   },
 
   addSystemCustomTab(rawLabel, mode = 'fixed', opts = {}) {
+    if (this.isSystemLocked()) return null;
     const label = String(rawLabel || '').trim();
     if (!label) return null;
     const cleanMode = mode === 'items' ? 'items' : 'fixed';
@@ -354,6 +380,7 @@ export const SystemServiceMethods = {
   },
 
   renameSystemCustomTab(tabId, rawLabel, opts = {}) {
+    if (this.isSystemLocked()) return false;
     const label = String(rawLabel || '').trim();
     if (!label) return false;
     const { typeId, sheetTabs, sheetBlocks } = this._readSheetLayout(opts.sheetTypeId);
@@ -363,12 +390,14 @@ export const SystemServiceMethods = {
   },
 
   toggleSystemCustomTabSum(tabId, opts = {}) {
+    if (this.isSystemLocked()) return;
     const { typeId, sheetTabs, sheetBlocks } = this._readSheetLayout(opts.sheetTypeId);
     const nextTabs = sheetTabs.map((t) => (t.id === tabId ? { ...t, sumTotal: !t.sumTotal } : t));
     this._writeSheetLayout(typeId, { sheetTabs: nextTabs, sheetBlocks });
   },
 
   moveSystemTabOrder(tabId, delta = -1, opts = {}) {
+    if (this.isSystemLocked()) return false;
     const { typeId, sheetTabs, sheetBlocks } = this._readSheetLayout(opts.sheetTypeId);
     const list = [...sheetTabs];
     const idx = list.findIndex((t) => t.id === tabId);
@@ -383,6 +412,7 @@ export const SystemServiceMethods = {
   },
 
   removeSystemCustomTab(tabId, opts = {}) {
+    if (this.isSystemLocked()) return false;
     const cur = this.state.systemConfig || {};
     const { typeId, sheetTabs: baseTabs, sheetBlocks: curBlocks } = this._readSheetLayout(opts.sheetTypeId);
     if (baseTabs.length <= 1) return false;
@@ -413,6 +443,7 @@ export const SystemServiceMethods = {
   },
 
   addSystemBlock(kind = 'number', opts = {}) {
+    if (this.isSystemLocked()) return null;
     const { typeId, sheetTabs, sheetBlocks: blocks } = this._readSheetLayout(opts.sheetTypeId);
     const effOpts = kind === 'roll' ? { textMode: 'fixed', clickAction: 'roll', ...opts } : opts;
     const cleanKind = kind === 'roll'
@@ -510,6 +541,7 @@ export const SystemServiceMethods = {
   },
 
   updateSystemBlock(blockId, patch = {}, opts = {}) {
+    if (this.isSystemLocked()) return null;
     const { typeId, sheetTabs, sheetBlocks: blocks } = this._readSheetLayout(opts.sheetTypeId);
     const rawTarget = blocks.find((b) => b.id === blockId);
     if (!rawTarget) return null;
@@ -640,6 +672,7 @@ export const SystemServiceMethods = {
   },
 
   moveSystemBlockOrder(blockId, dir = 1, opts = {}) {
+    if (this.isSystemLocked()) return;
     const { typeId, sheetTabs, sheetBlocks: blocks } = this._readSheetLayout(opts.sheetTypeId);
     const idx = blocks.findIndex((b) => b.id === blockId);
     if (idx < 0) return;
@@ -656,6 +689,7 @@ export const SystemServiceMethods = {
   },
 
   removeSystemBlock(blockId, opts = {}) {
+    if (this.isSystemLocked()) return;
     const { typeId, sheetTabs, sheetBlocks } = this._readSheetLayout(opts.sheetTypeId);
     const next = sheetBlocks.filter((b) => b.id !== blockId);
     if (next.length === sheetBlocks.length) return;
@@ -769,6 +803,7 @@ export const SystemServiceMethods = {
   },
 
   addSystemStatusDef({ label = '', color = '#8b5cf6', icon = 'mark' } = {}) {
+    if (this.isSystemLocked()) return null;
     const cleanLabel = String(label || '').trim();
     const key = Selector.normalizeStatKey(cleanLabel);
     if (!cleanLabel || !key) return null;
@@ -781,11 +816,13 @@ export const SystemServiceMethods = {
   },
 
   updateSystemStatusDef(key, patch = {}) {
+    if (this.isSystemLocked()) return;
     const current = Selector.getSystemStatuses(this.state).map((s) => (s.key === key ? { ...s, ...patch } : { ...s }));
     this.updateSystemConfig({ statusesSchema: current });
   },
 
   removeSystemStatusDef(key) {
+    if (this.isSystemLocked()) return false;
     const current = Selector.getSystemStatuses(this.state).map((s) => ({ ...s }));
     if (current.length <= 1) return false;
     const next = current.filter((s) => s.key !== key);
@@ -794,10 +831,12 @@ export const SystemServiceMethods = {
   },
 
   resetSystemStatuses() {
+    if (this.isSystemLocked()) return;
     this.updateSystemConfig({ statusesSchema: DEFAULT_STATUS_DEFS.map((d) => ({ ...d })) });
   },
 
   toggleSystemTrayTool(toolKey) {
+    if (this.isSystemLocked()) return false;
     const ALL_DICE = ['4', '6', '8', '10', '12', '20', '30', '100'];
     const cur = Selector.getSystemTrayTools(this.state);
     const key = String(toolKey || '');
@@ -827,6 +866,7 @@ export const SystemServiceMethods = {
   },
 
   toggleSystemResultMode(modeKey) {
+    if (this.isSystemLocked()) return false;
     const ALL_MODES = ['sum', 'each', 'max', 'min', 'success'];
     const key = String(modeKey || '');
     if (!ALL_MODES.includes(key)) return false;
@@ -847,6 +887,7 @@ export const SystemServiceMethods = {
   },
 
   updateSystemOutcome(patch = {}) {
+    if (this.isSystemLocked()) return false;
     const cur = this.state.systemConfig || {};
     const next = { ...patch };
     if (patch.outcomeLabels && typeof patch.outcomeLabels === 'object') {
@@ -911,5 +952,159 @@ export const SystemServiceMethods = {
     };
     this.recordEvent('FICHA', `${casterName ? `${casterName} · ` : ''}${cleanTitle}${cleanBody ? `: ${cleanBody}` : ''}`);
     this.notify({ skipVaultSave: true });
+  },
+
+  exportSystemPackage(opts = {}) {
+    return buildSystemPackage(this.state, opts);
+  },
+
+  importSystemPackage(rawInput, { mergeCompendium = true } = {}) {
+    if (this.state.role !== 'gm') {
+      return { ok: false, error: 'Solo el GM puede importar paquetes de sistema.' };
+    }
+    const parsed = parseSystemPackage(rawInput);
+    if (!parsed.ok) return parsed;
+
+    this.pushUndoSnapshot?.();
+    const { pkg } = parsed;
+    this.activeEditSheetTypeId = 'default';
+    const baseCfg = {
+      rollFormula: SYSTEM_PRESETS.free.rollFormula,
+      initiativeFormula: SYSTEM_PRESETS.free.initiativeFormula,
+      resultMode: SYSTEM_PRESETS.free.resultMode || 'none',
+      successThreshold: SYSTEM_PRESETS.free.successThreshold || 6,
+      showHp: true,
+      showDefense: true,
+      showInit: true,
+      showLevelPb: true,
+      showScores: true,
+      autoInitiative: true,
+      combatTrackerPublic: true,
+      enabledTabs: { skills: true, traits: true, inventory: true },
+      customTabs: [],
+      sheetTabs: null,
+      sheetBlocks: null,
+      sheetTypes: null,
+      fixedRolls: [],
+      resourceSchema: [],
+      statusesSchema: null,
+      vision: normalizeVisionConfig({})
+    };
+    this.state.systemConfig = baseCfg;
+    this.updateSystemConfig({
+      ...pkg.systemConfig,
+      statusesSchema: pkg.systemConfig.statusesSchema ?? null,
+      locked: Boolean(pkg.locked),
+      packageMeta: {
+        id: pkg.id,
+        name: pkg.name,
+        version: pkg.version,
+        author: pkg.author
+      }
+    });
+    if (Array.isArray(pkg.gmScreen?.tabs) && Array.isArray(pkg.gmScreen?.widgets)) {
+      this.state.gmScreen = JSON.parse(JSON.stringify(pkg.gmScreen));
+    }
+
+    let importedActors = 0;
+    let importedItems = 0;
+    if (mergeCompendium && pkg.compendium) {
+      if (!Array.isArray(this.state.customActors)) this.state.customActors = [];
+      for (const actor of pkg.compendium.actors || []) {
+        const key = String(actor.key || '').trim() || `sys-act-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+        const copy = JSON.parse(JSON.stringify({ ...actor, key, isCustom: true }));
+        const idx = this.state.customActors.findIndex((a) => a && a.key === key);
+        if (idx >= 0) this.state.customActors[idx] = copy;
+        else this.state.customActors.unshift(copy);
+        importedActors += 1;
+      }
+      if (!Array.isArray(this.state.customItems)) this.state.customItems = [];
+      for (const item of pkg.compendium.items || []) {
+        const key = String(item.key || '').trim() || `sys-item-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+        const copy = JSON.parse(JSON.stringify({ ...item, key, isCustom: true }));
+        const idx = this.state.customItems.findIndex((i) => i && i.key === key);
+        if (idx >= 0) this.state.customItems[idx] = copy;
+        else this.state.customItems.unshift(copy);
+        importedItems += 1;
+      }
+    }
+
+    this.recordEvent('SISTEMA', `Paquete importado: ${pkg.name}`);
+    this.syncWorldToPeers();
+    this.notify({ redrawFog: true, flushVault: true });
+    return { ok: true, pkg, importedActors, importedItems };
+  },
+
+  _readCustomSystemLibrary() {
+    try {
+      if (typeof localStorage === 'undefined') return [];
+      const raw = localStorage.getItem(SYSTEM_LIBRARY_STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.filter((e) => e && typeof e === 'object') : [];
+    } catch (_) {
+      return [];
+    }
+  },
+
+  _writeCustomSystemLibrary(list = []) {
+    try {
+      if (typeof localStorage === 'undefined') return false;
+      localStorage.setItem(SYSTEM_LIBRARY_STORAGE_KEY, JSON.stringify(list));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  },
+
+  listSystemLibrary() {
+    const builtins = BUILTIN_SYSTEM_PACKAGES.map((p) => ({
+      ...JSON.parse(JSON.stringify(p)),
+      isBuiltin: true
+    }));
+    const custom = this._readCustomSystemLibrary().map((p) => ({
+      ...p,
+      isBuiltin: false
+    }));
+    return [...builtins, ...custom];
+  },
+
+  saveCurrentSystemToLibrary(opts = {}) {
+    if (this.state.role !== 'gm') return null;
+    const rawName = String(
+      opts.name || this.state.systemConfig?.packageMeta?.name || this.state.room?.moduleTitle || 'Sistema Personalizado'
+    ).trim();
+    const cleanName = rawName.replace(/\s*\(Editable\)$/i, '').trim() || 'Sistema Personalizado';
+    const id = String(opts.id || `custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`).trim();
+    const pkg = buildSystemPackage(this.state, {
+      ...opts,
+      id,
+      name: cleanName,
+      locked: false
+    });
+    const list = this._readCustomSystemLibrary();
+    const idx = list.findIndex((e) => e && e.id === pkg.id);
+    if (idx >= 0) list[idx] = pkg;
+    else list.unshift(pkg);
+    this._writeCustomSystemLibrary(list);
+    this.notify({ skipVaultSave: true, skipPeerSync: true });
+    return { ...pkg, isBuiltin: false };
+  },
+
+  applySystemFromLibrary(id, opts = {}) {
+    const found = this.listSystemLibrary().find((e) => e && e.id === id);
+    if (!found) return { ok: false, error: 'Sistema no encontrado en la biblioteca.' };
+    return this.importSystemPackage(found, opts);
+  },
+
+  deleteSystemFromLibrary(id) {
+    if (this.state.role !== 'gm') return false;
+    if (BUILTIN_SYSTEM_PACKAGES.some((b) => b.id === id)) return false;
+    const list = this._readCustomSystemLibrary();
+    const next = list.filter((e) => e && e.id !== id);
+    if (next.length === list.length) return false;
+    this._writeCustomSystemLibrary(next);
+    this.notify({ skipVaultSave: true, skipPeerSync: true });
+    return true;
   }
 };
