@@ -58,8 +58,8 @@ test('scripts/build.mjs produces a minified hashed dist/ excluding internal docs
   assert.ok(appCssMatch, 'dist/app.html must reference hashed app CSS');
   assert.ok(appJsMatch, 'dist/app.html must reference hashed main JS');
   assert.ok(
-    appHtml.indexOf(tailwindCssMatch[1]) < appHtml.indexOf(appCssMatch[1]),
-    'dist/app.html must load Tailwind CSS before styles.css'
+    appHtml.indexOf(appCssMatch[1]) < appHtml.indexOf(tailwindCssMatch[1]),
+    'dist/app.html must load Tailwind CSS after styles.css so utility classes (.hidden, etc.) override component defaults just like Play CDN'
   );
   assert.equal(fs.existsSync(path.join(DIST_DIR, tailwindCssMatch[1])), true);
   assert.equal(fs.existsSync(path.join(DIST_DIR, appCssMatch[1])), true);

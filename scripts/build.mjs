@@ -111,11 +111,16 @@ async function build() {
   const rawApp = fs.readFileSync(path.join(ROOT_DIR, 'app.html'), 'utf8');
   let distApp = replaceRequired(
     rawApp,
-    /<script\s+src="https:\/\/cdn\.tailwindcss\.com"><\/script>/,
-    `<link rel="stylesheet" href="${tailwindCssOut}" />`,
+    /[ \t]*<script\s+src="https:\/\/cdn\.tailwindcss\.com"><\/script>\r?\n?/,
+    '',
     'app.html tailwind CDN'
   );
-  distApp = replaceRequired(distApp, /css\/styles\.css\?v=[^"'`]+/, stylesCssOut, 'app.html styles.css');
+  distApp = replaceRequired(
+    distApp,
+    /<link\s+rel="stylesheet"\s+href="css\/styles\.css\?v=[^"'`]+?"\s*\/?>/,
+    `<link rel="stylesheet" href="${stylesCssOut}" />\n  <link rel="stylesheet" href="${tailwindCssOut}" />`,
+    'app.html styles.css'
+  );
   distApp = replaceRequired(distApp, /js\/main\.js\?v=[^"'`]+/, mainJsOut, 'app.html main.js');
   fs.writeFileSync(path.join(DIST_DIR, 'app.html'), distApp, 'utf8');
 
