@@ -49,6 +49,23 @@ export const FormulaSelectorMethods = {
     return `${cur}${sign}@${key}`;
   },
 
+  appendStepToFormula(formula, statKey = 'Nivel', op = '+') {
+    const cur = String(formula || '').trim();
+    const sign = op === '-' ? '-' : '+';
+    const key = String(statKey || 'Nivel').trim() || 'Nivel';
+    const expr = `step(@${key}, 1:1, 3:2, 7:4, 9:8)d6`;
+    if (!cur) return sign === '-' ? `-${expr}` : expr;
+    return `${cur}${sign}${expr}`;
+  },
+
+  appendTokenToFormula(formula, token) {
+    const cur = String(formula || '').trim();
+    const tok = String(token || '').trim();
+    if (!tok) return cur;
+    if ((tok === '*' || tok === '/') && (!cur || /[+\-*/(]$/.test(cur))) return cur;
+    return `${cur}${tok}`;
+  },
+
   getSystemTrayTools(state) {
     const ALL_DICE = ['4', '6', '8', '10', '12', '20', '30', '100'];
     const cfg = state?.systemConfig;
@@ -101,8 +118,78 @@ export const FormulaSelectorMethods = {
     };
   },
 
+  /**
+   * Resolves threshold progression calls `step(valExpr, t1:v1, t2:v2, ...)` (alias `escala(...)`).
+   * Picks the highest threshold `<= valExpr` (returns '0' if below all thresholds).
+   */
+  resolveStepFunctions(expr) {
+    const src = String(expr || '');
+    if (!/(?:step|escala)\s*\(/i.test(src)) return src;
+    let out = '';
+    let i = 0;
+    while (i < src.length) {
+      const rest = src.slice(i);
+      const match = rest.match(/^(?:step|escala)\s*\(/i);
+      if (!match || (i > 0 && /[a-z0-9_@]/i.test(src[i - 1]))) {
+        out += src[i];
+        i += 1;
+        continue;
+      }
+      const openIdx = i + match[0].length - 1;
+      let depth = 1;
+      let j = openIdx + 1;
+      while (j < src.length && depth > 0) {
+        if (src[j] === '(') depth += 1;
+        else if (src[j] === ')') depth -= 1;
+        j += 1;
+      }
+      if (depth !== 0) {
+        out += src[i];
+        i += 1;
+        continue;
+      }
+      const inner = src.slice(openIdx + 1, j - 1);
+      const args = [];
+      let argStart = 0;
+      let argDepth = 0;
+      for (let k = 0; k < inner.length; k += 1) {
+        const ch = inner[k];
+        if (ch === '(') argDepth += 1;
+        else if (ch === ')' && argDepth > 0) argDepth -= 1;
+        else if (ch === ',' && argDepth === 0) {
+          args.push(inner.slice(argStart, k).trim());
+          argStart = k + 1;
+        }
+      }
+      args.push(inner.slice(argStart).trim());
+
+      const val = this.evaluateArithmeticExpr(args[0] || '0');
+      const steps = [];
+      for (let s = 1; s < args.length; s += 1) {
+        const part = args[s];
+        const colonIdx = part.indexOf(':');
+        if (colonIdx <= 0) continue;
+        const threshold = Number(part.slice(0, colonIdx).trim());
+        const output = part.slice(colonIdx + 1).trim();
+        if (Number.isFinite(threshold) && output) {
+          steps.push({ threshold, output });
+        }
+      }
+      steps.sort((a, b) => a.threshold - b.threshold);
+      let chosen = '0';
+      for (const st of steps) {
+        if (val >= st.threshold) chosen = st.output;
+        else break;
+      }
+      out += chosen;
+      i = j;
+    }
+    return out;
+  },
+
   evaluateArithmeticExpr(expr) {
-    const tokens = String(expr || '').replace(/\s+/g, '').match(/(?:floor|ceil|round)|(?:\d+(?:\.\d+)?)|[+\-*/()]/gi) || [];
+    const pre = this.resolveStepFunctions(expr);
+    const tokens = String(pre || '').replace(/\s+/g, '').match(/(?:floor|ceil|round)|(?:\d+(?:\.\d+)?)|[+\-*/()]/gi) || [];
     let pos = 0;
     const peek = () => tokens[pos];
     const consume = () => tokens[pos++];

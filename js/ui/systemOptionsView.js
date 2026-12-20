@@ -224,6 +224,8 @@ export const SystemOptionsViewMethods = {
                   opVal: baseOp,
                   dieAttr: 'data-sys-base-die',
                   statAttr: 'data-sys-base-stat',
+                  tokAttr: 'data-sys-base-tok',
+                  stepAttr: 'data-sys-base-step',
                   includeCard: false,
                   extraStatChipHtml: '<button type="button" data-sys-base-stat="stat" class="portal-seg-btn portal-panel px-2 py-0.5 text-[10px] font-semibold" title="Valor del atributo del bloque">@stat</button>'
                 })}
@@ -233,7 +235,7 @@ export const SystemOptionsViewMethods = {
                     .map((f) => `<button type="button" data-sys-formula-chip="${f}" class="portal-btn portal-panel px-2 py-0.5 rounded-lg text-[10px] font-mono-tech ${cfg.rollFormula === f ? 'portal-btn-accent' : ''}">${f}</button>`)
                     .join('')}
                 </div>
-                <p class="text-[10px] opacity-55 leading-snug"><code class="font-mono-tech">@stat</code> = valor del bloque · <code class="font-mono-tech">4dF</code> = Fudge · <code class="font-mono-tech">1d2</code> = moneda · <code class="font-mono-tech">1carta</code> = baraja.</p>
+                <p class="text-[10px] opacity-55 leading-snug"><code class="font-mono-tech">@stat</code> = valor del bloque · <code class="font-mono-tech">step(@Nivel, 1:1, 3:2, 7:4, 9:8)d6</code> = escala por umbral · <code class="font-mono-tech">4dF</code> = Fudge · <code class="font-mono-tech">1d2</code> = moneda · <code class="font-mono-tech">1carta</code> = baraja.</p>
               </div>
             </div>
           </div>
@@ -525,6 +527,16 @@ export const SystemOptionsViewMethods = {
     body.querySelectorAll('[data-sys-base-stat]').forEach((btn) => {
       btn.addEventListener('click', () => {
         Service.updateSystemConfig({ rollFormula: Selector.appendStatToFormula(readBaseFormula(), btn.dataset.sysBaseStat, baseOp) });
+      });
+    });
+    body.querySelectorAll('[data-sys-base-step]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        Service.updateSystemConfig({ rollFormula: Selector.appendStepToFormula(readBaseFormula(), btn.dataset.sysBaseStep || 'Nivel', baseOp) });
+      });
+    });
+    body.querySelectorAll('[data-sys-base-tok]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        Service.updateSystemConfig({ rollFormula: Selector.appendTokenToFormula(readBaseFormula(), btn.dataset.sysBaseTok) });
       });
     });
     body.querySelector('#selSysResultMode')?.addEventListener('change', (e) => {

@@ -29,18 +29,32 @@ export const BLOCK_BADGES = {
 };
 
 export const BlockInspectorViewMethods = {
-  renderFormulaChipsBar(state, { opAttr, opVal, dieAttr, statAttr, includeCard = true, extraStatChipHtml = '' }) {
+  renderFormulaChipsBar(state, { opAttr, opVal, dieAttr, statAttr, tokAttr = '', stepAttr = '', includeCard = true, extraStatChipHtml = '' }) {
     const esc = (s) => this.escapeHtml(s);
     const statsDefs = Selector.getSheetStatsDef(state);
+    const defaultStepKey = statsDefs[0]?.alias || statsDefs[0]?.key || 'Nivel';
     const diceList = [
-      ...[4, 6, 8, 10, 12, 20].map((d) => [String(d), `${opVal}d${d}`, `d${d}`]),
+      ...[4, 6, 8, 10, 12, 20, 30, 100].map((d) => [String(d), `${opVal}d${d}`, `d${d}`]),
       ['f', `${opVal}dF`, 'dado Fudge'],
       ['2', `${opVal}d2`, 'Moneda (0/1)'],
       ...(includeCard ? [['card', `${opVal}carta`, 'Baraja']] : [])
     ];
+    const tokHtml = tokAttr
+      ? [
+          ['*', '×', 'Multiplicar (*)'],
+          ['/', '÷', 'Dividir (/)'],
+          ['(', '(', 'Abrir paréntesis'],
+          [')', ')', 'Cerrar paréntesis']
+        ]
+          .map(([tok, lbl, hint]) => `<button type="button" ${tokAttr}="${tok}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[10px] font-mono-tech" title="${hint}">${lbl}</button>`)
+          .join('')
+      : '';
     const diceHtml = diceList
       .map(([k, lbl, hint]) => `<button type="button" ${dieAttr}="${k}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[10px] font-mono-tech" title="Clic: ${opVal === '-' ? 'restar' : 'sumar'} ${hint} · Clic derecho: quitar">${lbl}</button>`)
       .join('');
+    const stepHtml = stepAttr
+      ? `<button type="button" ${stepAttr}="${esc(defaultStepKey)}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[10px] font-mono-tech" title="Insertar progresión por umbral step(...)">${opVal}escala</button>`
+      : '';
     const statChips = statsDefs.length
       ? statsDefs
           .map((st) => `<button type="button" ${statAttr}="${esc(st.alias || st.key)}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[10px] font-semibold" title="${opVal === '-' ? 'Restar' : 'Sumar'} @${esc(st.alias || st.key)}">${opVal === '-' ? '−' : ''}@${esc(st.label)}</button>`)
@@ -49,13 +63,18 @@ export const BlockInspectorViewMethods = {
 
     return `
       <div class="portal-formula-bar">
-        <div class="portal-seg inline-grid grid-cols-2 gap-0.5 text-[10px] mr-0.5" title="Modo: sumar (+) o restar (−)">
-          <button type="button" ${opAttr}="+" class="portal-seg-btn px-1.5 py-0.5 font-bold ${opVal === '+' ? 'is-active' : ''}">+</button>
-          <button type="button" ${opAttr}="-" class="portal-seg-btn px-1.5 py-0.5 font-bold ${opVal === '-' ? 'is-active' : ''}">−</button>
+        <div class="w-full flex flex-wrap items-center gap-1">
+          <div class="portal-seg inline-grid grid-cols-2 gap-0.5 text-[10px] mr-0.5" title="Modo: sumar (+) o restar (−)">
+            <button type="button" ${opAttr}="+" class="portal-seg-btn px-1.5 py-0.5 font-bold ${opVal === '+' ? 'is-active' : ''}">+</button>
+            <button type="button" ${opAttr}="-" class="portal-seg-btn px-1.5 py-0.5 font-bold ${opVal === '-' ? 'is-active' : ''}">−</button>
+          </div>
+          ${tokHtml}
+          ${stepHtml}
         </div>
-        ${diceHtml}
-        ${extraStatChipHtml}
-        ${statChips ? `<div class="w-full pt-1 mt-0.5 border-t flex flex-wrap gap-1" style="border-color: var(--hairline);">${statChips}</div>` : ''}
+        <div class="w-full pt-1 mt-0.5 border-t flex flex-wrap gap-1" style="border-color: var(--hairline);">
+          ${diceHtml}
+        </div>
+        ${(extraStatChipHtml || statChips) ? `<div class="w-full pt-1 mt-0.5 border-t flex flex-wrap gap-1" style="border-color: var(--hairline);">${extraStatChipHtml}${statChips}</div>` : ''}
       </div>
     `;
   },

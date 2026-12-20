@@ -2,13 +2,13 @@
 - **Goal:** Client-side minimalist 2.5D hybrid VTT ("Shake the fate.") ready for Stage 1 Open Beta (`https://portal-vtt.pages.dev`, `?v=20261218a1`).
 - **Completed:**
   - **P0 Infra & Polish:** System Packages v1 (`29c3436`), static Tailwind v3 CSS in `dist/` loaded after `styles.css` (`904f71d`, `d9764ae`), `vtt-turn` CORS verified (HTTP 204).
-  - **P0 Mobile & P2P:** Fast guest invite join (`0f01491`), real-viewport mobile 3D dice canvas (`e26ebee`), host broker auto-reconnect, `SYNC_REQUEST` full-sync dedup, and guest Firebase SDK skip.
-  - **P1 Open Beta Launch (`686097f`):** SEO/OG/Twitter tags, `robots.txt`, `manifest.json` + `rattle-icon.svg`, Pro marked "Próximamente · Beta Abierta", Privacidad/Términos footer.
-  - **P2 Resilience (`92323d0`):** SHA-384 SRI on `three.min.js`, `fflate`, `peerjs` + throttled global `error`/`unhandledrejection` toast.
-  - **Verified:** **516/516** unit tests passing (`node --test tests/*.test.mjs`), `npm run build` OK (`dist/`), and real browser checks clean (0 console errors).
+  - **P0 Mobile & P2P:** Fast guest invite join (`0f01491`), real-viewport mobile 3D dice canvas (`e26ebee`), host broker auto-reconnect, `SYNC_REQUEST` full-sync dedup, and guest Firebase SDK skip (`965908d`).
+  - **P1 Open Beta & P2 Resilience (`686097f`, `92323d0`):** SEO/OG/Twitter tags, `robots.txt`, `manifest.json` + `rattle-icon.svg`, Pro "Próximamente · Beta Abierta", Privacidad/Términos, SHA-384 SRI on CDNs, global error toast.
+  - **Formula Engine & UX:** `step()`/`escala()` threshold progressions + unified 3-row formula bar (`+ - × ÷ ( ) escala` / `d4–d100, dF, d2, carta` / `@stats`) across System Options and Item Creator.
+  - **Verified:** **523/523** unit tests passing (`node --test tests/*.test.mjs`), `npm run build` OK (`dist/`), and real browser checks clean (0 console errors).
 - **Closed Decisions:**
-  - 3-Stage Roadmap: Stage 1 Open Beta (free P2P Core), Stage 2 Paid Pro (polished System Builder + AFX/VFX), Stage 3 Subscription (Voice/Music TURN + R2 Cloud + ready-to-play maps; offer monthly + annual).
-  - Load static Tailwind CSS after `styles.css` in `dist/app.html` to preserve Play CDN utility cascade (`.hidden`, etc.).
+  - 3-Stage Roadmap: Stage 1 Open Beta (free P2P Core), Stage 2 Paid Pro (System Builder + AFX/VFX + charges/exploding/kh/rollable tables), Stage 3 Subscription (Voice/Music TURN + R2 Cloud + ready-to-play maps; monthly + annual).
+  - Load static Tailwind CSS after `styles.css` in `dist/app.html` to preserve Play CDN utility cascade.
 - **Open Risks / Gotchas:**
   - Public `0.peerjs.com` broker handles ~50-200 simultaneous 5-player tables; switch to self-hosted PeerServer via `runtimeConfig.js` (`peerJs`) when scaling past ~100 tables.
   - `workers/vtt-turn/worker.js` changes require manual `wrangler deploy`; never set `display: none` on `#dice3dOverlay:not(.is-open)`.

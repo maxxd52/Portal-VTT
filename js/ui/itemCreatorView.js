@@ -210,10 +210,26 @@ export const ItemCreatorViewMethods = {
                 `<button type="button" data-b-add-stat="${idx}:${esc(st.alias || st.key)}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[9.5px] font-semibold" title="${op === '-' ? 'Restar' : 'Sumar'} @${esc(st.alias || st.key)}">${op === '-' ? '−' : ''}@${esc(st.label)}</button>`
             )
             .join('');
-          const diceChips = [4, 6, 8, 10, 12, 20]
+          const defaultStepKey = stats[0]?.alias || stats[0]?.key || 'Nivel';
+          const opTokChips = [
+            ['*', '×', 'Multiplicar (*)'],
+            ['/', '÷', 'Dividir (/)'],
+            ['(', '(', 'Abrir paréntesis'],
+            [')', ')', 'Cerrar paréntesis']
+          ]
+            .map(([tok, lbl, hint]) => `<button type="button" data-b-add-tok="${idx}:${tok}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[9.5px] font-mono-tech" title="${hint}">${lbl}</button>`)
+            .join('');
+          const stepChip = `<button type="button" data-b-add-step="${idx}:${esc(defaultStepKey)}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[9.5px] font-mono-tech" title="Insertar progresión por umbral step(...)">${op}escala</button>`;
+          const diceList = [
+            ...[4, 6, 8, 10, 12, 20, 30, 100].map((d) => [String(d), `${op}d${d}`, `d${d}`]),
+            ['f', `${op}dF`, 'dado Fudge'],
+            ['2', `${op}d2`, 'Moneda (0/1)'],
+            ['card', `${op}carta`, 'Baraja']
+          ];
+          const diceChips = diceList
             .map(
-              (d) =>
-                `<button type="button" data-b-add-die="${idx}:${d}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[9.5px] font-mono-tech" title="Clic: ${op === '-' ? 'restar' : 'sumar'} d${d} · Clic derecho: quitar 1d${d}">${op}d${d}</button>`
+              ([k, lbl, hint]) =>
+                `<button type="button" data-b-add-die="${idx}:${k}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[9.5px] font-mono-tech" title="Clic: ${op === '-' ? 'restar' : 'sumar'} ${hint} · Clic derecho: quitar">${lbl}</button>`
             )
             .join('');
           const rMode = s.resultMode || 'inherit';
@@ -260,7 +276,12 @@ export const ItemCreatorViewMethods = {
                 ${thrInput}
               </div>
               <div class="portal-formula-bar">
-                ${opSwitch}${diceChips}
+                <div class="w-full flex flex-wrap items-center gap-1">
+                  ${opSwitch}${opTokChips}${stepChip}
+                </div>
+                <div class="w-full pt-1 mt-0.5 border-t flex flex-wrap gap-1" style="border-color: var(--hairline);">
+                  ${diceChips}
+                </div>
                 ${statChips ? `<div class="w-full pt-1 mt-0.5 border-t flex flex-wrap gap-1" style="border-color: var(--hairline);">${statChips}</div>` : ''}
               </div>
               ${opposedDefenseHtml}
@@ -488,6 +509,27 @@ export const ItemCreatorViewMethods = {
         if (!blk) return;
         const op = this.creatorFormulaOp === '-' ? '-' : '+';
         blk.formula = Selector.appendStatToFormula(blk.formula, alias, op);
+        this.renderCreatorBlocks();
+      });
+    });
+    box.querySelectorAll('[data-b-add-step]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const [iRaw, statKey] = el.dataset.bAddStep.split(':');
+        const blk = this.creatorBlocks[Number(iRaw)];
+        if (!blk) return;
+        const op = this.creatorFormulaOp === '-' ? '-' : '+';
+        blk.formula = Selector.appendStepToFormula(blk.formula, statKey || 'Nivel', op);
+        this.renderCreatorBlocks();
+      });
+    });
+    box.querySelectorAll('[data-b-add-tok]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const sepIdx = el.dataset.bAddTok.indexOf(':');
+        const iRaw = el.dataset.bAddTok.slice(0, sepIdx);
+        const tok = el.dataset.bAddTok.slice(sepIdx + 1);
+        const blk = this.creatorBlocks[Number(iRaw)];
+        if (!blk) return;
+        blk.formula = Selector.appendTokenToFormula(blk.formula, tok);
         this.renderCreatorBlocks();
       });
     });

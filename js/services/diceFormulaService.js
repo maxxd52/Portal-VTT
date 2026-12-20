@@ -336,11 +336,13 @@ export const DiceFormulaServiceMethods = {
         if (matchBlk?.key) vars[matchBlk.key] = val;
       });
     }
-    const resolved = String(formulaStr || '')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .replace(/@([a-z0-9_]+)/gi, (_, k) => dieVars[k] ?? String(vars[k] ?? 0));
+    const resolved = Selector.resolveStepFunctions(
+      String(formulaStr || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/@([a-z0-9_]+)/gi, (_, k) => dieVars[k] ?? String(vars[k] ?? 0))
+    );
 
     const style = { ...DEFAULT_DICE_STYLE, ...this.state.dice.style };
     const trayMod = Number(this.state.dice?.modifier) || 0;
