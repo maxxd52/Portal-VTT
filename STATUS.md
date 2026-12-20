@@ -1,16 +1,16 @@
 # Project Status — RattleVTT
-- **Goal:** Client-side minimalist 2.5D hybrid VTT ("Shake the fate.") with unified sheets, multi-sheet types, portable System Packages, dynamic lighting, 3D dice, weather FX, GM screen, combat tracker, map zones, tactical templates, placeable map tiles/prop packs, zero-leak journal, theme SFX, P2P voice + music, and mobile player-first shell (`?v=20261218a1`).
+- **Goal:** Client-side minimalist 2.5D hybrid VTT ("Shake the fate.") ready for Stage 1 Open Beta (`https://portal-vtt.pages.dev`, `?v=20261218a1`).
 - **Completed:**
-  - Production Infra, Blank Tactical Scenes (`bgColor`), Tile Position Lock (`locked`) & Multi-Sheet Types (`sheetTypes`) (`8278004`): `dist/` live on `https://portal-vtt.pages.dev`.
-  - System Packages v1 (`.rattle-system.json`): `systemPackageModel.js`, `systemPackages.js` (3 built-ins: Genérico, Fantasía D20, Narrativo 2d6), `systemPackageView.js`, read-only `locked` mode + `Clonar para editar`, local library (`localStorage`), and Export/Import with optional Baúl compendium.
-  - P0.1 Static Tailwind v3 (`scripts/build.mjs`): compiled `dist/css/tailwind.<hash>.css` (`30,499` B) and removed `cdn.tailwindcss.com` from `dist/app.html`.
-  - Verified: **502/502** unit tests passing (`node --test tests/*.test.mjs`), `npm run build` OK (`dist/`), and browser check on `dist/app.html` clean (0 console errors, 0 CDN requests).
+  - **P0 Infra & Polish:** System Packages v1 (`29c3436`), static Tailwind v3 CSS in `dist/` loaded after `styles.css` (`904f71d`, `d9764ae`), `vtt-turn` CORS verified (HTTP 204).
+  - **P0 Mobile & P2P:** Fast guest invite join (`0f01491`), real-viewport mobile 3D dice canvas (`e26ebee`), host broker auto-reconnect, `SYNC_REQUEST` full-sync dedup, and guest Firebase SDK skip.
+  - **P1 Open Beta Launch (`686097f`):** SEO/OG/Twitter tags, `robots.txt`, `manifest.json` + `rattle-icon.svg`, Pro marked "Próximamente · Beta Abierta", Privacidad/Términos footer.
+  - **P2 Resilience (`92323d0`):** SHA-384 SRI on `three.min.js`, `fflate`, `peerjs` + throttled global `error`/`unhandledrejection` toast.
+  - **Verified:** **516/516** unit tests passing (`node --test tests/*.test.mjs`), `npm run build` OK (`dist/`), and real browser checks clean (0 console errors).
 - **Closed Decisions:**
-  - Kept Maps/Scenes separate from Props; kept `Protagonista / Secundario` (`isAlly`) separate from `Tipo de ficha` (`sheetTypeId`).
-  - System Packages (`.rattle-system.json`, `schemaVersion: 1`) strictly separate rules/`sheetTypes`/`gmScreen`/optional Baúl from campaign world data (`.portal`).
+  - 3-Stage Roadmap: Stage 1 Open Beta (free P2P Core), Stage 2 Paid Pro (polished System Builder + AFX/VFX), Stage 3 Subscription (Voice/Music TURN + R2 Cloud + ready-to-play maps; offer monthly + annual).
+  - Load static Tailwind CSS after `styles.css` in `dist/app.html` to preserve Play CDN utility cascade (`.hidden`, etc.).
 - **Open Risks / Gotchas:**
-  - `workers/vtt-turn/worker.js` changes require `wrangler deploy` separately; non-interactive shell lacks `CLOUDFLARE_API_TOKEN`.
-  - Never set `display: none` on `#dice3dOverlay:not(.is-open)` (`Dice3DEngine` reads its closed `getBoundingClientRect()`).
-  - `mapGridEditorView.js` (745), `contextMenuView.js` (~720), `compendiumView.js` (~715), and `systemOptionsView.js` (~680) are above `~600`-line guideline.
+  - Public `0.peerjs.com` broker handles ~50-200 simultaneous 5-player tables; switch to self-hosted PeerServer via `runtimeConfig.js` (`peerJs`) when scaling past ~100 tables.
+  - `workers/vtt-turn/worker.js` changes require manual `wrangler deploy`; never set `display: none` on `#dice3dOverlay:not(.is-open)`.
 - **Next Step:**
-  - P0.3 real-world NAT check (`PC Wi-Fi <-> Mobile 4G/5G` on `https://portal-vtt.pages.dev`), then P1 launch polish (SEO/OG/manifest, landing Pro/legal polish, cold-start check).
+  - Enable Cloudflare Web Analytics (1-click in Pages dashboard) + add lightweight Beta feedback link, then start Stage 2 (System Builder polish + AFX/VFX).

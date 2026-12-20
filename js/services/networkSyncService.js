@@ -242,14 +242,21 @@ export const NetworkSyncServiceMethods = {
     });
   },
 
-  syncWorldToPeers(targetSeatKey = null, { forceFull = false } = {}) {
+  syncWorldToPeers(targetSeatKey = null, { forceFull = false, fromSyncRequest = false } = {}) {
     if (!this.isHostNetwork()) return;
     this.syncHostEntitlementsToRoom?.();
     if (targetSeatKey && targetSeatKey !== 'gm') {
+      if (!(this._lastFullSyncAt instanceof Map)) this._lastFullSyncAt = new Map();
+      const now = Date.now();
+      const lastFullAt = this._lastFullSyncAt.get(targetSeatKey) || 0;
+      const effectiveForceFull = fromSyncRequest && forceFull && (now - lastFullAt < 1500) ? false : forceFull;
+      if (effectiveForceFull) {
+        this._lastFullSyncAt.set(targetSeatKey, now);
+      }
       const rawWorld = this._applyAuthoritativeGlideTargetsToWorld(
         Selector.extractWorldForSeat(this.state, targetSeatKey)
       );
-      this._sendCompactedWorld(targetSeatKey, { targetSeatKey }, rawWorld, forceFull);
+      this._sendCompactedWorld(targetSeatKey, { targetSeatKey }, rawWorld, effectiveForceFull);
       return;
     }
     const seats = new Set(Selector.getPlayerInvites(this.state).map((i) => i.id).filter(Boolean));

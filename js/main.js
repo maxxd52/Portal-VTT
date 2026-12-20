@@ -68,5 +68,7 @@ if (typeof window !== 'undefined') {
 
 window.addEventListener('DOMContentLoaded', () => {
   View.init();
-  Service.initAccount().catch(() => {});
+  if (Service.isHostNetwork?.() || !new URLSearchParams(window.location.search).has('room')) {
+    Service.initAccount().catch(() => {});
+  }
 });

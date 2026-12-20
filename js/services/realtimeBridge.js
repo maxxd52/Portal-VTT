@@ -387,6 +387,15 @@ export const RealtimeBridge = {
           });
         });
 
+        peer.on('disconnected', () => {
+          if (seq !== this._connectSeq || peer.destroyed) return;
+          clearTimeout(this.reconnectTimer);
+          this.reconnectTimer = setTimeout(() => {
+            if (seq !== this._connectSeq || peer.destroyed || !peer.disconnected) return;
+            try { peer.reconnect(); } catch (_) {}
+          }, 1000);
+        });
+
         peer.on('error', (err) => {
           if (seq !== this._connectSeq) return;
           if (err && err.type === 'unavailable-id') {

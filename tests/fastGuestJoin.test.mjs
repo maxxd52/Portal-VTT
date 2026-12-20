@@ -4,7 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { Selector } from '../js/core/selector.js?v=20261218a1';
 import { RealtimeBridge } from '../js/services/realtimeBridge.js?v=20261218a1';
+import { NetworkSyncServiceMethods } from '../js/services/networkSyncService.js?v=20261218a1';
 import { WorldLifecycleServiceMethods } from '../js/services/worldLifecycleService.js?v=20261218a1';
 import { BrowserVault } from '../js/services/browserVault.js?v=20261218a1';
 
@@ -64,4 +66,46 @@ test('js/core/view.js starts guest RealtimeBridge.connect before Dice3DEngine.in
   assert.match(viewSrc, /Conectando con la mesa/);
   assert.match(viewSrc, /_guestInitialSyncReceived/);
   assert.match(viewSrc, /Mesa sincronizada/);
+});
+
+test('RealtimeBridge host branch auto-reconnects when disconnected from PeerJS broker', () => {
+  const bridgeSrc = fs.readFileSync(path.join(ROOT_DIR, 'js/services/realtimeBridge.js'), 'utf8');
+  assert.match(bridgeSrc, /if\s*\(\s*isHostRole\s*\)\s*\{[\s\S]*?peer\.on\(\s*['"]disconnected['"][\s\S]*?peer\.reconnect\(\)/);
+});
+
+test('NetworkSyncServiceMethods.syncWorldToPeers downgrades back-to-back fromSyncRequest full sync within 1500ms', () => {
+  const origExtract = Selector.extractWorldForSeat;
+  Selector.extractWorldForSeat = () => ({ moduleTitle: 'Test' });
+  try {
+    const calls = [];
+    const fakeService = {
+      ...NetworkSyncServiceMethods,
+      state: {},
+      isHostNetwork() {
+        return true;
+      },
+      _applyAuthoritativeGlideTargetsToWorld(w) {
+        return w;
+      },
+      _sendCompactedWorld(cacheKey, _meta, _raw, forceFull) {
+        calls.push({ cacheKey, forceFull });
+      }
+    };
+    fakeService.syncWorldToPeers('inv-1', { forceFull: true });
+    fakeService.syncWorldToPeers('inv-1', { forceFull: true, fromSyncRequest: true });
+    assert.deepEqual(calls, [
+      { cacheKey: 'inv-1', forceFull: true },
+      { cacheKey: 'inv-1', forceFull: false }
+    ]);
+  } finally {
+    Selector.extractWorldForSeat = origExtract;
+  }
+});
+
+test('js/main.js skips Service.initAccount() for direct non-host ?room= guest joins', () => {
+  const mainSrc = fs.readFileSync(path.join(ROOT_DIR, 'js/main.js'), 'utf8');
+  assert.match(
+    mainSrc,
+    /DOMContentLoaded[\s\S]*?Service\.isHostNetwork\?\.\(\)\s*\|\|\s*!new URLSearchParams\(window\.location\.search\)\.has\(['"]room['"]\)[\s\S]*?Service\.initAccount\(\)/
+  );
 });

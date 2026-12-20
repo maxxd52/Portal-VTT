@@ -520,7 +520,7 @@ export const View = {
     } else if (msg.kind === 'SYNC_REQUEST') {
       if (Service.isHostNetwork()) {
         const reqSeat = msg.seatKey || msg.inviteId || (msg.clientId ? `peer:${msg.clientId}` : null);
-        Service.syncWorldToPeers(reqSeat, { forceFull: true });
+        Service.syncWorldToPeers(reqSeat, { forceFull: true, fromSyncRequest: true });
       }
     } else if (msg.kind === 'PRESENCE_PING') {
       const isNewPeer = msg.clientId && msg.clientId !== Service.clientId && !Service.peers.has(msg.clientId);
