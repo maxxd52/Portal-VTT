@@ -29,10 +29,11 @@ export const WorldLifecycleServiceMethods = {
     this.loadDiceStyle();
     this.loadUiScale();
     this.loadRailsSwapped();
+    if (!this.isHostNetwork()) return;
+
     const savedShelf = await BrowserVault.loadShelf();
     if (savedShelf) this.state.shelfModules = savedShelf;
 
-    if (!this.isHostNetwork()) return;
     const saved = await BrowserVault.loadRoom(this.state.room.code);
     if (saved && Array.isArray(saved.tokens)) {
       this.applyFullWorldState(saved, true);

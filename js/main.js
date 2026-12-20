@@ -16,15 +16,20 @@ if (initialTp) Service.setRoomTurnPass?.(initialTp);
 
 RealtimeBridge.setIceServerProvider(
   async () => {
-    await Service.waitUntilAccountReady?.(3500);
-    if (Service.isHostNetwork?.()) {
+    const isHost = Boolean(Service.isHostNetwork?.());
+    const roomPass = Service.getRoomTurnPass?.() || '';
+    if (!isHost && !roomPass) return null;
+
+    let idToken = '';
+    if (isHost) {
+      await Service.waitUntilAccountReady?.(3500);
       const audioAccess = Service.getTableAudioAccess?.();
       if (audioAccess && !audioAccess.allowed) return null;
+      idToken = (await Service.getAuthIdToken?.()) || '';
     }
+
     const { turnEndpoint } = resolveRuntimeConfig();
     if (!turnEndpoint || typeof fetch !== 'function') return null;
-    const idToken = await Service.getAuthIdToken?.();
-    const roomPass = Service.getRoomTurnPass?.();
     if (!idToken && !roomPass) return null;
     const headers = {};
     if (idToken) headers.Authorization = `Bearer ${idToken}`;

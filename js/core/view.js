@@ -287,12 +287,36 @@ export const View = {
     TabletopAudio.loadPrefs();
     Service.loadVoicePrefs?.();
     this.loadGraphicsQuality?.();
+    this.bindEvents();
+    this.initPortalSelects?.();
+    Service.subscribe((state, opts) => this.render(state, opts));
+
+    const hasRoomParam = new URLSearchParams(window.location.search).has('room');
+    const guestConnectedEarly = hasRoomParam && !Service.isHostNetwork();
+    if (guestConnectedEarly) {
+      this._guestInitialSyncReceived = false;
+      RealtimeBridge.setMediaHandlers({
+        onIncomingCall: (call) => Service.handleIncomingMediaCall(call),
+        onPeerOpen: () => Service.handleVoicePeerOpen?.(),
+        onDisconnect: () => {
+          Service.leaveVoice?.({ broadcast: false });
+          Service.voicePeers?.clear?.();
+          Service.stopMusic?.({ broadcast: false });
+        }
+      });
+      RealtimeBridge.connect(
+        Service.state.room.code,
+        (msg) => this.handleRealtimeMessage(msg),
+        () => (Service.isHostNetwork() ? 'gm' : 'player')
+      );
+      this.startPresenceHeartbeat();
+      this.showActionToast('Conectando con la mesa…');
+    }
+
     Dice3DEngine.init(this.els.dice3dCanvas, {
       overlayEl: this.els.dice3dOverlay,
       trayEl: this.els.diceTrayBar
     });
-    this.bindEvents();
-    this.initPortalSelects?.();
     BrowserVault.requestPersistentStorage();
     const setSaveIndicator = (state, label) => {
       const badge = this.els?.vaultSaveBadge;
@@ -338,9 +362,6 @@ export const View = {
         }, minHold);
       }
     };
-    Service.subscribe((state, opts) => this.render(state, opts));
-
-    const hasRoomParam = new URLSearchParams(window.location.search).has('room');
     if (!hasRoomParam) {
       Service.loadDiceStyle();
       Service.loadUiScale();
@@ -375,21 +396,23 @@ export const View = {
       Service.refreshExternalMapFromSource();
     }
 
-    RealtimeBridge.setMediaHandlers({
-      onIncomingCall: (call) => Service.handleIncomingMediaCall(call),
-      onPeerOpen: () => Service.handleVoicePeerOpen?.(),
-      onDisconnect: () => {
-        Service.leaveVoice?.({ broadcast: false });
-        Service.voicePeers?.clear?.();
-        Service.stopMusic?.({ broadcast: false });
-      }
-    });
-    RealtimeBridge.connect(
-      Service.state.room.code,
-      (msg) => this.handleRealtimeMessage(msg),
-      () => (Service.isHostNetwork() ? 'gm' : 'player')
-    );
-    this.startPresenceHeartbeat();
+    if (!guestConnectedEarly) {
+      RealtimeBridge.setMediaHandlers({
+        onIncomingCall: (call) => Service.handleIncomingMediaCall(call),
+        onPeerOpen: () => Service.handleVoicePeerOpen?.(),
+        onDisconnect: () => {
+          Service.leaveVoice?.({ broadcast: false });
+          Service.voicePeers?.clear?.();
+          Service.stopMusic?.({ broadcast: false });
+        }
+      });
+      RealtimeBridge.connect(
+        Service.state.room.code,
+        (msg) => this.handleRealtimeMessage(msg),
+        () => (Service.isHostNetwork() ? 'gm' : 'player')
+      );
+      this.startPresenceHeartbeat();
+    }
 
     this.render(Service.state, { redrawMap: true, redrawGrid: true, redrawDraw: true, redrawFog: true });
   },
@@ -470,6 +493,10 @@ export const View = {
     if (msg.kind === 'WORLD_SYNC' && msg.world) {
       if (netIsGm) return;
       Service.applyFullWorldState(msg.world, true);
+      if (!this._guestInitialSyncReceived) {
+        this._guestInitialSyncReceived = true;
+        this.showActionToast('Mesa sincronizada.');
+      }
     } else if (msg.kind === 'ASSIGN_SEAT' && msg.inviteId) {
       if (!netIsGm && (!msg.targetClientId || msg.targetClientId === Service.clientId)) {
         Service.applyAssignedSeat(msg.inviteId);
