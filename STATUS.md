@@ -1,16 +1,17 @@
 # Project Status — RattleVTT
-- **Goal:** Client-side minimalist 2.5D hybrid VTT ("Shake the fate.") with unified sheets, dynamic lighting, 3D dice, weather FX, GM screen, combat tracker, map zones, tactical templates, placeable map tiles/prop packs, zero-leak journal, theme SFX, P2P voice + music, and mobile player-first shell (`?v=20261218a1`).
+- **Goal:** Client-side minimalist 2.5D hybrid VTT ("Shake the fate.") with unified sheets, multi-sheet types, dynamic lighting, 3D dice, weather FX, GM screen, combat tracker, map zones, tactical templates, placeable map tiles/prop packs, zero-leak journal, theme SFX, P2P voice + music, and mobile player-first shell (`?v=20261218a1`).
 - **Completed:**
-  - Production Infra, Auth, P2P Redaction & R1–R5 Hardening (`ac55efe`): `dist/` live on `https://portal-vtt.pages.dev`.
-  - Mobile Polish, Grid Calibration & `.dd2vtt`/`.uvtt` Importer (`baf747f`) + Tactical Templates & Zone Borders/Lighting (`d5e1b02`).
-  - Placeable Map Tiles & Polymorphic Prop Packs (`?v=20261218a1`): `mapTileModel.js`, `tileService.js`, `mapTilesView.js`, `tileContextMenuView.js`, `compendiumPropPacksView.js`; 2-layer under/over+roof auto-fade; `Escenografía > Seleccionar` handles; `Baúl > Escenarios` 2×2 mosaic Prop Packs, 3×N drill-down & batch PNG/WebP drop, P2P redaction & legacy `customProps` migration.
-  - Verified: **488/488** unit tests passing (`node --test tests/*.test.mjs`), `npm run build` OK (`dist/`), `/revision` 5/5 resolved, and browser check clean.
+  - Production Infra, Auth, P2P Redaction, Mobile Polish, `.dd2vtt`/`.uvtt` Importer & Tactical Zones (`ac55efe`, `baf747f`, `d5e1b02`): `dist/` live on `https://portal-vtt.pages.dev`.
+  - Blank Tactical Scenes (`bgColor`) & Tile Position Lock (`locked`) (`b3cf4bd`): `Lienzo` empty scenes with swatches/hex + `Bloquear posición` (disables drag/resize/rotate/marquee/delete).
+  - Multi-Sheet Types (`systemConfig.sheetTypes`): independent `Tipos de ficha` builder (`Vacía` / `Duplicar`), Baúl + Token sheet selectors, per-token formula/stat resolution & P2P sync.
+  - Verified: **496/496** unit tests passing (`node --test tests/*.test.mjs`), `npm run build` OK (`dist/`), `/revision` resolved, and browser checks clean (0 console errors).
 - **Closed Decisions:**
-  - Hybrid Core/Pro infra: Cloudflare (Pages `dist/` + TURN + `vtt-turn` Worker) + Google (Firebase Auth/Firestore `portal-vtt-mk`).
-  - **3 Pillars + Polymorphic Behavior (`Baúl`):** Fixed `Personajes | Complementos | Escenarios` tabs; Prop Packs live as first-class cards in `Escenarios` with drill-down 3×N grid (discarded `Props globales` and map-attached sub-drawers).
+  - Kept Maps/Scenes separate from Props (`under` / `over` / `roof` layers unchanged; empty `Lienzo` + `locked` tiles cover modular maps).
+  - Kept `Protagonista / Secundario` (`isAlly` permissions/fog/HP) separate from `Tipo de ficha` (`sheetTypeId` layout).
+  - `default` sheet type stays mirrored to top-level `sheetTabs`/`sheetBlocks` for 100% `.portal` and System Package backward compatibility.
 - **Open Risks / Gotchas:**
   - `workers/vtt-turn/worker.js` changes require `wrangler deploy` separately; non-interactive shell lacks `CLOUDFLARE_API_TOKEN`.
   - Never set `display: none` on `#dice3dOverlay:not(.is-open)` (`Dice3DEngine` reads its closed `getBoundingClientRect()`).
-  - `mapGridEditorView.js` (745 lines), `contextMenuView.js` (~720 lines), and `compendiumView.js` (~712 lines) are above `~600` guideline; extract helpers if expanded further.
+  - `mapGridEditorView.js` (745 lines), `contextMenuView.js` (~720 lines), `compendiumView.js` (~715 lines), and `systemOptionsView.js` (~672 lines) are above `~600` guideline.
 - **Next Step:**
   - Tackle mobile top-bar redesign or Pro/Plus cloud persistence.

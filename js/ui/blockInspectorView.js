@@ -404,7 +404,7 @@ export const BlockInspectorViewMethods = {
       ['[data-blk-textmode]', (el) => Service.updateSystemBlock(blkId, { textMode: el.dataset.blkTextmode })],
       ['[data-blk-clickaction]', (el) => {
         const nextAction = el.dataset.blkClickaction;
-        const curBlk = Selector.getSystemSheetBlocks(Service.state).find((b) => b.id === blkId);
+        const curBlk = Selector.getSystemSheetBlocks(Service.state, Service.getActiveEditSheetTypeId()).find((b) => b.id === blkId);
         const patch = { clickAction: nextAction };
         if (nextAction === 'roll' && !curBlk?.formula) {
           patch.formula = Service.state.systemConfig?.rollFormula || '1d20';

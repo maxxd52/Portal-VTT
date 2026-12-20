@@ -82,6 +82,10 @@ export const CompendiumServiceMethods = {
       role: String(tpl.role !== undefined ? tpl.role : existing?.role || (isAlly ? 'Protagonista' : 'Secundario')).trim(),
       color: tpl.color || existing?.color || (isAlly ? '#8b5cf6' : '#ef4444'),
       isAlly,
+      sheetTypeId: (() => {
+        const raw = String(tpl.sheetTypeId !== undefined ? tpl.sheetTypeId : existing?.sheetTypeId || '').trim();
+        return raw && raw !== 'default' ? raw : '';
+      })(),
       visionMeters,
       lightMeters,
       darkvisionMeters,

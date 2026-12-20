@@ -42,8 +42,9 @@ export const SystemBlockBuilderViewMethods = {
 
   renderBlockZone(state, zoneObj, isHeader = false) {
     const esc = (s) => this.escapeHtml(s);
-    const allTabs = Selector.getSystemSheetTabs(state);
-    const blocks = Selector.getSystemSheetBlocks(state);
+    const activeTypeId = Service.getActiveEditSheetTypeId();
+    const allTabs = Selector.getSystemSheetTabs(state, activeTypeId);
+    const blocks = Selector.getSystemSheetBlocks(state, activeTypeId);
     const fixedTargets = [{ id: 'header', label: 'Vista Fija' }, ...allTabs.filter((t) => t.mode === 'fixed')];
     const selectedBlk = blocks.find((b) => b.id === this.selectedSysBlockId) || null;
     const zoneBlocks = blocks.filter((b) => (b.tabId || 'attrs') === zoneObj.id);
@@ -110,7 +111,7 @@ export const SystemBlockBuilderViewMethods = {
   renderTabItemCard(state, tab) {
     if (tab.mode === 'fixed') return this.renderBlockZone(state, tab, false);
     const esc = (s) => this.escapeHtml(s);
-    const allTabs = Selector.getSystemSheetTabs(state);
+    const allTabs = Selector.getSystemSheetTabs(state, Service.getActiveEditSheetTypeId());
     return `
       <div class="portal-settings-group">
         <div class="portal-settings-col">
@@ -131,9 +132,76 @@ export const SystemBlockBuilderViewMethods = {
     `;
   },
 
-  renderGenericSheetPane(state) {
-    const allTabs = Selector.getSystemSheetTabs(state);
+  renderSheetTypesBar(state) {
+    const esc = (s) => this.escapeHtml(s);
+    const types = Selector.getSystemSheetTypes(state);
+    const activeTypeId = Service.getActiveEditSheetTypeId();
+    const activeType = types.find((t) => t.id === activeTypeId) || types[0];
+    const showNewForm = Boolean(this.sysAddingSheetType);
+    const createMode = this.sysNewSheetTypeMode === 'duplicate' ? 'duplicate' : 'empty';
+    const confirmDel = this.confirmDeleteSheetTypeId === activeTypeId && activeTypeId !== 'default';
+
     return `
+      <div class="flex flex-col gap-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="portal-settings-label">Tipos de ficha (${types.length})</span>
+          <button type="button" data-sys-add-sheet-type class="portal-btn portal-panel px-2.5 py-1 rounded-lg text-[10.5px] font-semibold">
+            ${showNewForm ? 'Cerrar' : '+ Nueva ficha'}
+          </button>
+        </div>
+        <div class="portal-settings-group">
+          <div class="portal-settings-col gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${types
+                .map((t) => `<button type="button" data-sys-sheet-type="${esc(t.id)}" class="portal-block-pill ${t.id === activeTypeId ? 'is-active' : ''}">${esc(t.label)}</button>`)
+                .join('')}
+            </div>
+            <div class="flex items-center gap-1.5 pt-1 border-t" style="border-color: var(--hairline);">
+              <span class="text-[10.5px] opacity-60 shrink-0">Nombre:</span>
+              <input type="text" data-sys-rename-sheet-type="${esc(activeTypeId)}" value="${esc(activeType.label)}" class="portal-input px-2.5 py-1 text-xs font-semibold flex-1 min-w-0" />
+              ${
+                activeTypeId !== 'default'
+                  ? `<button type="button" data-sys-del-sheet-type="${esc(activeTypeId)}" class="portal-btn w-7 h-7 p-0 rounded-full text-rose-400 opacity-75 hover:opacity-100 shrink-0" title="Eliminar tipo de ficha">${SVG_ICONS.close}</button>`
+                  : ''
+              }
+            </div>
+            ${
+              confirmDel
+                ? `<div class="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+                    <span class="inline-flex items-center gap-1.5 text-rose-200 leading-snug">${SVG_ICONS.warn}<span>Los tokens con "${esc(activeType.label)}" pasarán a la ficha base.</span></span>
+                    <div class="flex items-center gap-1 shrink-0">
+                      <button type="button" data-sys-del-sheet-type-confirm="${esc(activeTypeId)}" class="portal-btn px-2.5 py-1 rounded-lg text-[10.5px] font-semibold bg-rose-500/85 text-white hover:bg-rose-500">Eliminar</button>
+                      <button type="button" data-sys-del-sheet-type-cancel class="portal-btn px-2.5 py-1 rounded-lg text-[10.5px] font-semibold portal-panel opacity-90">Cancelar</button>
+                    </div>
+                  </div>`
+                : ''
+            }
+            ${
+              showNewForm
+                ? `<form id="sysAddSheetTypeForm" class="flex flex-col gap-1.5 pt-1.5 border-t" style="border-color: var(--hairline);">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <input type="text" id="inpSysNewSheetTypeName" value="${esc(this.sysNewSheetTypeDraftName || '')}" placeholder="Ej. Enemigo, PNJ, Vehículo..." required class="portal-input flex-1 min-w-[150px] px-2.5 py-1 text-xs" />
+                      <div class="portal-seg grid grid-cols-2 text-[10.5px]">
+                        <button type="button" data-sys-new-sheet-mode="empty" class="portal-seg-btn px-2 py-1 font-semibold ${createMode === 'empty' ? 'is-active' : ''}">Vacía</button>
+                        <button type="button" data-sys-new-sheet-mode="duplicate" class="portal-seg-btn px-2 py-1 font-semibold ${createMode === 'duplicate' ? 'is-active' : ''}">Duplicar</button>
+                      </div>
+                      <button type="submit" class="portal-btn portal-btn-accent px-3 py-1 rounded-xl text-[11px] font-semibold shrink-0">Crear</button>
+                    </div>
+                  </form>`
+                : ''
+            }
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  renderGenericSheetPane(state) {
+    const activeTypeId = Service.getActiveEditSheetTypeId();
+    const allTabs = Selector.getSystemSheetTabs(state, activeTypeId);
+    return `
+      ${this.renderSheetTypesBar(state)}
+
       <div class="flex flex-col gap-1.5">
         <span class="portal-settings-label">Cabecera fija (arriba de las pestañas)</span>
         ${this.renderBlockZone(state, { id: 'header', label: 'Elementos fijos en cabecera', mode: 'fixed' }, true)}
@@ -160,7 +228,8 @@ export const SystemBlockBuilderViewMethods = {
 
   renderLivePreview(state) {
     const esc = (s) => this.escapeHtml(s);
-    const allTabs = Selector.getSystemSheetTabs(state);
+    const activeTypeId = Service.getActiveEditSheetTypeId();
+    const allTabs = Selector.getSystemSheetTabs(state, activeTypeId);
     const activePreviewTab = allTabs.find((t) => t.id === this.sysPreviewTabId) || allTabs[0] || null;
     const baseTok = state.tokens?.find((t) => t.id === state.selectedTokenId) || state.tokens?.[0];
     const previewTitle = baseTok?.name || 'Kaelen (Ejemplo)';
@@ -227,6 +296,84 @@ export const SystemBlockBuilderViewMethods = {
   bindSystemBlockBuilderEvents(body) {
     if (!body) return;
 
+    body.querySelectorAll('[data-sys-sheet-type]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.sysModalSection = 'sheet';
+        this.selectedSysBlockId = null;
+        this.confirmDeleteSheetTypeId = null;
+        Service.setActiveEditSheetType(btn.dataset.sysSheetType);
+        const tabs = Selector.getSystemSheetTabs(Service.state, Service.getActiveEditSheetTypeId());
+        this.sysPreviewTabId = tabs[0]?.id || 'attrs';
+        this.renderSystemModal(Service.state);
+      });
+    });
+    body.querySelector('[data-sys-add-sheet-type]')?.addEventListener('click', () => {
+      this.sysModalSection = 'sheet';
+      this.sysAddingSheetType = !this.sysAddingSheetType;
+      if (!this.sysAddingSheetType) this.sysNewSheetTypeDraftName = '';
+      this.renderSystemModal(Service.state);
+      if (this.sysAddingSheetType) {
+        body.querySelector('#inpSysNewSheetTypeName')?.focus();
+      }
+    });
+    body.querySelector('#inpSysNewSheetTypeName')?.addEventListener('input', (e) => {
+      this.sysNewSheetTypeDraftName = e.target.value;
+    });
+    body.querySelectorAll('[data-sys-new-sheet-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const curInp = body.querySelector('#inpSysNewSheetTypeName');
+        if (curInp) this.sysNewSheetTypeDraftName = curInp.value;
+        this.sysNewSheetTypeMode = btn.dataset.sysNewSheetMode === 'duplicate' ? 'duplicate' : 'empty';
+        this.renderSystemModal(Service.state);
+      });
+    });
+    body.querySelector('#sysAddSheetTypeForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = body.querySelector('#inpSysNewSheetTypeName')?.value.trim();
+      if (!name) return;
+      const mode = this.sysNewSheetTypeMode === 'duplicate' ? 'duplicate' : 'empty';
+      const fromId = Service.getActiveEditSheetTypeId();
+      this.sysAddingSheetType = false;
+      this.sysNewSheetTypeDraftName = '';
+      this.selectedSysBlockId = null;
+      this.sysModalSection = 'sheet';
+      const created = Service.addSystemSheetType(name, { mode, fromId });
+      if (created) {
+        this.sysPreviewTabId = created.sheetTabs?.[0]?.id || 'attrs';
+        this.renderSystemModal(Service.state);
+      }
+    });
+    body.querySelectorAll('[data-sys-rename-sheet-type]').forEach((inp) => {
+      inp.addEventListener('change', () => {
+        if (inp.value.trim()) {
+          Service.renameSystemSheetType(inp.dataset.sysRenameSheetType, inp.value.trim());
+        }
+      });
+    });
+    body.querySelectorAll('[data-sys-del-sheet-type]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.sysDelSheetType;
+        this.sysModalSection = 'sheet';
+        this.confirmDeleteSheetTypeId = this.confirmDeleteSheetTypeId === id ? null : id;
+        this.renderSystemModal(Service.state);
+      });
+    });
+    body.querySelectorAll('[data-sys-del-sheet-type-confirm]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.sysDelSheetTypeConfirm;
+        this.sysModalSection = 'sheet';
+        this.confirmDeleteSheetTypeId = null;
+        this.selectedSysBlockId = null;
+        Service.removeSystemSheetType(id);
+      });
+    });
+    body.querySelectorAll('[data-sys-del-sheet-type-cancel]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.confirmDeleteSheetTypeId = null;
+        this.renderSystemModal(Service.state);
+      });
+    });
+
     body.querySelector('#sysAddTabForm')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const name = body.querySelector('#inpSysNewTabName')?.value.trim();
@@ -290,7 +437,7 @@ export const SystemBlockBuilderViewMethods = {
       const shouldClear = this.selectedSysBlockId === id && (!requireSheetMatch || this.sysModalSection === 'sheet');
       this.selectedSysBlockId = shouldClear ? null : id;
       this.sysModalSection = 'sheet';
-      const blk = (Service.state.systemConfig?.sheetBlocks || []).find((b) => b.id === id);
+      const blk = Selector.getSystemSheetBlocks(Service.state, Service.getActiveEditSheetTypeId()).find((b) => b.id === id);
       if (this.selectedSysBlockId && blk?.tabId && blk.tabId !== 'header') {
         this.sysPreviewTabId = blk.tabId;
       }

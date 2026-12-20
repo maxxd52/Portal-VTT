@@ -60,21 +60,39 @@ export const SystemServiceMethods = {
     const nextEnabledTabs = patch.enabledTabs
       ? { ...(cur.enabledTabs || { skills: true, traits: true, inventory: true }), ...patch.enabledTabs }
       : (cur.enabledTabs || { skills: true, traits: true, inventory: true });
+    const nextSheetTabs = patch.sheetTabs === null
+      ? null
+      : Array.isArray(patch.sheetTabs)
+        ? patch.sheetTabs
+        : (Array.isArray(cur.sheetTabs) ? cur.sheetTabs : null);
+    const nextSheetBlocks = patch.sheetBlocks === null
+      ? null
+      : Array.isArray(patch.sheetBlocks)
+        ? patch.sheetBlocks
+        : (Array.isArray(cur.sheetBlocks) ? cur.sheetBlocks : null);
+    let nextSheetTypes = patch.sheetTypes === null
+      ? null
+      : Array.isArray(patch.sheetTypes)
+        ? JSON.parse(JSON.stringify(patch.sheetTypes))
+        : (Array.isArray(cur.sheetTypes) ? JSON.parse(JSON.stringify(cur.sheetTypes)) : null);
+    if (Array.isArray(nextSheetTypes) && (Array.isArray(patch.sheetTabs) || Array.isArray(patch.sheetBlocks))) {
+      const defIdx = nextSheetTypes.findIndex((t) => t && t.id === 'default');
+      if (defIdx >= 0) {
+        nextSheetTypes[defIdx] = {
+          ...nextSheetTypes[defIdx],
+          ...(Array.isArray(nextSheetTabs) ? { sheetTabs: JSON.parse(JSON.stringify(nextSheetTabs)) } : {}),
+          ...(Array.isArray(nextSheetBlocks) ? { sheetBlocks: JSON.parse(JSON.stringify(nextSheetBlocks)) } : {})
+        };
+      }
+    }
     this.state.systemConfig = {
       ...cur,
       ...patch,
       enabledTabs: nextEnabledTabs,
       customTabs: Array.isArray(patch.customTabs) ? patch.customTabs : (Array.isArray(cur.customTabs) ? cur.customTabs : []),
-      sheetTabs: patch.sheetTabs === null
-        ? null
-        : Array.isArray(patch.sheetTabs)
-          ? patch.sheetTabs
-          : (Array.isArray(cur.sheetTabs) ? cur.sheetTabs : null),
-      sheetBlocks: patch.sheetBlocks === null
-        ? null
-        : Array.isArray(patch.sheetBlocks)
-          ? patch.sheetBlocks
-          : (Array.isArray(cur.sheetBlocks) ? cur.sheetBlocks : null),
+      sheetTabs: nextSheetTabs,
+      sheetBlocks: nextSheetBlocks,
+      sheetTypes: nextSheetTypes,
       fixedRolls: Array.isArray(patch.fixedRolls) ? patch.fixedRolls : (Array.isArray(cur.fixedRolls) ? cur.fixedRolls : []),
       resourceSchema: Array.isArray(patch.resourceSchema) ? patch.resourceSchema : (Array.isArray(cur.resourceSchema) ? cur.resourceSchema : []),
       statusesSchema: patch.statusesSchema === null
@@ -181,60 +199,178 @@ export const SystemServiceMethods = {
     this.notify();
   },
 
-  addSystemCustomTab(rawLabel, mode = 'fixed') {
+  getActiveEditSheetTypeId() {
+    return Selector.resolveSheetTypeId(this.state, this.activeEditSheetTypeId || 'default');
+  },
+
+  setActiveEditSheetType(typeId) {
+    this.activeEditSheetTypeId = Selector.resolveSheetTypeId(this.state, typeId || 'default');
+    return this.activeEditSheetTypeId;
+  },
+
+  _readSheetLayout(sheetTypeId = null) {
+    const typeId = Selector.resolveSheetTypeId(this.state, sheetTypeId || this.getActiveEditSheetTypeId());
+    if (typeId === 'default' && !Array.isArray(this.state.systemConfig?.sheetBlocks)) {
+      this.ensureGenericBlocksInitialized(true);
+    }
+    const types = Selector.getSystemSheetTypes(this.state);
+    const entry = types.find((t) => t.id === typeId) || types[0];
+    return {
+      typeId: entry.id,
+      sheetTabs: JSON.parse(JSON.stringify(entry.sheetTabs || [])),
+      sheetBlocks: JSON.parse(JSON.stringify(entry.sheetBlocks || []))
+    };
+  },
+
+  _writeSheetLayout(sheetTypeId, { sheetTabs, sheetBlocks, ...extraPatch } = {}) {
+    const typeId = Selector.resolveSheetTypeId(this.state, sheetTypeId || this.getActiveEditSheetTypeId());
+    const cur = this.state.systemConfig || {};
+    if (typeId === 'default') {
+      const patch = { ...extraPatch };
+      if (Array.isArray(sheetTabs)) patch.sheetTabs = sheetTabs;
+      if (Array.isArray(sheetBlocks)) patch.sheetBlocks = sheetBlocks;
+      this.updateSystemConfig(patch);
+      return;
+    }
+    const types = Selector.getSystemSheetTypes(this.state).map((t) => {
+      if (t.id !== typeId) return t;
+      return {
+        ...t,
+        ...(Array.isArray(sheetTabs) ? { sheetTabs } : {}),
+        ...(Array.isArray(sheetBlocks) ? { sheetBlocks } : {})
+      };
+    });
+    this.updateSystemConfig({ ...extraPatch, sheetTypes: types });
+  },
+
+  addSystemSheetType(rawLabel, { mode = 'empty', fromId = 'default' } = {}) {
+    const label = String(rawLabel || '').trim();
+    if (!label) return null;
+    if (!Array.isArray(this.state.systemConfig?.sheetBlocks)) {
+      this.ensureGenericBlocksInitialized(true);
+    }
+    const types = JSON.parse(JSON.stringify(Selector.getSystemSheetTypes(this.state)));
+    const baseId = `st_${Selector.normalizeStatKey(label) || 'ficha'}`;
+    let id = baseId;
+    let n = 2;
+    const used = new Set(types.map((t) => t.id));
+    while (used.has(id)) {
+      id = `${baseId}_${n}`;
+      n += 1;
+    }
+
+    let sheetTabs;
+    let sheetBlocks;
+    if (mode === 'duplicate') {
+      const srcId = Selector.resolveSheetTypeId(this.state, fromId || this.getActiveEditSheetTypeId());
+      const src = types.find((t) => t.id === srcId) || types[0];
+      sheetTabs = JSON.parse(JSON.stringify(src.sheetTabs || [{ id: 'attrs', label: 'Atributos', mode: 'fixed', sumTotal: false }]));
+      sheetBlocks = (src.sheetBlocks || []).map((b, idx) => ({
+        ...JSON.parse(JSON.stringify(b)),
+        id: `blk_${Date.now().toString(36)}_${idx}_${Math.random().toString(36).slice(2, 5)}`
+      }));
+    } else {
+      sheetTabs = [{ id: 'attrs', label: 'Atributos', mode: 'fixed', sumTotal: false }];
+      sheetBlocks = [
+        {
+          id: `blk_${Date.now().toString(36)}_hp_${Math.random().toString(36).slice(2, 5)}`,
+          kind: 'resource',
+          key: 'hp',
+          label: 'Salud',
+          max: 12,
+          maxMode: 'fixed',
+          editableMax: true,
+          color: '#10b981',
+          resStyle: 'bar',
+          tabId: 'header',
+          size: '1/2'
+        }
+      ];
+    }
+
+    const created = { id, label, sheetTabs, sheetBlocks };
+    types.push(created);
+    this.activeEditSheetTypeId = id;
+    this.updateSystemConfig({ sheetTypes: types });
+    return created;
+  },
+
+  renameSystemSheetType(typeId, rawLabel) {
+    const label = String(rawLabel || '').trim();
+    if (!label) return false;
+    const resolved = Selector.resolveSheetTypeId(this.state, typeId);
+    const types = JSON.parse(JSON.stringify(Selector.getSystemSheetTypes(this.state)));
+    const idx = types.findIndex((t) => t.id === resolved);
+    if (idx < 0) return false;
+    types[idx].label = label;
+    this.updateSystemConfig({ sheetTypes: types });
+    return true;
+  },
+
+  removeSystemSheetType(typeId) {
+    const resolved = Selector.resolveSheetTypeId(this.state, typeId);
+    if (resolved === 'default') return false;
+    const types = JSON.parse(JSON.stringify(Selector.getSystemSheetTypes(this.state)));
+    const nextTypes = types.filter((t) => t.id !== resolved);
+    if (nextTypes.length === types.length) return false;
+
+    if (Array.isArray(this.state.tokens)) {
+      this.state.tokens = this.state.tokens.map((tok) =>
+        tok && tok.sheetTypeId === resolved ? { ...tok, sheetTypeId: '' } : tok
+      );
+    }
+    if (Array.isArray(this.state.customActors)) {
+      this.state.customActors = this.state.customActors.map((act) =>
+        act && act.sheetTypeId === resolved ? { ...act, sheetTypeId: '' } : act
+      );
+    }
+    if (this.activeEditSheetTypeId === resolved) {
+      this.activeEditSheetTypeId = 'default';
+    }
+    this.updateSystemConfig({ sheetTypes: nextTypes });
+    return true;
+  },
+
+  addSystemCustomTab(rawLabel, mode = 'fixed', opts = {}) {
     const label = String(rawLabel || '').trim();
     if (!label) return null;
     const cleanMode = mode === 'items' ? 'items' : 'fixed';
-    const cur = this.state.systemConfig || {};
-    const useUnified = Array.isArray(cur.sheetTabs);
-    const list = useUnified ? [...cur.sheetTabs] : (Array.isArray(cur.customTabs) ? [...cur.customTabs] : []);
+    const { typeId, sheetTabs, sheetBlocks } = this._readSheetLayout(opts.sheetTypeId);
     const baseId = `tab_${Selector.normalizeStatKey(label) || 'extra'}`;
     let id = baseId;
     let i = 2;
     const existing = new Set([
       'header', 'attrs', 'skills', 'traits', 'equipment', 'consumable', 'ability',
-      ...list.map((t) => t.id)
+      ...sheetTabs.map((t) => t.id)
     ]);
     while (existing.has(id)) {
       id = `${baseId}_${i}`;
       i += 1;
     }
     const created = cleanMode === 'items' ? { id, label, mode: 'items' } : { id, label, mode: 'fixed', sumTotal: false };
-    list.push(created);
-    this.updateSystemConfig(useUnified ? { sheetTabs: list } : { customTabs: list });
+    sheetTabs.push(created);
+    this._writeSheetLayout(typeId, { sheetTabs, sheetBlocks });
     return created;
   },
 
-  renameSystemCustomTab(tabId, rawLabel) {
+  renameSystemCustomTab(tabId, rawLabel, opts = {}) {
     const label = String(rawLabel || '').trim();
     if (!label) return false;
-    const cur = this.state.systemConfig || {};
-    if (Array.isArray(cur.sheetTabs)) {
-      const sheetTabs = cur.sheetTabs.map((t) => (t.id === tabId ? { ...t, label } : t));
-      this.updateSystemConfig({ sheetTabs });
-    } else {
-      const customTabs = (cur.customTabs || []).map((t) => (t.id === tabId ? { ...t, label } : t));
-      this.updateSystemConfig({ customTabs });
-    }
+    const { typeId, sheetTabs, sheetBlocks } = this._readSheetLayout(opts.sheetTypeId);
+    const nextTabs = sheetTabs.map((t) => (t.id === tabId ? { ...t, label } : t));
+    this._writeSheetLayout(typeId, { sheetTabs: nextTabs, sheetBlocks });
     return true;
   },
 
-  toggleSystemCustomTabSum(tabId) {
-    const cur = this.state.systemConfig || {};
-    if (Array.isArray(cur.sheetTabs)) {
-      const sheetTabs = cur.sheetTabs.map((t) => (t.id === tabId ? { ...t, sumTotal: !t.sumTotal } : t));
-      this.updateSystemConfig({ sheetTabs });
-    } else {
-      const customTabs = (cur.customTabs || []).map((t) => (t.id === tabId ? { ...t, sumTotal: !t.sumTotal } : t));
-      this.updateSystemConfig({ customTabs });
-    }
+  toggleSystemCustomTabSum(tabId, opts = {}) {
+    const { typeId, sheetTabs, sheetBlocks } = this._readSheetLayout(opts.sheetTypeId);
+    const nextTabs = sheetTabs.map((t) => (t.id === tabId ? { ...t, sumTotal: !t.sumTotal } : t));
+    this._writeSheetLayout(typeId, { sheetTabs: nextTabs, sheetBlocks });
   },
 
-  moveSystemTabOrder(tabId, delta = -1) {
-    const cur = this.state.systemConfig || {};
-    const list = Array.isArray(cur.sheetTabs)
-      ? [...cur.sheetTabs]
-      : Selector.getSystemSheetTabs(this.state).filter((t) => t.mode === 'fixed' || t.mode === 'items');
+  moveSystemTabOrder(tabId, delta = -1, opts = {}) {
+    const { typeId, sheetTabs, sheetBlocks } = this._readSheetLayout(opts.sheetTypeId);
+    const list = [...sheetTabs];
     const idx = list.findIndex((t) => t.id === tabId);
     if (idx === -1) return false;
     const step = delta < 0 ? -1 : 1;
@@ -242,15 +378,13 @@ export const SystemServiceMethods = {
     if (targetIdx < 0 || targetIdx >= list.length) return false;
     const [moved] = list.splice(idx, 1);
     list.splice(targetIdx, 0, moved);
-    this.updateSystemConfig({ sheetTabs: list });
+    this._writeSheetLayout(typeId, { sheetTabs: list, sheetBlocks });
     return true;
   },
 
-  removeSystemCustomTab(tabId) {
+  removeSystemCustomTab(tabId, opts = {}) {
     const cur = this.state.systemConfig || {};
-    const baseTabs = Array.isArray(cur.sheetTabs)
-      ? [...cur.sheetTabs]
-      : Selector.getSystemSheetTabs(this.state).filter((t) => t.mode === 'fixed' || t.mode === 'items');
+    const { typeId, sheetTabs: baseTabs, sheetBlocks: curBlocks } = this._readSheetLayout(opts.sheetTypeId);
     if (baseTabs.length <= 1) return false;
     const targetTab = baseTabs.find((t) => t.id === tabId);
     if (!targetTab) return false;
@@ -258,29 +392,28 @@ export const SystemServiceMethods = {
     if (targetTab.mode === 'items' && Array.isArray(this.state.tokens)) {
       this.state.tokens = this.state.tokens.map((tok) => {
         if (!Array.isArray(tok.inventory) || tok.inventory.length === 0) return tok;
-        const nextInv = tok.inventory.filter((it) => Selector.resolveItemTabId(this.state, it?.kind) !== tabId);
+        if (Selector.resolveSheetTypeId(this.state, tok) !== typeId) return tok;
+        const nextInv = tok.inventory.filter((it) => Selector.resolveItemTabId(this.state, it?.kind, tok) !== tabId);
         return nextInv.length === tok.inventory.length ? tok : { ...tok, inventory: nextInv };
       });
     }
 
-    this.state.sheetSchema = Selector.getSheetStatsDef(this.state).filter((s) => s.tabId !== tabId);
-    const fixedRolls = (cur.fixedRolls || []).filter((r) => r.tabId !== tabId);
-    const resourceSchema = (cur.resourceSchema || []).filter((r) => r.tabId !== tabId);
-    const sheetBlocks = Array.isArray(cur.sheetBlocks)
-      ? cur.sheetBlocks.filter((b) => b.tabId !== tabId)
-      : null;
+    const sheetBlocks = curBlocks.filter((b) => b.tabId !== tabId);
     const sheetTabs = baseTabs.filter((t) => t.id !== tabId);
-    const customTabs = (cur.customTabs || []).filter((t) => t.id !== tabId);
-    this.updateSystemConfig({ sheetTabs, customTabs, sheetBlocks, fixedRolls, resourceSchema });
+    if (typeId === 'default') {
+      this.state.sheetSchema = Selector.getSheetStatsDef(this.state).filter((s) => s.tabId !== tabId);
+      const fixedRolls = (cur.fixedRolls || []).filter((r) => r.tabId !== tabId);
+      const resourceSchema = (cur.resourceSchema || []).filter((r) => r.tabId !== tabId);
+      const customTabs = (cur.customTabs || []).filter((t) => t.id !== tabId);
+      this._writeSheetLayout(typeId, { sheetTabs, customTabs, sheetBlocks, fixedRolls, resourceSchema });
+    } else {
+      this._writeSheetLayout(typeId, { sheetTabs, sheetBlocks });
+    }
     return true;
   },
 
   addSystemBlock(kind = 'number', opts = {}) {
-    if (!Array.isArray(this.state.systemConfig?.sheetBlocks)) {
-      this.ensureGenericBlocksInitialized(true);
-    }
-    const cur = this.state.systemConfig || {};
-    const blocks = Array.isArray(cur.sheetBlocks) ? [...cur.sheetBlocks] : [];
+    const { typeId, sheetTabs, sheetBlocks: blocks } = this._readSheetLayout(opts.sheetTypeId);
     const effOpts = kind === 'roll' ? { textMode: 'fixed', clickAction: 'roll', ...opts } : opts;
     const cleanKind = kind === 'roll'
       ? 'text'
@@ -372,13 +505,12 @@ export const SystemServiceMethods = {
       block.placeholder = String(effOpts.placeholder || 'Escribir...');
     }
     blocks.push(block);
-    this.updateSystemConfig({ sheetBlocks: blocks });
+    this._writeSheetLayout(typeId, { sheetTabs, sheetBlocks: blocks });
     return block;
   },
 
-  updateSystemBlock(blockId, patch = {}) {
-    const cur = this.state.systemConfig || {};
-    const blocks = Array.isArray(cur.sheetBlocks) ? [...cur.sheetBlocks] : [];
+  updateSystemBlock(blockId, patch = {}, opts = {}) {
+    const { typeId, sheetTabs, sheetBlocks: blocks } = this._readSheetLayout(opts.sheetTypeId);
     const rawTarget = blocks.find((b) => b.id === blockId);
     if (!rawTarget) return null;
     const target = Selector.normalizeSheetBlock(rawTarget) || rawTarget;
@@ -503,13 +635,12 @@ export const SystemServiceMethods = {
     }
 
     const nextBlocks = blocks.map((b) => (b.id === blockId ? updated : b));
-    this.updateSystemConfig({ sheetBlocks: nextBlocks });
+    this._writeSheetLayout(typeId, { sheetTabs, sheetBlocks: nextBlocks });
     return updated;
   },
 
-  moveSystemBlockOrder(blockId, dir = 1) {
-    const cur = this.state.systemConfig || {};
-    const blocks = Array.isArray(cur.sheetBlocks) ? [...cur.sheetBlocks] : [];
+  moveSystemBlockOrder(blockId, dir = 1, opts = {}) {
+    const { typeId, sheetTabs, sheetBlocks: blocks } = this._readSheetLayout(opts.sheetTypeId);
     const idx = blocks.findIndex((b) => b.id === blockId);
     if (idx < 0) return;
     const tabId = blocks[idx].tabId || 'attrs';
@@ -521,14 +652,14 @@ export const SystemServiceMethods = {
     const tmp = blocks[idx];
     blocks[idx] = blocks[swapIdx];
     blocks[swapIdx] = tmp;
-    this.updateSystemConfig({ sheetBlocks: blocks });
+    this._writeSheetLayout(typeId, { sheetTabs, sheetBlocks: blocks });
   },
 
-  removeSystemBlock(blockId) {
-    const cur = this.state.systemConfig || {};
-    const blocks = Array.isArray(cur.sheetBlocks) ? cur.sheetBlocks.filter((b) => b.id !== blockId) : null;
-    if (!blocks) return;
-    this.updateSystemConfig({ sheetBlocks: blocks });
+  removeSystemBlock(blockId, opts = {}) {
+    const { typeId, sheetTabs, sheetBlocks } = this._readSheetLayout(opts.sheetTypeId);
+    const next = sheetBlocks.filter((b) => b.id !== blockId);
+    if (next.length === sheetBlocks.length) return;
+    this._writeSheetLayout(typeId, { sheetTabs, sheetBlocks: next });
   },
 
   addSheetStatDef(rawLabel, tabId = 'attrs') {

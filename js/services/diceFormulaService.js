@@ -301,7 +301,7 @@ export const DiceFormulaServiceMethods = {
       ac: Number(tok?.ac) || 0,
       ca: Number(tok?.ac) || 0
     };
-    const allBlocks = Selector.getSystemSheetBlocks(this.state);
+    const allBlocks = Selector.getSystemSheetBlocks(this.state, tok);
     const numBlocks = allBlocks.filter((b) => b.kind === 'number');
     const dieVars = {};
     const defs = Selector.getSheetStatsDef(this.state, tok);

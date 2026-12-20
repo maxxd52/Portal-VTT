@@ -235,6 +235,7 @@ export function applyActorTemplateToLiveToken(tok, entry) {
   tok.role = entry.role || tok.role;
   tok.color = entry.color || tok.color;
   tok.isAlly = entry.isAlly !== false;
+  tok.sheetTypeId = String(entry.sheetTypeId || '');
   tok.size = clampTokenSize(entry.size, tok.size || 1);
   tok.ac = Math.max(1, Number(entry.ac) || tok.ac || 12);
   tok.maxHp = nextMax;

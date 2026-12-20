@@ -441,8 +441,10 @@ export const SystemOptionsViewMethods = {
     `;
 
     if (isGeneric && typeof this.renderSheetBlocksInto === 'function') {
-      const allTabs = Selector.getSystemSheetTabs(state);
-      const blocks = Selector.getSystemSheetBlocks(state);
+      const activeTypeId = Service.getActiveEditSheetTypeId();
+      const allTabs = Selector.getSystemSheetTabs(state, activeTypeId);
+      const blocks = Selector.getSystemSheetBlocks(state, activeTypeId);
+      const previewCfg = { ...cfg, sheetTabs: allTabs, sheetBlocks: blocks };
       const activePreviewTab = allTabs.find((t) => t.id === this.sysPreviewTabId) || allTabs[0] || null;
       const baseTok = state.tokens?.find((t) => t.id === state.selectedTokenId) || state.tokens?.[0];
       const previewTok = baseTok
@@ -452,14 +454,14 @@ export const SystemOptionsViewMethods = {
       const headerBox = body.querySelector('#sysPreviewHeaderBlocks');
       const headerBlocks = blocks.filter((b) => (b.tabId || 'attrs') === 'header');
       if (headerBox) {
-        this.renderSheetBlocksInto(headerBox, headerBlocks, previewTok, cfg);
+        this.renderSheetBlocksInto(headerBox, headerBlocks, previewTok, previewCfg);
         this.annotatePreviewBlocks(headerBox, headerBlocks);
       }
       if (activePreviewTab?.mode === 'fixed') {
         const tabBox = body.querySelector('#sysPreviewTabBody');
         const tabBlocks = blocks.filter((b) => (b.tabId || 'attrs') === activePreviewTab.id);
         if (tabBox) {
-          this.renderSheetBlocksInto(tabBox, tabBlocks, previewTok, cfg, { sumTotal: Boolean(activePreviewTab.sumTotal) });
+          this.renderSheetBlocksInto(tabBox, tabBlocks, previewTok, previewCfg, { sumTotal: Boolean(activePreviewTab.sumTotal) });
           this.annotatePreviewBlocks(tabBox, tabBlocks);
         }
       }

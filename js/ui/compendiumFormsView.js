@@ -505,6 +505,21 @@ export const CompendiumFormsViewMethods = {
     this.els.customMapBgRow?.classList.toggle('hidden', mode === 'narrative');
   },
 
+  syncCustomTokenSheetTypeSelect(selectedId = 'default') {
+    const row = this.els.customTokenSheetTypeRow;
+    const sel = this.els.selCustomTokenSheetType;
+    if (!row || !sel) return;
+    const types = Selector.getSystemSheetTypes(Service.state);
+    const show = types.length > 1;
+    row.classList.toggle('hidden', !show);
+    row.classList.toggle('flex', show);
+    const resolved = Selector.resolveSheetTypeId(Service.state, selectedId || 'default');
+    sel.innerHTML = types
+      .map((t) => `<option value="${this.escapeHtml(t.id)}">${this.escapeHtml(t.label)}</option>`)
+      .join('');
+    sel.value = resolved;
+  },
+
   renderCustomTokenPreview() {
     const preview = this.els.btnCustomTokenPreview;
     if (!preview) return;

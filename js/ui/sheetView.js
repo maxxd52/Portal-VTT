@@ -439,8 +439,10 @@ export const SheetViewMethods = {
     }
 
     const sysCfg = state.systemConfig || {};
+    const tabList = Selector.getSystemSheetTabs(state, tok);
     const hasBlocks = Array.isArray(sysCfg.sheetBlocks);
-    const sysBlocks = hasBlocks ? Selector.getSystemSheetBlocks(state) : null;
+    const sysBlocks = hasBlocks ? Selector.getSystemSheetBlocks(state, tok) : null;
+    const tokSysCfg = hasBlocks ? { ...sysCfg, sheetTabs: tabList, sheetBlocks: sysBlocks } : sysCfg;
     const showHp = !hasBlocks && sysCfg.showHp !== false;
     const showDef = !hasBlocks && sysCfg.showDefense !== false;
     const showInit = !hasBlocks && sysCfg.showInit !== false;
@@ -467,10 +469,13 @@ export const SheetViewMethods = {
     const sysResByKey = new Map(sysResSchema.map((r) => [Selector.normalizeStatKey(r.name), r]));
 
     if (this.els.sheetHeaderFixedRow) {
+      const sheetTypes = Selector.getSystemSheetTypes(state);
+      const showTypePicker = state.role === 'gm' && sheetTypes.length > 1;
+      const curTypeId = Selector.resolveSheetTypeId(state, tok);
       if (hasBlocks) {
         const hdrBlocks = sysBlocks.filter((b) => (b.tabId || 'attrs') === 'header');
         if (hdrBlocks.length) {
-          this.renderSheetBlocksInto(this.els.sheetHeaderFixedRow, hdrBlocks, tok, sysCfg);
+          this.renderSheetBlocksInto(this.els.sheetHeaderFixedRow, hdrBlocks, tok, tokSysCfg);
         } else {
           this.els.sheetHeaderFixedRow.innerHTML = '';
         }
@@ -483,7 +488,7 @@ export const SheetViewMethods = {
             ${hdrRolls.length ? '<div class="hdr-fixed-rolls flex flex-wrap gap-1.5"></div>' : ''}
           `;
           if (hdrStats.length) {
-            this.renderStatCardsInto(this.els.sheetHeaderFixedRow.querySelector('.hdr-fixed-stats'), hdrStats, tok, sysCfg, showScores, pb);
+            this.renderStatCardsInto(this.els.sheetHeaderFixedRow.querySelector('.hdr-fixed-stats'), hdrStats, tok, tokSysCfg, showScores, pb);
           }
           if (hdrRolls.length) {
             this.renderFixedRollButtons(this.els.sheetHeaderFixedRow.querySelector('.hdr-fixed-rolls'), hdrRolls, tok);
@@ -492,9 +497,22 @@ export const SheetViewMethods = {
           this.els.sheetHeaderFixedRow.innerHTML = '';
         }
       }
+      if (showTypePicker) {
+        const bar = document.createElement('div');
+        bar.className = 'flex items-center justify-between gap-2 px-1 text-[10px]';
+        bar.innerHTML = `
+          <span class="opacity-60 font-medium">Tipo de ficha</span>
+          <select data-sheet-type-select class="portal-input px-2 py-0.5 text-[10.5px] font-semibold cursor-pointer">
+            ${sheetTypes.map((t) => `<option value="${this.escapeHtml(t.id)}"${t.id === curTypeId ? ' selected' : ''}>${this.escapeHtml(t.label)}</option>`).join('')}
+          </select>
+        `;
+        bar.querySelector('[data-sheet-type-select]')?.addEventListener('change', (e) => {
+          Service.setTokenSheetType(tok.id, e.target.value);
+        });
+        this.els.sheetHeaderFixedRow.prepend(bar);
+      }
     }
 
-    const tabList = Selector.getSystemSheetTabs(state);
     const validTabIds = new Set(tabList.map((t) => t.id));
     const sheetTab = validTabIds.has(this.activeSheetTab) ? this.activeSheetTab : (tabList[0]?.id || 'attrs');
     this.activeSheetTab = sheetTab;
@@ -537,9 +555,9 @@ export const SheetViewMethods = {
             blkWrap.className = 'sheet-attrs-extras flex flex-col gap-1.5';
             paneEl.appendChild(blkWrap);
           }
-          this.renderSheetBlocksInto(blkWrap, tabBlocks, tok, sysCfg, { sumTotal: targetTabObj.sumTotal });
+          this.renderSheetBlocksInto(blkWrap, tabBlocks, tok, tokSysCfg, { sumTotal: targetTabObj.sumTotal });
         } else {
-          this.renderSheetBlocksInto(paneEl, tabBlocks, tok, sysCfg, { sumTotal: targetTabObj.sumTotal });
+          this.renderSheetBlocksInto(paneEl, tabBlocks, tok, tokSysCfg, { sumTotal: targetTabObj.sumTotal });
         }
         return;
       }

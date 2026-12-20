@@ -15,8 +15,8 @@ export const SheetSchemaSelectorMethods = {
   },
 
   getSheetStatsDef(state, tok = null) {
-    const blocks = state?.systemConfig?.sheetBlocks;
-    if (Array.isArray(blocks)) {
+    const blocks = this.getSystemSheetBlocks(state, tok);
+    if (Array.isArray(state?.systemConfig?.sheetBlocks) || blocks.length > 0) {
       return blocks
         .filter((b) => b && b.kind === 'number')
         .map((b) => {
@@ -57,7 +57,64 @@ export const SheetSchemaSelectorMethods = {
     return out;
   },
 
-  getSystemSheetTabs(state) {
+  getSystemSheetTypes(state) {
+    const cfg = state?.systemConfig || {};
+    const defaultTabs = this._getDefaultSheetTabs(state);
+    const defaultBlocks = Array.isArray(cfg.sheetBlocks)
+      ? cfg.sheetBlocks.map((b) => this.normalizeSheetBlock(b)).filter(Boolean)
+      : [];
+    const rawTypes = Array.isArray(cfg.sheetTypes) ? cfg.sheetTypes : [];
+    if (rawTypes.length === 0) {
+      return [{ id: 'default', label: 'Personaje', sheetTabs: defaultTabs, sheetBlocks: defaultBlocks }];
+    }
+    const seen = new Set();
+    const out = [];
+    for (const raw of rawTypes) {
+      if (!raw || typeof raw !== 'object') continue;
+      const id = String(raw.id || '').trim();
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      const isDefault = id === 'default';
+      const tabs = isDefault
+        ? defaultTabs
+        : (Array.isArray(raw.sheetTabs) ? raw.sheetTabs : [])
+            .map((t) => ({
+              id: String(t?.id || '').trim(),
+              label: String(t?.label || '').trim() || 'Pestaña',
+              mode: t?.mode === 'items' ? 'items' : 'fixed',
+              sumTotal: Boolean(t?.sumTotal)
+            }))
+            .filter((t) => t.id);
+      const blocks = isDefault
+        ? defaultBlocks
+        : (Array.isArray(raw.sheetBlocks) ? raw.sheetBlocks : []).map((b) => this.normalizeSheetBlock(b)).filter(Boolean);
+      out.push({
+        id,
+        label: String(raw.label || (isDefault ? 'Personaje' : 'Ficha')).trim() || 'Ficha',
+        sheetTabs: tabs.length > 0 ? tabs : [{ id: 'attrs', label: 'Atributos', mode: 'fixed', sumTotal: false }],
+        sheetBlocks: blocks
+      });
+    }
+    const defIdx = out.findIndex((t) => t.id === 'default');
+    if (defIdx < 0) {
+      out.unshift({ id: 'default', label: 'Personaje', sheetTabs: defaultTabs, sheetBlocks: defaultBlocks });
+    } else if (defIdx > 0) {
+      const [defEntry] = out.splice(defIdx, 1);
+      out.unshift(defEntry);
+    }
+    return out;
+  },
+
+  resolveSheetTypeId(state, tokOrId = null) {
+    const rawId = typeof tokOrId === 'string'
+      ? tokOrId.trim()
+      : String(tokOrId?.sheetTypeId || '').trim();
+    if (!rawId || rawId === 'default') return 'default';
+    const types = Array.isArray(state?.systemConfig?.sheetTypes) ? state.systemConfig.sheetTypes : [];
+    return types.some((t) => t && t.id === rawId) ? rawId : 'default';
+  },
+
+  _getDefaultSheetTabs(state) {
     const cfg = state?.systemConfig || {};
     if (Array.isArray(cfg.sheetTabs) && cfg.sheetTabs.length > 0) {
       return cfg.sheetTabs
@@ -92,12 +149,21 @@ export const SheetSchemaSelectorMethods = {
     return list;
   },
 
-  getSystemItemTabs(state) {
-    return this.getSystemSheetTabs(state).filter((t) => t.mode === 'items');
+  getSystemSheetTabs(state, tokOrId = null) {
+    const typeId = this.resolveSheetTypeId(state, tokOrId);
+    if (typeId !== 'default') {
+      const entry = this.getSystemSheetTypes(state).find((t) => t.id === typeId);
+      if (entry) return entry.sheetTabs;
+    }
+    return this._getDefaultSheetTabs(state);
   },
 
-  resolveItemTabId(state, rawKind) {
-    const itemTabs = this.getSystemItemTabs(state);
+  getSystemItemTabs(state, tokOrId = null) {
+    return this.getSystemSheetTabs(state, tokOrId).filter((t) => t.mode === 'items');
+  },
+
+  resolveItemTabId(state, rawKind, tokOrId = null) {
+    const itemTabs = this.getSystemItemTabs(state, tokOrId);
     if (!itemTabs.length) return 'equipment';
     const k = String(rawKind || '').trim();
     if (itemTabs.some((t) => t.id === k)) return k;
@@ -174,7 +240,12 @@ export const SheetSchemaSelectorMethods = {
     };
   },
 
-  getSystemSheetBlocks(state) {
+  getSystemSheetBlocks(state, tokOrId = null) {
+    const typeId = this.resolveSheetTypeId(state, tokOrId);
+    if (typeId !== 'default') {
+      const entry = this.getSystemSheetTypes(state).find((t) => t.id === typeId);
+      if (entry) return entry.sheetBlocks;
+    }
     const blocks = state?.systemConfig?.sheetBlocks;
     return Array.isArray(blocks) ? blocks.map((b) => this.normalizeSheetBlock(b)).filter(Boolean) : [];
   },

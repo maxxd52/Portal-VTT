@@ -19,9 +19,11 @@ export const SheetBlocksViewMethods = {
       return;
     }
 
-    const evalState = Service?.state?.systemConfig?.sheetBlocks
-      ? Service.state
-      : { systemConfig: { ...(sysCfg || {}), sheetBlocks: blocks } };
+    const evalState = Array.isArray(sysCfg?.sheetBlocks)
+      ? { ...(Service?.state || {}), systemConfig: { ...(Service?.state?.systemConfig || {}), ...sysCfg, sheetBlocks: sysCfg.sheetBlocks } }
+      : Service?.state?.systemConfig?.sheetBlocks
+        ? Service.state
+        : { systemConfig: { ...(sysCfg || {}), sheetBlocks: blocks } };
 
     const ensureTokRes = (blk) => {
       if (!Array.isArray(tok.resources)) tok.resources = [];

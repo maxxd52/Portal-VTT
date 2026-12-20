@@ -277,6 +277,8 @@ export function collectViewElements() {
     inpCustomTokenPublicDesc: byId('inpCustomTokenPublicDesc'),
     inpCustomTokenFolder: byId('inpCustomTokenFolder'),
     customTokenColorGrid: byId('customTokenColorGrid'),
+    customTokenSheetTypeRow: byId('customTokenSheetTypeRow'),
+    selCustomTokenSheetType: byId('selCustomTokenSheetType'),
     customItemForm: byId('customItemForm'),
     lblCustomItemFormTitle: byId('lblCustomItemFormTitle'),
     btnCancelCustomItem: byId('btnCancelCustomItem'),

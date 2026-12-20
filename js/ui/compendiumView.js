@@ -198,6 +198,7 @@ export const CompendiumViewMethods = {
       this.setCustomTokenItemsPickerOpen(false);
       this.syncCustomTokenSizeSeg();
       this.syncCustomTokenAllyHint();
+      this.syncCustomTokenSheetTypeSelect?.(a.sheetTypeId || 'default');
       this.renderCustomTokenStatsGrid(Service.state, a.stats || {});
       this.pendingCustomTokenItems = Array.isArray(a.starterItems)
         ? [...a.starterItems]

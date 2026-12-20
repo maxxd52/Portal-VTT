@@ -58,6 +58,7 @@ export const CompendiumEventsViewMethods = {
       this.syncCustomSceneryKindSeg?.();
       this.selectedCustomMapMode = 'tactical';
       this.syncCustomMapModeSeg();
+      this.syncCustomTokenSheetTypeSelect?.('default');
       this.selectedItemUsageMode = 'permanent';
       this.syncCustomItemUsageSeg(true);
       if (this.els.selCustomMapWeather) this.els.selCustomMapWeather.value = 'none';
@@ -482,6 +483,7 @@ export const CompendiumEventsViewMethods = {
         role: this.els.inpCustomTokenRole.value.trim() || (isAlly ? 'Protagonista' : 'Secundario'),
         folder: this.els.inpCustomTokenFolder.value.trim(),
         isAlly,
+        sheetTypeId: this.els.selCustomTokenSheetType?.value || 'default',
         size: clampTokenSize(this.selectedTokenSize, 1),
         visionMeters,
         lightMeters,

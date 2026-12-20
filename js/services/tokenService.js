@@ -422,6 +422,10 @@ export const TokenServiceMethods = {
       role: sourceTpl.role || (isAlly ? 'Protagonista' : 'Secundario'),
       color: sourceTpl.color || (isAlly ? '#8b5cf6' : '#ef4444'),
       isAlly,
+      sheetTypeId: (() => {
+        const raw = String(sourceTpl.sheetTypeId || '').trim();
+        return raw && raw !== 'default' ? raw : '';
+      })(),
       visionMeters:
         sourceTpl.visionMeters !== null &&
         sourceTpl.visionMeters !== undefined &&
@@ -848,6 +852,19 @@ export const TokenServiceMethods = {
     this.recordEvent('BANDO_FICHA', `${tok.name}: ${tok.isAlly ? 'Protagonista' : 'Secundario'}`);
     this.notify({ redrawFog: true });
     return tok.isAlly;
+  },
+
+  setTokenSheetType(tokenId, rawTypeId) {
+    if (this.state.role !== 'gm') return false;
+    const tok = this.state.tokens.find((t) => t && t.id === tokenId);
+    if (!tok) return false;
+    const resolved = Selector.resolveSheetTypeId(this.state, rawTypeId || 'default');
+    tok.sheetTypeId = resolved === 'default' ? '' : resolved;
+    const label = Selector.getSystemSheetTypes(this.state).find((t) => t.id === resolved)?.label || 'Personaje';
+    this.recordEvent('TIPO_FICHA', `${tok.name}: ${label}`);
+    this.syncWorldToPeers();
+    this.notify();
+    return true;
   },
 
   toggleTokenOwnership(tokenId) {
