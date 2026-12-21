@@ -2,8 +2,8 @@
    BUILTIN SYSTEM PACKAGES: DATA-DRIVEN STARTER SYSTEMS (.rattle-system.json)
    ========================================================================== */
 
-import { GENERIC_STARTER_BLOCKS, SYSTEM_PRESETS } from '../core/model.js?v=20261218a1';
-import { createDefaultGmScreen } from './gmScreenPresets.js?v=20261218a1';
+import { GENERIC_STARTER_BLOCKS, SYSTEM_PRESETS } from '../core/model.js?v=20261220a1';
+import { createDefaultGmScreen } from './gmScreenPresets.js?v=20261220a1';
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
 
@@ -77,14 +77,126 @@ const PBTA_THREAT_BLOCKS = [
   { id: 'pbta_t_imp', kind: 'text', textMode: 'input', key: 'impulso', label: 'Impulso', tabId: 'attrs', size: '1/1' }
 ];
 
+const STARTER_LICENSE = 'CC0-1.0';
+const STARTER_ATTRIBUTION = 'Plantillas base originales de RattleVTT (libres para clonar y adaptar).';
+
+const D20_STARTER_ITEMS = [
+  {
+    key: 'tpl-d20-weapon',
+    name: '[Plantilla] Arma cuerpo a cuerpo',
+    kind: 'equipment',
+    usageMode: 'permanent',
+    icon: 'sword',
+    color: '#60a5fa',
+    message: 'Duplica esta escaleta para crear armas cuerpo a cuerpo con ataque y daño.',
+    steps: [
+      { type: 'roll', rollKind: 'self', label: 'Ataque', formula: '1d20+@fue', resultMode: 'inherit', allowHpAction: false, isHeal: false },
+      { type: 'roll', rollKind: 'self', label: 'Daño', formula: '1d8+@fue', resultMode: 'sum', allowHpAction: true, isHeal: false },
+      { type: 'modify', label: 'Aplicar daño', effectMode: 'damage', targetScope: 'targets', resourceKey: 'hp' }
+    ]
+  },
+  {
+    key: 'tpl-d20-spell-area',
+    name: '[Plantilla] Conjuro de área',
+    kind: 'ability',
+    usageMode: 'charges',
+    maxUses: 2,
+    icon: 'flame',
+    color: '#f97316',
+    message: 'Conjuro de área con tirada de salvación previa y daño en zona.',
+    steps: [
+      { type: 'targets', label: 'Área', shape: 'circle', maxTargets: 4, radiusCells: 2 },
+      { type: 'roll', rollKind: 'request', label: 'Salvación DES', formula: '1d20+@des', statKey: 'des', dc: 13 },
+      { type: 'roll', rollKind: 'self', label: 'Daño de área', formula: '2d6', resultMode: 'sum', allowHpAction: true, isHeal: false },
+      { type: 'modify', label: 'Aplicar daño', effectMode: 'damage', targetScope: 'targets', resourceKey: 'hp' }
+    ]
+  },
+  {
+    key: 'tpl-d20-feat-passive',
+    name: '[Plantilla] Dote / Rasgo pasivo',
+    kind: 'ability',
+    usageMode: 'permanent',
+    icon: 'shield',
+    color: '#a78bfa',
+    passives: [{ target: 'ac', value: 1 }],
+    message: 'Duplica esta escaleta para otorgar bonificadores pasivos permanentes al equipar.'
+  },
+  {
+    key: 'tpl-d20-potion',
+    name: '[Plantilla] Consumible de curación',
+    kind: 'equipment',
+    usageMode: 'consumable',
+    maxUses: 2,
+    icon: 'heart',
+    color: '#10b981',
+    message: 'Consumible con cargas que restaura Salud al usarse.',
+    steps: [
+      { type: 'roll', rollKind: 'self', label: 'Curación', formula: '2d4+2', resultMode: 'sum', allowHpAction: true, isHeal: true },
+      { type: 'modify', label: 'Restaurar Salud', effectMode: 'heal', targetScope: 'targets', resourceKey: 'hp' }
+    ]
+  },
+  {
+    key: 'tpl-d20-scaling',
+    name: '[Plantilla] Truco escalable',
+    kind: 'ability',
+    usageMode: 'permanent',
+    icon: 'sparkle',
+    color: '#38bdf8',
+    message: 'Usa escala() para aumentar dados automáticamente según el nivel.',
+    steps: [
+      { type: 'roll', rollKind: 'self', label: 'Ataque mágico', formula: '1d20+@int', resultMode: 'inherit', allowHpAction: false, isHeal: false },
+      { type: 'roll', rollKind: 'self', label: 'Daño escalable', formula: 'escala(@nivel, 0:1d10, 5:2d10, 11:3d10)', resultMode: 'sum', allowHpAction: true, isHeal: false },
+      { type: 'modify', label: 'Aplicar daño', effectMode: 'damage', targetScope: 'targets', resourceKey: 'hp' }
+    ]
+  }
+];
+
+const PBTA_STARTER_ITEMS = [
+  {
+    key: 'tpl-pbta-move',
+    name: '[Plantilla] Movimiento básico',
+    kind: 'ability',
+    usageMode: 'permanent',
+    icon: 'sparkle',
+    color: '#f59e0b',
+    message: '10+: Éxito total · 7-9: Éxito con coste o elección · 6-: Fallo / Movimiento GM.',
+    steps: [
+      { type: 'roll', rollKind: 'self', label: 'Tirada 2d6', formula: '2d6+@impetu', resultMode: 'inherit', allowHpAction: false, isHeal: false }
+    ]
+  },
+  {
+    key: 'tpl-pbta-gear',
+    name: '[Plantilla] Equipo con usos',
+    kind: 'equipment',
+    usageMode: 'consumable',
+    maxUses: 3,
+    icon: 'bag',
+    color: '#60a5fa',
+    message: 'Duplica esta escaleta para equipo con etiquetas narrativas y usos limitados.'
+  },
+  {
+    key: 'tpl-pbta-edge',
+    name: '[Plantilla] Ventaja pasiva',
+    kind: 'ability',
+    usageMode: 'permanent',
+    icon: 'shield',
+    color: '#10b981',
+    passives: [{ target: 'ac', value: 1 }],
+    message: 'Rasgo o protección pasiva que suma +1 a Armadura mientras esté activo.'
+  }
+];
+
 export const BUILTIN_SYSTEM_PACKAGES = [
   {
     format: 'rattle-system',
     schemaVersion: 1,
+    packageType: 'system',
     id: 'sys-generic',
     name: 'Sistema Genérico',
     version: '1.0.0',
     author: 'RattleVTT',
+    license: STARTER_LICENSE,
+    attribution: STARTER_ATTRIBUTION,
     locked: false,
     systemConfig: {
       rollFormula: SYSTEM_PRESETS.free.rollFormula,
@@ -107,10 +219,13 @@ export const BUILTIN_SYSTEM_PACKAGES = [
   {
     format: 'rattle-system',
     schemaVersion: 1,
+    packageType: 'system',
     id: 'sys-d20-fantasy',
     name: 'Fantasía D20',
     version: '1.0.0',
     author: 'RattleVTT',
+    license: STARTER_LICENSE,
+    attribution: STARTER_ATTRIBUTION,
     locked: true,
     systemConfig: {
       rollFormula: '1d20+@stat',
@@ -127,15 +242,18 @@ export const BUILTIN_SYSTEM_PACKAGES = [
       { label: 'Dificultad (CD)', detail: 'Fácil 10 · Media 15 · Difícil 20 · Muy difícil 25' },
       { label: 'Ventaja / Desventaja', detail: 'Tira 2d20 y conserva el mayor (Ventaja) o menor (Desventaja).' }
     ]),
-    compendium: { actors: [], items: [] }
+    compendium: { actors: [], items: clone(D20_STARTER_ITEMS) }
   },
   {
     format: 'rattle-system',
     schemaVersion: 1,
+    packageType: 'system',
     id: 'sys-pbta-2d6',
     name: 'Narrativo 2d6',
     version: '1.0.0',
     author: 'RattleVTT',
+    license: STARTER_LICENSE,
+    attribution: STARTER_ATTRIBUTION,
     locked: true,
     systemConfig: {
       rollFormula: '2d6+@stat',
@@ -155,6 +273,6 @@ export const BUILTIN_SYSTEM_PACKAGES = [
       { label: 'Resolución 2d6', detail: '10+: Éxito total · 7-9: Éxito con coste · 6-: Fallo / Movimiento GM' },
       { label: 'Movimientos de GM', detail: 'Anunciar peligro futuro · Separarlos · Agotar recursos · Ofrecer oportunidad con coste' }
     ]),
-    compendium: { actors: [], items: [] }
+    compendium: { actors: [], items: clone(PBTA_STARTER_ITEMS) }
   }
 ];

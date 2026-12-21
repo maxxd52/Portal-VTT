@@ -8,10 +8,10 @@ globalThis.window = globalThis.window || {
 };
 globalThis.document = globalThis.document || { activeElement: null };
 
-const { Service } = await import('../js/core/service.js?v=20261218a1');
-const { View } = await import('../js/core/view.js?v=20261218a1');
-const { createInitialState } = await import('../js/core/model.js?v=20261218a1');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261218a1');
+const { Service } = await import('../js/core/service.js?v=20261220a1');
+const { View } = await import('../js/core/view.js?v=20261220a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261220a1');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261220a1');
 
 function makeClassList(initial = []) {
   const set = new Set(initial);

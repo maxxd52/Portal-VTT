@@ -21,9 +21,9 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261218a1');
-const { Selector } = await import('../js/core/selector.js?v=20261218a1');
-const { Service } = await import('../js/core/service.js?v=20261218a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261220a1');
+const { Selector } = await import('../js/core/selector.js?v=20261220a1');
+const { Service } = await import('../js/core/service.js?v=20261220a1');
 const {
   MAP_TILE_LAYERS,
   MAP_TILE_MAX_SIZE,
@@ -41,22 +41,22 @@ const {
   resizeMapTileFromHandle,
   rotateMapTileTowardPoint,
   translateMapTile
-} = await import('../js/utils/mapTileModel.js?v=20261218a1');
+} = await import('../js/utils/mapTileModel.js?v=20261220a1');
 const {
   collectReferencedMediaIds,
   filterVisibleMapTiles
-} = await import('../js/utils/worldRedaction.js?v=20261218a1');
+} = await import('../js/utils/worldRedaction.js?v=20261220a1');
 const {
   compactWorldForSeatWire,
   createSeatSyncCache,
   hydrateWorldFromWire
-} = await import('../js/utils/worldSyncDelta.js?v=20261218a1');
+} = await import('../js/utils/worldSyncDelta.js?v=20261220a1');
 const {
   parseDragSpec,
   resolveDropAction,
   shouldCollapseVaultOnMobileDrag
-} = await import('../js/utils/compendiumDragModel.js?v=20261218a1');
-const { MapTilesViewMethods } = await import('../js/ui/mapTilesView.js?v=20261218a1');
+} = await import('../js/utils/compendiumDragModel.js?v=20261220a1');
+const { MapTilesViewMethods } = await import('../js/ui/mapTilesView.js?v=20261220a1');
 
 test('normalizeMapTile applies defaults, clamps bounds, and normalizes layer & rotation', () => {
   assert.deepEqual(MAP_TILE_LAYERS, ['under', 'over', 'roof']);
@@ -714,7 +714,7 @@ test('REV2-RED: partial applyFullWorldState preserves customPropPacks, edit form
     Service.syncWorldToPeers = prevSync;
   }
 
-  const { CompendiumFormsViewMethods } = await import('../js/ui/compendiumFormsView.js?v=20261218a1');
+  const { CompendiumFormsViewMethods } = await import('../js/ui/compendiumFormsView.js?v=20261220a1');
   const makeClassList = () => ({
     _set: new Set(),
     toggle(c, f) { if (f) this._set.add(c); else this._set.delete(c); },

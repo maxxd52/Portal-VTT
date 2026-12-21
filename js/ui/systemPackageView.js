@@ -2,20 +2,23 @@
    SYSTEM PACKAGE VIEW: LIBRARY, LOCKED BANNER & EXPORT / IMPORT .rattle-system.json
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261218a1';
-import { Service } from '../core/service.js?v=20261218a1';
-import { makeSystemPackageFilename } from '../utils/systemPackageModel.js?v=20261218a1';
+import { Selector } from '../core/selector.js?v=20261220a1';
+import { Service } from '../core/service.js?v=20261220a1';
+import { makeSystemPackageFilename } from '../utils/systemPackageModel.js?v=20261220a1';
 
 export const SystemPackageViewMethods = {
   renderSystemLockedBanner(state) {
     if (!state?.systemConfig?.locked) return '';
     const esc = (s) => this.escapeHtml(s);
-    const sysName = state.systemConfig?.packageMeta?.name || 'Sistema';
+    const meta = state.systemConfig?.packageMeta || {};
+    const sysName = meta.name || 'Sistema';
+    const licenseLine = [meta.license, meta.attribution].filter(Boolean).join(' · ');
     return `
       <div class="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
         <div class="min-w-0">
           <span class="font-semibold text-amber-200 block truncate">🔒 Sistema en modo solo lectura · ${esc(sysName)}</span>
           <span class="text-[10px] opacity-75 block">Las fichas y estados están protegidos contra cambios accidentales.</span>
+          ${licenseLine ? `<span class="text-[9.5px] opacity-60 block truncate mt-0.5">${esc(licenseLine)}</span>` : ''}
         </div>
         <button type="button" id="btnSysUnlockClone" class="portal-btn portal-btn-accent px-2.5 py-1 rounded-lg text-[10.5px] font-semibold shrink-0">
           Clonar para editar
@@ -39,11 +42,14 @@ export const SystemPackageViewMethods = {
       const isCurrent = activePkgId && activePkgId === entry.id;
       const badge = entry.isBuiltin ? 'Oficial' : 'Local';
       const lockIcon = entry.locked ? ' · 🔒' : '';
+      const tplCount = Array.isArray(entry.compendium?.items) ? entry.compendium.items.length : 0;
+      const tplBadge = tplCount > 0 ? ` · ${tplCount} plantillas` : '';
+      const licBadge = entry.license ? ` · ${esc(entry.license)}` : '';
       return `
         <div class="portal-settings-row gap-2">
           <div class="min-w-0 flex-1">
             <div class="text-xs font-semibold truncate">${esc(entry.name || 'Sistema')}</div>
-            <div class="text-[10px] opacity-60 truncate">${badge}${lockIcon}${isCurrent ? ' · Activo' : ''}</div>
+            <div class="text-[10px] opacity-60 truncate">${badge}${lockIcon}${licBadge}${tplBadge}${isCurrent ? ' · Activo' : ''}</div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <button type="button" data-sys-lib-apply="${esc(entry.id)}" class="portal-btn ${isCurrent ? 'portal-panel opacity-75' : 'portal-btn-accent'} px-2.5 py-1 rounded-lg text-[10.5px] font-semibold">
@@ -87,6 +93,9 @@ export const SystemPackageViewMethods = {
               </button>
               <button type="button" id="btnSysExportPackage" class="portal-btn portal-panel flex-1 min-w-[110px] px-2.5 py-1.5 rounded-xl text-[11px] font-semibold">
                 Exportar .json
+              </button>
+              <button type="button" id="btnSysExportPack" class="portal-btn portal-panel flex-1 min-w-[110px] px-2.5 py-1.5 rounded-xl text-[11px] font-semibold" title="Exporta solo actores y complementos del Baúl sin reglas del sistema">
+                Exportar pack
               </button>
               <button type="button" id="btnSysImportPackage" class="portal-btn portal-btn-accent flex-1 min-w-[110px] px-2.5 py-1.5 rounded-xl text-[11px] font-semibold">
                 Importar .json
@@ -146,21 +155,39 @@ export const SystemPackageViewMethods = {
       });
     });
 
-    body.querySelector('#btnSysExportPackage')?.addEventListener('click', () => {
-      const includeCompendium = Boolean(chk?.checked);
-      const name = Service.state.systemConfig?.packageMeta?.name || Service.state.room?.moduleTitle || 'Sistema';
-      const pkg = Service.exportSystemPackage({ name, includeCompendium });
+    const downloadPkgJson = (pkg, filename) => {
       const json = JSON.stringify(pkg, null, 2);
       const blob = new Blob([json], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = makeSystemPackageFilename(name);
+      a.download = filename;
       document.body.appendChild(a);
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+
+    body.querySelector('#btnSysExportPackage')?.addEventListener('click', () => {
+      const includeCompendium = Boolean(chk?.checked);
+      const name = Service.state.systemConfig?.packageMeta?.name || Service.state.room?.moduleTitle || 'Sistema';
+      const pkg = Service.exportSystemPackage({ name, includeCompendium });
+      downloadPkgJson(pkg, makeSystemPackageFilename(name));
       this.showActionToast(`Sistema "${pkg.name}" exportado (.json).`);
+    });
+
+    body.querySelector('#btnSysExportPack')?.addEventListener('click', () => {
+      const hasActors = Array.isArray(Service.state.customActors) && Service.state.customActors.length > 0;
+      const hasItems = Array.isArray(Service.state.customItems) && Service.state.customItems.length > 0;
+      if (!hasActors && !hasItems) {
+        this.showActionToast('El Baúl está vacío: crea personajes o complementos primero.');
+        return;
+      }
+      const baseName = Service.state.systemConfig?.packageMeta?.name || Service.state.room?.moduleTitle || 'Complementos';
+      const packName = `${baseName} · Pack`;
+      const pkg = Service.exportSystemPackage({ name: packName, packageType: 'pack', includeCompendium: true });
+      downloadPkgJson(pkg, makeSystemPackageFilename(packName, 'pack'));
+      this.showActionToast(`Pack "${pkg.name}" exportado (.rattle-pack.json).`);
     });
 
     const fileInp = body.querySelector('#fileSysImportPackage');
@@ -178,13 +205,19 @@ export const SystemPackageViewMethods = {
           this.showActionToast(res.error || 'No se pudo importar el sistema.');
           return;
         }
-        this.selectedSysBlockId = null;
-        this.sysPreviewTabId = Selector.getSystemSheetTabs(Service.state, 'default')[0]?.id || 'attrs';
+        if (res.mode !== 'pack') {
+          this.selectedSysBlockId = null;
+          this.sysPreviewTabId = Selector.getSystemSheetTabs(Service.state, 'default')[0]?.id || 'attrs';
+        }
         this.renderSystemModal(Service.state);
         const extra = (res.importedActors || res.importedItems)
           ? ` (+${res.importedActors} PJs, +${res.importedItems} comp.)`
           : '';
-        this.showActionToast(`Sistema "${res.pkg.name}" importado${extra}.`);
+        this.showActionToast(
+          res.mode === 'pack'
+            ? `Complementos "${res.pkg.name}" importados${extra}.`
+            : `Sistema "${res.pkg.name}" importado${extra}.`
+        );
       } catch (_) {
         this.showActionToast('Error al leer el archivo de sistema.');
       }

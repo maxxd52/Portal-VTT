@@ -2,12 +2,12 @@
    SYSTEM SERVICE: PRESETS, REGLAS DEL PORTAL Y CONSTRUCTOR DE PESTAÑAS/ATRIBUTOS
    ========================================================================== */
 
-import { DEFAULT_STATUS_DEFS, SYSTEM_PRESETS } from '../core/model.js?v=20261218a1';
-import { Selector } from '../core/selector.js?v=20261218a1';
-import { createDefaultGmScreen } from '../data/gmScreenPresets.js?v=20261218a1';
-import { DEFAULT_VISION_CONFIG, normalizeVisionConfig } from '../utils/lightingModel.js?v=20261218a1';
-import { buildSystemPackage, parseSystemPackage } from '../utils/systemPackageModel.js?v=20261218a1';
-import { BUILTIN_SYSTEM_PACKAGES } from '../data/systemPackages.js?v=20261218a1';
+import { DEFAULT_STATUS_DEFS, SYSTEM_PRESETS } from '../core/model.js?v=20261220a1';
+import { Selector } from '../core/selector.js?v=20261220a1';
+import { createDefaultGmScreen } from '../data/gmScreenPresets.js?v=20261220a1';
+import { DEFAULT_VISION_CONFIG, normalizeVisionConfig } from '../utils/lightingModel.js?v=20261220a1';
+import { buildSystemPackage, parseSystemPackage } from '../utils/systemPackageModel.js?v=20261220a1';
+import { BUILTIN_SYSTEM_PACKAGES } from '../data/systemPackages.js?v=20261220a1';
 
 const SYSTEM_LIBRARY_STORAGE_KEY = 'portal_vtt_system_library_v1';
 
@@ -107,7 +107,12 @@ export const SystemServiceMethods = {
       vision: patch.vision ? normalizeVisionConfig(patch.vision) : normalizeVisionConfig(cur.vision || {})
     };
     if (patch.resultMode && this.state.dice) {
-      this.state.dice.resultMode = patch.resultMode;
+      const validDiceModes = ['sum', 'each', 'max', 'min', 'success'];
+      if (validDiceModes.includes(patch.resultMode)) {
+        this.state.dice.resultMode = patch.resultMode;
+      } else if (!validDiceModes.includes(this.state.dice.resultMode)) {
+        this.state.dice.resultMode = 'sum';
+      }
     }
     if (patch.successThreshold !== undefined && this.state.dice) {
       this.state.dice.successThreshold = Math.max(1, Number(patch.successThreshold) || 6);
@@ -967,48 +972,55 @@ export const SystemServiceMethods = {
 
     this.pushUndoSnapshot?.();
     const { pkg } = parsed;
-    this.activeEditSheetTypeId = 'default';
-    const baseCfg = {
-      rollFormula: SYSTEM_PRESETS.free.rollFormula,
-      initiativeFormula: SYSTEM_PRESETS.free.initiativeFormula,
-      resultMode: SYSTEM_PRESETS.free.resultMode || 'none',
-      successThreshold: SYSTEM_PRESETS.free.successThreshold || 6,
-      showHp: true,
-      showDefense: true,
-      showInit: true,
-      showLevelPb: true,
-      showScores: true,
-      autoInitiative: true,
-      combatTrackerPublic: true,
-      enabledTabs: { skills: true, traits: true, inventory: true },
-      customTabs: [],
-      sheetTabs: null,
-      sheetBlocks: null,
-      sheetTypes: null,
-      fixedRolls: [],
-      resourceSchema: [],
-      statusesSchema: null,
-      vision: normalizeVisionConfig({})
-    };
-    this.state.systemConfig = baseCfg;
-    this.updateSystemConfig({
-      ...pkg.systemConfig,
-      statusesSchema: pkg.systemConfig.statusesSchema ?? null,
-      locked: Boolean(pkg.locked),
-      packageMeta: {
-        id: pkg.id,
-        name: pkg.name,
-        version: pkg.version,
-        author: pkg.author
+    const isPack = pkg.packageType === 'pack';
+
+    if (!isPack) {
+      this.activeEditSheetTypeId = 'default';
+      const baseCfg = {
+        rollFormula: SYSTEM_PRESETS.free.rollFormula,
+        initiativeFormula: SYSTEM_PRESETS.free.initiativeFormula,
+        resultMode: SYSTEM_PRESETS.free.resultMode || 'none',
+        successThreshold: SYSTEM_PRESETS.free.successThreshold || 6,
+        showHp: true,
+        showDefense: true,
+        showInit: true,
+        showLevelPb: true,
+        showScores: true,
+        autoInitiative: true,
+        combatTrackerPublic: true,
+        enabledTabs: { skills: true, traits: true, inventory: true },
+        customTabs: [],
+        sheetTabs: null,
+        sheetBlocks: null,
+        sheetTypes: null,
+        fixedRolls: [],
+        resourceSchema: [],
+        statusesSchema: null,
+        vision: normalizeVisionConfig({})
+      };
+      this.state.systemConfig = baseCfg;
+      this.updateSystemConfig({
+        ...pkg.systemConfig,
+        statusesSchema: pkg.systemConfig.statusesSchema ?? null,
+        locked: Boolean(pkg.locked),
+        packageMeta: {
+          id: pkg.id,
+          name: pkg.name,
+          version: pkg.version,
+          author: pkg.author,
+          license: pkg.license || '',
+          attribution: pkg.attribution || '',
+          sourceUrl: pkg.sourceUrl || ''
+        }
+      });
+      if (Array.isArray(pkg.gmScreen?.tabs) && Array.isArray(pkg.gmScreen?.widgets)) {
+        this.state.gmScreen = JSON.parse(JSON.stringify(pkg.gmScreen));
       }
-    });
-    if (Array.isArray(pkg.gmScreen?.tabs) && Array.isArray(pkg.gmScreen?.widgets)) {
-      this.state.gmScreen = JSON.parse(JSON.stringify(pkg.gmScreen));
     }
 
     let importedActors = 0;
     let importedItems = 0;
-    if (mergeCompendium && pkg.compendium) {
+    if ((isPack || mergeCompendium) && pkg.compendium) {
       if (!Array.isArray(this.state.customActors)) this.state.customActors = [];
       for (const actor of pkg.compendium.actors || []) {
         const key = String(actor.key || '').trim() || `sys-act-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
@@ -1029,10 +1041,10 @@ export const SystemServiceMethods = {
       }
     }
 
-    this.recordEvent('SISTEMA', `Paquete importado: ${pkg.name}`);
+    this.recordEvent('SISTEMA', isPack ? `Complementos importados: ${pkg.name}` : `Paquete importado: ${pkg.name}`);
     this.syncWorldToPeers();
-    this.notify({ redrawFog: true, flushVault: true });
-    return { ok: true, pkg, importedActors, importedItems };
+    this.notify(isPack ? { flushVault: true } : { redrawFog: true, flushVault: true });
+    return { ok: true, pkg, importedActors, importedItems, mode: pkg.packageType };
   },
 
   _readCustomSystemLibrary() {

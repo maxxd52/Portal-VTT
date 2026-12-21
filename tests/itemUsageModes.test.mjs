@@ -7,9 +7,9 @@ if (!globalThis.window) {
   globalThis.window = { location: { search: '' }, innerWidth: 1280, innerHeight: 720 };
 }
 
-const { createInitialState } = await import('../js/core/model.js?v=20261218a1');
-const { Service } = await import('../js/core/service.js?v=20261218a1');
-const { normalizeItemUsage } = await import('../js/utils/tokenTemplateSync.js?v=20261218a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261220a1');
+const { Service } = await import('../js/core/service.js?v=20261220a1');
+const { normalizeItemUsage } = await import('../js/utils/tokenTemplateSync.js?v=20261220a1');
 
 function setupToken() {
   Service.cancelAllTokenGlides();

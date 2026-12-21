@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { Dice3DEngine } from '../js/services/dice3dEngine.js?v=20261218a1';
+import { Dice3DEngine } from '../js/services/dice3dEngine.js?v=20261220a1';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
