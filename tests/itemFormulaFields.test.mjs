@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 
 globalThis.window = globalThis.window || {
   location: { search: '', origin: 'http://localhost', pathname: '/' }
@@ -242,4 +243,16 @@ test('passive formula applies resolved delta on equip and reverses exact applied
     Service.notify = prevNotify;
     Service.recordEvent = prevRecordEvent;
   }
+});
+
+test('itemCreatorView uses unified 2-row + fx + adv drawer anatomy across all 3 sequence cards', () => {
+  const src = fs.readFileSync(new URL('../js/ui/itemCreatorView.js', import.meta.url), 'utf8');
+  const helperSrc = fs.readFileSync(new URL('../js/ui/formulaHelperView.js', import.meta.url), 'utf8');
+  const combined = src + helperSrc;
+  assert.match(src, /activeAdvBlockIdx\s*:\s*null/);
+  assert.match(combined, /renderAdvToggle\s*\(/);
+  assert.match(combined, /data-b-adv=/);
+  assert.match(src, /data-b-tmode=/);
+  const lineCount = src.split(/\r?\n/).length;
+  assert.ok(lineCount <= 660, `Expected itemCreatorView.js <= 660 lines, got ${lineCount}`);
 });

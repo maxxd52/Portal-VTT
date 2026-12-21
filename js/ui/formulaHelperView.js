@@ -13,6 +13,23 @@ export const FormulaHelperViewMethods = {
     return `<button type="button" data-fh-toggle="${this.escapeHtml(helperKey)}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[9.5px] font-mono-tech font-bold shrink-0 ${active ? 'is-active' : ''}" title="Ayudante de fórmulas">fx</button>`;
   },
 
+  renderAdvToggle(idx, hasCustom = false) {
+    const isOpen = this.activeAdvBlockIdx === idx;
+    const dot = hasCustom && !isOpen
+      ? '<span class="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full" style="background: var(--accent-primary);"></span>'
+      : '';
+    return `<button type="button" data-b-adv="${idx}" class="relative portal-seg-btn portal-panel px-1.5 py-0.5 text-[9.5px] font-bold shrink-0 ${isOpen ? 'is-active' : ''}" title="Opciones avanzadas">⋯${dot}</button>`;
+  },
+
+  renderCreatorCardShell(stepBadge, headerCenter, controls, row2Html, advHtml = '') {
+    return `
+      <div class="portal-subpanel rounded-xl p-2 flex flex-col gap-1.5 text-[10.5px]">
+        <div class="flex items-center justify-between gap-1.5">${stepBadge}${headerCenter}${controls}</div>
+        ${row2Html}
+        ${advHtml}
+      </div>`;
+  },
+
   renderFormulaHelperBar(helperKey, stats) {
     if (this.activeFormulaHelperKey !== helperKey) return '';
     const esc = (v) => this.escapeHtml(v || '');
