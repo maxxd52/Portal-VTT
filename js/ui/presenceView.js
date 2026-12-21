@@ -2,8 +2,8 @@
    PRESENCE VIEW: ASIENTOS SUPERIORES (GM/JUGADORES), SUB-TOKENS Y TURNOS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261218a1';
-import { Service } from '../core/service.js?v=20261218a1';
+import { Selector } from '../core/selector.js?v=20261220a1';
+import { Service } from '../core/service.js?v=20261220a1';
 import { WebPConverter } from '../utils/webpConverter.js';
 
 export const PresenceViewMethods = {
@@ -510,7 +510,8 @@ export const PresenceViewMethods = {
         return { text: d.card.isJoker ? '★' : d.card.label, tone: d.card.isJoker ? 'is-crit' : '' };
       }
       if (d.kind === 'coin' || Number(d.sides) === 2) {
-        return { text: d.chosen === 1 ? '★' : '✕', tone: d.chosen === 1 ? 'is-crit' : '' };
+        const isHeads = Number(d.chosen) === 2;
+        return { text: isHeads ? '★' : '✕', tone: isHeads ? 'is-crit' : '' };
       }
       const val = (Number(d.chosen) || 0) + modNum;
       const sidesNum = Number(d.sides) || 20;
@@ -556,7 +557,7 @@ export const PresenceViewMethods = {
           : '';
         compactInnerHtml = `<div class="seat-roll-mini-grid">${chipsHtml}${moreHtml}</div>`;
       } else if (allCoins && diceList.length > 1) {
-        const heads = diceList.filter((d) => d.chosen === 1).length;
+        const heads = diceList.filter((d) => Number(d.chosen) === 2).length;
         const tails = diceList.length - heads;
         compactInnerHtml = `
           <div class="seat-roll-mini-grid">
@@ -566,8 +567,8 @@ export const PresenceViewMethods = {
         `;
       } else {
         let singleText = summary.headline;
-        if (allCoins && diceList.length === 1) {
-          singleText = diceList[0].chosen === 1 ? '★1' : '✕0';
+        if (allCoins && diceList.length === 1 && modNum === 0) {
+          singleText = Number(diceList[0].chosen) === 2 ? '★2' : '✕1';
         } else if (allCards && diceList.length === 1) {
           singleText = diceList[0].card.isJoker ? '★' : diceList[0].card.label;
         }

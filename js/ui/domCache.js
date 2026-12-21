@@ -288,6 +288,8 @@ export function collectViewElements() {
     customItemUsageCountRow: byId('customItemUsageCountRow'),
     lblCustomItemUsageHint: byId('lblCustomItemUsageHint'),
     inpCustomItemMaxUses: byId('inpCustomItemMaxUses'),
+    btnToggleMaxUsesFormulaHelper: byId('btnToggleMaxUsesFormulaHelper'),
+    customItemMaxUsesHelperSlot: byId('customItemMaxUsesHelperSlot'),
     btnToggleItemIconPicker: byId('btnToggleItemIconPicker'),
     customItemIconGrid: byId('customItemIconGrid'),
     itemBlockPalette: byId('itemBlockPalette'),

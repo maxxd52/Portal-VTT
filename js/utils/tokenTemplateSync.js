@@ -2,7 +2,7 @@
    TOKEN TEMPLATE SYNC: PURE LINKED-PROTAGONIST & SECONDARY-MOLD HELPERS
    ========================================================================== */
 
-import { resolveTokenDarkvisionMeters } from './lightingModel.js?v=20261218a1';
+import { resolveTokenDarkvisionMeters } from './lightingModel.js?v=20261220a1';
 
 export function clampTokenSize(size, fallback = 1) {
   if (size === null || size === undefined || size === '') {
@@ -21,19 +21,30 @@ export function clampTokenSize(size, fallback = 1) {
  */
 export function normalizeItemUsage(item = {}) {
   const rawMode = String(item?.usageMode || '').trim();
+  const rawFormula = typeof item?.maxUsesFormula === 'string' && item.maxUsesFormula.trim()
+    ? item.maxUsesFormula.trim()
+    : (typeof item?.maxUses === 'string' && item.maxUses.trim() && !/^\d+$/.test(item.maxUses.trim())
+        ? item.maxUses.trim()
+        : '');
   const clampCount = (val, def) => {
     const n = Math.trunc(Number(val));
     if (!Number.isFinite(n) || n < 1) return def;
     return Math.min(999, n);
   };
   if (rawMode === 'consumable') {
-    return { usageMode: 'consumable', maxUses: clampCount(item.maxUses, 1) };
+    const out = { usageMode: 'consumable', maxUses: clampCount(item.maxUses, 1) };
+    if (rawFormula) out.maxUsesFormula = rawFormula;
+    return out;
   }
   if (rawMode === 'charges') {
-    return { usageMode: 'charges', maxUses: clampCount(item.maxUses, 3) };
+    const out = { usageMode: 'charges', maxUses: clampCount(item.maxUses, 3) };
+    if (rawFormula) out.maxUsesFormula = rawFormula;
+    return out;
   }
   if (!rawMode && item?.kind === 'consumable') {
-    return { usageMode: 'consumable', maxUses: clampCount(item.maxUses, 1) };
+    const out = { usageMode: 'consumable', maxUses: clampCount(item.maxUses, 1) };
+    if (rawFormula) out.maxUsesFormula = rawFormula;
+    return out;
   }
   return { usageMode: 'permanent', maxUses: 0 };
 }

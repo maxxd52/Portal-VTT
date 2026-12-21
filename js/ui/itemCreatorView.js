@@ -2,8 +2,8 @@
    ITEM CREATOR VIEW: CREADOR MODULAR DE COMPLEMENTOS EN 3 BLOQUES
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261218a1';
-import { Service } from '../core/service.js?v=20261218a1';
+import { Selector } from '../core/selector.js?v=20261220a1';
+import { Service } from '../core/service.js?v=20261220a1';
 
 const CREATOR_ICONS = {
   passive: '<svg class="w-3 h-3 opacity-80 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.2 8.7-7 10-3.8-1.3-7-5-7-10V6l7-3z"/></svg>',
@@ -21,6 +21,13 @@ export const ItemCreatorViewMethods = {
   creatorBlocks: [],
 
   bindItemCreatorEvents() {
+    if (this.els.btnToggleMaxUsesFormulaHelper) {
+      this.els.btnToggleMaxUsesFormulaHelper.addEventListener('click', () => {
+        this.activeFormulaHelperKey = this.activeFormulaHelperKey === 'item:maxUses' ? null : 'item:maxUses';
+        this.renderMaxUsesFormulaHelper();
+        this.renderCreatorBlocks();
+      });
+    }
     if (!this.els.itemBlockPalette) return;
     this.els.itemBlockPalette.querySelectorAll('[data-add-block]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -31,11 +38,14 @@ export const ItemCreatorViewMethods = {
 
   resetItemCreatorBlocks() {
     this.creatorBlocks = [];
+    this.activeFormulaHelperKey = null;
     if (this.els.inpCustomItemMsg) this.els.inpCustomItemMsg.value = '';
+    this.renderMaxUsesFormulaHelper();
     this.renderCreatorBlocks();
   },
 
   loadItemIntoCreatorBlocks(item) {
+    this.activeFormulaHelperKey = null;
     const norm = Selector.normalizeItemSchema(item);
     const passiveBlocks = norm.passives.map((p) => ({
       type: 'modify',
@@ -43,6 +53,7 @@ export const ItemCreatorViewMethods = {
       effectMode: 'passive',
       passiveTarget: p.target || 'ac',
       passiveValue: Number(p.value) || 0,
+      passiveFormula: p.formula || '',
       message: ''
     }));
     this.creatorBlocks = [
@@ -50,6 +61,7 @@ export const ItemCreatorViewMethods = {
       ...norm.steps.map((s) => ({ ...s }))
     ];
     if (this.els.inpCustomItemMsg) this.els.inpCustomItemMsg.value = norm.message || '';
+    this.renderMaxUsesFormulaHelper();
     this.renderCreatorBlocks();
   },
 
@@ -106,9 +118,11 @@ export const ItemCreatorViewMethods = {
     const steps = [];
     this.creatorBlocks.forEach((b) => {
       if (b.type === 'modify' && b.effectMode === 'passive') {
+        const rawFormula = String(b.passiveFormula || '').trim();
         passives.push({
           target: String(b.passiveTarget || 'ac'),
-          value: Number(b.passiveValue) || 0
+          value: rawFormula ? 0 : (Number(b.passiveValue) || 0),
+          ...(rawFormula ? { formula: rawFormula } : {})
         });
       } else {
         steps.push({ ...b });
@@ -175,6 +189,9 @@ export const ItemCreatorViewMethods = {
 
           if (isRequest) {
             const statKey = s.statKey ?? '';
+            const dcDisplay = String(s.dcFormula || '').trim() || String(Number(s.dc) || 0);
+            const dcHelperKey = `block:${idx}:dc`;
+            const reqFormulaKey = `block:${idx}:formula`;
             return `
               <div class="portal-subpanel rounded-xl p-2 flex flex-col gap-1.5 text-[10.5px]">
                 <div class="flex items-center justify-between gap-1.5">
@@ -191,47 +208,21 @@ export const ItemCreatorViewMethods = {
                       .join('')}
                   </select>
                   <span class="text-[10px] opacity-65">CD</span>
-                  <input type="number" data-b-dc="${idx}" value="${Number(s.dc) || 0}" min="0" max="40" class="portal-num-input w-10 py-0.5 text-center text-[10.5px]" />
+                  <input type="text" data-b-dc="${idx}" value="${esc(dcDisplay)}" placeholder="13 o 8+@int" class="portal-input w-16 px-1.5 py-0.5 text-center text-[10.5px] font-mono-tech" title="CD fija o fórmula (ej. 8+@bc+@int)" />
+                  ${this.renderFormulaHelperToggle(dcHelperKey)}
                 </div>
-                <input type="text" data-b-formula="${idx}" value="${esc(s.formula || '')}" placeholder="Auto según sistema (ej. 2d6+@des)" class="portal-input px-2 py-0.5 text-[10.5px] font-mono-tech" />
+                ${this.renderFormulaHelperBar(dcHelperKey, stats)}
+                <div class="flex items-center gap-1">
+                  <input type="text" data-b-formula="${idx}" value="${esc(s.formula || '')}" placeholder="Auto según sistema (ej. 2d6+@des)" class="portal-input px-2 py-0.5 text-[10.5px] font-mono-tech flex-1 min-w-0" />
+                  ${this.renderFormulaHelperToggle(reqFormulaKey)}
+                </div>
+                ${this.renderFormulaHelperBar(reqFormulaKey, stats)}
                 ${stepNoteInput}
               </div>`;
           }
 
-          const op = this.creatorFormulaOp === '-' ? '-' : '+';
-          const opSwitch = `
-            <div class="portal-seg inline-grid grid-cols-2 gap-0.5 text-[10px] mr-0.5" title="Modo: sumar (+) o restar (−)">
-              <button type="button" data-b-formula-op="+" class="portal-seg-btn px-1.5 py-0.5 font-bold ${op === '+' ? 'is-active' : ''}">+</button>
-              <button type="button" data-b-formula-op="-" class="portal-seg-btn px-1.5 py-0.5 font-bold ${op === '-' ? 'is-active' : ''}">−</button>
-            </div>`;
-          const statChips = stats
-            .map(
-              (st) =>
-                `<button type="button" data-b-add-stat="${idx}:${esc(st.alias || st.key)}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[9.5px] font-semibold" title="${op === '-' ? 'Restar' : 'Sumar'} @${esc(st.alias || st.key)}">${op === '-' ? '−' : ''}@${esc(st.label)}</button>`
-            )
-            .join('');
-          const defaultStepKey = stats[0]?.alias || stats[0]?.key || 'Nivel';
-          const opTokChips = [
-            ['*', '×', 'Multiplicar (*)'],
-            ['/', '÷', 'Dividir (/)'],
-            ['(', '(', 'Abrir paréntesis'],
-            [')', ')', 'Cerrar paréntesis']
-          ]
-            .map(([tok, lbl, hint]) => `<button type="button" data-b-add-tok="${idx}:${tok}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[9.5px] font-mono-tech" title="${hint}">${lbl}</button>`)
-            .join('');
-          const stepChip = `<button type="button" data-b-add-step="${idx}:${esc(defaultStepKey)}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[9.5px] font-mono-tech" title="Insertar progresión por umbral step(...)">${op}escala</button>`;
-          const diceList = [
-            ...[4, 6, 8, 10, 12, 20, 30, 100].map((d) => [String(d), `${op}d${d}`, `d${d}`]),
-            ['f', `${op}dF`, 'dado Fudge'],
-            ['2', `${op}d2`, 'Moneda (0/1)'],
-            ['card', `${op}carta`, 'Baraja']
-          ];
-          const diceChips = diceList
-            .map(
-              ([k, lbl, hint]) =>
-                `<button type="button" data-b-add-die="${idx}:${k}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[9.5px] font-mono-tech" title="Clic: ${op === '-' ? 'restar' : 'sumar'} ${hint} · Clic derecho: quitar">${lbl}</button>`
-            )
-            .join('');
+          const formulaKey = `block:${idx}:formula`;
+          const oppFormulaKey = `block:${idx}:oppFormula`;
           const rMode = s.resultMode || 'inherit';
           const rThr = Number(s.successThreshold) || 6;
           const modeOpts = [
@@ -257,7 +248,11 @@ export const ItemCreatorViewMethods = {
                       .join('')}
                   </select>
                 </div>
-                <input type="text" data-b-opp-formula="${idx}" value="${esc(s.opposedFormula || '')}" placeholder="Fórmula rival (vacío = igual que atacante)" class="portal-input px-2 py-0.5 text-[10px] font-mono-tech" />
+                <div class="flex items-center gap-1">
+                  <input type="text" data-b-opp-formula="${idx}" value="${esc(s.opposedFormula || '')}" placeholder="Fórmula rival (vacío = igual que atacante)" class="portal-input px-2 py-0.5 text-[10px] font-mono-tech flex-1 min-w-0" />
+                  ${this.renderFormulaHelperToggle(oppFormulaKey)}
+                </div>
+                ${this.renderFormulaHelperBar(oppFormulaKey, stats)}
               </div>`
             : '';
           return `
@@ -268,21 +263,16 @@ export const ItemCreatorViewMethods = {
                 ${controls}
               </div>
               <input type="text" data-b-label="${idx}" value="${esc(s.label)}" placeholder="${isOpposed ? 'Etiqueta (ej. Agarre / Engaño)' : 'Etiqueta (ej. Ataque)'}" class="portal-input px-2 py-0.5 text-[10.5px]" />
-              <input type="text" data-b-formula="${idx}" value="${esc(s.formula)}" placeholder="1d20+@fue" class="portal-input px-2 py-1 text-[11px] font-mono-tech" />
+              <div class="flex items-center gap-1">
+                <input type="text" data-b-formula="${idx}" value="${esc(s.formula)}" placeholder="1d20+@fue" class="portal-input px-2 py-1 text-[11px] font-mono-tech flex-1 min-w-0" />
+                ${this.renderFormulaHelperToggle(formulaKey)}
+              </div>
+              ${this.renderFormulaHelperBar(formulaKey, stats)}
               <div class="flex items-center gap-1">
                 <select data-b-rmode="${idx}" class="portal-input px-1.5 py-0.5 text-[10px] font-semibold flex-1 min-w-0 cursor-pointer">
                   ${modeOpts.map(([k, lbl]) => `<option value="${k}" ${rMode === k ? 'selected' : ''}>${lbl}</option>`).join('')}
                 </select>
                 ${thrInput}
-              </div>
-              <div class="portal-formula-bar">
-                <div class="w-full flex flex-wrap items-center gap-1">
-                  ${opSwitch}${opTokChips}${stepChip}
-                </div>
-                <div class="w-full pt-1 mt-0.5 border-t flex flex-wrap gap-1" style="border-color: var(--hairline);">
-                  ${diceChips}
-                </div>
-                ${statChips ? `<div class="w-full pt-1 mt-0.5 border-t flex flex-wrap gap-1" style="border-color: var(--hairline);">${statChips}</div>` : ''}
               </div>
               ${opposedDefenseHtml}
               ${stepNoteInput}
@@ -301,9 +291,9 @@ export const ItemCreatorViewMethods = {
             ['cone', 'Cono'],
             ['line', 'Línea']
           ];
-          const val = isTargets
-            ? Math.max(1, Math.round(Number(s.maxTargets ?? s.radiusCells) || 1))
-            : Number(s.radiusCells) || 2;
+          const tgtDisplay = String(s.targetFormula || '').trim() || String(Math.max(1, Math.round(Number(s.maxTargets ?? s.radiusCells) || 1)));
+          const val = Number(s.radiusCells) || 2;
+          const tgtHelperKey = `block:${idx}:targets`;
           return `
             <div class="portal-subpanel rounded-xl p-2 flex flex-col gap-1 text-[10.5px]">
               <div class="flex items-center justify-between gap-1.5">
@@ -314,11 +304,16 @@ export const ItemCreatorViewMethods = {
                 ${
                   isSelf
                     ? ''
-                    : `<input type="number" data-b-radius="${idx}" value="${val}" min="${isTargets ? 1 : 0.5}" max="20" step="${isTargets ? 1 : 0.5}" class="portal-num-input w-11 py-0.5 text-center text-[10.5px]" title="${isTargets ? 'Máximo de objetivos' : 'Casillas'}" />
-                       <span class="text-[9.5px] opacity-65 shrink-0">${isTargets ? 'obj' : 'cas'}</span>`
+                    : isTargets
+                      ? `<input type="text" data-b-radius="${idx}" value="${esc(tgtDisplay)}" placeholder="1 o 1d3" class="portal-input w-20 px-1.5 py-0.5 text-center text-[10.5px] font-mono-tech" title="Cantidad fija (ej. 2) o fórmula (ej. 1d2, 1d3+1, @int)" />
+                         <span class="text-[9.5px] opacity-65 shrink-0">obj</span>
+                         ${this.renderFormulaHelperToggle(tgtHelperKey)}`
+                      : `<input type="number" data-b-radius="${idx}" value="${val}" min="0.5" max="20" step="0.5" class="portal-num-input w-11 py-0.5 text-center text-[10.5px]" title="Casillas" />
+                         <span class="text-[9.5px] opacity-65 shrink-0">cas</span>`
                 }
                 ${controls}
               </div>
+              ${isTargets ? this.renderFormulaHelperBar(tgtHelperKey, stats) : ''}
               ${stepNoteInput}
             </div>`;
         }
@@ -340,7 +335,8 @@ export const ItemCreatorViewMethods = {
 
           if (eff === 'passive') {
             const pTarget = s.passiveTarget || 'ac';
-            const pVal = Number(s.passiveValue) || 0;
+            const pDisplay = String(s.passiveFormula || '').trim() || String(Number(s.passiveValue) || 0);
+            const passiveHelperKey = `block:${idx}:passive`;
             return `
               <div class="portal-subpanel rounded-xl p-2 flex flex-col gap-1.5 text-[10.5px]">
                 <div class="flex items-center justify-between gap-1.5">
@@ -348,21 +344,25 @@ export const ItemCreatorViewMethods = {
                   ${effectSelect}
                   ${controls}
                 </div>
-                <div class="flex items-center gap-1.5">
-                  <input type="number" data-b-pval="${idx}" value="${pVal}" min="-20" max="99" class="portal-num-input w-12 py-0.5 text-center text-[11px] font-semibold shrink-0" title="Bono o penalizador al equipar" />
+                <div class="flex items-center gap-1">
+                  <input type="text" data-b-pval="${idx}" value="${esc(pDisplay)}" placeholder="+1 o @des" class="portal-input w-16 px-1.5 py-0.5 text-center text-[10.5px] font-mono-tech font-semibold shrink-0" title="Bono fijo o fórmula al equipar (ej. @des)" />
+                  ${this.renderFormulaHelperToggle(passiveHelperKey)}
                   <select data-b-ptarget="${idx}" class="portal-input px-1.5 py-0.5 text-[10px] font-semibold flex-1 min-w-0 cursor-pointer">
                     ${passiveOptions.map((o) => `<option value="${esc(o.key)}" ${pTarget === o.key ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
                   </select>
                 </div>
+                ${this.renderFormulaHelperBar(passiveHelperKey, stats)}
               </div>`;
           }
 
           const scopeToggle = `
-            <div class="portal-seg grid grid-cols-2 gap-0.5 text-[9.5px] shrink-0" title="A quién modifica al usar">
+            <div class="portal-seg inline-grid grid-cols-2 gap-0.5 text-[9.5px] shrink-0" title="A quién modifica al usar">
               <button type="button" data-b-scope="${idx}:targets" class="portal-seg-btn px-2 py-0.5 font-semibold ${scope === 'targets' ? 'is-active' : ''}">Objetivos</button>
               <button type="button" data-b-scope="${idx}:self" class="portal-seg-btn px-2 py-0.5 font-semibold ${scope === 'self' ? 'is-active' : ''}">A sí mismo</button>
             </div>`;
 
+          const amtHelperKey = `block:${idx}:amount`;
+          const amtDisplay = String(s.amountFormula || '').trim() || (Number(s.amount) > 0 ? String(Number(s.amount)) : '');
           let detailRow = '';
           if (eff === 'condition') {
             detailRow = `
@@ -373,26 +373,28 @@ export const ItemCreatorViewMethods = {
                 ${scopeToggle}
               </div>`;
           } else if (eff === 'bonus') {
-            const fixedAmt = Number(s.amount) > 0 ? Number(s.amount) : '';
             detailRow = `
-              <div class="flex items-center gap-1.5">
-                <span class="text-[10px] opacity-65 shrink-0">Valor fijo</span>
-                <input type="number" data-b-amt="${idx}" value="${fixedAmt}" min="0" max="999" placeholder="Según tirada" class="portal-input px-2 py-0.5 text-[10px] flex-1 min-w-0" />
-              </div>`;
+              <div class="flex items-center gap-1">
+                <span class="text-[10px] opacity-65 shrink-0">Valor</span>
+                <input type="text" data-b-amt="${idx}" value="${esc(amtDisplay)}" placeholder="Tirada o @nivel" class="portal-input px-2 py-0.5 text-[10px] font-mono-tech flex-1 min-w-0" />
+                ${this.renderFormulaHelperToggle(amtHelperKey)}
+              </div>
+              ${this.renderFormulaHelperBar(amtHelperKey, stats)}`;
           } else {
             const resKey = s.resourceKey || 'hp';
-            const fixedAmt = Number(s.amount) > 0 ? Number(s.amount) : '';
             const resSelect = resourceOptions.length > 1
               ? `<select data-b-res="${idx}" class="portal-input px-1.5 py-0.5 text-[10px] font-semibold flex-1 min-w-0 cursor-pointer">
                   ${resourceOptions.map((r) => `<option value="${esc(r.key)}" ${resKey === r.key ? 'selected' : ''}>${esc(r.label)}</option>`).join('')}
                 </select>`
               : '';
             detailRow = `
-              <div class="flex items-center gap-1.5 flex-wrap">
+              <div class="flex items-center gap-1 flex-wrap">
                 ${resSelect}
-                <input type="number" data-b-amt="${idx}" value="${fixedAmt}" min="0" max="999" placeholder="Según tirada" class="portal-input px-2 py-0.5 text-[10px] flex-1 min-w-[78px]" title="0 o vacío = toma el total de la tirada" />
+                <input type="text" data-b-amt="${idx}" value="${esc(amtDisplay)}" placeholder="Tirada o @nivel" class="portal-input px-2 py-0.5 text-[10px] font-mono-tech flex-1 min-w-[78px]" title="Vacío = toma el total de la tirada; o escribe un número / fórmula (ej. @nivel, 1d4)" />
+                ${this.renderFormulaHelperToggle(amtHelperKey)}
                 ${scopeToggle}
-              </div>`;
+              </div>
+              ${this.renderFormulaHelperBar(amtHelperKey, stats)}`;
           }
 
           return `
@@ -478,61 +480,7 @@ export const ItemCreatorViewMethods = {
         if (blk) blk.opposedFormula = el.value;
       });
     });
-    box.querySelectorAll('[data-b-formula-op]').forEach((el) => {
-      el.addEventListener('click', () => {
-        this.creatorFormulaOp = el.dataset.bFormulaOp === '-' ? '-' : '+';
-        this.renderCreatorBlocks();
-      });
-    });
-    box.querySelectorAll('[data-b-add-die]').forEach((el) => {
-      el.addEventListener('click', () => {
-        const [iRaw, dRaw] = el.dataset.bAddDie.split(':');
-        const blk = this.creatorBlocks[Number(iRaw)];
-        if (!blk) return;
-        const op = this.creatorFormulaOp === '-' ? '-' : '+';
-        blk.formula = Selector.appendDiceToFormula(blk.formula, dRaw, op);
-        this.renderCreatorBlocks();
-      });
-      el.addEventListener('contextmenu', (e) => {
-        e.preventDefault();
-        const [iRaw, dRaw] = el.dataset.bAddDie.split(':');
-        const blk = this.creatorBlocks[Number(iRaw)];
-        if (!blk) return;
-        blk.formula = Selector.decrementDiceInFormula(blk.formula, dRaw);
-        this.renderCreatorBlocks();
-      });
-    });
-    box.querySelectorAll('[data-b-add-stat]').forEach((el) => {
-      el.addEventListener('click', () => {
-        const [iRaw, alias] = el.dataset.bAddStat.split(':');
-        const blk = this.creatorBlocks[Number(iRaw)];
-        if (!blk) return;
-        const op = this.creatorFormulaOp === '-' ? '-' : '+';
-        blk.formula = Selector.appendStatToFormula(blk.formula, alias, op);
-        this.renderCreatorBlocks();
-      });
-    });
-    box.querySelectorAll('[data-b-add-step]').forEach((el) => {
-      el.addEventListener('click', () => {
-        const [iRaw, statKey] = el.dataset.bAddStep.split(':');
-        const blk = this.creatorBlocks[Number(iRaw)];
-        if (!blk) return;
-        const op = this.creatorFormulaOp === '-' ? '-' : '+';
-        blk.formula = Selector.appendStepToFormula(blk.formula, statKey || 'Nivel', op);
-        this.renderCreatorBlocks();
-      });
-    });
-    box.querySelectorAll('[data-b-add-tok]').forEach((el) => {
-      el.addEventListener('click', () => {
-        const sepIdx = el.dataset.bAddTok.indexOf(':');
-        const iRaw = el.dataset.bAddTok.slice(0, sepIdx);
-        const tok = el.dataset.bAddTok.slice(sepIdx + 1);
-        const blk = this.creatorBlocks[Number(iRaw)];
-        if (!blk) return;
-        blk.formula = Selector.appendTokenToFormula(blk.formula, tok);
-        this.renderCreatorBlocks();
-      });
-    });
+    this.bindFormulaHelperEvents(box);
     box.querySelectorAll('[data-b-rmode]').forEach((el) => {
       el.addEventListener('change', () => {
         const blk = this.creatorBlocks[Number(el.dataset.bRmode)];
@@ -557,9 +505,17 @@ export const ItemCreatorViewMethods = {
       });
     });
     box.querySelectorAll('[data-b-dc]').forEach((el) => {
-      el.addEventListener('change', () => {
+      el.addEventListener('input', () => {
         const blk = this.creatorBlocks[Number(el.dataset.bDc)];
-        if (blk) blk.dc = Math.max(0, Number(el.value) || 0);
+        if (!blk) return;
+        const raw = String(el.value || '').trim();
+        if (/^\d+$/.test(raw)) {
+          blk.dc = Math.max(0, Math.min(99, Number(raw)));
+          blk.dcFormula = '';
+        } else {
+          blk.dcFormula = raw;
+          blk.dc = 0;
+        }
       });
     });
     box.querySelectorAll('[data-b-shape]').forEach((el) => {
@@ -575,11 +531,21 @@ export const ItemCreatorViewMethods = {
       });
     });
     box.querySelectorAll('[data-b-radius]').forEach((el) => {
-      el.addEventListener('change', () => {
+      el.addEventListener('input', () => {
         const blk = this.creatorBlocks[Number(el.dataset.bRadius)];
         if (!blk) return;
         if (blk.shape === 'targets') {
-          blk.maxTargets = Math.max(1, Math.min(20, Math.round(Number(el.value) || 1)));
+          const raw = String(el.value || '').trim();
+          if (/^\d+$/.test(raw)) {
+            blk.maxTargets = Math.max(1, Math.min(20, Math.round(Number(raw) || 1)));
+            blk.targetFormula = '';
+          } else if (raw) {
+            blk.targetFormula = raw;
+            blk.maxTargets = Math.max(1, Math.round(Number(blk.maxTargets) || 1));
+          } else {
+            blk.targetFormula = '';
+            blk.maxTargets = 1;
+          }
         } else {
           blk.radiusCells = Math.max(0.5, Number(el.value) || 2);
         }
@@ -618,7 +584,18 @@ export const ItemCreatorViewMethods = {
     box.querySelectorAll('[data-b-amt]').forEach((el) => {
       el.addEventListener('input', () => {
         const blk = this.creatorBlocks[Number(el.dataset.bAmt)];
-        if (blk) blk.amount = Math.max(0, Math.min(999, Math.round(Number(el.value) || 0)));
+        if (!blk) return;
+        const raw = String(el.value || '').trim();
+        if (!raw) {
+          blk.amount = 0;
+          blk.amountFormula = '';
+        } else if (/^\d+$/.test(raw)) {
+          blk.amount = Math.max(0, Math.min(999, Math.round(Number(raw) || 0)));
+          blk.amountFormula = '';
+        } else {
+          blk.amountFormula = raw;
+          blk.amount = 0;
+        }
       });
     });
     box.querySelectorAll('[data-b-cond]').forEach((el) => {
@@ -628,9 +605,17 @@ export const ItemCreatorViewMethods = {
       });
     });
     box.querySelectorAll('[data-b-pval]').forEach((el) => {
-      el.addEventListener('change', () => {
+      el.addEventListener('input', () => {
         const blk = this.creatorBlocks[Number(el.dataset.bPval)];
-        if (blk) blk.passiveValue = Number(el.value) || 0;
+        if (!blk) return;
+        const raw = String(el.value || '').trim();
+        if (!raw || /^-?\d+$/.test(raw)) {
+          blk.passiveValue = Number(raw) || 0;
+          blk.passiveFormula = '';
+        } else {
+          blk.passiveFormula = raw;
+          blk.passiveValue = 0;
+        }
       });
     });
     box.querySelectorAll('[data-b-ptarget]').forEach((el) => {
@@ -644,6 +629,7 @@ export const ItemCreatorViewMethods = {
       el.addEventListener('click', () => {
         const i = Number(el.dataset.bUp);
         if (i <= 0) return;
+        this.activeFormulaHelperKey = null;
         [this.creatorBlocks[i - 1], this.creatorBlocks[i]] = [this.creatorBlocks[i], this.creatorBlocks[i - 1]];
         this.renderCreatorBlocks();
       });
@@ -652,12 +638,14 @@ export const ItemCreatorViewMethods = {
       el.addEventListener('click', () => {
         const i = Number(el.dataset.bDown);
         if (i >= this.creatorBlocks.length - 1) return;
+        this.activeFormulaHelperKey = null;
         [this.creatorBlocks[i], this.creatorBlocks[i + 1]] = [this.creatorBlocks[i + 1], this.creatorBlocks[i]];
         this.renderCreatorBlocks();
       });
     });
     box.querySelectorAll('[data-b-del]').forEach((el) => {
       el.addEventListener('click', () => {
+        this.activeFormulaHelperKey = null;
         this.creatorBlocks.splice(Number(el.dataset.bDel), 1);
         this.renderCreatorBlocks();
       });

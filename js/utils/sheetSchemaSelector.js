@@ -2,7 +2,7 @@
    SHEET SCHEMA SELECTOR: PURE STAT, TAB, BLOCK, STATUS & ITEM NORMALIZATION
    ========================================================================== */
 
-import { DEFAULT_SHEET_SCHEMA, DEFAULT_STATUS_DEFS } from '../core/model.js?v=20261218a1';
+import { DEFAULT_SHEET_SCHEMA, DEFAULT_STATUS_DEFS } from '../core/model.js?v=20261220a1';
 
 export const SheetSchemaSelectorMethods = {
   normalizeStatKey(raw) {
@@ -311,10 +311,16 @@ export const SheetSchemaSelectorMethods = {
   normalizeItemSchema(item) {
     if (!item || typeof item !== 'object') return { passives: [], message: '', steps: [] };
     const passives = Array.isArray(item.passives)
-      ? item.passives.map((p) => ({
-          target: String(p.target || 'ac'),
-          value: Number(p.value) || 0
-        }))
+      ? item.passives.map((p) => {
+          const rawFormula = typeof p.formula === 'string' && p.formula.trim()
+            ? p.formula.trim()
+            : (typeof p.value === 'string' && p.value.trim() && !/^-?\d+$/.test(p.value.trim()) ? p.value.trim() : '');
+          return {
+            target: String(p.target || 'ac'),
+            value: rawFormula ? 0 : (Number(p.value) || 0),
+            ...(rawFormula ? { formula: rawFormula } : {})
+          };
+        })
       : [];
     if (!Array.isArray(item.passives)) {
       const legacyTarget = item.statTarget || (item.acBonus ? 'ac' : '');
@@ -336,34 +342,73 @@ export const SheetSchemaSelectorMethods = {
           return;
         }
         if (s.type === 'save_request') {
-          actionSteps.push({ ...s, type: 'roll', rollKind: 'request' });
+          const next = { ...s, type: 'roll', rollKind: 'request' };
+          const rawDc = typeof s.dcFormula === 'string' && s.dcFormula.trim()
+            ? s.dcFormula.trim()
+            : (typeof s.dc === 'string' && s.dc.trim() && !/^\d+$/.test(s.dc.trim()) ? s.dc.trim() : '');
+          if (rawDc) {
+            next.dcFormula = rawDc;
+            next.dc = 0;
+          }
+          actionSteps.push(next);
           return;
         }
         if (s.type === 'roll') {
           const rollKind = s.rollKind === 'request' ? 'request' : s.rollKind === 'opposed' ? 'opposed' : 'self';
-          actionSteps.push({ ...s, type: 'roll', rollKind });
+          const next = { ...s, type: 'roll', rollKind };
+          const rawDc = typeof s.dcFormula === 'string' && s.dcFormula.trim()
+            ? s.dcFormula.trim()
+            : (typeof s.dc === 'string' && s.dc.trim() && !/^\d+$/.test(s.dc.trim()) ? s.dc.trim() : '');
+          if (rawDc) {
+            next.dcFormula = rawDc;
+            next.dc = 0;
+          }
+          actionSteps.push(next);
           return;
         }
         if (s.type === 'area' || s.type === 'targets') {
-          actionSteps.push({ ...s, type: 'targets', shape: s.shape || 'circle' });
+          const next = { ...s, type: 'targets', shape: s.shape || 'circle' };
+          if (typeof s.targetFormula === 'string' && s.targetFormula.trim()) {
+            next.targetFormula = s.targetFormula.trim();
+          } else if (typeof s.maxTargets === 'string') {
+            const rawMax = s.maxTargets.trim();
+            if (rawMax && !/^\d+$/.test(rawMax)) {
+              next.targetFormula = rawMax;
+              next.maxTargets = 1;
+            }
+          }
+          actionSteps.push(next);
           return;
         }
         if (s.type === 'apply_hp' || s.type === 'modify') {
           if (s.effectMode === 'passive') {
             const target = String(s.passiveTarget || s.target || 'ac');
-            const value = Number(s.passiveValue ?? s.value) || 0;
-            if (!passives.some((p) => p.target === target && p.value === value)) {
-              passives.push({ target, value });
+            const rawFormula = typeof s.passiveFormula === 'string' && s.passiveFormula.trim()
+              ? s.passiveFormula.trim()
+              : (typeof s.passiveValue === 'string' && s.passiveValue.trim() && !/^-?\d+$/.test(s.passiveValue.trim())
+                  ? s.passiveValue.trim()
+                  : (typeof s.value === 'string' && s.value.trim() && !/^-?\d+$/.test(s.value.trim()) ? s.value.trim() : ''));
+            const value = rawFormula ? 0 : (Number(s.passiveValue ?? s.value) || 0);
+            if (!passives.some((p) => p.target === target && p.value === value && (p.formula || '') === rawFormula)) {
+              passives.push({ target, value, ...(rawFormula ? { formula: rawFormula } : {}) });
             }
             return;
           }
-          actionSteps.push({
+          const rawAmt = typeof s.amountFormula === 'string' && s.amountFormula.trim()
+            ? s.amountFormula.trim()
+            : (typeof s.amount === 'string' && s.amount.trim() && !/^\d+$/.test(s.amount.trim()) ? s.amount.trim() : '');
+          const nextMod = {
             ...s,
             type: 'modify',
             effectMode: s.effectMode || (s.isHeal ? 'heal' : 'damage'),
             targetScope: s.targetScope === 'self' ? 'self' : 'targets',
             resourceKey: String(s.resourceKey || 'hp')
-          });
+          };
+          if (rawAmt) {
+            nextMod.amountFormula = rawAmt;
+            nextMod.amount = 0;
+          }
+          actionSteps.push(nextMod);
           return;
         }
         actionSteps.push({ ...s });

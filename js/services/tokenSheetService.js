@@ -2,15 +2,30 @@
    TOKEN SHEET SERVICE: INVENTORY, PASSIVE BONUSES & SHEET RESOURCES
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261218a1';
-import { normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261218a1';
+import { Selector } from '../core/selector.js?v=20261220a1';
+import { normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261220a1';
 
 export const TokenSheetServiceMethods = {
+  _resolveItemMaxUses(tok, item) {
+    const { usageMode, maxUses, maxUsesFormula } = normalizeItemUsage(item);
+    if (usageMode === 'permanent') return { usageMode, maxUses: 0, maxUsesFormula: '' };
+    const resolved = maxUsesFormula
+      ? this.resolveNumericFormula(maxUsesFormula, tok, { fallback: maxUses, min: 1, max: 999, rollDice: false }).value
+      : maxUses;
+    return { usageMode, maxUses: resolved, maxUsesFormula: maxUsesFormula || '' };
+  },
+
   applyTokenPassiveBonus(tok, item, sign = 1) {
     if (!tok || !item) return;
     const { passives } = Selector.normalizeItemSchema(item);
-    passives.forEach(({ target, value }) => {
-      const delta = (Number(value) || 0) * sign;
+    const entries = sign < 0 && Array.isArray(item._appliedPassives) ? item._appliedPassives : passives;
+    const applied = [];
+    entries.forEach(({ target, value, formula }) => {
+      const baseVal = sign > 0 && formula
+        ? this.resolveNumericFormula(formula, tok, { fallback: Number(value) || 0, min: -99, max: 99, rollDice: false }).value
+        : (Number(value) || 0);
+      const delta = baseVal * sign;
+      if (sign > 0 && target && baseVal !== 0) applied.push({ target, value: baseVal });
       if (delta === 0 || !target) return;
       if (target === 'ac') {
         tok.ac = Math.max(8, (Number(tok.ac) || 12) + delta);
@@ -25,13 +40,18 @@ export const TokenSheetServiceMethods = {
         tok.stats[target] = (Number(tok.stats[target]) || 0) + delta;
       }
     });
+    if (sign > 0) {
+      if (applied.length > 0) item._appliedPassives = applied;
+    } else {
+      delete item._appliedPassives;
+    }
   },
 
   equipItemToToken(tokenId, itemTpl) {
     const tok = this.state.tokens.find((t) => t.id === tokenId);
     if (!tok || !itemTpl) return null;
     if (!Array.isArray(tok.inventory)) tok.inventory = [];
-    const { usageMode, maxUses } = normalizeItemUsage(itemTpl);
+    const { usageMode, maxUses, maxUsesFormula } = this._resolveItemMaxUses(tok, itemTpl);
     const invEntry = {
       uid: `inv-${Date.now().toString().slice(-6)}-${Math.floor(Math.random() * 99)}`,
       key: itemTpl.key || 'custom_item',
@@ -39,6 +59,7 @@ export const TokenSheetServiceMethods = {
       kind: itemTpl.kind || 'weapon',
       usageMode,
       maxUses,
+      ...(usageMode !== 'permanent' && maxUsesFormula ? { maxUsesFormula } : {}),
       ...(usageMode !== 'permanent' ? { uses: maxUses } : {}),
       badge: itemTpl.badge || itemTpl.formula || 'ATQ +2',
       message: String(itemTpl.message || '').trim(),
@@ -68,7 +89,7 @@ export const TokenSheetServiceMethods = {
 
   _consumeInventoryItemUse(tok, inv) {
     if (!tok || !inv) return { consumed: false, removed: false, uses: 0 };
-    const { usageMode, maxUses } = normalizeItemUsage(inv);
+    const { usageMode, maxUses } = this._resolveItemMaxUses(tok, inv);
     if (usageMode === 'permanent') return { consumed: false, removed: false, uses: 0 };
     const curUses = inv.uses !== undefined ? Math.max(0, Math.trunc(Number(inv.uses) || 0)) : maxUses;
     const nextUses = Math.max(0, curUses - 1);
@@ -88,7 +109,7 @@ export const TokenSheetServiceMethods = {
     if (!tok || !Array.isArray(tok.inventory)) return null;
     const inv = tok.inventory.find((i) => i.uid === invUid);
     if (!inv) return null;
-    const { usageMode, maxUses } = normalizeItemUsage(inv);
+    const { usageMode, maxUses } = this._resolveItemMaxUses(tok, inv);
     if (usageMode === 'permanent') return null;
     const curUses = inv.uses !== undefined ? Math.max(0, Math.trunc(Number(inv.uses) || 0)) : maxUses;
     const nextUses = Math.max(0, Math.min(maxUses, curUses + Math.trunc(Number(delta) || 0)));
@@ -110,7 +131,7 @@ export const TokenSheetServiceMethods = {
     if (!tok || !Array.isArray(tok.inventory)) return null;
     const inv = tok.inventory.find((i) => i.uid === invUid);
     if (!inv) return null;
-    const { usageMode, maxUses } = normalizeItemUsage(inv);
+    const { usageMode, maxUses } = this._resolveItemMaxUses(tok, inv);
     if (usageMode === 'permanent') return null;
     inv.usageMode = usageMode;
     inv.maxUses = maxUses;
@@ -126,7 +147,7 @@ export const TokenSheetServiceMethods = {
     const inv = tok.inventory.find((i) => i.uid === invUid);
     if (!inv) return '';
 
-    const { usageMode, maxUses } = normalizeItemUsage(inv);
+    const { usageMode, maxUses } = this._resolveItemMaxUses(tok, inv);
     const curUses = inv.uses !== undefined ? Math.max(0, Math.trunc(Number(inv.uses) || 0)) : maxUses;
     if (usageMode === 'charges' && curUses <= 0) {
       return `${inv.name} sin cargas (0/${maxUses}).`;

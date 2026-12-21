@@ -2,8 +2,8 @@
    SEQUENCE SERVICE: SECUENCIAS DE ACCIONES, ÁREAS Y SOLICITUDES DE TIRADA
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261218a1';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261218a1';
+import { Selector } from '../core/selector.js?v=20261220a1';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261220a1';
 
 export const SequenceServiceMethods = {
   _resolveRequestFormula(rawStatKey, explicitFormula, actor = null) {
@@ -106,11 +106,18 @@ export const SequenceServiceMethods = {
         caster
       );
       seq.mode = 'roll_request';
+      const resolvedDc = this.resolveNumericFormula(step.dcFormula || '', caster, {
+        fallback: Number(step.dc) || 0,
+        min: 0,
+        max: 99,
+        rollDice: true,
+        label: `${casterPrefix}CD · ${step.label || seq.itemName}`
+      }).value;
       this.sendRollRequest({
         label: step.label || (statLabel ? `Salvación de ${statLabel}` : 'Tirada solicitada'),
         statKey,
         formula,
-        dc: Number(step.dc) || 0,
+        dc: resolvedDc,
         targetTokenIds: targetIds,
         damageTotal: seq.lastDamageTotal || 0
       });
@@ -218,12 +225,29 @@ export const SequenceServiceMethods = {
       this.state.rulerShape = shape;
 
       if (shape === 'targets') {
-        const maxTargets = Math.max(1, Math.round(Number(step.maxTargets ?? step.radiusCells) || 3));
+        const rawFormula = String(step.targetFormula || '').trim();
+        let maxTargets;
+        let resolvedFormula = '';
+        if (!rawFormula || /^\d+$/.test(rawFormula)) {
+          maxTargets = Math.max(1, Math.min(20, Math.round(Number(rawFormula || step.maxTargets || step.radiusCells) || 3)));
+        } else {
+          const hasDice = /\b\d*(?:d\d+|df|moneda|carta|baraja|card)\b/i.test(rawFormula);
+          const roll = this.rollFormula(
+            rawFormula,
+            caster,
+            `${casterPrefix}${step.label || 'Objetivos'}`,
+            stepMsg,
+            { resultMode: 'sum', ignoreTray: true, silent: !hasDice }
+          );
+          maxTargets = Math.max(1, Math.min(20, Math.round(Number(roll?.total) || 1)));
+          resolvedFormula = rawFormula;
+        }
         seq.targetTokenIds = [];
         this.state.ruler = null;
         this.state.areaSelectConfig = {
           shape: 'targets',
           maxTargets,
+          targetFormula: resolvedFormula,
           radiusCells: maxTargets,
           radiusPx: 0,
           angle: 0,
@@ -263,6 +287,21 @@ export const SequenceServiceMethods = {
 
     if (step.type === 'modify' || step.type === 'apply_hp') {
       seq.mode = 'modify';
+      if (step.amountFormula) {
+        const resolved = this.resolveNumericFormula(step.amountFormula, caster, {
+          fallback: Number(step.amount) || 0,
+          min: 0,
+          max: 999,
+          rollDice: true,
+          label: `${casterPrefix}${step.label || seq.itemName}`,
+          message: stepMsg
+        });
+        seq.resolvedModifyAmount = resolved.value;
+        seq.resolvedModifyFormula = resolved.formula;
+      } else {
+        seq.resolvedModifyAmount = null;
+        seq.resolvedModifyFormula = '';
+      }
       this.notify({ skipVaultSave: true });
       return;
     }

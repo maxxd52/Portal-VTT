@@ -1,6 +1,6 @@
-import { Dice3DEngine } from './dice3dEngine.js?v=20261218a1';
-import { DEFAULT_DICE_STYLE } from '../core/model.js?v=20261218a1';
-import { Selector } from '../core/selector.js?v=20261218a1';
+import { Dice3DEngine } from './dice3dEngine.js?v=20261220a1';
+import { DEFAULT_DICE_STYLE } from '../core/model.js?v=20261220a1';
+import { Selector } from '../core/selector.js?v=20261220a1';
 
 /**
  * Deck management, arithmetic & formula evaluation, and roll summary methods mixed into DiceServiceMethods.
@@ -179,7 +179,7 @@ export const DiceFormulaServiceMethods = {
     // 'sum' (default)
     const sum = list.reduce((acc, r) => acc + r.chosen, 0);
     const total = sum + mod;
-    const allFudge = list.every((d) => d.kind === 'fudge' || d.sides === 3);
+    const allFudge = list.every((d) => d.kind === 'fudge');
     if (allFudge) {
       const faces = list.map((d) => (d.chosen === 1 ? '+' : d.chosen === -1 ? '−' : '◯')).join(' ');
       return {
@@ -192,11 +192,14 @@ export const DiceFormulaServiceMethods = {
     }
     const allCoins = list.every((d) => d.kind === 'coin' || d.sides === 2);
     if (allCoins) {
-      const coinLbl = (v) => (v === 1 ? '★ Cara (1)' : '✕ Cruz (0)');
-      const headsCount = list.filter((d) => d.chosen === 1).length;
+      const isHeadsVal = (v) => Number(v) === 2;
+      const coinLbl = (v) => (isHeadsVal(v) ? '★ Cara (2)' : '✕ Cruz (1)');
+      const headsCount = list.filter((d) => isHeadsVal(d.chosen)).length;
       const tailsCount = list.length - headsCount;
       return {
-        headline: single ? (single.chosen === 1 ? '★ Cara · 1' : '✕ Cruz · 0') : `${headsCount}★ · ${tailsCount}✕`,
+        headline: single
+          ? `${isHeadsVal(single.chosen) ? '★ Cara' : '✕ Cruz'} · ${total}`
+          : `${headsCount}★ · ${tailsCount}✕${mod !== 0 ? ` · ${total}` : ''}`,
         detail: list.length > 1 ? list.map((d) => coinLbl(d.chosen)).join(' + ') : coinLbl(list[0].chosen),
         total,
         isCrit: false,
@@ -297,6 +300,8 @@ export const DiceFormulaServiceMethods = {
       cha: Number(stats.cha) || 0,
       pb: this.getProficiencyBonus(tok),
       bc: this.getProficiencyBonus(tok),
+      nivel: Math.max(1, Number(tok?.level) || 1),
+      level: Math.max(1, Number(tok?.level) || 1),
       hp: Number(tok?.hp) || 0,
       ac: Number(tok?.ac) || 0,
       ca: Number(tok?.ac) || 0
@@ -376,7 +381,7 @@ export const DiceFormulaServiceMethods = {
       const count = Math.min(remainingSlots, Math.max(1, Number(cntRaw) || 1));
       let subtotal = 0;
       for (let i = 0; i < count; i += 1) {
-        const chosen = Math.floor(Math.random() * 2);
+        const chosen = Math.floor(Math.random() * 2) + 1;
         subtotal += chosen;
         physicalDiceCount += 1;
         diceResults.push({ kind: 'coin', sides: 2, chosen, colorHex: style.bodyColor });
@@ -414,9 +419,10 @@ export const DiceFormulaServiceMethods = {
       ? opts.resultMode
       : (this.state.dice?.resultMode || 'sum');
     const effThr = Math.max(1, Number(opts.successThreshold) || Number(this.state.dice?.successThreshold) || 6);
-    const activeTrayMod = opts.silent ? 0 : trayMod;
+    const ignoreTray = Boolean(opts.silent || opts.ignoreTray);
+    const activeTrayMod = ignoreTray ? 0 : trayMod;
 
-    const extra = opts.silent ? { results: [], usedSides: [], sum: 0 } : this.consumeHandExtraDice(physicalDiceCount, style);
+    const extra = ignoreTray ? { results: [], usedSides: [], sum: 0 } : this.consumeHandExtraDice(physicalDiceCount, style);
     diceResults.push(...extra.results);
 
     let total = this.evaluateArithmetic(withRolledDice) + extra.sum + activeTrayMod;
@@ -477,5 +483,21 @@ export const DiceFormulaServiceMethods = {
     this.recordEvent('TIRADA_FORMULA', `${label || formulaStr}: ${total}`, { broadcast: !isPrivate });
     this.notify();
     return { total, dice: diceResults };
+  },
+
+  resolveNumericFormula(formulaStr, tok = null, { fallback = 0, min = -999, max = 999, rollDice = false, label = '', message = '' } = {}) {
+    const raw = String(formulaStr || '').trim();
+    if (!raw) return { value: Math.max(min, Math.min(max, Number(fallback) || 0)), formula: '', rolled: false };
+    if (/^-?\d+$/.test(raw)) {
+      return { value: Math.max(min, Math.min(max, Number(raw))), formula: '', rolled: false };
+    }
+    const hasDice = /\b\d*(?:d\d+|df|moneda|carta|baraja|card)\b/i.test(raw);
+    const res = this.rollFormula(raw, tok, label, message, {
+      resultMode: 'sum',
+      ignoreTray: true,
+      silent: !(rollDice && hasDice)
+    });
+    const num = Math.max(min, Math.min(max, Math.round(Number(res?.total) || 0)));
+    return { value: num, formula: raw, rolled: Boolean(rollDice && hasDice) };
   }
 };

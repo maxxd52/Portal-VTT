@@ -3,19 +3,19 @@ import {
   COMPENDIUM_ITEMS,
   COMPENDIUM_MAPS,
   buildPresetWallsForMap
-} from '../data/compendium.js?v=20261218a1';
-import { Selector } from '../core/selector.js?v=20261218a1';
-import { Service } from '../core/service.js?v=20261218a1';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261218a1';
+} from '../data/compendium.js?v=20261220a1';
+import { Selector } from '../core/selector.js?v=20261220a1';
+import { Service } from '../core/service.js?v=20261220a1';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261220a1';
 import {
   metersToDisplayValue,
   normalizeSceneLighting
-} from '../utils/lightingModel.js?v=20261218a1';
-import { clampTokenSize, normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261218a1';
-import { resolveMapCardDescriptor } from '../utils/compendiumCardModel.js?v=20261218a1';
-import { resolveEntryFolder } from '../utils/compendiumDragModel.js?v=20261218a1';
-import { groupPropsByPackKey } from '../utils/mapTileModel.js?v=20261218a1';
-import { drawPresetMapBackground } from './canvasView.js?v=20261218a1';
+} from '../utils/lightingModel.js?v=20261220a1';
+import { clampTokenSize, normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261220a1';
+import { resolveMapCardDescriptor } from '../utils/compendiumCardModel.js?v=20261220a1';
+import { resolveEntryFolder } from '../utils/compendiumDragModel.js?v=20261220a1';
+import { groupPropsByPackKey } from '../utils/mapTileModel.js?v=20261220a1';
+import { drawPresetMapBackground } from './canvasView.js?v=20261220a1';
 
 export const CompendiumViewMethods = {
   getPresetMapThumbnail(mapId) {
@@ -245,7 +245,7 @@ export const CompendiumViewMethods = {
       const normUsage = normalizeItemUsage(it);
       this.selectedItemUsageMode = normUsage.usageMode;
       if (this.els.inpCustomItemMaxUses) {
-        this.els.inpCustomItemMaxUses.value = String(normUsage.maxUses || (normUsage.usageMode === 'charges' ? 3 : 1));
+        this.els.inpCustomItemMaxUses.value = normUsage.maxUsesFormula || String(normUsage.maxUses || (normUsage.usageMode === 'charges' ? 3 : 1));
       }
       this.syncCustomItemUsageSeg(false);
       this.loadItemIntoCreatorBlocks(it);

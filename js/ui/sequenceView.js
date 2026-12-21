@@ -2,8 +2,8 @@
    SEQUENCE VIEW: TARJETA ÚNICA PROGRESIVA Y BANNER DE SOLICITUD ENTRANTE
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261218a1';
-import { Service } from '../core/service.js?v=20261218a1';
+import { Selector } from '../core/selector.js?v=20261220a1';
+import { Service } from '../core/service.js?v=20261220a1';
 
 const SEQ_STEP_SVGS = {
   info: '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>',
@@ -140,11 +140,12 @@ export const SequenceViewMethods = {
         const curShape = cfg.shape || 'circle';
         if (curShape === 'targets') {
           const maxT = cfg.maxTargets || 3;
+          const formulaSuffix = cfg.targetFormula ? ` <span class="opacity-65">(${esc(cfg.targetFormula)})</span>` : '';
           controlsHtml = `
             <div class="flex items-center justify-center gap-1.5 flex-wrap">
               <div class="portal-subpanel rounded-full px-1.5 py-0.5 flex items-center gap-1 text-[10px] font-mono-tech">
                 <button type="button" data-area-size="-1" class="w-4 h-4 rounded-full hover:bg-white/10">−</button>
-                <span>${targets.length}/${maxT} obj</span>
+                <span>${targets.length}/${maxT} obj${formulaSuffix}</span>
                 <button type="button" data-area-size="1" class="w-4 h-4 rounded-full hover:bg-white/10">+</button>
               </div>
               ${targets.length > 0 ? '<button type="button" data-targets-done="1" class="portal-btn portal-btn-accent px-2.5 py-0.5 rounded-full text-[10px] font-semibold">✓ Listo</button>' : ''}
@@ -253,7 +254,9 @@ export const SequenceViewMethods = {
         .filter(Boolean);
 
       const rollEntries = seq.stepResults ? Object.values(seq.stepResults) : [];
-      const fixedAmt = Number(curStep?.amount) || 0;
+      const fixedAmt = seq.resolvedModifyAmount != null
+        ? Number(seq.resolvedModifyAmount)
+        : (Number(curStep?.amount) || 0);
       const amt = fixedAmt > 0 ? fixedAmt : Math.max(0, Number(seq.lastDamageTotal) || 0);
       const dmgPickerHtml = fixedAmt <= 0 && (effectMode === 'damage' || effectMode === 'heal' || effectMode === 'bonus') && rollEntries.length > 1
         ? `<div class="flex items-center justify-center gap-1 flex-wrap pb-0.5">${rollEntries

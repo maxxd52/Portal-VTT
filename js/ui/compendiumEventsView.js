@@ -2,18 +2,18 @@
    COMPENDIUM EVENTS VIEW: FORMULARIOS, PICKERS Y DRAG-AND-DROP DE CARPETAS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261218a1';
-import { Service } from '../core/service.js?v=20261218a1';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261218a1';
+import { Selector } from '../core/selector.js?v=20261220a1';
+import { Service } from '../core/service.js?v=20261220a1';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261220a1';
 import {
   displayValueToMeters,
   normalizeSceneLighting
-} from '../utils/lightingModel.js?v=20261218a1';
-import { clampTokenSize } from '../utils/tokenTemplateSync.js?v=20261218a1';
-import { parseDragSpec } from '../utils/compendiumDragModel.js?v=20261218a1';
-import { isUvttFileName } from '../utils/uvttImporter.js?v=20261218a1';
-import { WebPConverter } from '../utils/webpConverter.js?v=20261218a1';
-import { CompendiumTouchDragViewMethods } from './compendiumTouchDragView.js?v=20261218a1';
+} from '../utils/lightingModel.js?v=20261220a1';
+import { clampTokenSize } from '../utils/tokenTemplateSync.js?v=20261220a1';
+import { parseDragSpec } from '../utils/compendiumDragModel.js?v=20261220a1';
+import { isUvttFileName } from '../utils/uvttImporter.js?v=20261220a1';
+import { WebPConverter } from '../utils/webpConverter.js?v=20261220a1';
+import { CompendiumTouchDragViewMethods } from './compendiumTouchDragView.js?v=20261220a1';
 
 export const CompendiumEventsViewMethods = {
   ...CompendiumTouchDragViewMethods,
@@ -505,8 +505,7 @@ export const CompendiumEventsViewMethods = {
       const name = this.els.inpCustomItemName.value.trim();
       if (!name) return;
       const kind = this.els.selCustomItemKind.value;
-      const usageMode = this.selectedItemUsageMode || 'permanent';
-      const maxUses = usageMode === 'permanent' ? 0 : Math.max(1, Math.min(999, Math.trunc(Number(this.els.inpCustomItemMaxUses?.value) || 1)));
+      const { usageMode, maxUses, maxUsesFormula } = this.parseMaxUsesInput();
       const { passives, steps } = this.getCreatorPayload();
       const firstRoll = steps.find((s) => s.type === 'roll' && s.rollKind !== 'request');
       const saved = Service.saveCustomItem({
@@ -515,6 +514,7 @@ export const CompendiumEventsViewMethods = {
         kind,
         usageMode,
         maxUses,
+        ...(maxUsesFormula ? { maxUsesFormula } : {}),
         folder: this.els.inpCustomItemFolder.value.trim(),
         formula: firstRoll ? firstRoll.formula : '',
         message: this.els.inpCustomItemMsg ? this.els.inpCustomItemMsg.value.trim() : '',

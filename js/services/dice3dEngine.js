@@ -3,8 +3,8 @@
    Soporta d4, d6, d8, d10 (trapezoedro pentagonal), d12, d20 y d100 (2×d10)
    ========================================================================== */
 
-import { TabletopAudio as DiceAudio } from './tabletopAudio.js?v=20261218a1';
-import { resolveLocalDiceLandingZone } from '../utils/diceLayoutModel.js?v=20261218a1';
+import { TabletopAudio as DiceAudio } from './tabletopAudio.js?v=20261220a1';
+import { resolveLocalDiceLandingZone } from '../utils/diceLayoutModel.js?v=20261220a1';
 
 export const Dice3DEngine = {
   renderer: null,
@@ -1391,14 +1391,20 @@ export const Dice3DEngine = {
         meshUnits.push([this.buildCardDie(dieStyle, item.card || { label: 'A♠', val: 'A', suit: '♠', red: false })]);
         totalDice += 1;
       } else if (item.kind === 'coin' || sides === 2) {
-        const isHeads = item.value !== null && item.value !== undefined ? Number(item.value) >= 1 : Math.random() < 0.5;
+        const isHeads = item.value !== null && item.value !== undefined ? Number(item.value) >= 2 : Math.random() < 0.5;
         meshUnits.push([this.buildCoinDie(dieStyle, isHeads)]);
         totalDice += 1;
-      } else if (item.kind === 'fudge' || sides === 3) {
+      } else if (item.kind === 'fudge') {
         const fudgeLabels = ['−', '−', '◯', '◯', '+', '+'];
         const v = item.value !== null && item.value !== undefined ? Number(item.value) : (Math.floor(Math.random() * 3) - 1);
         const targetIdx = v > 0 ? 4 : v < 0 ? 0 : 2;
         meshUnits.push([this.buildNumberedDie(6, dieStyle, targetIdx, fudgeLabels, false)]);
+        totalDice += 1;
+      } else if (sides === 3) {
+        const d3Labels = ['1', '1', '2', '2', '3', '3'];
+        const v = Math.max(1, Math.min(3, Math.round(Number(value) || 1)));
+        const targetIdx = (v - 1) * 2;
+        meshUnits.push([this.buildNumberedDie(6, dieStyle, targetIdx, d3Labels, false)]);
         totalDice += 1;
       } else if (sides === 100) {
         const tensIdx = value === 100 ? 0 : Math.floor(value / 10);

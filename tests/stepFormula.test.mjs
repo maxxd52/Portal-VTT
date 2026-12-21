@@ -14,9 +14,9 @@ globalThis.localStorage = globalThis.localStorage || {
   removeItem(k) { this._store.delete(k); }
 };
 
-const { Selector } = await import('../js/core/selector.js?v=20261218a1');
-const { Service } = await import('../js/core/service.js?v=20261218a1');
-const { createInitialState } = await import('../js/core/model.js?v=20261218a1');
+const { Selector } = await import('../js/core/selector.js?v=20261220a1');
+const { Service } = await import('../js/core/service.js?v=20261220a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261220a1');
 
 test('resolveStepFunctions handles threshold progressions, unsorted pairs, and escala() alias', () => {
   assert.equal(typeof Selector.resolveStepFunctions, 'function');
@@ -84,7 +84,8 @@ test('Selector.appendStepToFormula builds step() snippets cleanly', () => {
 test('itemCreatorView and blockInspectorView expose complete dice + escala formula chips', async () => {
   const fs = await import('node:fs');
   const path = await import('node:path');
-  const creatorSrc = fs.readFileSync(path.resolve('js/ui/itemCreatorView.js'), 'utf8');
+  const creatorSrc = fs.readFileSync(path.resolve('js/ui/itemCreatorView.js'), 'utf8')
+    + fs.readFileSync(path.resolve('js/ui/formulaHelperView.js'), 'utf8');
   const inspectorSrc = fs.readFileSync(path.resolve('js/ui/blockInspectorView.js'), 'utf8');
   for (const src of [creatorSrc, inspectorSrc]) {
     assert.match(src, /\b30\b/);

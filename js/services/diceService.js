@@ -1,7 +1,7 @@
-import { Dice3DEngine } from './dice3dEngine.js?v=20261218a1';
-import { DiceFormulaServiceMethods } from './diceFormulaService.js?v=20261218a1';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261218a1';
-import { DEFAULT_DICE_STYLE } from '../core/model.js?v=20261218a1';
+import { Dice3DEngine } from './dice3dEngine.js?v=20261220a1';
+import { DiceFormulaServiceMethods } from './diceFormulaService.js?v=20261220a1';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261220a1';
+import { DEFAULT_DICE_STYLE } from '../core/model.js?v=20261220a1';
 
 /**
  * Dice hand, style, rolling & private/public visibility methods mixed into Service.
@@ -55,7 +55,7 @@ export const DiceServiceMethods = {
       };
     }
     if (Number(rawSides) === 2) {
-      return { kind: 'coin', sides: 2, chosen: Math.floor(Math.random() * 2), colorHex: style.bodyColor };
+      return { kind: 'coin', sides: 2, chosen: Math.floor(Math.random() * 2) + 1, colorHex: style.bodyColor };
     }
     const sides = Math.min(100, Math.max(2, Number(rawSides) || 20));
     return { sides, chosen: Math.floor(Math.random() * sides) + 1, colorHex: style.bodyColor };
@@ -410,8 +410,8 @@ export const DiceServiceMethods = {
   rollCoin() {
     this.state.activeSequence = null;
     this.state.activeRollRequest = null;
-    const val = Math.floor(Math.random() * 2);
-    const isHeads = val === 1;
+    const val = Math.floor(Math.random() * 2) + 1;
+    const isHeads = val === 2;
     const face = isHeads ? '★ Cara' : '✕ Cruz';
     const style = { ...DEFAULT_DICE_STYLE, ...this.state.dice.style };
     const roll = this.recordRoll({
