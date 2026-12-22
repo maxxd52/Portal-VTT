@@ -250,7 +250,7 @@ export const BlockInspectorViewMethods = {
       const maxMode = blk.maxMode || 'fixed';
       const maxVal = Number(blk.max) || 0;
       const sizeSpan = Selector.resolveBlockGridSpan(blk);
-      const maxPipsLim = sizeSpan >= 4 ? 16 : 8;
+      const maxPipsLim = sizeSpan >= 8 ? 16 : 8;
       const effMaxPreview = maxMode === 'free' ? 0 : maxMode === 'fixed' ? maxVal : 4;
       const showsPips = maxMode !== 'free' && effMaxPreview > 0 && effMaxPreview <= maxPipsLim && (rs === 'pips' || (rs === 'auto' && blk.key !== 'hp' && effMaxPreview <= 6));
       const pipShape = blk.pipShape || 'circle';
@@ -394,8 +394,12 @@ export const BlockInspectorViewMethods = {
               ${fixedTargets.map((t) => `<option value="${esc(t.id)}" ${t.id === (blk.tabId || 'attrs') ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}
             </select>
           </label>
-          ${renderSegGroup('Tamaño en fila', 'grid-cols-4', [['1/3', '⅓'], ['1/2', '½'], ['2/3', '⅔'], ['1/1', 'Todo']], Selector.resolveBlockSize(blk), 'data-blk-size')}
+          ${renderSegGroup('Tamaño en fila', 'grid-cols-5', [['1/4', '¼'], ['1/3', '⅓'], ['1/2', '½'], ['2/3', '⅔'], ['1/1', 'Todo']], Selector.resolveBlockSize(blk), 'data-blk-size')}
         </div>
+        <label class="inline-flex items-center gap-1.5 text-[10.5px] opacity-80 cursor-pointer select-none">
+          <input type="checkbox" data-blk-flag="compact" ${blk.compact ? 'checked' : ''} class="accent-violet-500 cursor-pointer" />
+          <span>Compacto (fila fina)</span>
+        </label>
         ${specificHtml}
       </div>
     `;

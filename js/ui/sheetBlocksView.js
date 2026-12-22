@@ -57,6 +57,7 @@ export const SheetBlocksViewMethods = {
     const cardsHtml = blocks
       .map((blk) => {
         const subSpan = Selector.resolveBlockGridSpan(blk);
+        const isCompact = Boolean(blk.compact);
         const spanStyle = `grid-column: span ${subSpan} / span ${subSpan};`;
 
         if (blk.kind === 'number') {
@@ -70,8 +71,8 @@ export const SheetBlocksViewMethods = {
             : isDie
               ? `1d${val}`
               : (sysCfg.rollFormula || '1d20+@stat');
-          const isWide = subSpan >= 3;
-          const showFormulaHint = canRoll && subSpan >= 4;
+          const isWide = subSpan >= 6;
+          const showFormulaHint = canRoll && subSpan >= 8;
           const isChecked = Boolean(blk.hasCheck && tok.blockChecks?.[blk.key]);
           const checkBonus = Number(blk.checkBonus) || 0;
           const checkDotHtml = blk.hasCheck
@@ -125,6 +126,31 @@ export const SheetBlocksViewMethods = {
               </div>`;
           }
 
+          if (isCompact) {
+            const compactInp = isDie
+              ? `<select data-blk-die="${esc(blk.key)}" class="portal-input w-11 shrink-0 py-0 text-center text-[11px] font-mono-tech font-bold cursor-pointer">
+                  ${[4, 6, 8, 10, 12, 20].map((d) => `<option value="${d}" ${val === d ? 'selected' : ''}>d${d}</option>`).join('')}
+                </select>`
+              : isCalc
+                ? `<span data-blk-calc="${esc(blk.key)}" class="min-w-[1.85rem] shrink-0 px-1 text-center text-xs font-bold tabular-nums bg-black/15 rounded py-0.5 select-none opacity-90" title="Calculado: ${esc(blk.calcFormula || '0')}">${esc(`${blk.showSign && val >= 0 ? '+' : ''}${val}${blk.suffix || ''}`)}</span>`
+                : `<div class="inline-flex items-center gap-0.5 shrink-0">
+                    ${blk.showSign && val >= 0 ? '<span class="text-[10px] font-bold opacity-70">+</span>' : ''}
+                    <input type="number" data-blk-num="${esc(blk.key)}" value="${val}" min="-99" max="999" class="portal-num-input ${subSpan <= 3 ? 'w-7' : 'w-9'} text-center text-xs font-bold tabular-nums bg-black/15 rounded py-0.5 outline-none" />
+                    ${blk.suffix ? `<span class="text-[9px] opacity-65 shrink-0">${esc(blk.suffix)}</span>` : ''}
+                  </div>`;
+            const compactLbl = canRoll
+              ? `<button type="button" data-blk-roll-num="${esc(blk.id)}" class="flex-1 min-w-0 text-left text-[10px] font-semibold opacity-80 truncate hover:opacity-100" title="Tirar ${esc(blk.label)} (${esc(rollHint)})">${esc(blk.label)}</button>`
+              : `<span class="flex-1 min-w-0 text-left text-[10px] font-semibold opacity-80 truncate" title="${esc(blk.label)}">${esc(blk.label)}</span>`;
+            return `
+              <div style="${spanStyle}" class="portal-subpanel rounded-lg px-1.5 py-0.5 flex items-center justify-between gap-1 min-w-0">
+                ${checkDotHtml}
+                ${compactLbl}
+                ${checkBadgeHtml}
+                ${compactInp}
+              </div>
+            `;
+          }
+
           if (isWide) {
             return `
               <div style="${spanStyle}" class="portal-subpanel rounded-xl px-2.5 py-1 flex items-center justify-between gap-2 min-w-0">
@@ -156,7 +182,7 @@ export const SheetBlocksViewMethods = {
           const max = Selector.resolveResourceMax(evalState, tok, blk, resObj);
           const color = blk.color || (isHp ? '#10b981' : '#8b5cf6');
           const style = blk.resStyle || 'auto';
-          const maxPips = subSpan >= 4 ? 16 : 8;
+          const maxPips = subSpan >= 8 ? 16 : 8;
           const pipShape = ['circle', 'square', 'diamond'].includes(blk.pipShape) ? blk.pipShape : 'circle';
           const pipStates = [1, 2, 3].includes(Number(blk.pipStates)) ? Number(blk.pipStates) : 1;
           const usePips = max > 0 && style !== 'counter' && max <= maxPips && (style === 'pips' || (style === 'auto' && !isHp && max <= 6));
@@ -165,7 +191,7 @@ export const SheetBlocksViewMethods = {
           const displayCur = usePips && pipStates > 1 && Array.isArray(pipsSource)
             ? pipsSource.slice(0, max).filter((v) => v > 0).length
             : cur;
-          const singleLineRes = !usePips && subSpan >= 6;
+          const singleLineRes = !usePips && subSpan >= 12;
           const pct = max > 0 ? Math.max(0, Math.min(100, Math.round((cur / max) * 100))) : 0;
 
           let bodyHtml = '';
@@ -259,7 +285,7 @@ export const SheetBlocksViewMethods = {
           }
 
           return `
-            <div style="${spanStyle}" class="portal-subpanel rounded-xl px-2 py-1.5 flex flex-col justify-between gap-1 min-w-0">
+            <div style="${spanStyle}" class="portal-subpanel rounded-xl ${isCompact ? 'px-2 py-1 gap-0.5' : 'px-2 py-1.5 gap-1'} flex flex-col justify-between min-w-0">
               <div class="flex items-center justify-between gap-1">
                 <span class="inline-flex items-center gap-1 min-w-0">
                   <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${color};"></span>
@@ -278,12 +304,12 @@ export const SheetBlocksViewMethods = {
         if (tm === 'fixed') {
           const fixedSub = String(blk.fixedText || '').trim();
           if (ca === 'roll') {
-            const showFormulaText = subSpan >= 3 && blk.formula;
+            const showFormulaText = subSpan >= 6 && blk.formula;
             return `
-              <button type="button" data-blk-roll-btn="${esc(blk.id)}" style="${spanStyle}" class="portal-btn portal-subpanel px-2.5 py-1.5 rounded-xl flex items-center ${showFormulaText ? 'justify-between' : 'justify-center'} gap-1.5 text-[10.5px] min-w-0 text-left" title="Tirar ${esc(blk.label)} (${esc(blk.formula || '1d20')})">
+              <button type="button" data-blk-roll-btn="${esc(blk.id)}" style="${spanStyle}" class="portal-btn portal-subpanel ${isCompact ? 'px-2 py-1 text-[10px]' : 'px-2.5 py-1.5 text-[10.5px]'} rounded-xl flex items-center ${showFormulaText ? 'justify-between' : 'justify-center'} gap-1.5 min-w-0 text-left" title="Tirar ${esc(blk.label)} (${esc(blk.formula || '1d20')})">
                 <span class="min-w-0 flex flex-col">
                   <span class="font-semibold truncate">🎲 ${esc(blk.label)}</span>
-                  ${fixedSub ? `<span class="text-[9.5px] opacity-65 truncate font-normal">${esc(fixedSub)}</span>` : ''}
+                  ${fixedSub ? `<span class="text-[9px] opacity-65 truncate font-normal">${esc(fixedSub)}</span>` : ''}
                 </span>
                 ${showFormulaText ? `<span class="text-[9.5px] font-mono-tech opacity-65 shrink-0">${esc(blk.formula)}</span>` : ''}
               </button>
@@ -291,17 +317,17 @@ export const SheetBlocksViewMethods = {
           }
           if (ca === 'announce') {
             return `
-              <button type="button" data-blk-announce="${esc(blk.id)}" style="${spanStyle}" class="portal-btn portal-subpanel px-2.5 py-1.5 rounded-xl flex flex-col items-start justify-center gap-0.5 text-left min-w-0" title="Anunciar en mesa">
-                <span class="text-[11px] font-semibold truncate w-full">${esc(blk.label)}</span>
+              <button type="button" data-blk-announce="${esc(blk.id)}" style="${spanStyle}" class="portal-btn portal-subpanel ${isCompact ? 'px-2 py-1' : 'px-2.5 py-1.5'} rounded-xl flex flex-col items-start justify-center gap-0.5 text-left min-w-0" title="Anunciar en mesa">
+                <span class="${isCompact ? 'text-[10px]' : 'text-[11px]'} font-semibold truncate w-full">${esc(blk.label)}</span>
                 ${fixedSub ? `<span class="text-[10px] opacity-70 leading-snug w-full truncate font-normal">${esc(fixedSub)}</span>` : ''}
               </button>
             `;
           }
           if (fixedSub) {
             return `
-              <div style="${spanStyle}" class="portal-subpanel rounded-xl px-2.5 py-1.5 flex flex-col justify-center gap-0.5 text-left min-w-0">
+              <div style="${spanStyle}" class="portal-subpanel rounded-xl ${isCompact ? 'px-2 py-1' : 'px-2.5 py-1.5'} flex flex-col justify-center gap-0.5 text-left min-w-0">
                 <span class="text-[9.5px] font-semibold opacity-65 tracking-wide truncate">${esc(blk.label)}</span>
-                <span class="text-[11px] font-medium leading-snug break-words">${esc(fixedSub)}</span>
+                <span class="${isCompact ? 'text-[10px]' : 'text-[11px]'} font-medium leading-snug break-words">${esc(fixedSub)}</span>
               </div>
             `;
           }
@@ -317,11 +343,11 @@ export const SheetBlocksViewMethods = {
           const curVal = String(texts[blk.key] || '');
           const opts = Array.isArray(blk.options) ? blk.options : [];
           const hasCur = !curVal || opts.includes(curVal);
-          const isInline = subSpan >= 4;
+          const isInline = isCompact || subSpan >= 8;
           return `
-            <div style="${spanStyle}" class="portal-subpanel rounded-xl ${isInline ? 'px-2.5 py-1 flex items-center gap-2' : 'px-2 py-1.5 flex flex-col justify-center gap-0.5'} text-left min-w-0">
-              ${renderTextHeaderBtn(blk, `${isInline ? 'text-[10.5px] opacity-75 shrink-0 max-w-[38%]' : 'text-[9.5px] opacity-65'} font-semibold tracking-wide truncate text-left`)}
-              <select data-blk-text="${esc(blk.key)}" class="portal-input px-1.5 py-0.5 text-[11px] font-medium flex-1 min-w-0 cursor-pointer">
+            <div style="${spanStyle}" class="portal-subpanel rounded-xl ${isCompact ? 'px-2 py-0.5 flex items-center gap-1.5' : isInline ? 'px-2.5 py-1 flex items-center gap-2' : 'px-2 py-1.5 flex flex-col justify-center gap-0.5'} text-left min-w-0">
+              ${renderTextHeaderBtn(blk, `${isCompact ? 'text-[10px] opacity-75 shrink-0 max-w-[40%]' : isInline ? 'text-[10.5px] opacity-75 shrink-0 max-w-[38%]' : 'text-[9.5px] opacity-65'} font-semibold tracking-wide truncate text-left`)}
+              <select data-blk-text="${esc(blk.key)}" class="portal-input px-1.5 ${isCompact ? 'py-0 text-[10.5px]' : 'py-0.5 text-[11px]'} font-medium flex-1 min-w-0 cursor-pointer">
                 <option value="">—</option>
                 ${!hasCur ? `<option value="${esc(curVal)}" selected>${esc(curVal)}</option>` : ''}
                 ${opts.map((o) => `<option value="${esc(o)}" ${curVal === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}
@@ -351,7 +377,7 @@ export const SheetBlocksViewMethods = {
           `;
         }
 
-        const textRows = subSpan >= 6 ? Math.max(1, Math.min(5, Number(blk.textRows) || 1)) : 1;
+        const textRows = subSpan >= 12 ? Math.max(1, Math.min(5, Number(blk.textRows) || 1)) : 1;
         if (textRows > 1) {
           return `
             <div style="${spanStyle}" class="portal-subpanel rounded-xl px-2.5 py-2 flex flex-col gap-1 text-left min-w-0">
@@ -361,11 +387,11 @@ export const SheetBlocksViewMethods = {
           `;
         }
 
-        const isInlineText = subSpan >= 4;
+        const isInlineText = isCompact || subSpan >= 8;
         return `
-          <div style="${spanStyle}" class="portal-subpanel rounded-xl ${isInlineText ? 'px-2.5 py-1 flex items-center gap-2' : 'px-2 py-1.5 flex flex-col justify-center gap-0.5'} text-left min-w-0">
-            ${renderTextHeaderBtn(blk, `${isInlineText ? 'text-[10.5px] opacity-75 shrink-0 max-w-[38%]' : 'text-[9.5px] opacity-65'} font-semibold tracking-wide truncate text-left`)}
-            <input type="text" data-blk-text="${esc(blk.key)}" value="${esc(texts[blk.key] || '')}" placeholder="${esc(blk.placeholder || '...')}" class="${isInlineText ? 'flex-1 min-w-0 border-white/10 py-0.5' : 'w-full border-transparent'} text-[11px] font-medium bg-transparent border-b focus:border-violet-400 outline-none" />
+          <div style="${spanStyle}" class="portal-subpanel rounded-xl ${isCompact ? 'px-2 py-0.5 flex items-center gap-1.5' : isInlineText ? 'px-2.5 py-1 flex items-center gap-2' : 'px-2 py-1.5 flex flex-col justify-center gap-0.5'} text-left min-w-0">
+            ${renderTextHeaderBtn(blk, `${isCompact ? 'text-[10px] opacity-75 shrink-0 max-w-[40%]' : isInlineText ? 'text-[10.5px] opacity-75 shrink-0 max-w-[38%]' : 'text-[9.5px] opacity-65'} font-semibold tracking-wide truncate text-left`)}
+            <input type="text" data-blk-text="${esc(blk.key)}" value="${esc(texts[blk.key] || '')}" placeholder="${esc(blk.placeholder || '...')}" class="${isInlineText ? `flex-1 min-w-0 border-white/10 ${isCompact ? 'py-0' : 'py-0.5'}` : 'w-full border-transparent'} ${isCompact ? 'text-[10.5px]' : 'text-[11px]'} font-medium bg-transparent border-b focus:border-violet-400 outline-none" />
           </div>
         `;
       })
@@ -378,7 +404,7 @@ export const SheetBlocksViewMethods = {
     );
 
     containerEl.innerHTML = `
-      <div class="grid gap-1.5 items-stretch" style="grid-template-columns: repeat(6, minmax(0, 1fr));">
+      <div class="grid gap-1.5 items-stretch" style="grid-template-columns: repeat(12, minmax(0, 1fr));">
         ${cardsHtml}
       </div>
       ${

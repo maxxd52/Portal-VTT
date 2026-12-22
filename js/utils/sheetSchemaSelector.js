@@ -184,7 +184,8 @@ export const SheetSchemaSelectorMethods = {
         formula: String(blk.formula || '1d20'),
         resultMode: blk.resultMode || 'inherit',
         successThreshold: Number(blk.successThreshold) || 6,
-        isInitiative: blk.isInitiative !== undefined ? Boolean(blk.isInitiative) : blk.key === 'init'
+        isInitiative: blk.isInitiative !== undefined ? Boolean(blk.isInitiative) : blk.key === 'init',
+        compact: Boolean(blk.compact)
       };
     }
     if (blk.kind === 'number') {
@@ -201,7 +202,8 @@ export const SheetSchemaSelectorMethods = {
         checkBonus: Number(blk.checkBonus) || 0,
         resultMode: blk.resultMode || 'inherit',
         successThreshold: Number(blk.successThreshold) || 6,
-        isInitiative: Boolean(blk.isInitiative)
+        isInitiative: Boolean(blk.isInitiative),
+        compact: Boolean(blk.compact)
       };
     }
     if (blk.kind === 'resource') {
@@ -221,7 +223,8 @@ export const SheetSchemaSelectorMethods = {
         formula: String(blk.formula || ''),
         resultMode: blk.resultMode || 'inherit',
         successThreshold: Number(blk.successThreshold) || 6,
-        consumeOnRoll: Boolean(blk.consumeOnRoll)
+        consumeOnRoll: Boolean(blk.consumeOnRoll),
+        compact: Boolean(blk.compact)
       };
     }
     const textMode = ['input', 'fixed', 'select', 'tags'].includes(blk.textMode) ? blk.textMode : 'input';
@@ -236,7 +239,8 @@ export const SheetSchemaSelectorMethods = {
       formula: String(blk.formula || ''),
       resultMode: blk.resultMode || 'inherit',
       successThreshold: Number(blk.successThreshold) || 6,
-      isInitiative: Boolean(blk.isInitiative)
+      isInitiative: Boolean(blk.isInitiative),
+      compact: Boolean(blk.compact)
     };
   },
 
@@ -251,7 +255,7 @@ export const SheetSchemaSelectorMethods = {
   },
 
   resolveBlockSize(block) {
-    const valid = new Set(['1/3', '1/2', '2/3', '1/1']);
+    const valid = new Set(['1/4', '1/3', '1/2', '2/3', '1/1']);
     if (block?.size && valid.has(block.size)) return block.size;
     if (block?.size === 'full' || block?.span === 3) return '1/1';
     if (block?.span === 2) return '2/3';
@@ -263,10 +267,11 @@ export const SheetSchemaSelectorMethods = {
 
   resolveBlockGridSpan(block) {
     const size = this.resolveBlockSize(block);
-    if (size === '1/1') return 6;
-    if (size === '2/3') return 4;
-    if (size === '1/2') return 3;
-    return 2;
+    if (size === '1/1') return 12;
+    if (size === '2/3') return 8;
+    if (size === '1/2') return 6;
+    if (size === '1/4') return 3;
+    return 4;
   },
 
   getSystemStatuses(state) {

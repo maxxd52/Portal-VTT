@@ -12,7 +12,7 @@ import {
 
 export { BLOCK_BADGES, SVG_ICONS };
 
-const SIZE_BADGE_MAP = { '1/3': '⅓', '1/2': '½', '2/3': '⅔', '1/1': 'Todo' };
+const SIZE_BADGE_MAP = { '1/4': '¼', '1/3': '⅓', '1/2': '½', '2/3': '⅔', '1/1': 'Todo' };
 
 export const SystemBlockBuilderViewMethods = {
   ...BlockInspectorViewMethods,
@@ -59,7 +59,7 @@ export const SystemBlockBuilderViewMethods = {
             return `<button type="button" data-sys-pick-blk="${esc(b.id)}" class="portal-block-pill ${active ? 'is-active' : ''}">
               <span class="opacity-80">${info.icon}</span>
               <span>${esc(b.label)}</span>
-              <span class="text-[9.5px] opacity-60 font-mono-tech">${szLbl}</span>
+              <span class="text-[9.5px] opacity-60 font-mono-tech">${szLbl}${b.compact ? '·C' : ''}</span>
             </button>`;
           })
           .join('')
