@@ -55,6 +55,7 @@ export const TokenSheetServiceMethods = {
     const invEntry = {
       uid: `inv-${Date.now().toString().slice(-6)}-${Math.floor(Math.random() * 99)}`,
       key: itemTpl.key || 'custom_item',
+      active: itemTpl.active !== false,
       name: itemTpl.name,
       kind: itemTpl.kind || 'weapon',
       usageMode,
@@ -78,7 +79,9 @@ export const TokenSheetServiceMethods = {
       color: itemTpl.color || '#8b5cf6'
     };
     tok.inventory.push(invEntry);
-    this.applyTokenPassiveBonus(tok, invEntry, 1);
+    if (invEntry.active !== false) {
+      this.applyTokenPassiveBonus(tok, invEntry, 1);
+    }
     this.state.selectedTokenId = tok.id;
     this.state.sheetOpen = true;
     this.state.gmScreenOpen = false;
@@ -146,6 +149,9 @@ export const TokenSheetServiceMethods = {
     if (!tok || !Array.isArray(tok.inventory)) return '';
     const inv = tok.inventory.find((i) => i.uid === invUid);
     if (!inv) return '';
+    if (inv.active === false) {
+      return `${inv.name} está inactivo.`;
+    }
 
     const { usageMode, maxUses } = this._resolveItemMaxUses(tok, inv);
     const curUses = inv.uses !== undefined ? Math.max(0, Math.trunc(Number(inv.uses) || 0)) : maxUses;
@@ -233,10 +239,159 @@ export const TokenSheetServiceMethods = {
     if (!tok || !Array.isArray(tok.inventory)) return;
     const target = tok.inventory.find((i) => i.uid === invUid);
     if (!target) return;
-    this.applyTokenPassiveBonus(tok, target, -1);
+    if (target.active !== false) {
+      this.applyTokenPassiveBonus(tok, target, -1);
+    }
     tok.inventory = tok.inventory.filter((i) => i.uid !== invUid);
     this.recordEvent('RETIRAR_OBJETO', `${target.name} de ${tok.name}`);
     this.notify({ redrawFog: true });
+  },
+
+  toggleTokenInventoryItemActive(tokenId, invUid, forceActive = null) {
+    const tok = this.state.tokens.find((t) => t.id === tokenId);
+    if (!tok || !Array.isArray(tok.inventory)) return null;
+    const inv = tok.inventory.find((i) => i.uid === invUid);
+    if (!inv) return null;
+    const wasActive = inv.active !== false;
+    const nextActive = forceActive === null ? !wasActive : Boolean(forceActive);
+    if (wasActive === nextActive) return inv;
+    if (wasActive && !nextActive) {
+      this.applyTokenPassiveBonus(tok, inv, -1);
+    }
+    inv.active = nextActive;
+    if (!wasActive && nextActive) {
+      this.applyTokenPassiveBonus(tok, inv, 1);
+    }
+    this.recordEvent('COMPLEMENTO', `${tok.name} · ${inv.name} (${nextActive ? 'activo' : 'inactivo'})`);
+    this.notify({ redrawFog: Boolean(inv.lightMeters || inv.lightRadius) });
+    return inv;
+  },
+
+  _deriveInventoryItemBadge(tpl, { kind, passives, steps, statTarget, statBonus, heal, lightMeters }) {
+    const explicit = String(tpl?.badge || '').trim();
+    if (explicit) return explicit;
+    const targetLabels = { ac: 'CA', str: 'FUE', dex: 'DES', con: 'CON', int: 'INT', wis: 'SAB', cha: 'CAR', maxHp: 'HP' };
+    if (steps.length > 1) return `${steps.length} pasos`;
+    if (steps.length === 1 && steps[0].type === 'roll' && steps[0].rollKind !== 'request' && steps[0].formula) {
+      return steps[0].formula;
+    }
+    if (tpl?.formula) return String(tpl.formula).trim();
+    if (passives.length > 0) {
+      const p = passives[0];
+      const lbl = targetLabels[p.target] || String(p.target || '').toUpperCase();
+      if (p.formula) return `${p.formula} ${lbl}`;
+      return `${p.value >= 0 ? '+' : ''}${p.value} ${lbl}`;
+    }
+    if ((kind === 'armor' || kind === 'equipment') && statBonus !== 0) {
+      return `${statBonus >= 0 ? '+' : ''}${statBonus} ${targetLabels[statTarget] || 'CA'}`;
+    }
+    if (kind === 'consumable' && heal > 0) return `Cura +${heal} HP`;
+    if (kind === 'light') return `Luz ${lightMeters} m`;
+    if (kind === 'ability') return 'Capacidad';
+    if (kind === 'consumable') return 'Consumible';
+    return 'Equipo';
+  },
+
+  updateTokenInventoryItem(tokenId, invUid, patch = {}) {
+    if (this.state.role !== 'gm') return null;
+    const tok = this.state.tokens.find((t) => t.id === tokenId);
+    if (!tok || !Array.isArray(tok.inventory)) return null;
+    const inv = tok.inventory.find((i) => i.uid === invUid);
+    if (!inv) return null;
+
+    const wasActive = inv.active !== false;
+    if (wasActive) {
+      this.applyTokenPassiveBonus(tok, inv, -1);
+    }
+
+    const kind = patch.kind !== undefined ? (patch.kind || 'equipment') : (inv.kind || 'equipment');
+    const name = patch.name !== undefined ? (String(patch.name || '').trim() || inv.name || 'Complemento') : (inv.name || 'Complemento');
+    const rawPassives = patch.passives !== undefined ? patch.passives : inv.passives;
+    const passives = Array.isArray(rawPassives)
+      ? rawPassives
+          .filter((p) => p && p.target && (String(p.formula || '').trim() || (Number(p.value) || 0) !== 0))
+          .map((p) => {
+            const rawF = String(p.formula || '').trim();
+            return {
+              target: String(p.target),
+              value: rawF ? 0 : (Number(p.value) || 0),
+              ...(rawF ? { formula: rawF } : {})
+            };
+          })
+      : [];
+    const steps = patch.steps !== undefined
+      ? (Array.isArray(patch.steps) ? JSON.parse(JSON.stringify(patch.steps)) : [])
+      : (Array.isArray(inv.steps) ? JSON.parse(JSON.stringify(inv.steps)) : []);
+
+    const lightMeters = patch.lightMeters !== undefined
+      ? Math.max(0, Math.min(60, Number(patch.lightMeters) || 0))
+      : (kind === 'light' ? (Number(inv.lightMeters) || (Number(inv.lightRadius) >= 300 ? 12 : 6)) : (Number(inv.lightMeters) || 0));
+
+    const candidateUsage = {
+      kind,
+      usageMode: patch.usageMode !== undefined ? patch.usageMode : inv.usageMode,
+      maxUses: patch.maxUses !== undefined ? patch.maxUses : inv.maxUses,
+      maxUsesFormula: patch.maxUsesFormula !== undefined ? patch.maxUsesFormula : inv.maxUsesFormula
+    };
+    const { usageMode, maxUses, maxUsesFormula } = this._resolveItemMaxUses(tok, candidateUsage);
+
+    const hasPassivesPatch = patch.passives !== undefined;
+    const firstPassive = passives[0];
+    const acBonus = patch.acBonus !== undefined
+      ? (Number(patch.acBonus) || 0)
+      : (hasPassivesPatch && !firstPassive ? 0 : (Number(inv.acBonus) || 0));
+    const statTarget = firstPassive ? firstPassive.target : String(patch.statTarget || inv.statTarget || 'ac');
+    const statBonus = firstPassive
+      ? firstPassive.value
+      : (hasPassivesPatch ? 0 : (Number(patch.statBonus !== undefined ? patch.statBonus : (inv.statBonus ?? acBonus)) || 0));
+    const heal = patch.heal !== undefined ? (Number(patch.heal) || 0) : (Number(inv.heal) || 0);
+    const formula = patch.formula !== undefined ? String(patch.formula || '').trim() : String(inv.formula || '').trim();
+    const message = patch.message !== undefined ? String(patch.message || '').trim() : String(inv.message || '').trim();
+
+    inv.name = name;
+    inv.kind = kind;
+    inv.active = wasActive;
+    inv.usageMode = usageMode;
+    inv.maxUses = maxUses;
+    if (usageMode !== 'permanent' && maxUsesFormula) {
+      inv.maxUsesFormula = maxUsesFormula;
+    } else {
+      delete inv.maxUsesFormula;
+    }
+    if (usageMode === 'permanent') {
+      delete inv.uses;
+    } else {
+      const curUses = inv.uses !== undefined ? Math.max(0, Math.trunc(Number(inv.uses) || 0)) : maxUses;
+      inv.uses = Math.max(0, Math.min(maxUses, curUses));
+    }
+
+    inv.formula = formula;
+    inv.message = message;
+    inv.lightMeters = lightMeters;
+    inv.lightRadius = 0;
+    inv.acBonus = acBonus;
+    inv.statTarget = statTarget;
+    inv.statBonus = statBonus;
+    inv.heal = heal;
+    if (passives.length > 0 || hasPassivesPatch) inv.passives = passives;
+    else delete inv.passives;
+    if (steps.length > 0) inv.steps = steps;
+    else delete inv.steps;
+    if (patch.icon !== undefined) inv.icon = String(patch.icon || '').trim();
+    if (patch.color !== undefined) inv.color = patch.color || '#8b5cf6';
+
+    inv.badge = this._deriveInventoryItemBadge(
+      { badge: patch.badge !== undefined ? patch.badge : '', formula },
+      { kind, passives, steps, statTarget, statBonus, heal, lightMeters }
+    );
+
+    if (wasActive) {
+      this.applyTokenPassiveBonus(tok, inv, 1);
+    }
+
+    this.recordEvent('EDITAR_OBJETO', `${tok.name} · ${inv.name}`);
+    this.notify({ redrawFog: true });
+    return inv;
   },
 
   reorderTokenInventoryItem(tokenId, sourceUid, targetUid, placeAfter = false) {

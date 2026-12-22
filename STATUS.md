@@ -2,12 +2,14 @@
 - **Goal:** Client-side minimalist 2.5D hybrid VTT ("Shake the fate.") ready for Stage 1 Open Beta (`https://portal-vtt.pages.dev`, `?v=20261220a1`).
 - **Completed:**
   - **P0/P1 Launch, Sequence Authoring & Runtime (`29c3436`–`d3a9e20`):** System Packages, static Tailwind CSS in `dist/`, fast guest join, mobile 3D dice, P2P auto-reconnect, `escala()`/`step()`, `Modificar` (`Recurso`/`Estado`/`Barra`), deferred charges, and dice-pool loading.
-  - **12-Column Sheet Layout & Compact Density:** Added `1/4` (`¼`) block width (`resolveBlockGridSpan` 12-col: `3,4,6,8,12`), `compact` row density across `number`/`resource`/`text` blocks, and Inspector/Builder controls (`¼·C`).
-  - **13th Age (ES) Integration Stress-Test (gitignored `tests/fixtures/local/13th-age/`):** Built `13th-age.rattle-system.json` + `13th-age.portal` (123 actors, 286 items, 6 journal notes, 3 GM tables) verifying real `.portal`/`.rattle-system.json` import flows.
-  - **Verified:** **560/560** unit tests passing (`node --test tests/*.test.mjs`), `npm run build` OK (`dist/`), real browser checks clean (`0` console errors, `0` overflow).
+  - **12-Column Sheet Layout & Compact Density (`82a1b3e`):** Added `1/4` (`¼`) block width (`resolveBlockGridSpan` 12-col: `3,4,6,8,12`), `compact` row density, and Inspector/Builder controls (`¼·C`).
+  - **Equipped Item Read View, Active Toggle & GM Instance Editing:** Added inline Read view in `#sheetInventoryList`, `active` toggle reverting/restoring passives and light, GM-only `updateTokenInventoryItem` reusing `#customItemForm` without mutating Baúl templates, plus `+N`/formula passive persistence fixes.
+  - **13th Age (ES) Integration Stress-Test (gitignored `tests/fixtures/local/13th-age/`):** Built `13th-age.rattle-system.json` + `13th-age.portal` (123 actors, 286 items, 6 journal notes, 3 GM tables).
+  - **Verified:** **569/569** unit tests passing (`node --test tests/*.test.mjs`), `npm run build` OK (`dist/`), real browser checks clean (`0` console errors).
 - **Closed Decisions:**
   - 3-Stage Roadmap: Stage 1 Open Beta (free P2P Core), Stage 2 Paid Pro (System Builder + AFX/VFX + charges/exploding/kh/rollable tables), Stage 3 Subscription (Voice/Music TURN + R2 Cloud).
-  - Sheet grid uses 12 columns (`1/4`..`1/1`) with opt-in `compact` flag per block (preserving backward compatibility for existing `1/3`..`1/1` layouts).
+  - Sheet grid uses 12 columns (`1/4`..`1/1`) with opt-in `compact` flag per block.
+  - Equipped item upgrades use GM-only instance editing + `active` toggle / named sequence steps (discarded nested sub-items to keep generic engine simple).
 - **Open Risks / Gotchas:**
   - 3 VTT integration bugs surfaced by 13th Age stress-test (not yet patched): `compendiumView.js:412` throws if custom item omits `badge`; `diceFormulaService.js:407` skips parenthesized `(@nivel)d8`; System modal header still shows `"Sistema Genérico"` after importing `.rattle-system.json`.
   - Public `0.peerjs.com` broker (~50-200 tables); `workers/vtt-turn/worker.js` needs manual `wrangler deploy`; never set `display: none` on `#dice3dOverlay:not(.is-open)`.

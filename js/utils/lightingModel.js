@@ -314,7 +314,7 @@ export function getTokenEquippedLightMeters(tok) {
   const inv = Array.isArray(tok?.inventory) ? tok.inventory : [];
   let maxM = 0;
   for (const item of inv) {
-    if (!item) continue;
+    if (!item || item.active === false) continue;
     const m =
       item.lightMeters !== undefined && item.lightMeters !== null && Number(item.lightMeters) > 0
         ? Math.min(60, Number(item.lightMeters) || 0)

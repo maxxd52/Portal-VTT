@@ -28,7 +28,9 @@ export const CompendiumEventsViewMethods = {
     // 5. Compendio Derecho Tabs, Carpetas & Formularios
     this.closeAllCompendiumForms = () => {
       this.editingCompendiumKey = null;
+      this.editingTokenItem = null;
       this.pendingCustomPropImageUrl = '';
+      this.els.inpCustomItemFolder?.classList.remove('hidden');
       [this.els.compendiumFolderForm, this.els.customTokenForm, this.els.customItemForm, this.els.customMapForm, this.els.customPropForm].forEach((f) => {
         if (!f) return;
         f.classList.add('hidden');
@@ -73,8 +75,13 @@ export const CompendiumEventsViewMethods = {
     this.openCompendiumForm = (formEl, triggerBtn, focusEl, keepEditKey = false) => {
       const wasOpen = !keepEditKey && formEl && !formEl.classList.contains('hidden');
       const prevEditKey = keepEditKey ? this.editingCompendiumKey : null;
+      const prevTokenItem = keepEditKey ? this.editingTokenItem : null;
       closeAllCompendiumForms();
       this.editingCompendiumKey = prevEditKey;
+      this.editingTokenItem = prevTokenItem;
+      if (prevTokenItem) {
+        this.els.inpCustomItemFolder?.classList.add('hidden');
+      }
       if (!wasOpen && formEl) {
         formEl.classList.remove('hidden');
         formEl.classList.add('flex');
@@ -502,32 +509,7 @@ export const CompendiumEventsViewMethods = {
 
     this.els.customItemForm.addEventListener('submit', (e) => {
       e.preventDefault();
-      const name = this.els.inpCustomItemName.value.trim();
-      if (!name) return;
-      const kind = this.els.selCustomItemKind.value;
-      const { usageMode, maxUses, maxUsesFormula } = this.parseMaxUsesInput();
-      const { passives, steps } = this.getCreatorPayload();
-      const firstRoll = steps.find((s) => s.type === 'roll' && s.rollKind !== 'request');
-      const saved = Service.saveCustomItem({
-        key: this.editingCompendiumKey || undefined,
-        name,
-        kind,
-        usageMode,
-        maxUses,
-        ...(maxUsesFormula ? { maxUsesFormula } : {}),
-        folder: this.els.inpCustomItemFolder.value.trim(),
-        formula: firstRoll ? firstRoll.formula : '',
-        message: this.els.inpCustomItemMsg ? this.els.inpCustomItemMsg.value.trim() : '',
-        passives,
-        steps,
-        icon: this.selectedItemIcon,
-        color: this.selectedItemColor || '#8b5cf6'
-      });
-      this.els.inpCustomItemName.value = '';
-      this.els.inpCustomItemFolder.value = '';
-      this.resetItemCreatorBlocks();
-      closeAllCompendiumForms();
-      this.showActionToast(`${saved.name} guardado en Complementos.`);
+      this.submitCustomItemForm?.(closeAllCompendiumForms);
     });
 
     this.bindPropPackFormEvents?.();

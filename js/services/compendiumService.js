@@ -160,10 +160,16 @@ export const CompendiumServiceMethods = {
     const lightMeters = kind === 'light' ? (Number(tpl.lightMeters) || (Number(tpl.lightRadius) >= 300 ? 12 : 6)) : 0;
     const lightRadius = 0;
     const passives = Array.isArray(tpl.passives)
-      ? tpl.passives.filter((p) => p && p.target && (Number(p.value) || 0) !== 0).map((p) => ({
-          target: String(p.target),
-          value: Number(p.value) || 0
-        }))
+      ? tpl.passives
+          .filter((p) => p && p.target && (String(p.formula || '').trim() || (Number(p.value) || 0) !== 0))
+          .map((p) => {
+            const rawF = String(p.formula || '').trim();
+            return {
+              target: String(p.target),
+              value: rawF ? 0 : (Number(p.value) || 0),
+              ...(rawF ? { formula: rawF } : {})
+            };
+          })
       : [];
     const steps = Array.isArray(tpl.steps) ? JSON.parse(JSON.stringify(tpl.steps)) : [];
     const firstPassive = passives[0];
@@ -177,7 +183,9 @@ export const CompendiumServiceMethods = {
       else if (tpl.formula) badge = String(tpl.formula).trim();
       else if (passives.length > 0) {
         const lbl = targetLabels[firstPassive.target] || firstPassive.target.toUpperCase();
-        badge = `${firstPassive.value >= 0 ? '+' : ''}${firstPassive.value} ${lbl}`;
+        badge = firstPassive.formula
+          ? `${firstPassive.formula} ${lbl}`
+          : `${firstPassive.value >= 0 ? '+' : ''}${firstPassive.value} ${lbl}`;
       } else if ((kind === 'armor' || kind === 'equipment') && statBonus !== 0) {
         badge = `${statBonus >= 0 ? '+' : ''}${statBonus} ${targetLabels[statTarget] || 'CA'}`;
       } else if (kind === 'consumable' && heal > 0) badge = `Cura +${heal} HP`;

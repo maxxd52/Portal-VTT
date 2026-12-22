@@ -238,23 +238,10 @@ export const CompendiumViewMethods = {
     const editCustomItem = (key) => {
       const it = (Service.state.customItems || []).find((x) => x.key === key);
       if (!it) return;
+      this.editingTokenItem = null;
       this.editingCompendiumKey = it.key;
-      if (this.els.lblCustomItemFormTitle) this.els.lblCustomItemFormTitle.textContent = 'Editar complemento';
-      this.els.inpCustomItemName.value = it.name || '';
-      this.els.selCustomItemKind.value = this.getItemCategory(it.kind);
-      const normUsage = normalizeItemUsage(it);
-      this.selectedItemUsageMode = normUsage.usageMode;
-      if (this.els.inpCustomItemMaxUses) {
-        this.els.inpCustomItemMaxUses.value = normUsage.maxUsesFormula || String(normUsage.maxUses || (normUsage.usageMode === 'charges' ? 3 : 1));
-      }
-      this.syncCustomItemUsageSeg(false);
-      this.loadItemIntoCreatorBlocks(it);
-      this.els.inpCustomItemFolder.value = it.folder || '';
-      this.selectedItemColor = it.color || '#8b5cf6';
-      this.selectedItemIcon = it.icon && this.itemIconDefs[it.icon] ? it.icon : this.getDefaultItemIcon(it.kind);
-      this.renderCustomColorGrids();
-      this.renderCustomItemIconGrid();
       this.openCompendiumForm(this.els.customItemForm, this.els.btnToggleCustomToken, this.els.inpCustomItemName, true);
+      this._populateCustomItemForm(it, { title: 'Editar complemento', hideFolder: false });
     };
 
     const editCustomMap = (key) => {
@@ -712,5 +699,79 @@ export const CompendiumViewMethods = {
         }
       });
     });
+  },
+
+  _populateCustomItemForm(it, { title = 'Editar complemento', hideFolder = false } = {}) {
+    if (!it) return;
+    if (this.els.lblCustomItemFormTitle) this.els.lblCustomItemFormTitle.textContent = title;
+    if (this.els.inpCustomItemName) this.els.inpCustomItemName.value = it.name || '';
+    if (this.els.selCustomItemKind) this.els.selCustomItemKind.value = this.getItemCategory(it.kind);
+    const normUsage = normalizeItemUsage(it);
+    this.selectedItemUsageMode = normUsage.usageMode;
+    if (this.els.inpCustomItemMaxUses) {
+      this.els.inpCustomItemMaxUses.value = normUsage.maxUsesFormula || String(normUsage.maxUses || (normUsage.usageMode === 'charges' ? 3 : 1));
+    }
+    this.syncCustomItemUsageSeg(false);
+    this.loadItemIntoCreatorBlocks(it);
+    if (this.els.inpCustomItemFolder) {
+      this.els.inpCustomItemFolder.value = hideFolder ? '' : (it.folder || '');
+      this.els.inpCustomItemFolder.classList.toggle('hidden', Boolean(hideFolder));
+    }
+    this.selectedItemColor = it.color || '#8b5cf6';
+    this.selectedItemIcon = it.icon && this.itemIconDefs[it.icon] ? it.icon : this.getDefaultItemIcon(it.kind);
+    this.renderCustomColorGrids();
+    this.renderCustomItemIconGrid();
+  },
+
+  openTokenItemEditor(tokenId, invUid) {
+    if (Service.state.role !== 'gm') return;
+    const tok = (Service.state.tokens || []).find((t) => t.id === tokenId);
+    const it = tok && Array.isArray(tok.inventory) ? tok.inventory.find((x) => x.uid === invUid) : null;
+    if (!tok || !it) return;
+    this.editingCompendiumKey = null;
+    this.editingTokenItem = { tokenId, invUid };
+    this.compendiumTab = 'items';
+    Service.state.drawerOpen = true;
+    Service.state.journalOpen = false;
+    Service.notify({ skipVaultSave: true });
+    this.openCompendiumForm?.(this.els.customItemForm, this.els.btnToggleCustomToken, this.els.inpCustomItemName, true);
+    this._populateCustomItemForm(it, { title: `Editar en ${tok.name}`, hideFolder: true });
+  },
+
+  submitCustomItemForm(closeAllCompendiumForms) {
+    const name = this.els.inpCustomItemName?.value.trim() || '';
+    if (!name) return;
+    const kind = this.els.selCustomItemKind.value;
+    const { usageMode, maxUses, maxUsesFormula } = this.parseMaxUsesInput();
+    const { passives, steps } = this.getCreatorPayload();
+    const firstRoll = steps.find((s) => s.type === 'roll' && s.rollKind !== 'request');
+    const itemPayload = {
+      name,
+      kind,
+      usageMode,
+      maxUses,
+      ...(maxUsesFormula ? { maxUsesFormula } : {}),
+      formula: firstRoll ? firstRoll.formula : '',
+      message: this.els.inpCustomItemMsg ? this.els.inpCustomItemMsg.value.trim() : '',
+      passives,
+      steps,
+      icon: this.selectedItemIcon,
+      color: this.selectedItemColor || '#8b5cf6'
+    };
+    const tokenEdit = this.editingTokenItem;
+    const saved = tokenEdit
+      ? Service.updateTokenInventoryItem(tokenEdit.tokenId, tokenEdit.invUid, itemPayload)
+      : Service.saveCustomItem({
+          key: this.editingCompendiumKey || undefined,
+          ...itemPayload,
+          folder: this.els.inpCustomItemFolder.value.trim()
+        });
+    this.els.inpCustomItemName.value = '';
+    this.els.inpCustomItemFolder.value = '';
+    this.resetItemCreatorBlocks();
+    closeAllCompendiumForms?.();
+    if (saved) {
+      this.showActionToast(tokenEdit ? `${saved.name} actualizado en ficha.` : `${saved.name} guardado en Complementos.`);
+    }
   }
 };

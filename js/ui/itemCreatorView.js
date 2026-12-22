@@ -611,7 +611,7 @@ export const ItemCreatorViewMethods = {
       const blk = this.creatorBlocks[Number(el.dataset.bPval)];
       if (!blk) return;
       const raw = String(el.value || '').trim();
-      if (!raw || /^-?\d+$/.test(raw)) { blk.passiveValue = Number(raw) || 0; blk.passiveFormula = ''; }
+      if (!raw || /^[+-]?\d+$/.test(raw)) { blk.passiveValue = Number(raw) || 0; blk.passiveFormula = ''; }
       else { blk.passiveFormula = raw; blk.passiveValue = 0; }
     });
     on('[data-b-ptarget]', 'change', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bPtarget)]; if (blk) blk.passiveTarget = el.value; });

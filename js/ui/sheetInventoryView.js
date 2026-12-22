@@ -1,19 +1,188 @@
 /* ==========================================================================
-   SHEET INVENTORY VIEW: INVENTARIO, MENÚ CONTEXTUAL Y DRAG & DROP
+   SHEET INVENTORY VIEW: INVENTARIO, LECTURA DE DETALLE Y DRAG & DROP
    ========================================================================== */
 
+import { Selector } from '../core/selector.js?v=20261220a1';
 import { Service } from '../core/service.js?v=20261220a1';
+import { buildSequenceFlowSummary } from '../utils/sequenceSummaryModel.js?v=20261220a1';
 import { normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261220a1';
 
 export const SheetInventoryViewMethods = {
+  inspectingInvTokenId: null,
+  inspectingInvUid: null,
+
+  _buildInventoryReadSummary(item) {
+    const norm = Selector.normalizeItemSchema(item);
+    const stats = Selector.getSheetStatsDef(Service.state);
+    const sysBlocks = Selector.getSystemSheetBlocks(Service.state);
+    const resources = [
+      { key: 'hp', label: 'Salud (HP)' },
+      ...sysBlocks.filter((b) => b.kind === 'resource' && b.key !== 'hp').map((b) => ({ key: b.key, label: b.label }))
+    ];
+    const statuses = Selector.getSystemStatuses(Service.state);
+    const passiveBlocks = norm.passives.map((p) => ({
+      type: 'modify',
+      effectMode: 'passive',
+      passiveTarget: p.target,
+      passiveValue: p.value,
+      passiveFormula: p.formula || ''
+    }));
+    const flow = buildSequenceFlowSummary([...passiveBlocks, ...norm.steps], { stats, resources, statuses });
+    if (flow.steps.length === 0 && item.formula) {
+      flow.steps.push(`Tirada: ${item.formula}`);
+    }
+    if (Number(item.lightMeters) > 0) {
+      flow.passives.push(`Luz ${item.lightMeters} m`);
+    }
+    if (Number(item.heal) > 0) {
+      flow.steps.push(`Cura +${item.heal} HP`);
+    }
+    return { ...flow, message: norm.message || '' };
+  },
+
+  renderSheetInventoryReadView(tok, item, sheetTab, isInvTab) {
+    const box = this.els.sheetInventoryList;
+    if (!box || !tok || !item) return;
+    const esc = (v) => this.escapeHtml(v || '');
+    const isActive = item.active !== false;
+    const isGm = Service.state.role === 'gm' && !Service.state.playerPreview;
+    const { usageMode, maxUses } = normalizeItemUsage(item);
+    const curUses = item.uses !== undefined ? Math.max(0, Math.trunc(Number(item.uses) || 0)) : maxUses;
+    const canUse = isActive && !(usageMode === 'charges' && curUses <= 0);
+    const summary = this._buildInventoryReadSummary(item);
+    const itemColor = item.color || '#8b5cf6';
+
+    const usageControls = usageMode === 'permanent'
+      ? ''
+      : `
+        <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-white/10 text-[10.5px]">
+          <span class="opacity-70 font-medium">${usageMode === 'charges' ? 'Cargas' : 'Usos'}: <strong class="font-mono-tech text-white/95">${usageMode === 'charges' ? `${curUses}/${maxUses}` : `×${curUses}`}</strong></span>
+          <div class="flex items-center gap-1">
+            <button type="button" data-inv-delta="-1" class="portal-btn h-6 px-2 text-[10px]" title="Restar 1">-1</button>
+            <button type="button" data-inv-delta="1" class="portal-btn h-6 px-2 text-[10px]" title="Sumar 1">+1</button>
+            ${usageMode === 'charges' && curUses < maxUses
+              ? `<button type="button" data-inv-recharge class="portal-btn h-6 px-2 text-[10px]" title="Recargar al máximo">Recargar</button>`
+              : ''}
+          </div>
+        </div>
+      `;
+
+    const passivesHtml = summary.passives.length
+      ? `<div class="flex flex-wrap gap-1">${summary.passives.map((p) => `<span class="portal-subpanel px-1.5 py-0.5 rounded-full text-[9.5px] font-medium">${esc(p)}</span>`).join('')}</div>`
+      : '';
+
+    const stepsHtml = summary.steps.length
+      ? `<div class="flex flex-wrap items-center gap-1 text-[10px]">${summary.steps.map((s) => `<span class="portal-subpanel px-1.5 py-0.5 rounded-full font-medium">${esc(s)}</span>`).join('<span class="opacity-45">→</span>')}</div>`
+      : '';
+
+    const msgHtml = summary.message
+      ? `<div class="text-[11px] leading-relaxed opacity-90 whitespace-pre-wrap break-words pt-1">${esc(summary.message)}</div>`
+      : `<div class="text-[10.5px] opacity-45 italic pt-1">Sin descripción adicional.</div>`;
+
+    box.innerHTML = `
+      <div class="portal-subpanel rounded-xl p-2.5 flex flex-col gap-2">
+        <div class="flex items-center justify-between gap-2 shrink-0">
+          <button type="button" data-inv-back class="portal-btn h-6 px-2 text-[10.5px] flex items-center gap-1" title="Volver a la lista">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5L5.5 8 10 12.5"/></svg>
+            <span>Lista</span>
+          </button>
+          <button type="button" data-inv-toggle-active class="portal-btn h-6 px-2 rounded-full text-[10px] font-semibold ${isActive ? 'portal-btn-accent' : 'opacity-70'}" title="Activar o desactivar complemento">
+            ${isActive ? 'Activo' : 'Inactivo'}
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border" style="background:${esc(itemColor)}22; color:${esc(itemColor)}; border-color:${esc(itemColor)}44;">
+            ${this.renderItemIconSvg ? this.renderItemIconSvg(item.icon || this.getDefaultItemIcon?.(item.kind) || 'shield', 'w-4 h-4', 2) : ''}
+          </span>
+          <div class="min-w-0 flex-1">
+            <div class="font-semibold text-xs truncate">${esc(item.name)}</div>
+            <div class="text-[10px] opacity-65 truncate">${esc(item.badge || '')}</div>
+          </div>
+        </div>
+
+        ${passivesHtml}
+        ${stepsHtml}
+        ${msgHtml}
+        ${usageControls}
+
+        <div class="flex items-center justify-between gap-1.5 pt-1.5 border-t border-white/10 shrink-0">
+          <button type="button" data-inv-use-detail class="portal-btn portal-btn-accent flex-1 h-7 text-[11px] font-semibold flex items-center justify-center gap-1 ${canUse ? '' : 'opacity-45 cursor-not-allowed'}" ${canUse ? '' : 'disabled'}>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 4 14 12 14 11 22 20 10 12 10 13 2"/></svg>
+            <span>Usar / Tirar</span>
+          </button>
+          ${isGm
+            ? `<button type="button" data-inv-edit class="portal-btn h-7 px-2.5 text-[11px] font-medium flex items-center gap-1" title="Editar complemento en este personaje">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                <span>Editar</span>
+              </button>`
+            : ''}
+        </div>
+      </div>
+    `;
+
+    box.querySelectorAll('[data-inv-back]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.inspectingInvUid = null;
+        this.renderSheetInventory(tok, sheetTab, isInvTab);
+      });
+    });
+    box.querySelectorAll('[data-inv-toggle-active]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        Service.toggleTokenInventoryItemActive(tok.id, item.uid);
+        this.renderSheetInventory(tok, sheetTab, isInvTab);
+      });
+    });
+    box.querySelectorAll('[data-inv-use-detail]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const msg = Service.useTokenInventoryItem(tok.id, item.uid);
+        if (msg) this.showActionToast(msg);
+      });
+    });
+    box.querySelectorAll('[data-inv-delta]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        Service.adjustTokenItemUses(tok.id, item.uid, Number(btn.dataset.invDelta) || 0);
+      });
+    });
+    box.querySelectorAll('[data-inv-recharge]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        Service.rechargeTokenItem(tok.id, item.uid);
+        this.showActionToast(`${item.name} recargado (${maxUses}/${maxUses}).`);
+      });
+    });
+    box.querySelectorAll('[data-inv-edit]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.openTokenItemEditor?.(tok.id, item.uid);
+      });
+    });
+  },
+
   renderSheetInventory(tok, sheetTab, isInvTab) {
     if (!this.els.sheetInventoryList || !tok) return;
+    if (this.inspectingInvTokenId !== tok.id) {
+      this.inspectingInvTokenId = tok.id;
+      this.inspectingInvUid = null;
+    }
+
     const inv = Array.isArray(tok.inventory) ? tok.inventory : [];
     const activeInv = isInvTab ? sheetTab : 'equipment';
     const visibleInv = inv.filter((item) => this.getItemCategory(item.kind) === activeInv);
+
+    if (this.inspectingInvUid) {
+      const inspected = visibleInv.find((x) => x.uid === this.inspectingInvUid);
+      if (inspected) {
+        this.renderSheetInventoryReadView(tok, inspected, sheetTab, isInvTab);
+        return;
+      }
+      this.inspectingInvUid = null;
+    }
+
+    const isGm = Service.state.role === 'gm' && !Service.state.playerPreview;
+
     this.els.sheetInventoryList.innerHTML = visibleInv.length
       ? visibleInv
           .map((item) => {
+            const isActive = item.active !== false;
             const { usageMode, maxUses } = normalizeItemUsage(item);
             const curUses = item.uses !== undefined ? Math.max(0, Math.trunc(Number(item.uses) || 0)) : maxUses;
             const usagePill =
@@ -22,16 +191,21 @@ export const SheetInventoryViewMethods = {
                 : usageMode === 'charges'
                   ? `<span class="text-[9.5px] font-mono-tech font-semibold px-1.5 py-0.5 rounded-full shrink-0 ${curUses <= 0 ? 'bg-amber-500/20 text-amber-300' : 'bg-white/10 opacity-85'}">${curUses}/${maxUses}</span>`
                   : '';
+            const inactivePill = !isActive
+              ? `<span class="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-white/10 opacity-75 shrink-0">Inactivo</span>`
+              : '';
             return `
           <div
             draggable="true"
             data-inv-uid="${item.uid}"
-            class="group portal-list-row px-2 py-1.5 flex items-center justify-between gap-2 text-[11px] cursor-grab transition-colors${usageMode === 'charges' && curUses <= 0 ? ' opacity-70' : ''}"
+            data-inv-inspect="${item.uid}"
+            class="group portal-list-row px-2 py-1.5 flex items-center justify-between gap-2 text-[11px] cursor-pointer transition-colors${!isActive ? ' opacity-50' : (usageMode === 'charges' && curUses <= 0 ? ' opacity-70' : '')}"
           >
             <div class="min-w-0 pl-0.5 flex-1">
               <div class="flex items-center gap-1.5 min-w-0">
                 <span class="font-semibold text-xs truncate">${this.escapeHtml(item.name)}</span>
                 ${usagePill}
+                ${inactivePill}
               </div>
               <div class="text-[10px] opacity-65 truncate">${this.escapeHtml(item.badge || '')}</div>
             </div>
@@ -50,9 +224,19 @@ export const SheetInventoryViewMethods = {
     const openInvMenu = (uid, cx, cy) => {
       const item = visibleInv.find((x) => x.uid === uid);
       if (!item) return;
+      const isActive = item.active !== false;
       const { usageMode, maxUses } = normalizeItemUsage(item);
       const curUses = item.uses !== undefined ? Math.max(0, Math.trunc(Number(item.uses) || 0)) : maxUses;
       const actions = [
+        {
+          icon: 'eye',
+          label: 'Ver detalle',
+          onClick: () => {
+            this.inspectingInvTokenId = tok.id;
+            this.inspectingInvUid = item.uid;
+            this.renderSheetInventory(tok, sheetTab, isInvTab);
+          }
+        },
         {
           icon: 'zap',
           label: 'Usar / Tirar',
@@ -60,8 +244,20 @@ export const SheetInventoryViewMethods = {
             const msg = Service.useTokenInventoryItem(tok.id, item.uid);
             if (msg) this.showActionToast(msg);
           }
+        },
+        {
+          icon: isActive ? 'eyeOff' : 'sparkles',
+          label: isActive ? 'Desactivar' : 'Activar',
+          onClick: () => Service.toggleTokenInventoryItemActive(tok.id, item.uid)
         }
       ];
+      if (isGm) {
+        actions.push({
+          icon: 'edit',
+          label: 'Editar en ficha',
+          onClick: () => this.openTokenItemEditor?.(tok.id, item.uid)
+        });
+      }
       if (usageMode === 'charges' && curUses < maxUses) {
         actions.push({
           icon: 'sparkles',
@@ -94,6 +290,16 @@ export const SheetInventoryViewMethods = {
       });
       this.openListContextMenu(cx, cy, item.name, item.badge || 'Objeto', actions);
     };
+
+    this.els.sheetInventoryList.querySelectorAll('[data-inv-inspect]').forEach((row) => {
+      const uid = row.dataset.invInspect || row.dataset.invUid;
+      row.addEventListener('click', (e) => {
+        if (e.target?.closest?.('[data-use-inv], [data-inv-menu]')) return;
+        this.inspectingInvTokenId = tok.id;
+        this.inspectingInvUid = uid;
+        this.renderSheetInventory(tok, sheetTab, isInvTab);
+      });
+    });
 
     this.els.sheetInventoryList.querySelectorAll('[data-inv-uid]').forEach((row) => {
       const uid = row.dataset.invUid;
@@ -146,7 +352,8 @@ export const SheetInventoryViewMethods = {
     });
 
     this.els.sheetInventoryList.querySelectorAll('[data-use-inv]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
         const msg = Service.useTokenInventoryItem(tok.id, btn.dataset.useInv);
         if (msg) this.showActionToast(msg);
       });
