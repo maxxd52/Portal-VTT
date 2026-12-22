@@ -92,6 +92,7 @@ export const FormulaHelperViewMethods = {
     if (field === 'oppFormula') return String(blk.opposedFormula || '');
     if (field === 'dc') return String(blk.dcFormula || (blk.dc ? String(blk.dc) : ''));
     if (field === 'targets') return String(blk.targetFormula || String(blk.maxTargets || 1));
+    if (field === 'radius') return String(blk.radiusFormula || String(blk.radiusCells || 2));
     if (field === 'amount') return String(blk.amountFormula || (blk.amount ? String(blk.amount) : ''));
     if (field === 'passive') return String(blk.passiveFormula || (blk.passiveValue !== undefined ? String(blk.passiveValue) : ''));
     return '';
@@ -126,6 +127,14 @@ export const FormulaHelperViewMethods = {
       } else {
         blk.targetFormula = val;
         blk.maxTargets = Math.max(1, Math.round(Number(blk.maxTargets) || 1));
+      }
+    } else if (field === 'radius') {
+      if (/^\d+(?:\.\d+)?$/.test(val)) {
+        blk.radiusCells = Math.max(0.5, Math.min(20, Number(val) || 2));
+        blk.radiusFormula = '';
+      } else {
+        blk.radiusFormula = val;
+        blk.radiusCells = Number(blk.radiusCells) || 2;
       }
     } else if (field === 'amount') {
       if (/^\d+$/.test(val)) {

@@ -285,7 +285,7 @@ export const DiceFormulaServiceMethods = {
     return { results, usedSides, sum };
   },
 
-  rollFormula(formulaStr, tok = null, label = '', message = '', opts = {}) {
+  resolveFormulaExpression(formulaStr, tok = null) {
     const stats = tok?.stats || {};
     const vars = {
       fue: Number(stats.str) || 0,
@@ -341,13 +341,17 @@ export const DiceFormulaServiceMethods = {
         if (matchBlk?.key) vars[matchBlk.key] = val;
       });
     }
-    const resolved = Selector.resolveStepFunctions(
+    return Selector.resolveStepFunctions(
       String(formulaStr || '')
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
         .replace(/@([a-z0-9_]+)/gi, (_, k) => dieVars[k] ?? String(vars[k] ?? 0))
     );
+  },
+
+  rollFormula(formulaStr, tok = null, label = '', message = '', opts = {}) {
+    const resolved = this.resolveFormulaExpression(formulaStr, tok);
 
     const style = { ...DEFAULT_DICE_STYLE, ...this.state.dice.style };
     const trayMod = Number(this.state.dice?.modifier) || 0;

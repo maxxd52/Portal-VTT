@@ -1,16 +1,15 @@
 # Project Status — RattleVTT
-- **Goal:** Client-side minimalist 2.5D hybrid VTT ("Shake the fate.") ready for Stage 1 Open Beta (`https://portal-vtt.pages.dev`, `?v=20261218a1`).
+- **Goal:** Client-side minimalist 2.5D hybrid VTT ("Shake the fate.") ready for Stage 1 Open Beta (`https://portal-vtt.pages.dev`, `?v=20261220a1`).
 - **Completed:**
-  - **P0 Infra & Polish:** System Packages v1 (`29c3436`), static Tailwind v3 CSS in `dist/` loaded after `styles.css` (`904f71d`, `d9764ae`), `vtt-turn` CORS verified (HTTP 204).
-  - **P0 Mobile & P2P:** Fast guest invite join (`0f01491`), real-viewport mobile 3D dice canvas (`e26ebee`), host broker auto-reconnect, `SYNC_REQUEST` full-sync dedup, and guest Firebase SDK skip (`965908d`).
-  - **P1 Open Beta & P2 Resilience (`686097f`, `92323d0`):** SEO/OG/Twitter tags, `robots.txt`, `manifest.json` + `rattle-icon.svg`, Pro "Próximamente · Beta Abierta", Privacidad/Términos, SHA-384 SRI on CDNs, global error toast.
-  - **Formula Engine & UX:** `step()`/`escala()` threshold progressions + unified 3-row formula bar (`+ - × ÷ ( ) escala` / `d4–d100, dF, d2, carta` / `@stats`) across System Options and Item Creator.
-  - **Verified:** **523/523** unit tests passing (`node --test tests/*.test.mjs`), `npm run build` OK (`dist/`), and real browser checks clean (0 console errors).
+  - **P0/P1 Launch & Resilience (`29c3436`–`d3a9e20`):** System Packages, static Tailwind CSS in `dist/`, fast guest join, mobile 3D dice, P2P auto-reconnect, formula engine (`step()`/`escala()`, `d2`/`1d3`), and `fx` collapsible helper.
+  - **Sequence Authoring & Clarity:** Fixed `eff` ReferenceError in `⋯` roll drawer; separated `Al equipar (Pasivos)` from `Secuencia`; redesigned `Modificar` into `Recurso`/`Estado`/`Barra` with integrated `−`/`+` input prefix, inline `→ Obj`/`→ Yo`, and live flow summary (`sequenceSummaryModel.js`); simplified `Objetivos` to `Objetivos | Área` with `radiusFormula`.
+  - **Sequence Runtime & Dice-Pool Loading:** Added deferred use/charge consumption with vault persistence, save-aware bulk apply (`Salvación: ✗ −X · ✓ ½`, `Solo ✗`), numbered stepper + target chips + `←`/`✓ Finalizar`, `Ataque`/`Daño` decoupling (`allowHpAction`), and `Barra` dice-to-hand pool loading (`parseBarPayloadFormula`, e.g. `(@fue+@pelea)d10`).
+  - **Verified:** **557/557** unit tests passing (`node --test tests/*.test.mjs`), `npm run build` OK (`dist/`), real browser checks clean (0 console errors, 0 overflow).
 - **Closed Decisions:**
-  - 3-Stage Roadmap: Stage 1 Open Beta (free P2P Core), Stage 2 Paid Pro (System Builder + AFX/VFX + charges/exploding/kh/rollable tables), Stage 3 Subscription (Voice/Music TURN + R2 Cloud + ready-to-play maps; monthly + annual).
-  - Load static Tailwind CSS after `styles.css` in `dist/app.html` to preserve Play CDN utility cascade.
+  - 3-Stage Roadmap: Stage 1 Open Beta (free P2P Core), Stage 2 Paid Pro (System Builder + AFX/VFX + charges/exploding/kh/rollable tables), Stage 3 Subscription (Voice/Music TURN + R2 Cloud + ready-to-play maps).
+  - `Modificar` uses 3 destinations (`Recurso`/`Estado`/`Barra`) with `−`/`+` integrated inside the amount input (no standalone sign pill duplicating `fx`); `Barra` loads dice expressions into `state.dice.hand` without rolling.
 - **Open Risks / Gotchas:**
   - Public `0.peerjs.com` broker handles ~50-200 simultaneous 5-player tables; switch to self-hosted PeerServer via `runtimeConfig.js` (`peerJs`) when scaling past ~100 tables.
   - `workers/vtt-turn/worker.js` changes require manual `wrangler deploy`; never set `display: none` on `#dice3dOverlay:not(.is-open)`.
 - **Next Step:**
-  - Enable Cloudflare Web Analytics (1-click in Pages dashboard) + add lightweight Beta feedback link, then start Stage 2 (System Builder polish + AFX/VFX).
+  - Enable Cloudflare Web Analytics + Beta feedback link, then start Stage 2 (System Builder polish + AFX/VFX).

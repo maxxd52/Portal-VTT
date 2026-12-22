@@ -4,6 +4,7 @@
 
 import { Selector } from '../core/selector.js?v=20261220a1';
 import { RealtimeBridge } from './realtimeBridge.js?v=20261220a1';
+import { parseBarPayloadFormula } from '../utils/sequenceSummaryModel.js?v=20261220a1';
 
 export const SequenceServiceMethods = {
   _resolveRequestFormula(rawStatKey, explicitFormula, actor = null) {
@@ -25,7 +26,7 @@ export const SequenceServiceMethods = {
     return { statKey, statLabel, formula };
   },
 
-  startItemSequence(tokenId, invItem) {
+  startItemSequence(tokenId, invItem, opts = {}) {
     const normalized = Selector.normalizeItemSchema(invItem);
     const steps = normalized.steps || [];
     const itemMessage = String(normalized.message || invItem.message || '').trim();
@@ -53,7 +54,10 @@ export const SequenceServiceMethods = {
       stepResults: {},
       saveResults: {},
       selectedDamageStep: null,
-      lastDamageTotal: 0
+      lastDamageTotal: 0,
+      pendingUse: opts.deferConsume
+        ? { tokenId, invUid: opts.invUid || invItem.uid || '', lightMeters: Boolean(opts.lightMeters) }
+        : null
     };
 
     if (itemMessage) {
@@ -65,6 +69,19 @@ export const SequenceServiceMethods = {
     if (steps.length > 0) {
       this.executeSequenceStep(0);
     }
+    return true;
+  },
+
+  _consumePendingSequenceUse() {
+    const seq = this.state.activeSequence;
+    if (!seq || !seq.pendingUse) return false;
+    const { tokenId, invUid, lightMeters } = seq.pendingUse;
+    seq.pendingUse = null;
+    const tok = (this.state.tokens || []).find((t) => t.id === tokenId);
+    const inv = tok && Array.isArray(tok.inventory) ? tok.inventory.find((i) => i.uid === invUid) : null;
+    if (!tok || !inv) return false;
+    const res = this._consumeInventoryItemUse(tok, inv);
+    if (res?.consumed) this.notify({ redrawFog: Boolean(lightMeters) });
     return true;
   },
 
@@ -98,6 +115,7 @@ export const SequenceServiceMethods = {
     seq.mode = step.type;
 
     if (step.type === 'save_request' || (step.type === 'roll' && step.rollKind === 'request')) {
+      this._consumePendingSequenceUse();
       const fallbackTargets = this.state.selectedTokenId ? [this.state.selectedTokenId] : [];
       const targetIds = seq.targetTokenIds.length > 0 ? seq.targetTokenIds : fallbackTargets;
       const { statKey, statLabel, formula } = this._resolveRequestFormula(
@@ -125,6 +143,7 @@ export const SequenceServiceMethods = {
     }
 
     if (step.type === 'roll' && step.rollKind === 'opposed') {
+      this._consumePendingSequenceUse();
       const casterFormula = String(step.formula || '').trim() || '1d20';
       const rollOpts = {
         resultMode: step.resultMode || 'inherit',
@@ -143,7 +162,8 @@ export const SequenceServiceMethods = {
         stepIndex,
         label: step.label || seq.itemName,
         total: casterTotal,
-        opposed: true
+        opposed: true,
+        feedsModify: false
       };
 
       const oppStatRaw = String(step.opposedStatKey || '').trim();
@@ -180,6 +200,7 @@ export const SequenceServiceMethods = {
     }
 
     if (step.type === 'roll') {
+      this._consumePendingSequenceUse();
       const roll = this.rollFormula(
         step.formula || '1d20',
         caster,
@@ -192,13 +213,15 @@ export const SequenceServiceMethods = {
       );
       if (roll) {
         const totalVal = Math.max(0, Number(roll.total) || 0);
+        const feedsModify = step.isDamage !== false && step.allowHpAction !== false;
         if (!seq.stepResults) seq.stepResults = {};
         seq.stepResults[stepIndex] = {
           stepIndex,
           label: step.label || seq.itemName,
-          total: totalVal
+          total: totalVal,
+          feedsModify
         };
-        if (step.isDamage !== false && step.allowHpAction !== false) {
+        if (feedsModify) {
           seq.selectedDamageStep = stepIndex;
           seq.lastDamageTotal = totalVal;
           if (this.state.activeRollRequest) {
@@ -215,6 +238,7 @@ export const SequenceServiceMethods = {
       const shape = step.shape || 'circle';
       seq.mode = 'targets';
       if (shape === 'self') {
+        this._consumePendingSequenceUse();
         seq.targetTokenIds = seq.tokenId ? [seq.tokenId] : [];
         seq.areaConfirmed = true;
         this.notify({ skipVaultSave: true });
@@ -258,12 +282,27 @@ export const SequenceServiceMethods = {
         return;
       }
 
-      const radiusCells = Math.max(0.5, Number(step.radiusCells) || 2);
+      const rawRadFormula = String(step.radiusFormula || '').trim();
+      let radiusCells = Math.max(0.5, Number(step.radiusCells) || 2);
+      let resolvedRadFormula = '';
+      if (rawRadFormula && !/^\d+(?:\.\d+)?$/.test(rawRadFormula)) {
+        radiusCells = this.resolveNumericFormula(rawRadFormula, caster, {
+          fallback: radiusCells,
+          min: 0.5,
+          max: 20,
+          rollDice: true,
+          label: `${casterPrefix}${step.label || 'Área'}`,
+          message: stepMsg
+        }).value;
+        radiusCells = Math.max(0.5, Math.min(20, radiusCells));
+        resolvedRadFormula = rawRadFormula;
+      }
       const radiusPx = radiusCells * cs;
       const angle = 0;
       this.state.areaSelectConfig = {
         shape,
         radiusCells,
+        radiusFormula: resolvedRadFormula,
         radiusPx,
         angle,
         label: step.label || 'Área',
@@ -286,7 +325,20 @@ export const SequenceServiceMethods = {
     }
 
     if (step.type === 'modify' || step.type === 'apply_hp') {
+      this._consumePendingSequenceUse();
       seq.mode = 'modify';
+      seq.resolvedBarPayload = null;
+      if (step.effectMode === 'bonus' && step.amountFormula) {
+        const resolvedExpr = this.resolveFormulaExpression(step.amountFormula, caster);
+        const payload = parseBarPayloadFormula(resolvedExpr, step.bonusOp === '-' ? -1 : 1);
+        if (payload.hasDiceSyntax || payload.dice.length > 0) {
+          seq.resolvedBarPayload = { ...payload, formula: step.amountFormula };
+          seq.resolvedModifyAmount = null;
+          seq.resolvedModifyFormula = '';
+          this.notify({ skipVaultSave: true });
+          return;
+        }
+      }
       if (step.amountFormula) {
         const resolved = this.resolveNumericFormula(step.amountFormula, caster, {
           fallback: Number(step.amount) || 0,
@@ -349,6 +401,7 @@ export const SequenceServiceMethods = {
     const hits = Selector.getTokensInArea(this.state, spec);
 
     if (this.state.activeSequence) {
+      this._consumePendingSequenceUse();
       this.state.activeSequence.targetTokenIds = hits.map((t) => t.id);
       this.state.activeSequence.areaConfirmed = true;
       this.state.activeSequence.mode = 'targets';
@@ -381,6 +434,7 @@ export const SequenceServiceMethods = {
 
   finishTargetSelection() {
     if (this.state.activeSequence) {
+      this._consumePendingSequenceUse();
       this.state.activeSequence.areaConfirmed = true;
       this.state.activeSequence.mode = 'targets';
     }
@@ -637,6 +691,47 @@ export const SequenceServiceMethods = {
     tokenIds.forEach((tid) => this.applySequenceResourceToToken(tid, resourceKey, amount, mode));
   },
 
+  _didTargetPassSave(saveEntry) {
+    if (!saveEntry) return null;
+    if (saveEntry.opposed) {
+      const ref = Number(saveEntry.casterTotal ?? saveEntry.dc) || 0;
+      return saveEntry.total >= ref;
+    }
+    if (Number(saveEntry.dc) > 0) {
+      return saveEntry.total >= Number(saveEntry.dc);
+    }
+    return null;
+  },
+
+  applySequenceBySave(tokenIds, resourceKey = 'hp', amount = 0, passMode = 'half') {
+    if (!Array.isArray(tokenIds)) return;
+    const saveResults = this.state.activeSequence?.saveResults || {};
+    tokenIds.forEach((tid) => {
+      const sv = saveResults[tid];
+      const passed = this._didTargetPassSave(sv);
+      if (passed === null) return;
+      if (!passed) {
+        this.applySequenceResourceToToken(tid, resourceKey, amount, 'full');
+      } else if (passMode === 'half') {
+        this.applySequenceResourceToToken(tid, resourceKey, amount, 'half');
+      }
+    });
+  },
+
+  applySequenceConditionToFailed(tokenIds, condKey) {
+    if (!Array.isArray(tokenIds) || !condKey) return;
+    const saveResults = this.state.activeSequence?.saveResults || {};
+    tokenIds.forEach((tid) => {
+      const sv = saveResults[tid];
+      const passed = this._didTargetPassSave(sv);
+      if (passed !== false) return;
+      const tok = (this.state.tokens || []).find((t) => t.id === tid);
+      if (!tok) return;
+      const has = Array.isArray(tok.conditions) && tok.conditions.includes(condKey);
+      if (!has) this.toggleTokenCondition(tid, condKey);
+    });
+  },
+
   applySequenceResourceToToken(tokenId, resourceKey = 'hp', amount, mode = 'full') {
     if (!resourceKey || resourceKey === 'hp') {
       this.applySequenceHpToToken(tokenId, amount, mode);
@@ -671,6 +766,35 @@ export const SequenceServiceMethods = {
     this.state.dice.modifier = (Number(this.state.dice.modifier) || 0) + delta;
     this.recordEvent('BONO_BARRA', `Bono aplicado a la barra: ${delta >= 0 ? '+' : ''}${delta}`);
     this.notify({ skipVaultSave: true });
+  },
+
+  applySequenceBarPayload(payload) {
+    if (!payload || typeof payload !== 'object' || !this.state.dice) return;
+    const diceList = Array.isArray(payload.dice) ? payload.dice : [];
+    const parts = [];
+    diceList.forEach(({ sides, count }) => {
+      const n = Math.trunc(Number(count) || 0);
+      if (n > 0) {
+        const cap = Math.min(20, n);
+        for (let i = 0; i < cap; i += 1) this.addDieToHand(sides);
+        const lbl = sides === 'fudge' ? 'dF' : sides === 'card' ? 'carta' : `d${sides}`;
+        parts.push(`+${cap}${lbl}`);
+      } else if (n < 0) {
+        const cap = Math.min(20, Math.abs(n));
+        for (let i = 0; i < cap; i += 1) this.removeDieFromHand(sides);
+        const lbl = sides === 'fudge' ? 'dF' : sides === 'card' ? 'carta' : `d${sides}`;
+        parts.push(`−${cap}${lbl}`);
+      }
+    });
+    const mod = Math.trunc(Number(payload.modifier) || 0);
+    if (mod !== 0) {
+      this.state.dice.modifier = (Number(this.state.dice.modifier) || 0) + mod;
+      parts.push(mod > 0 ? `+${mod}` : `−${Math.abs(mod)}`);
+    }
+    if (parts.length > 0) {
+      this.recordEvent('BONO_BARRA', `Cargado a la mano: ${parts.join(' ')}`);
+      this.notify({ skipVaultSave: true });
+    }
   },
 
   applySequenceHpToToken(tokenId, amount, mode = 'full') {

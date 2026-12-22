@@ -10,6 +10,8 @@ const { Selector } = await import('../js/core/selector.js?v=20261220a1');
 const { Service } = await import('../js/core/service.js?v=20261220a1');
 const { createInitialState } = await import('../js/core/model.js?v=20261220a1');
 const { normalizeItemUsage } = await import('../js/utils/tokenTemplateSync.js?v=20261220a1');
+const { ItemCreatorViewMethods } = await import('../js/ui/itemCreatorView.js?v=20261220a1');
+const { FormulaHelperViewMethods } = await import('../js/ui/formulaHelperView.js?v=20261220a1');
 
 function makeState() {
   const st = createInitialState();
@@ -255,4 +257,56 @@ test('itemCreatorView uses unified 2-row + fx + adv drawer anatomy across all 3 
   assert.match(src, /data-b-tmode=/);
   const lineCount = src.split(/\r?\n/).length;
   assert.ok(lineCount <= 660, `Expected itemCreatorView.js <= 660 lines, got ${lineCount}`);
+});
+
+test('itemCreatorView renders advanced drawer on roll blocks (self, opposed, request) without throwing', () => {
+  const prevState = Service.state;
+  const fakeBox = {
+    innerHTML: '',
+    querySelectorAll: () => [],
+    querySelector: () => null
+  };
+  const fakeSection = {
+    classList: {
+      toggle: () => {}
+    }
+  };
+  try {
+    Service.state = makeState();
+    const cases = [
+      {
+        block: { type: 'roll', rollKind: 'self', label: 'Ataque', formula: '1d20+@fue', resultMode: 'inherit', message: '' },
+        expectedAttr: 'data-b-rmode="0"'
+      },
+      {
+        block: { type: 'roll', rollKind: 'opposed', label: 'Enfrentada', formula: '1d20+@fue', opposedStatKey: '', opposedFormula: '', message: '' },
+        expectedAttr: 'data-b-opp-stat="0"'
+      },
+      {
+        block: { type: 'roll', rollKind: 'request', label: 'Salvación', statKey: 'dex', dc: 13, formula: '', message: '' },
+        expectedAttr: 'data-b-formula="0"'
+      }
+    ];
+    for (const { block, expectedAttr } of cases) {
+      fakeBox.innerHTML = '';
+      const host = {
+        ...FormulaHelperViewMethods,
+        ...ItemCreatorViewMethods,
+        escapeHtml: (v) => String(v ?? ''),
+        els: {
+          customItemBlocksList: fakeBox,
+          customItemBlocksSection: fakeSection
+        },
+        activeAdvBlockIdx: 0,
+        activeFormulaHelperKey: null,
+        creatorBlocks: [block]
+      };
+      host.renderCreatorBlocks();
+      assert.match(fakeBox.innerHTML, /data-b-label="0"/);
+      assert.match(fakeBox.innerHTML, /data-b-msg="0"/);
+      assert.ok(fakeBox.innerHTML.includes(expectedAttr), `Expected ${expectedAttr} for rollKind=${block.rollKind}`);
+    }
+  } finally {
+    Service.state = prevState;
+  }
 });

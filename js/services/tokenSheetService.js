@@ -155,12 +155,16 @@ export const TokenSheetServiceMethods = {
 
     const noteSuffix = inv.message ? ` — ${inv.message}` : '';
 
-    if ((Array.isArray(inv.steps) && inv.steps.length > 0) || (inv.message && usageMode === 'permanent' && !inv.formula && !(inv.die > 0))) {
+    if (Array.isArray(inv.steps) && inv.steps.length > 0) {
+      this.startItemSequence(tokenId, inv, {
+        deferConsume: usageMode !== 'permanent',
+        invUid: inv.uid,
+        lightMeters: Boolean(inv.lightMeters)
+      });
+      return '';
+    }
+    if (inv.message && usageMode === 'permanent' && !inv.formula && !(inv.die > 0)) {
       this.startItemSequence(tokenId, inv);
-      if (usageMode !== 'permanent') {
-        this._consumeInventoryItemUse(tok, inv);
-        this.notify({ redrawFog: Boolean(inv.lightMeters) });
-      }
       return '';
     }
 

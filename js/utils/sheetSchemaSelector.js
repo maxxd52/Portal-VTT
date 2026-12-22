@@ -377,6 +377,15 @@ export const SheetSchemaSelectorMethods = {
               next.maxTargets = 1;
             }
           }
+          if (typeof s.radiusFormula === 'string' && s.radiusFormula.trim()) {
+            next.radiusFormula = s.radiusFormula.trim();
+          } else if (typeof s.radiusCells === 'string') {
+            const rawRad = s.radiusCells.trim();
+            if (rawRad && !/^\d+(?:\.\d+)?$/.test(rawRad)) {
+              next.radiusFormula = rawRad;
+              next.radiusCells = 2;
+            }
+          }
           actionSteps.push(next);
           return;
         }
