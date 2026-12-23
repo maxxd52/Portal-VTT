@@ -4,9 +4,16 @@
 
 import { Selector } from '../core/selector.js?v=20261223a3';
 import { Service } from '../core/service.js?v=20261223a3';
+import {
+  findNextEligibleStepIndex,
+  formatStepConditionLabel,
+  isStepEligible
+} from '../utils/sequenceConditionModel.js?v=20261223a3';
 
 const SEQ_STEP_SVGS = {
   info: '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>',
+  choice: '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M6 8.5v2a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3v-2"/><path d="M12 13.5v2"/></svg>',
+  call: '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14l-4-4 4-4"/><path d="M5 10h11a4 4 0 0 1 0 8h-1"/></svg>',
   roll: '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/></svg>',
   targets: '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/></svg>',
   area: '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/></svg>',
@@ -84,17 +91,22 @@ export const SequenceViewMethods = {
     seq.steps.forEach((s, idx) => {
       const isCurrent = idx === seq.currentIndex;
       const isDone = seq.currentIndex >= 0 && idx < seq.currentIndex;
+      const condPassed = (s.when || s.branch) ? isStepEligible(s, idx, seq.stepResults, seq.selectedBranch) : true;
+      const isDimmed = Boolean((s.when || s.branch) && !condPassed && !isCurrent);
       const stepIcon = getStepSvg(s);
       const stateCls = isCurrent
         ? ''
-        : isDone
-          ? 'portal-subpanel opacity-90'
-          : 'portal-subpanel opacity-55 hover:opacity-90';
+        : isDimmed
+          ? 'portal-subpanel opacity-40 line-through hover:opacity-75'
+          : isDone
+            ? 'portal-subpanel opacity-90'
+            : 'portal-subpanel opacity-55 hover:opacity-90';
       const activeLabel = isCurrent
         ? `<span class="max-w-[90px] truncate leading-none">${esc(s.label || `Paso ${idx + 1}`)}</span>`
         : '';
+      const condHint = (s.when ? ` · Si: ${formatStepConditionLabel(s.when)}` : '') + (s.branch ? ` · Rama: ${s.branch}` : '');
       pills.push(`
-        <button type="button" data-seq-jump="${idx}" class="portal-btn h-5 px-1.5 rounded-full text-[9.5px] font-semibold gap-1 ${stateCls}" ${isCurrent ? `style="${activePillStyle}"` : ''} title="${esc(s.label || `Paso ${idx + 1}`)}">
+        <button type="button" data-seq-jump="${idx}" class="portal-btn h-5 px-1.5 rounded-full text-[9.5px] font-semibold gap-1 ${stateCls}" ${isCurrent ? `style="${activePillStyle}"` : ''} title="${esc((s.label || `Paso ${idx + 1}`) + condHint)}">
           ${stepIcon}
           <span class="tabular-nums leading-none">${idx + 1}</span>
           ${activeLabel}
@@ -116,7 +128,10 @@ export const SequenceViewMethods = {
     bar.classList.remove('hidden');
     bar.classList.add('flex', 'flex-wrap');
     bar.querySelectorAll('[data-seq-jump]').forEach((btn) => {
-      btn.addEventListener('click', () => Service.executeSequenceStep(Number(btn.dataset.seqJump)));
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.seqJump);
+        Service.executeSequenceStep(idx, idx >= 0 ? { force: true } : {});
+      });
     });
   },
 
@@ -126,6 +141,25 @@ export const SequenceViewMethods = {
     const seq = state.activeSequence;
     const activeReq = state.activeRollRequest;
     const esc = (v) => this.escapeHtml(v || '');
+
+    if (seq && seq.mode === 'choice') {
+      const curStep = Array.isArray(seq.steps) && seq.currentIndex >= 0 ? seq.steps[seq.currentIndex] : null;
+      const opts = Array.isArray(curStep?.options) ? curStep.options : [];
+      const itemColor = seq.itemColor || '#8b5cf6';
+      slot.innerHTML = opts.length
+        ? `<div class="flex items-center justify-center gap-1.5 flex-wrap">${opts.map((opt) => {
+            const active = seq.selectedBranch === opt.id;
+            const st = active ? `style="background:${esc(itemColor)};color:#fff;border-color:transparent;"` : '';
+            return `<button type="button" data-seq-branch="${esc(opt.id)}" class="portal-btn px-3 py-1 rounded-full text-[11px] font-semibold ${active ? '' : 'portal-subpanel hover:opacity-100'}" ${st}>${esc(opt.label)}</button>`;
+          }).join('')}</div>`
+        : '';
+      slot.classList.toggle('hidden', !opts.length);
+      slot.classList.toggle('flex', Boolean(opts.length));
+      slot.querySelectorAll('[data-seq-branch]').forEach((btn) => {
+        btn.addEventListener('click', () => Service.chooseSequenceBranch(btn.dataset.seqBranch));
+      });
+      return;
+    }
 
     if (seq && (seq.mode === 'targets' || seq.mode === 'area')) {
       const cfg = state.areaSelectConfig;
@@ -546,8 +580,9 @@ export const SequenceViewMethods = {
     }
 
     const esc = (v) => this.escapeHtml(v || '');
-    const nextIdx = seq.currentIndex < 0 ? 0 : seq.currentIndex + 1;
-    const nextStep = seq.steps[nextIdx];
+    const rawNextIdx = seq.currentIndex < 0 ? 0 : seq.currentIndex + 1;
+    const nextIdx = findNextEligibleStepIndex(seq.steps, rawNextIdx, seq.stepResults, seq.selectedBranch);
+    const nextStep = nextIdx >= 0 ? seq.steps[nextIdx] : null;
     const prevIdx = seq.currentIndex > 0
       ? seq.currentIndex - 1
       : (seq.currentIndex === 0 && seq.itemMessage ? -1 : null);
@@ -567,6 +602,9 @@ export const SequenceViewMethods = {
           <span>${label}</span>
           <span class="text-[9.5px] opacity-80 font-mono-tech tabular-nums">${nextIdx + 1}/${seq.steps.length}</span>
         </button>`;
+    } else if (Array.isArray(seq.callStack) && seq.callStack.length > 0) {
+      const parentFrame = seq.callStack[seq.callStack.length - 1];
+      primaryBtnHtml = `<button type="button" data-seq-return="1" class="portal-btn portal-btn-accent px-3.5 py-1.5 rounded-full text-[11px] font-semibold gap-1">↩ Volver a ${esc(parentFrame.itemName || 'secuencia')}</button>`;
     } else {
       primaryBtnHtml = `<button type="button" data-seq-finish="1" class="portal-btn portal-subpanel px-3.5 py-1.5 rounded-full text-[11px] font-semibold gap-1">✓ Finalizar</button>`;
     }
@@ -579,6 +617,9 @@ export const SequenceViewMethods = {
     });
     box.querySelector('[data-seq-step]')?.addEventListener('click', () => {
       Service.executeSequenceStep(nextIdx);
+    });
+    box.querySelector('[data-seq-return]')?.addEventListener('click', () => {
+      Service.returnFromSequenceCall();
     });
     box.querySelector('[data-seq-finish]')?.addEventListener('click', () => {
       if (this.els?.btnCloseDice3d) {

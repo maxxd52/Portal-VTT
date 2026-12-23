@@ -3,6 +3,12 @@
    ========================================================================== */
 
 import { DEFAULT_SHEET_SCHEMA, DEFAULT_STATUS_DEFS } from '../core/model.js?v=20261223a3';
+import {
+  normalizeCallItemName,
+  normalizeChoiceOptions,
+  normalizeStepBranch,
+  normalizeStepCondition
+} from './sequenceConditionModel.js?v=20261223a3';
 
 export const SheetSchemaSelectorMethods = {
   normalizeStatKey(raw) {
@@ -425,10 +431,39 @@ export const SheetSchemaSelectorMethods = {
           actionSteps.push(nextMod);
           return;
         }
+        if (s.type === 'choice') {
+          actionSteps.push({
+            ...s,
+            type: 'choice',
+            label: String(s.label || 'Elegir camino').trim(),
+            options: normalizeChoiceOptions(s.options)
+          });
+          return;
+        }
+        if (s.type === 'call') {
+          const callItemName = normalizeCallItemName(s.callItemName);
+          actionSteps.push({
+            ...s,
+            type: 'call',
+            callItemName,
+            label: String(s.label || callItemName || 'Llamar complemento').trim()
+          });
+          return;
+        }
         actionSteps.push({ ...s });
       });
       if (!message && textParts.length > 0) message = textParts.join('\n');
-      return { passives, message, steps: actionSteps };
+      const finalSteps = actionSteps.map((step) => {
+        const when = normalizeStepCondition(step.when);
+        const branch = normalizeStepBranch(step.branch);
+        const out = { ...step };
+        if (when) out.when = when;
+        else delete out.when;
+        if (branch) out.branch = branch;
+        else delete out.branch;
+        return out;
+      });
+      return { passives, message, steps: finalSteps };
     }
 
     const steps = [];

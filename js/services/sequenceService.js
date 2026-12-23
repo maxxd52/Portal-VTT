@@ -5,6 +5,15 @@
 import { Selector } from '../core/selector.js?v=20261223a3';
 import { RealtimeBridge } from './realtimeBridge.js?v=20261223a3';
 import { parseBarPayloadFormula } from '../utils/sequenceSummaryModel.js?v=20261223a3';
+import {
+  canPushSequenceCall,
+  evaluateStepCondition,
+  extractRollMetaForSequence,
+  findNextEligibleStepIndex,
+  getLatestRollMeta,
+  isStepEligible,
+  resolveCallableItem
+} from '../utils/sequenceConditionModel.js?v=20261223a3';
 
 export const SequenceServiceMethods = {
   _resolveRequestFormula(rawStatKey, explicitFormula, actor = null) {
@@ -52,6 +61,9 @@ export const SequenceServiceMethods = {
         ? [this.state.selectedTokenId]
         : [],
       stepResults: {},
+      skippedSteps: {},
+      selectedBranch: '',
+      callStack: [],
       saveResults: {},
       selectedDamageStep: null,
       lastDamageTotal: 0,
@@ -72,6 +84,59 @@ export const SequenceServiceMethods = {
     return true;
   },
 
+  chooseSequenceBranch(branchId) {
+    const seq = this.state.activeSequence;
+    if (!seq) return false;
+    seq.selectedBranch = String(branchId || '').trim();
+    const startIdx = seq.currentIndex + 1;
+    const nextIdx = findNextEligibleStepIndex(seq.steps, startIdx, seq.stepResults, seq.selectedBranch);
+    const endSkip = nextIdx >= 0 ? nextIdx : seq.steps.length;
+    if (!seq.skippedSteps) seq.skippedSteps = {};
+    for (let i = startIdx; i < endSkip; i += 1) {
+      const st = seq.steps[i];
+      if (!st) continue;
+      seq.skippedSteps[i] = st.branch && st.branch !== seq.selectedBranch ? `Rama ${st.branch}` : 'Omitido';
+    }
+    if (nextIdx >= 0) {
+      this.executeSequenceStep(nextIdx);
+    } else {
+      this.notify({ skipVaultSave: true });
+    }
+    return true;
+  },
+
+  returnFromSequenceCall() {
+    const seq = this.state.activeSequence;
+    if (!seq || !Array.isArray(seq.callStack) || seq.callStack.length === 0) return false;
+    const parent = seq.callStack.pop();
+    Object.assign(seq, {
+      itemName: parent.itemName,
+      itemKind: parent.itemKind,
+      itemIcon: parent.itemIcon,
+      itemColor: parent.itemColor,
+      itemMessage: parent.itemMessage,
+      steps: parent.steps,
+      currentIndex: parent.currentIndex,
+      stepResults: parent.stepResults || {},
+      skippedSteps: parent.skippedSteps || {},
+      selectedBranch: parent.selectedBranch || '',
+      targetTokenIds: parent.targetTokenIds || [],
+      areaConfirmed: Boolean(parent.areaConfirmed),
+      selectedDamageStep: parent.selectedDamageStep ?? null,
+      lastDamageTotal: parent.lastDamageTotal || 0,
+      pendingUse: parent.pendingUse ?? null,
+      mode: 'info',
+      stepMessage: parent.itemMessage || ''
+    });
+    const nextIdx = findNextEligibleStepIndex(seq.steps, parent.currentIndex + 1, seq.stepResults, seq.selectedBranch);
+    if (nextIdx >= 0) {
+      this.executeSequenceStep(nextIdx);
+    } else {
+      this.notify({ skipVaultSave: true });
+    }
+    return true;
+  },
+
   _consumePendingSequenceUse() {
     const seq = this.state.activeSequence;
     if (!seq || !seq.pendingUse) return false;
@@ -85,7 +150,7 @@ export const SequenceServiceMethods = {
     return true;
   },
 
-  executeSequenceStep(stepIndex) {
+  executeSequenceStep(stepIndex, opts = {}) {
     const seq = this.state.activeSequence;
     if (!seq || !Array.isArray(seq.steps)) return;
     if (stepIndex === -1 && seq.itemMessage) {
@@ -101,8 +166,26 @@ export const SequenceServiceMethods = {
       return;
     }
     if (!seq.steps[stepIndex]) return;
-    seq.currentIndex = stepIndex;
     const step = seq.steps[stepIndex];
+    if (!opts.force && (step.when || step.branch)) {
+      if (!isStepEligible(step, stepIndex, seq.stepResults, seq.selectedBranch)) {
+        if (!seq.skippedSteps) seq.skippedSteps = {};
+        const meta = getLatestRollMeta(seq.stepResults, stepIndex);
+        const evalRes = evaluateStepCondition(step.when, meta);
+        seq.skippedSteps[stepIndex] = step.branch && step.branch !== seq.selectedBranch
+          ? `Rama ${step.branch}`
+          : (evalRes.reason || 'Condición no cumplida');
+        const nextIdx = findNextEligibleStepIndex(seq.steps, stepIndex + 1, seq.stepResults, seq.selectedBranch);
+        if (nextIdx >= 0) {
+          this.executeSequenceStep(nextIdx, opts);
+          return;
+        }
+        this.notify({ skipVaultSave: true });
+        return;
+      }
+    }
+    if (seq.skippedSteps) delete seq.skippedSteps[stepIndex];
+    seq.currentIndex = stepIndex;
     if (this.state.tool === 'areaSelect' && step.type !== 'area' && step.type !== 'targets') {
       this.state.tool = 'select';
       this.state.areaSelectConfig = null;
@@ -113,6 +196,68 @@ export const SequenceServiceMethods = {
     const stepMsg = String(step.message || '').trim();
     seq.stepMessage = stepMsg;
     seq.mode = step.type;
+
+    if (step.type === 'choice') {
+      this.notify({ skipVaultSave: true });
+      return;
+    }
+
+    if (step.type === 'call') {
+      const target = resolveCallableItem(this.state, seq.tokenId, step.callItemName);
+      const gate = canPushSequenceCall(seq, target?.name || step.callItemName);
+      const childNorm = target ? Selector.normalizeItemSchema(target) : null;
+      const hasChildContent = Boolean(childNorm && (childNorm.steps.length > 0 || childNorm.message));
+      if (!target || !gate.allowed || !hasChildContent) {
+        if (!seq.skippedSteps) seq.skippedSteps = {};
+        seq.skippedSteps[stepIndex] = gate.reason || 'Complemento no encontrado';
+        const nextIdx = findNextEligibleStepIndex(seq.steps, stepIndex + 1, seq.stepResults, seq.selectedBranch);
+        if (nextIdx >= 0) {
+          this.executeSequenceStep(nextIdx, opts);
+          return;
+        }
+        this.notify({ skipVaultSave: true });
+        return;
+      }
+      if (!Array.isArray(seq.callStack)) seq.callStack = [];
+      seq.callStack.push({
+        itemName: seq.itemName,
+        itemKind: seq.itemKind,
+        itemIcon: seq.itemIcon,
+        itemColor: seq.itemColor,
+        itemMessage: seq.itemMessage,
+        steps: seq.steps,
+        currentIndex: stepIndex,
+        stepResults: seq.stepResults,
+        skippedSteps: seq.skippedSteps,
+        selectedBranch: seq.selectedBranch,
+        targetTokenIds: seq.targetTokenIds,
+        areaConfirmed: seq.areaConfirmed,
+        selectedDamageStep: seq.selectedDamageStep,
+        lastDamageTotal: seq.lastDamageTotal,
+        pendingUse: seq.pendingUse
+      });
+      seq.itemName = target.name || step.callItemName;
+      seq.itemKind = target.kind || 'ability';
+      seq.itemIcon = String(target.icon || '').trim();
+      seq.itemColor = String(target.color || seq.itemColor || '#8b5cf6').trim();
+      seq.itemMessage = String(childNorm.message || target.message || '').trim();
+      seq.steps = childNorm.steps || [];
+      seq.currentIndex = -1;
+      seq.mode = 'info';
+      seq.stepMessage = seq.itemMessage;
+      seq.stepResults = {};
+      seq.skippedSteps = {};
+      seq.selectedBranch = '';
+      seq.pendingUse = null;
+      if (seq.itemMessage) {
+        this.notify({ skipVaultSave: true });
+        return;
+      }
+      if (seq.steps.length > 0) {
+        this.executeSequenceStep(0);
+      }
+      return;
+    }
 
     if (step.type === 'save_request' || (step.type === 'roll' && step.rollKind === 'request')) {
       this._consumePendingSequenceUse();
@@ -157,11 +302,13 @@ export const SequenceServiceMethods = {
         rollOpts
       );
       const casterTotal = roll ? Number(roll.total) || 0 : 0;
+      const casterMeta = extractRollMetaForSequence(roll, this.state.dice?.lastRoll);
       if (!seq.stepResults) seq.stepResults = {};
       seq.stepResults[stepIndex] = {
         stepIndex,
         label: step.label || seq.itemName,
         total: casterTotal,
+        ...casterMeta,
         opposed: true,
         feedsModify: false
       };
@@ -213,12 +360,14 @@ export const SequenceServiceMethods = {
       );
       if (roll) {
         const totalVal = Math.max(0, Number(roll.total) || 0);
+        const rollMeta = extractRollMetaForSequence(roll, this.state.dice?.lastRoll);
         const feedsModify = step.isDamage !== false && step.allowHpAction !== false;
         if (!seq.stepResults) seq.stepResults = {};
         seq.stepResults[stepIndex] = {
           stepIndex,
           label: step.label || seq.itemName,
           total: totalVal,
+          ...rollMeta,
           feedsModify
         };
         if (feedsModify) {
