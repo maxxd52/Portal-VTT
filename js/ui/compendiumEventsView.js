@@ -18,19 +18,13 @@ import { CompendiumTouchDragViewMethods } from './compendiumTouchDragView.js?v=2
 export const CompendiumEventsViewMethods = {
   ...CompendiumTouchDragViewMethods,
   bindCompendiumEvents() {
-    const setCompendiumBrowseVisible = (visible) => {
-      [this.els.compendiumTabs, this.els.inpCompendiumSearch, this.els.tokenTemplatesGrid, this.els.btnNewCompendiumFolder].forEach((el) => {
-        if (!el) return;
-        el.classList.toggle('hidden', !visible);
-      });
-    };
-
     // 5. Compendio Derecho Tabs, Carpetas & Formularios
     this.closeAllCompendiumForms = () => {
       this.editingCompendiumKey = null;
       this.editingTokenItem = null;
       this.pendingCustomPropImageUrl = '';
       this.els.inpCustomItemFolder?.classList.remove('hidden');
+      this.els.compendiumEditorModal?.classList.remove('is-open');
       [this.els.compendiumFolderForm, this.els.customTokenForm, this.els.customItemForm, this.els.customMapForm, this.els.customPropForm].forEach((f) => {
         if (!f) return;
         f.classList.add('hidden');
@@ -68,9 +62,18 @@ export const CompendiumEventsViewMethods = {
       this.renderCustomMapGridSummary();
       if (this.els.btnToggleCustomToken) this.els.btnToggleCustomToken.classList.remove('portal-btn-accent');
       if (this.els.btnNewCompendiumFolder) this.els.btnNewCompendiumFolder.classList.remove('portal-btn-accent');
-      setCompendiumBrowseVisible(true);
     };
     const closeAllCompendiumForms = this.closeAllCompendiumForms;
+
+    let compendiumBackdropPointerDown = false;
+    this.els.compendiumEditorModal?.addEventListener('pointerdown', (e) => {
+      compendiumBackdropPointerDown = e.target === this.els.compendiumEditorModal;
+    });
+    this.els.compendiumEditorModal?.addEventListener('click', (e) => {
+      const shouldClose = compendiumBackdropPointerDown && e.target === this.els.compendiumEditorModal;
+      compendiumBackdropPointerDown = false;
+      if (shouldClose) closeAllCompendiumForms();
+    });
 
     this.openCompendiumForm = (formEl, triggerBtn, focusEl, keepEditKey = false) => {
       const wasOpen = !keepEditKey && formEl && !formEl.classList.contains('hidden');
@@ -86,7 +89,8 @@ export const CompendiumEventsViewMethods = {
         formEl.classList.remove('hidden');
         formEl.classList.add('flex');
         if (formEl !== this.els.compendiumFolderForm) {
-          setCompendiumBrowseVisible(false);
+          this.closeFloatingOverlays?.();
+          this.els.compendiumEditorModal?.classList.add('is-open');
         }
         if (triggerBtn) triggerBtn.classList.add('portal-btn-accent');
         if (focusEl) focusEl.focus();

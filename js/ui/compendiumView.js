@@ -731,9 +731,6 @@ export const CompendiumViewMethods = {
     this.editingCompendiumKey = null;
     this.editingTokenItem = { tokenId, invUid };
     this.compendiumTab = 'items';
-    Service.state.drawerOpen = true;
-    Service.state.journalOpen = false;
-    Service.notify({ skipVaultSave: true });
     this.openCompendiumForm?.(this.els.customItemForm, this.els.btnToggleCustomToken, this.els.inpCustomItemName, true);
     this._populateCustomItemForm(it, { title: `Editar en ${tok.name}`, hideFolder: true });
   },

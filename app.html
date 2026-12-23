@@ -883,315 +883,6 @@
       <button type="submit" class="portal-btn portal-btn-accent px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0">Crear</button>
     </form>
 
-    <!-- Creador de Personaje -->
-    <form id="customTokenForm" class="hidden portal-subpanel rounded-xl p-2.5 flex-col gap-2 flex-1 min-h-0 overflow-y-auto">
-      <div class="flex items-center justify-between shrink-0">
-        <span id="lblCustomFormTitle" class="text-[11px] font-semibold opacity-80">Nuevo personaje</span>
-        <button type="button" id="btnCancelCustomToken" class="text-[11px] opacity-65 hover:opacity-100">Cancelar</button>
-      </div>
-      <div class="grid grid-cols-2 gap-1.5 shrink-0">
-        <input type="text" id="inpCustomTokenName" placeholder="Nombre..." required class="portal-input px-2.5 py-1 text-xs" />
-        <input type="text" id="inpCustomTokenRole" placeholder="Rol / Clase" class="portal-input px-2.5 py-1 text-xs" />
-      </div>
-      <div class="grid grid-cols-2 gap-1.5 items-center shrink-0">
-        <label class="portal-input px-2 py-1 flex items-center justify-between gap-1 text-[10px]">
-          <span class="opacity-60">HP</span>
-          <input type="number" id="inpCustomTokenHp" value="16" min="1" max="999" class="portal-num-input w-12 text-xs font-semibold" />
-        </label>
-        <label class="portal-input px-2 py-1 flex items-center justify-between gap-1 text-[10px]">
-          <span class="opacity-60">CA</span>
-          <input type="number" id="inpCustomTokenAc" value="13" min="1" max="35" class="portal-num-input w-10 text-xs font-semibold" />
-        </label>
-      </div>
-      <div class="flex flex-col gap-1 shrink-0">
-        <div id="customTokenAllySeg" class="portal-segmented p-0.5 text-[10.5px] w-full" role="group" aria-label="Categoría del personaje">
-          <button type="button" data-token-ally="ally" class="portal-seg-btn flex-1 py-1 is-active">Protagonista</button>
-          <button type="button" data-token-ally="enemy" class="portal-seg-btn flex-1 py-1">Secundario</button>
-        </div>
-        <div id="lblCustomTokenAllyHint" class="text-[9.5px] opacity-55 leading-tight px-0.5">
-          Protagonista: identidad única que conserva HP y equipo en partida.
-        </div>
-      </div>
-      <div id="customTokenSheetTypeRow" class="hidden items-center justify-between gap-2 shrink-0">
-        <span class="text-[10px] opacity-65 font-medium shrink-0">Tipo de ficha</span>
-        <select id="selCustomTokenSheetType" class="portal-input px-2 py-0.5 text-[10.5px] font-semibold cursor-pointer flex-1 max-w-[180px]"></select>
-      </div>
-      <div class="flex items-center justify-between gap-2 shrink-0">
-        <span class="text-[10px] opacity-65 font-medium shrink-0">Tamaño</span>
-        <div id="customTokenSizeSeg" class="portal-segmented p-0.5 text-[10px] flex-1 max-w-[180px]" role="group" aria-label="Tamaño en casillas">
-          <button type="button" data-token-size="1" class="portal-seg-btn flex-1 py-0.5 is-active">1×1</button>
-          <button type="button" data-token-size="2" class="portal-seg-btn flex-1 py-0.5">2×2</button>
-          <button type="button" data-token-size="3" class="portal-seg-btn flex-1 py-0.5">3×3</button>
-          <button type="button" data-token-size="4" class="portal-seg-btn flex-1 py-0.5">4×4</button>
-        </div>
-      </div>
-      <div id="customTokenStatsGrid" class="grid grid-cols-3 gap-1 shrink-0"></div>
-      <div class="portal-subpanel rounded-xl p-2 flex items-center gap-2.5 shrink-0">
-        <button
-          type="button"
-          id="btnCustomTokenPreview"
-          class="relative w-12 h-12 rounded-xl flex items-center justify-center font-bold text-xs text-white shrink-0 border border-white/15 cursor-pointer transition-transform hover:scale-105"
-          title="Previsualizar o soltar imagen aquí"
-          aria-label="Previsualizar imagen del token"
-        ></button>
-        <div class="flex-1 min-w-0 flex flex-col gap-1.5">
-          <div class="flex items-center gap-1 min-w-0">
-            <input type="text" id="inpCustomTokenImg" placeholder="URL imagen..." class="portal-input px-2 py-1 text-[11px] min-w-0 flex-1" />
-            <label for="fileCustomTokenImg" class="portal-btn portal-subpanel w-7 h-7 p-0 rounded-lg flex items-center justify-center cursor-pointer shrink-0" title="Subir imagen local">
-              <svg class="w-3.5 h-3.5 opacity-75" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10V3M5 6l3-3 3 3M3 12.5h10" /></svg>
-            </label>
-            <input type="file" id="fileCustomTokenImg" accept="image/*" class="hidden" />
-          </div>
-          <div class="flex items-center gap-1.5">
-            <button type="button" id="btnOpenTokenStudioForm" class="portal-btn portal-subpanel px-2 py-0.5 rounded-lg text-[10px] font-semibold">Estudio de Token</button>
-            <button type="button" id="btnEditCustomTokenImg" class="hidden portal-btn portal-subpanel px-2 py-0.5 rounded-lg text-[10px] font-medium opacity-85 hover:opacity-100">Encuadrar</button>
-          </div>
-        </div>
-      </div>
-      <!-- Complementos iniciales (Loadout con buscador y carpetas estilo Apple) -->
-      <div class="portal-subpanel rounded-xl p-2 flex flex-col gap-1.5 shrink-0">
-        <div class="flex items-center justify-between gap-1.5">
-          <div class="flex items-center gap-1.5 min-w-0">
-            <span class="text-[10px] font-semibold opacity-75 shrink-0">Complementos</span>
-            <span id="lblCustomTokenItemsCount" class="hidden text-[9.5px] font-mono-tech px-1.5 py-0.5 rounded-full bg-violet-500/20 text-violet-300">0</span>
-          </div>
-          <button
-            type="button"
-            id="btnToggleCustomTokenItemsPicker"
-            class="portal-btn portal-subpanel px-2.5 py-0.5 rounded-full text-[10px] font-semibold shrink-0"
-            aria-expanded="false"
-          >+ Añadir</button>
-        </div>
-        <div id="customTokenStarterItems" class="flex flex-wrap gap-1 max-h-24 overflow-y-auto portal-roll-scroll empty:hidden"></div>
-        <div id="customTokenItemsPicker" class="hidden portal-panel rounded-xl p-2 flex-col gap-1.5 mt-0.5">
-          <div class="relative flex items-center">
-            <svg class="w-3 h-3 opacity-50 absolute left-2 pointer-events-none" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" /></svg>
-            <input
-              type="text"
-              id="inpCustomTokenItemSearch"
-              placeholder="Buscar complemento o carpeta…"
-              class="portal-input pl-6 pr-2 py-1 text-[10.5px]"
-              autocomplete="off"
-            />
-          </div>
-          <div id="customTokenItemsPickerList" class="flex flex-col gap-0.5 max-h-[210px] overflow-y-auto portal-roll-scroll"></div>
-          <div class="flex items-center justify-between pt-1 border-t" style="border-color: var(--hairline);">
-            <span class="text-[9.5px] opacity-55">Clic para añadir varios</span>
-            <button type="button" id="btnCloseCustomTokenItemsPicker" class="portal-btn portal-subpanel px-2.5 py-0.5 rounded-full text-[10px] font-semibold">Listo</button>
-          </div>
-        </div>
-      </div>
-      <!-- Detalles plegables de mesa (Visión, Luz, Descripción y Carpeta) -->
-      <div class="portal-subpanel rounded-xl px-2 py-1.5 flex flex-col gap-1.5 shrink-0">
-        <button
-          type="button"
-          id="customTokenDetailsToggle"
-          class="flex items-center justify-between text-[10.5px] font-semibold opacity-75 hover:opacity-100 w-full text-left"
-          aria-expanded="false"
-        >
-          <span>Detalles de mesa (Visión, Luz, Notas)</span>
-          <span id="customTokenDetailsChevron" class="text-[10px] opacity-65 transition-transform">▸</span>
-        </button>
-        <div id="customTokenDetailsBody" class="hidden flex-col gap-1.5 pt-1 border-t" style="border-color: var(--hairline);">
-          <div class="grid grid-cols-2 gap-1.5">
-            <label class="portal-input px-2 py-1 flex items-center justify-between gap-1 text-[10px]">
-              <span class="opacity-60 shrink-0">Visión</span>
-              <div class="flex items-center gap-0.5">
-                <input type="number" id="inpCustomTokenVision" min="0" max="200" step="0.5" placeholder="Base" class="portal-num-input w-10 text-right text-[11px] font-semibold" />
-                <span id="lblCustomTokenVisionUnit" class="text-[9px] opacity-55">m</span>
-              </div>
-            </label>
-            <label class="portal-input px-2 py-1 flex items-center justify-between gap-1 text-[10px]">
-              <span class="opacity-60 shrink-0">Luz</span>
-              <div class="flex items-center gap-0.5">
-                <input type="number" id="inpCustomTokenLight" min="0" max="200" step="0.5" placeholder="0" class="portal-num-input w-10 text-right text-[11px] font-semibold" />
-                <span id="lblCustomTokenLightUnit" class="text-[9px] opacity-55">m</span>
-              </div>
-            </label>
-          </div>
-          <textarea
-            id="inpCustomTokenPublicDesc"
-            rows="2"
-            placeholder="Descripción pública (apariencia visible a simple vista)..."
-            class="portal-input px-2.5 py-1.5 text-[11px] resize-y min-h-[38px] max-h-20"
-          ></textarea>
-          <input type="text" id="inpCustomTokenFolder" list="compendiumFolderList" placeholder="Carpeta (opcional)" class="portal-input px-2.5 py-1 text-[11px]" />
-        </div>
-      </div>
-      <div class="flex items-center justify-between gap-2 shrink-0">
-        <div id="customTokenColorGrid" class="grid grid-cols-6 gap-1.5"></div>
-        <button type="submit" id="btnCustomFormSubmit" class="portal-btn portal-btn-accent px-3 py-1 rounded-full text-[11px] font-semibold shrink-0">Guardar</button>
-      </div>
-    </form>
-
-    <!-- Creador de Complemento por Bloques -->
-    <form id="customItemForm" class="hidden portal-subpanel rounded-xl p-2.5 flex-col gap-2 flex-1 min-h-0 overflow-y-auto">
-      <div class="flex items-center justify-between">
-        <span id="lblCustomItemFormTitle" class="text-[11px] font-semibold opacity-80">Nuevo complemento</span>
-        <button type="button" id="btnCancelCustomItem" class="text-[11px] opacity-65 hover:opacity-100">Cancelar</button>
-      </div>
-      <div class="grid grid-cols-2 gap-1.5">
-        <input type="text" id="inpCustomItemName" placeholder="Nombre..." required class="portal-input px-2.5 py-1 text-xs" />
-        <select id="selCustomItemKind" class="portal-input px-2 py-1 text-[11px] font-medium cursor-pointer outline-none">
-          <option value="equipment">Equipo</option>
-          <option value="consumable">Consumible</option>
-          <option value="ability">Capacidad</option>
-        </select>
-      </div>
-      <div class="portal-subpanel rounded-xl px-2 py-1.5 flex flex-col gap-1.5">
-        <div id="customItemUsageSeg" class="portal-seg grid grid-cols-3 gap-0.5 text-[10px]">
-          <button type="button" data-item-usage="permanent" class="portal-seg-btn py-1 font-semibold is-active">Permanente</button>
-          <button type="button" data-item-usage="consumable" class="portal-seg-btn py-1 font-semibold">Usos</button>
-          <button type="button" data-item-usage="charges" class="portal-seg-btn py-1 font-semibold">Cargas</button>
-        </div>
-        <div id="customItemUsageCountRow" class="hidden items-center justify-between gap-2 text-[10.5px] px-0.5">
-          <span id="lblCustomItemUsageHint" class="opacity-70 leading-tight">Usos disponibles (se elimina al llegar a 0)</span>
-          <div class="flex items-center gap-1 shrink-0">
-            <input type="text" id="inpCustomItemMaxUses" value="1" placeholder="1 o @car" class="portal-input w-20 px-1.5 py-0.5 text-center text-xs font-mono-tech font-semibold shrink-0" title="Cantidad fija (ej. 3) o fórmula (ej. @car, @bc)" />
-            <button type="button" id="btnToggleMaxUsesFormulaHelper" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[9.5px] font-mono-tech font-bold shrink-0" title="Ayudante de fórmulas">fx</button>
-          </div>
-        </div>
-        <div id="customItemMaxUsesHelperSlot" class="hidden w-full"></div>
-      </div>
-      <div class="portal-subpanel rounded-xl px-2.5 py-2 flex items-center justify-between gap-2.5">
-        <button type="button" id="btnToggleItemIconPicker" class="portal-subpanel portal-btn p-0.5 rounded-xl flex items-center gap-1 shrink-0" title="Elegir ícono"></button>
-        <div id="customItemColorGrid" class="grid grid-cols-8 gap-1.5"></div>
-      </div>
-      <div id="customItemIconGrid" class="hidden grid grid-cols-6 gap-1 portal-subpanel rounded-lg p-1.5"></div>
-      <textarea id="inpCustomItemMsg" rows="2" placeholder="Descripción o regla en mesa (opcional)..." class="portal-input px-2.5 py-1.5 text-[11px] resize-y min-h-[40px] max-h-24"></textarea>
-      <div id="customItemPassivesSection" class="hidden flex-col gap-1 shrink-0">
-        <span class="text-[10px] font-semibold uppercase tracking-wider opacity-60 shrink-0">Al equipar (Pasivos)</span>
-        <div id="customItemPassivesList" class="flex flex-col gap-1.5"></div>
-      </div>
-      <div id="customItemBlocksSection" class="hidden flex-col gap-1 flex-1 min-h-[110px]">
-        <span class="text-[10px] font-semibold uppercase tracking-wider opacity-60 shrink-0">Secuencia</span>
-        <div id="customItemFlowSummary" class="hidden flex-wrap items-center gap-1 text-[9.5px] opacity-80 px-1 pb-0.5"></div>
-        <div id="customItemBlocksList" class="flex-1 flex flex-col gap-1.5 overflow-y-auto min-h-0"></div>
-      </div>
-      <div class="flex flex-col gap-1">
-        <span class="text-[10px] font-semibold uppercase tracking-wider opacity-60">Agregar bloque</span>
-        <div id="itemBlockPalette" class="grid grid-cols-4 gap-1">
-          <button type="button" data-add-block="roll" class="portal-seg-btn portal-subpanel py-1 px-1 text-[9.5px] font-semibold gap-1" title="Tirada propia o solicitar tirada a objetivos">
-            <svg class="w-3 h-3 opacity-80 shrink-0" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/></svg>
-            <span>Tirada</span>
-          </button>
-          <button type="button" data-add-block="targets" class="portal-seg-btn portal-subpanel py-1 px-1 text-[9.5px] font-semibold gap-1" title="Seleccionar objetivos o área">
-            <svg class="w-3 h-3 opacity-80 shrink-0" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/></svg>
-            <span>Objetivos</span>
-          </button>
-          <button type="button" data-add-block="modify" class="portal-seg-btn portal-subpanel py-1 px-1 text-[9.5px] font-semibold gap-1" title="Modificar recurso, estado o barra">
-            <svg class="w-3 h-3 opacity-80 shrink-0" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s5.5 6.2 5.5 10.5a5.5 5.5 0 1 1-11 0C6.5 9.2 12 3 12 3z"/></svg>
-            <span>Modificar</span>
-          </button>
-          <button type="button" data-add-block="passive" class="portal-seg-btn portal-subpanel py-1 px-1 text-[9.5px] font-semibold gap-1" title="Bono pasivo permanente al equipar">
-            <svg class="w-3 h-3 opacity-80 shrink-0" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.2 8.7-7 10-3.8-1.3-7-5-7-10V6l7-3z"/></svg>
-            <span>Pasivo</span>
-          </button>
-        </div>
-      </div>
-      <div class="flex items-center gap-2">
-        <input type="text" id="inpCustomItemFolder" list="compendiumFolderList" placeholder="Carpeta (opcional)" class="portal-input px-2.5 py-1 text-[11px] flex-1 min-w-0" />
-        <button type="submit" class="portal-btn portal-btn-accent px-3 py-1 rounded-full text-[11px] font-semibold shrink-0">Guardar</button>
-      </div>
-    </form>
-
-    <!-- Creador de Escenario -->
-    <form id="customMapForm" class="hidden portal-subpanel rounded-xl p-2.5 flex-col gap-2 flex-1 min-h-0 overflow-y-auto">
-      <div class="flex items-center justify-between">
-        <span id="lblCustomMapFormTitle" class="text-[11px] font-semibold opacity-80">Nuevo escenario</span>
-        <button type="button" id="btnCancelCustomMap" class="text-[11px] opacity-65 hover:opacity-100">Cancelar</button>
-      </div>
-      <div id="customSceneryKindSeg" class="portal-seg grid grid-cols-2 gap-0.5 text-[10.5px]">
-        <button type="button" data-scenery-kind="map" class="portal-seg-btn py-1 font-semibold is-active">Escenario</button>
-        <button type="button" data-scenery-kind="propPack" class="portal-seg-btn py-1 font-semibold">Pack de Props</button>
-      </div>
-      <input type="text" id="inpCustomMapName" placeholder="Nombre del escenario..." required class="portal-input px-2.5 py-1 text-xs" />
-      <div id="customMapOnlyFields" class="flex flex-col gap-2">
-      <div id="customMapModeSeg" class="portal-seg grid grid-cols-2 gap-0.5 text-[10.5px]">
-        <button type="button" data-map-mode="tactical" class="portal-seg-btn py-1 font-semibold is-active">Táctico</button>
-        <button type="button" data-map-mode="narrative" class="portal-seg-btn py-1 font-semibold">Narrativo</button>
-      </div>
-      <div class="flex items-center gap-1.5">
-        <input type="text" id="inpCustomMapImg" placeholder="URL imagen, subir archivo, o dejar vacío (lienzo limpio)..." class="portal-input px-2.5 py-1 text-[11px] min-w-0 flex-1" />
-        <label for="fileCustomMapImg" class="portal-btn portal-subpanel w-7 h-7 p-0 rounded-lg flex items-center justify-center cursor-pointer shrink-0" title="Subir mapa local o .dd2vtt / .uvtt">
-          <svg class="w-3.5 h-3.5 opacity-75" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10V3M5 6l3-3 3 3M3 12.5h10" /></svg>
-        </label>
-        <input type="file" id="fileCustomMapImg" accept="image/*,.dd2vtt,.uvtt" class="hidden" />
-      </div>
-      <div id="customMapBgRow" class="portal-subpanel rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
-        <span class="text-[10px] opacity-75 shrink-0">Fondo si está vacío</span>
-        <div class="flex items-center gap-1.5">
-          <button type="button" data-map-bg-swatch="#0f172a" class="w-4 h-4 rounded-full border border-white/25 cursor-pointer" style="background:#0f172a" title="Pizarra"></button>
-          <button type="button" data-map-bg-swatch="#1c1917" class="w-4 h-4 rounded-full border border-white/25 cursor-pointer" style="background:#1c1917" title="Piedra"></button>
-          <button type="button" data-map-bg-swatch="#14261c" class="w-4 h-4 rounded-full border border-white/25 cursor-pointer" style="background:#14261c" title="Bosque"></button>
-          <button type="button" data-map-bg-swatch="#1e1b2e" class="w-4 h-4 rounded-full border border-white/25 cursor-pointer" style="background:#1e1b2e" title="Arcano"></button>
-          <button type="button" data-map-bg-swatch="#e5dcc5" class="w-4 h-4 rounded-full border border-white/25 cursor-pointer" style="background:#e5dcc5" title="Pergamino"></button>
-          <input type="color" id="inpCustomMapBgColor" value="#0f172a" class="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0" title="Color personalizado" />
-        </div>
-      </div>
-      <div id="customMapGridSection" class="portal-subpanel rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
-        <div class="min-w-0">
-          <span class="text-[10px] opacity-60 block">Grilla e iluminación</span>
-          <span id="lblCustomMapGridSummary" class="text-[11px] font-semibold truncate block">Cuadrada · 80px · Luz dinámica</span>
-        </div>
-        <button type="button" id="btnCustomMapGridConfig" class="portal-btn portal-panel px-2.5 py-1 rounded-lg text-[10.5px] font-semibold shrink-0">Configurar</button>
-      </div>
-      <div class="portal-subpanel rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
-        <span class="text-[10.5px] opacity-75 shrink-0">Clima ambiental</span>
-        <select id="selCustomMapWeather" class="portal-input px-2 py-0.5 text-[10.5px] font-semibold cursor-pointer">
-          <option value="none">Sin clima</option>
-          <option value="rain">🌧 Lluvia</option>
-          <option value="snow">❄️ Nieve</option>
-          <option value="embers">🔥 Brasas</option>
-          <option value="mist">🌫 Bruma</option>
-        </select>
-      </div>
-      </div>
-      <div id="customPropPackFields" class="hidden flex-col gap-2">
-        <button type="button" id="btnPropPackSeedFiles" class="portal-subpanel rounded-xl px-3 py-3 border border-dashed flex flex-col items-center justify-center gap-1 text-center cursor-pointer hover:bg-white/5 transition-colors" style="border-color: var(--hairline);">
-          <svg class="w-4 h-4 opacity-65" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10V3M5 6l3-3 3 3M3 12.5h10" /></svg>
-          <span id="lblPropPackSeedSummary" class="text-[11px] opacity-75">Añadir imágenes iniciales (opcional)</span>
-        </button>
-        <input type="file" id="inpPropPackSeedFiles" accept="image/*" multiple class="hidden" />
-      </div>
-      <div class="flex items-center gap-1.5">
-        <input type="text" id="inpCustomMapDesc" placeholder="Descripción breve..." class="portal-input px-2.5 py-1 text-[11px] flex-1 min-w-0" />
-        <input type="text" id="inpCustomMapFolder" list="compendiumFolderList" placeholder="Carpeta" class="portal-input px-2 py-1 text-[11px] w-24" />
-        <button type="submit" class="portal-btn portal-btn-accent px-3 py-1 rounded-full text-[11px] font-semibold shrink-0">Guardar</button>
-      </div>
-    </form>
-
-    <!-- Formulario compacto para guardar Prop / Tile reutilizable -->
-    <form id="customPropForm" class="hidden portal-subpanel rounded-xl p-2.5 flex flex-col gap-2 shrink-0">
-      <div class="flex items-center justify-between gap-2">
-        <span id="lblCustomPropFormTitle" class="text-[11px] font-semibold opacity-80">Nuevo prop / tile</span>
-        <button type="button" id="btnCancelCustomProp" class="portal-btn px-2 py-0.5 rounded-full text-[10px] opacity-75">Cancelar</button>
-      </div>
-      <div class="flex items-center gap-2">
-        <button type="button" id="btnCustomPropPreview" class="w-11 h-11 rounded-xl portal-subpanel border flex items-center justify-center overflow-hidden shrink-0 cursor-pointer" title="Elegir imagen PNG/WebP">
-          <img id="imgCustomPropPreview" alt="" class="hidden w-full h-full object-contain pointer-events-none" />
-          <svg id="svgCustomPropPlaceholder" class="w-5 h-5 opacity-55" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
-        </button>
-        <input type="file" id="inpCustomPropFile" accept="image/*" class="hidden" />
-        <input type="text" id="inpCustomPropName" placeholder="Nombre del prop (ej. Mesa, Techo)..." class="portal-input px-2.5 py-1.5 text-xs flex-1 min-w-0" required />
-      </div>
-      <div class="grid grid-cols-3 gap-1.5">
-        <select id="selCustomPropLayer" class="portal-input px-2 py-1 text-[10.5px] font-semibold col-span-1">
-          <option value="under">Bajo tokens</option>
-          <option value="over">Sobre tokens</option>
-          <option value="roof">Techo</option>
-        </select>
-        <input type="number" id="inpCustomPropCellsW" min="0.5" max="20" step="0.5" value="2" title="Ancho (casillas)" placeholder="Ancho" class="portal-input px-2 py-1 text-[11px] font-mono-tech" />
-        <input type="number" id="inpCustomPropCellsH" min="0.5" max="20" step="0.5" value="2" title="Alto (casillas)" placeholder="Alto" class="portal-input px-2 py-1 text-[11px] font-mono-tech" />
-      </div>
-      <div class="flex items-center gap-1.5">
-        <select id="selCustomPropMapKey" class="portal-input px-2 py-1 text-[11px] flex-1 min-w-0" title="Pack de props">
-          <option value="">Pack de props</option>
-        </select>
-        <button type="submit" class="portal-btn portal-btn-accent px-3 py-1 rounded-full text-[11px] font-semibold shrink-0">Guardar</button>
-      </div>
-    </form>
-
     <!-- Lista de tarjetas arrastrables (100% del alto disponible) -->
     <div id="tokenTemplatesGrid" class="flex-1 min-h-[160px] overflow-y-auto flex flex-col gap-1.5 pr-0.5"></div>
   </aside>
@@ -1823,7 +1514,7 @@
   <div
     id="vttActionToast"
     data-mobile-notice
-    class="portal-ui-scaled portal-panel portal-toast fixed bottom-16 z-40 px-3.5 py-2 rounded-2xl text-xs font-medium pointer-events-none max-w-[min(88vw,250px)] text-center"
+    class="portal-ui-scaled portal-panel portal-toast fixed bottom-16 z-[60] px-3.5 py-2 rounded-2xl text-xs font-medium pointer-events-none max-w-[min(88vw,250px)] text-center"
     style="overflow-wrap: anywhere;"
   ></div>
 
@@ -2351,6 +2042,13 @@
     </div>
   </div>
 
+  <!-- Modal Central: Editor de Nota del Diario -->
+  <div id="journalEditorModal" class="fixed inset-0 bg-black/70 z-40 flex portal-modal-backdrop items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Editor de nota del Diario">
+    <div class="portal-ui-scaled-modal portal-panel w-full max-h-[86vh] rounded-2xl p-4 flex flex-col gap-2.5 text-xs overflow-hidden" style="--modal-max-w: 620px;">
+      <div id="journalEditorModalBody" class="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2.5 pr-0.5"></div>
+    </div>
+  </div>
+
   <!-- Modal Central: Mostrar Nota del Diario (Selector + Vista Previa Anti-Spoiler) -->
   <div id="journalShareModal" class="fixed inset-0 bg-black/75 z-50 flex portal-modal-backdrop items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="journalShareTitle">
     <div class="portal-ui-scaled-modal portal-panel max-w-md w-full rounded-2xl p-4 flex flex-col gap-3 text-xs max-h-[86vh]" style="--modal-max-w: 448px;">
@@ -2366,6 +2064,320 @@
         <button type="button" id="btnCancelJournalShare" class="portal-btn portal-subpanel px-3 py-1.5 rounded-xl text-[11px] font-semibold">Cancelar</button>
         <button type="button" id="btnConfirmJournalShare" class="portal-btn portal-btn-accent px-3.5 py-1.5 rounded-xl text-[11px] font-semibold disabled:opacity-40 disabled:pointer-events-none">Mostrar ahora</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Modal centrado de Autoría del Baúl (Personaje, Complemento, Escenario, Prop) -->
+  <div id="compendiumEditorModal" class="fixed inset-0 bg-black/70 z-40 flex portal-modal-backdrop items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Editor del Baúl">
+    <div class="portal-ui-scaled-modal portal-panel w-full max-h-[86vh] rounded-2xl p-4 flex flex-col gap-2.5 text-xs overflow-hidden" style="--modal-max-w: 640px;">
+      <!-- Creador de Personaje -->
+      <form id="customTokenForm" class="hidden flex-col gap-2.5 flex-1 min-h-0 overflow-y-auto pr-0.5">
+        <div class="flex items-center justify-between shrink-0">
+          <span id="lblCustomFormTitle" class="text-[11px] font-semibold opacity-80">Nuevo personaje</span>
+          <button type="button" id="btnCancelCustomToken" class="text-[11px] opacity-65 hover:opacity-100">Cancelar</button>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 shrink-0">
+          <input type="text" id="inpCustomTokenName" placeholder="Nombre..." required class="portal-input px-2.5 py-1 text-xs" />
+          <input type="text" id="inpCustomTokenRole" placeholder="Rol / Clase" class="portal-input px-2.5 py-1 text-xs" />
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 items-center shrink-0">
+          <label class="portal-input px-2 py-1 flex items-center justify-between gap-1 text-[10px]">
+            <span class="opacity-60">HP</span>
+            <input type="number" id="inpCustomTokenHp" value="16" min="1" max="999" class="portal-num-input w-12 text-xs font-semibold" />
+          </label>
+          <label class="portal-input px-2 py-1 flex items-center justify-between gap-1 text-[10px]">
+            <span class="opacity-60">CA</span>
+            <input type="number" id="inpCustomTokenAc" value="13" min="1" max="35" class="portal-num-input w-10 text-xs font-semibold" />
+          </label>
+        </div>
+        <div class="flex flex-col gap-1 shrink-0">
+          <div id="customTokenAllySeg" class="portal-segmented p-0.5 text-[10.5px] w-full" role="group" aria-label="Categoría del personaje">
+            <button type="button" data-token-ally="ally" class="portal-seg-btn flex-1 py-1 is-active">Protagonista</button>
+            <button type="button" data-token-ally="enemy" class="portal-seg-btn flex-1 py-1">Secundario</button>
+          </div>
+          <div id="lblCustomTokenAllyHint" class="text-[9.5px] opacity-55 leading-tight px-0.5">
+            Protagonista: identidad única que conserva HP y equipo en partida.
+          </div>
+        </div>
+        <div id="customTokenSheetTypeRow" class="hidden items-center justify-between gap-2 shrink-0">
+          <span class="text-[10px] opacity-65 font-medium shrink-0">Tipo de ficha</span>
+          <select id="selCustomTokenSheetType" class="portal-input px-2 py-0.5 text-[10.5px] font-semibold cursor-pointer flex-1 max-w-[180px]"></select>
+        </div>
+        <div class="flex items-center justify-between gap-2 shrink-0">
+          <span class="text-[10px] opacity-65 font-medium shrink-0">Tamaño</span>
+          <div id="customTokenSizeSeg" class="portal-segmented p-0.5 text-[10px] flex-1 max-w-[180px]" role="group" aria-label="Tamaño en casillas">
+            <button type="button" data-token-size="1" class="portal-seg-btn flex-1 py-0.5 is-active">1×1</button>
+            <button type="button" data-token-size="2" class="portal-seg-btn flex-1 py-0.5">2×2</button>
+            <button type="button" data-token-size="3" class="portal-seg-btn flex-1 py-0.5">3×3</button>
+            <button type="button" data-token-size="4" class="portal-seg-btn flex-1 py-0.5">4×4</button>
+          </div>
+        </div>
+        <div id="customTokenStatsGrid" class="grid grid-cols-3 gap-1 shrink-0"></div>
+        <div class="portal-subpanel rounded-xl p-2 flex items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            id="btnCustomTokenPreview"
+            class="relative w-12 h-12 rounded-xl flex items-center justify-center font-bold text-xs text-white shrink-0 border border-white/15 cursor-pointer transition-transform hover:scale-105"
+            title="Previsualizar o soltar imagen aquí"
+            aria-label="Previsualizar imagen del token"
+          ></button>
+          <div class="flex-1 min-w-0 flex flex-col gap-1.5">
+            <div class="flex items-center gap-1 min-w-0">
+              <input type="text" id="inpCustomTokenImg" placeholder="URL imagen..." class="portal-input px-2 py-1 text-[11px] min-w-0 flex-1" />
+              <label for="fileCustomTokenImg" class="portal-btn portal-subpanel w-7 h-7 p-0 rounded-lg flex items-center justify-center cursor-pointer shrink-0" title="Subir imagen local">
+                <svg class="w-3.5 h-3.5 opacity-75" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10V3M5 6l3-3 3 3M3 12.5h10" /></svg>
+              </label>
+              <input type="file" id="fileCustomTokenImg" accept="image/*" class="hidden" />
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="btnOpenTokenStudioForm" class="portal-btn portal-subpanel px-2 py-0.5 rounded-lg text-[10px] font-semibold">Estudio de Token</button>
+              <button type="button" id="btnEditCustomTokenImg" class="hidden portal-btn portal-subpanel px-2 py-0.5 rounded-lg text-[10px] font-medium opacity-85 hover:opacity-100">Encuadrar</button>
+            </div>
+          </div>
+        </div>
+        <!-- Complementos iniciales (Loadout con buscador y carpetas estilo Apple) -->
+        <div class="portal-subpanel rounded-xl p-2 flex flex-col gap-1.5 shrink-0">
+          <div class="flex items-center justify-between gap-1.5">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="text-[10px] font-semibold opacity-75 shrink-0">Complementos</span>
+              <span id="lblCustomTokenItemsCount" class="hidden text-[9.5px] font-mono-tech px-1.5 py-0.5 rounded-full bg-violet-500/20 text-violet-300">0</span>
+            </div>
+            <button
+              type="button"
+              id="btnToggleCustomTokenItemsPicker"
+              class="portal-btn portal-subpanel px-2.5 py-0.5 rounded-full text-[10px] font-semibold shrink-0"
+              aria-expanded="false"
+            >+ Añadir</button>
+          </div>
+          <div id="customTokenStarterItems" class="flex flex-wrap gap-1 max-h-24 overflow-y-auto portal-roll-scroll empty:hidden"></div>
+          <div id="customTokenItemsPicker" class="hidden portal-panel rounded-xl p-2 flex-col gap-1.5 mt-0.5">
+            <div class="relative flex items-center">
+              <svg class="w-3 h-3 opacity-50 absolute left-2 pointer-events-none" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" /></svg>
+              <input
+                type="text"
+                id="inpCustomTokenItemSearch"
+                placeholder="Buscar complemento o carpeta…"
+                class="portal-input pl-6 pr-2 py-1 text-[10.5px]"
+                autocomplete="off"
+              />
+            </div>
+            <div id="customTokenItemsPickerList" class="flex flex-col gap-0.5 max-h-[210px] overflow-y-auto portal-roll-scroll"></div>
+            <div class="flex items-center justify-between pt-1 border-t" style="border-color: var(--hairline);">
+              <span class="text-[9.5px] opacity-55">Clic para añadir varios</span>
+              <button type="button" id="btnCloseCustomTokenItemsPicker" class="portal-btn portal-subpanel px-2.5 py-0.5 rounded-full text-[10px] font-semibold">Listo</button>
+            </div>
+          </div>
+        </div>
+        <!-- Detalles plegables de mesa (Visión, Luz, Descripción y Carpeta) -->
+        <div class="portal-subpanel rounded-xl px-2 py-1.5 flex flex-col gap-1.5 shrink-0">
+          <button
+            type="button"
+            id="customTokenDetailsToggle"
+            class="flex items-center justify-between text-[10.5px] font-semibold opacity-75 hover:opacity-100 w-full text-left"
+            aria-expanded="false"
+          >
+            <span>Detalles de mesa (Visión, Luz, Notas)</span>
+            <span id="customTokenDetailsChevron" class="text-[10px] opacity-65 transition-transform">▸</span>
+          </button>
+          <div id="customTokenDetailsBody" class="hidden flex-col gap-1.5 pt-1 border-t" style="border-color: var(--hairline);">
+            <div class="grid grid-cols-2 gap-1.5">
+              <label class="portal-input px-2 py-1 flex items-center justify-between gap-1 text-[10px]">
+                <span class="opacity-60 shrink-0">Visión</span>
+                <div class="flex items-center gap-0.5">
+                  <input type="number" id="inpCustomTokenVision" min="0" max="200" step="0.5" placeholder="Base" class="portal-num-input w-10 text-right text-[11px] font-semibold" />
+                  <span id="lblCustomTokenVisionUnit" class="text-[9px] opacity-55">m</span>
+                </div>
+              </label>
+              <label class="portal-input px-2 py-1 flex items-center justify-between gap-1 text-[10px]">
+                <span class="opacity-60 shrink-0">Luz</span>
+                <div class="flex items-center gap-0.5">
+                  <input type="number" id="inpCustomTokenLight" min="0" max="200" step="0.5" placeholder="0" class="portal-num-input w-10 text-right text-[11px] font-semibold" />
+                  <span id="lblCustomTokenLightUnit" class="text-[9px] opacity-55">m</span>
+                </div>
+              </label>
+            </div>
+            <textarea
+              id="inpCustomTokenPublicDesc"
+              rows="2"
+              placeholder="Descripción pública (apariencia visible a simple vista)..."
+              class="portal-input px-2.5 py-1.5 text-[11px] resize-y min-h-[38px] max-h-20"
+            ></textarea>
+            <input type="text" id="inpCustomTokenFolder" list="compendiumFolderList" placeholder="Carpeta (opcional)" class="portal-input px-2.5 py-1 text-[11px]" />
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-2 shrink-0">
+          <div id="customTokenColorGrid" class="grid grid-cols-6 gap-1.5"></div>
+          <button type="submit" id="btnCustomFormSubmit" class="portal-btn portal-btn-accent px-3 py-1 rounded-full text-[11px] font-semibold shrink-0">Guardar</button>
+        </div>
+      </form>
+
+      <!-- Creador de Complemento por Bloques -->
+      <form id="customItemForm" class="hidden flex-col gap-2.5 flex-1 min-h-0 overflow-y-auto pr-0.5">
+        <div class="flex items-center justify-between">
+          <span id="lblCustomItemFormTitle" class="text-[11px] font-semibold opacity-80">Nuevo complemento</span>
+          <button type="button" id="btnCancelCustomItem" class="text-[11px] opacity-65 hover:opacity-100">Cancelar</button>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <input type="text" id="inpCustomItemName" placeholder="Nombre..." required class="portal-input px-2.5 py-1 text-xs" />
+          <select id="selCustomItemKind" class="portal-input px-2 py-1 text-[11px] font-medium cursor-pointer outline-none">
+            <option value="equipment">Equipo</option>
+            <option value="consumable">Consumible</option>
+            <option value="ability">Capacidad</option>
+          </select>
+        </div>
+        <div class="portal-subpanel rounded-xl px-2 py-1.5 flex flex-col gap-1.5">
+          <div id="customItemUsageSeg" class="portal-seg grid grid-cols-3 gap-0.5 text-[10px]">
+            <button type="button" data-item-usage="permanent" class="portal-seg-btn py-1 font-semibold is-active">Permanente</button>
+            <button type="button" data-item-usage="consumable" class="portal-seg-btn py-1 font-semibold">Usos</button>
+            <button type="button" data-item-usage="charges" class="portal-seg-btn py-1 font-semibold">Cargas</button>
+          </div>
+          <div id="customItemUsageCountRow" class="hidden items-center justify-between gap-2 text-[10.5px] px-0.5">
+            <span id="lblCustomItemUsageHint" class="opacity-70 leading-tight">Usos disponibles (se elimina al llegar a 0)</span>
+            <div class="flex items-center gap-1 shrink-0">
+              <input type="text" id="inpCustomItemMaxUses" value="1" placeholder="1 o @car" class="portal-input w-20 px-1.5 py-0.5 text-center text-xs font-mono-tech font-semibold shrink-0" title="Cantidad fija (ej. 3) o fórmula (ej. @car, @bc)" />
+              <button type="button" id="btnToggleMaxUsesFormulaHelper" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[9.5px] font-mono-tech font-bold shrink-0" title="Ayudante de fórmulas">fx</button>
+            </div>
+          </div>
+          <div id="customItemMaxUsesHelperSlot" class="hidden w-full"></div>
+        </div>
+        <div class="portal-subpanel rounded-xl px-2.5 py-2 flex items-center justify-between gap-2.5">
+          <button type="button" id="btnToggleItemIconPicker" class="portal-subpanel portal-btn p-0.5 rounded-xl flex items-center gap-1 shrink-0" title="Elegir ícono"></button>
+          <div id="customItemColorGrid" class="grid grid-cols-8 gap-1.5"></div>
+        </div>
+        <div id="customItemIconGrid" class="hidden grid grid-cols-6 gap-1 portal-subpanel rounded-lg p-1.5"></div>
+        <textarea id="inpCustomItemMsg" rows="2" placeholder="Descripción o regla en mesa (opcional)..." class="portal-input px-2.5 py-1.5 text-[11px] resize-y min-h-[40px] max-h-24"></textarea>
+        <div id="customItemPassivesSection" class="hidden flex-col gap-1 shrink-0">
+          <span class="text-[10px] font-semibold uppercase tracking-wider opacity-60 shrink-0">Al equipar (Pasivos)</span>
+          <div id="customItemPassivesList" class="flex flex-col gap-1.5"></div>
+        </div>
+        <div id="customItemBlocksSection" class="hidden flex-col gap-1 flex-1 min-h-[110px]">
+          <span class="text-[10px] font-semibold uppercase tracking-wider opacity-60 shrink-0">Secuencia</span>
+          <div id="customItemFlowSummary" class="hidden flex-wrap items-center gap-1 text-[9.5px] opacity-80 px-1 pb-0.5"></div>
+          <div id="customItemBlocksList" class="flex-1 flex flex-col gap-1.5 overflow-y-auto min-h-0"></div>
+        </div>
+        <div class="flex flex-col gap-1">
+          <span class="text-[10px] font-semibold uppercase tracking-wider opacity-60">Agregar bloque</span>
+          <div id="itemBlockPalette" class="grid grid-cols-4 gap-1">
+            <button type="button" data-add-block="roll" class="portal-seg-btn portal-subpanel py-1 px-1 text-[9.5px] font-semibold gap-1" title="Tirada propia o solicitar tirada a objetivos">
+              <svg class="w-3 h-3 opacity-80 shrink-0" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/></svg>
+              <span>Tirada</span>
+            </button>
+            <button type="button" data-add-block="targets" class="portal-seg-btn portal-subpanel py-1 px-1 text-[9.5px] font-semibold gap-1" title="Seleccionar objetivos o área">
+              <svg class="w-3 h-3 opacity-80 shrink-0" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/></svg>
+              <span>Objetivos</span>
+            </button>
+            <button type="button" data-add-block="modify" class="portal-seg-btn portal-subpanel py-1 px-1 text-[9.5px] font-semibold gap-1" title="Modificar recurso, estado o barra">
+              <svg class="w-3 h-3 opacity-80 shrink-0" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s5.5 6.2 5.5 10.5a5.5 5.5 0 1 1-11 0C6.5 9.2 12 3 12 3z"/></svg>
+              <span>Modificar</span>
+            </button>
+            <button type="button" data-add-block="passive" class="portal-seg-btn portal-subpanel py-1 px-1 text-[9.5px] font-semibold gap-1" title="Bono pasivo permanente al equipar">
+              <svg class="w-3 h-3 opacity-80 shrink-0" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.2 8.7-7 10-3.8-1.3-7-5-7-10V6l7-3z"/></svg>
+              <span>Pasivo</span>
+            </button>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <input type="text" id="inpCustomItemFolder" list="compendiumFolderList" placeholder="Carpeta (opcional)" class="portal-input px-2.5 py-1 text-[11px] flex-1 min-w-0" />
+          <button type="submit" class="portal-btn portal-btn-accent px-3 py-1 rounded-full text-[11px] font-semibold shrink-0">Guardar</button>
+        </div>
+      </form>
+
+      <!-- Creador de Escenario -->
+      <form id="customMapForm" class="hidden flex-col gap-2.5 flex-1 min-h-0 overflow-y-auto pr-0.5">
+        <div class="flex items-center justify-between">
+          <span id="lblCustomMapFormTitle" class="text-[11px] font-semibold opacity-80">Nuevo escenario</span>
+          <button type="button" id="btnCancelCustomMap" class="text-[11px] opacity-65 hover:opacity-100">Cancelar</button>
+        </div>
+        <div id="customSceneryKindSeg" class="portal-seg grid grid-cols-2 gap-0.5 text-[10.5px]">
+          <button type="button" data-scenery-kind="map" class="portal-seg-btn py-1 font-semibold is-active">Escenario</button>
+          <button type="button" data-scenery-kind="propPack" class="portal-seg-btn py-1 font-semibold">Pack de Props</button>
+        </div>
+        <input type="text" id="inpCustomMapName" placeholder="Nombre del escenario..." required class="portal-input px-2.5 py-1 text-xs" />
+        <div id="customMapOnlyFields" class="flex flex-col gap-2">
+        <div id="customMapModeSeg" class="portal-seg grid grid-cols-2 gap-0.5 text-[10.5px]">
+          <button type="button" data-map-mode="tactical" class="portal-seg-btn py-1 font-semibold is-active">Táctico</button>
+          <button type="button" data-map-mode="narrative" class="portal-seg-btn py-1 font-semibold">Narrativo</button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <input type="text" id="inpCustomMapImg" placeholder="URL imagen, subir archivo, o dejar vacío (lienzo limpio)..." class="portal-input px-2.5 py-1 text-[11px] min-w-0 flex-1" />
+          <label for="fileCustomMapImg" class="portal-btn portal-subpanel w-7 h-7 p-0 rounded-lg flex items-center justify-center cursor-pointer shrink-0" title="Subir mapa local o .dd2vtt / .uvtt">
+            <svg class="w-3.5 h-3.5 opacity-75" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10V3M5 6l3-3 3 3M3 12.5h10" /></svg>
+          </label>
+          <input type="file" id="fileCustomMapImg" accept="image/*,.dd2vtt,.uvtt" class="hidden" />
+        </div>
+        <div id="customMapBgRow" class="portal-subpanel rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
+          <span class="text-[10px] opacity-75 shrink-0">Fondo si está vacío</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" data-map-bg-swatch="#0f172a" class="w-4 h-4 rounded-full border border-white/25 cursor-pointer" style="background:#0f172a" title="Pizarra"></button>
+            <button type="button" data-map-bg-swatch="#1c1917" class="w-4 h-4 rounded-full border border-white/25 cursor-pointer" style="background:#1c1917" title="Piedra"></button>
+            <button type="button" data-map-bg-swatch="#14261c" class="w-4 h-4 rounded-full border border-white/25 cursor-pointer" style="background:#14261c" title="Bosque"></button>
+            <button type="button" data-map-bg-swatch="#1e1b2e" class="w-4 h-4 rounded-full border border-white/25 cursor-pointer" style="background:#1e1b2e" title="Arcano"></button>
+            <button type="button" data-map-bg-swatch="#e5dcc5" class="w-4 h-4 rounded-full border border-white/25 cursor-pointer" style="background:#e5dcc5" title="Pergamino"></button>
+            <input type="color" id="inpCustomMapBgColor" value="#0f172a" class="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0" title="Color personalizado" />
+          </div>
+        </div>
+        <div id="customMapGridSection" class="portal-subpanel rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <span class="text-[10px] opacity-60 block">Grilla e iluminación</span>
+            <span id="lblCustomMapGridSummary" class="text-[11px] font-semibold truncate block">Cuadrada · 80px · Luz dinámica</span>
+          </div>
+          <button type="button" id="btnCustomMapGridConfig" class="portal-btn portal-panel px-2.5 py-1 rounded-lg text-[10.5px] font-semibold shrink-0">Configurar</button>
+        </div>
+        <div class="portal-subpanel rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
+          <span class="text-[10.5px] opacity-75 shrink-0">Clima ambiental</span>
+          <select id="selCustomMapWeather" class="portal-input px-2 py-0.5 text-[10.5px] font-semibold cursor-pointer">
+            <option value="none">Sin clima</option>
+            <option value="rain">🌧 Lluvia</option>
+            <option value="snow">❄️ Nieve</option>
+            <option value="embers">🔥 Brasas</option>
+            <option value="mist">🌫 Bruma</option>
+          </select>
+        </div>
+        </div>
+        <div id="customPropPackFields" class="hidden flex-col gap-2">
+          <button type="button" id="btnPropPackSeedFiles" class="portal-subpanel rounded-xl px-3 py-3 border border-dashed flex flex-col items-center justify-center gap-1 text-center cursor-pointer hover:bg-white/5 transition-colors" style="border-color: var(--hairline);">
+            <svg class="w-4 h-4 opacity-65" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10V3M5 6l3-3 3 3M3 12.5h10" /></svg>
+            <span id="lblPropPackSeedSummary" class="text-[11px] opacity-75">Añadir imágenes iniciales (opcional)</span>
+          </button>
+          <input type="file" id="inpPropPackSeedFiles" accept="image/*" multiple class="hidden" />
+        </div>
+        <div class="flex items-center gap-1.5">
+          <input type="text" id="inpCustomMapDesc" placeholder="Descripción breve..." class="portal-input px-2.5 py-1 text-[11px] flex-1 min-w-0" />
+          <input type="text" id="inpCustomMapFolder" list="compendiumFolderList" placeholder="Carpeta" class="portal-input px-2 py-1 text-[11px] w-24" />
+          <button type="submit" class="portal-btn portal-btn-accent px-3 py-1 rounded-full text-[11px] font-semibold shrink-0">Guardar</button>
+        </div>
+      </form>
+
+      <!-- Formulario compacto para guardar Prop / Tile reutilizable -->
+      <form id="customPropForm" class="hidden flex-col gap-2.5 flex-1 min-h-0 overflow-y-auto pr-0.5">
+        <div class="flex items-center justify-between gap-2">
+          <span id="lblCustomPropFormTitle" class="text-[11px] font-semibold opacity-80">Nuevo prop / tile</span>
+          <button type="button" id="btnCancelCustomProp" class="portal-btn px-2 py-0.5 rounded-full text-[10px] opacity-75">Cancelar</button>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="btnCustomPropPreview" class="w-11 h-11 rounded-xl portal-subpanel border flex items-center justify-center overflow-hidden shrink-0 cursor-pointer" title="Elegir imagen PNG/WebP">
+            <img id="imgCustomPropPreview" alt="" class="hidden w-full h-full object-contain pointer-events-none" />
+            <svg id="svgCustomPropPlaceholder" class="w-5 h-5 opacity-55" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+          </button>
+          <input type="file" id="inpCustomPropFile" accept="image/*" class="hidden" />
+          <input type="text" id="inpCustomPropName" placeholder="Nombre del prop (ej. Mesa, Techo)..." class="portal-input px-2.5 py-1.5 text-xs flex-1 min-w-0" required />
+        </div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <select id="selCustomPropLayer" class="portal-input px-2 py-1 text-[10.5px] font-semibold col-span-1">
+            <option value="under">Bajo tokens</option>
+            <option value="over">Sobre tokens</option>
+            <option value="roof">Techo</option>
+          </select>
+          <input type="number" id="inpCustomPropCellsW" min="0.5" max="20" step="0.5" value="2" title="Ancho (casillas)" placeholder="Ancho" class="portal-input px-2 py-1 text-[11px] font-mono-tech" />
+          <input type="number" id="inpCustomPropCellsH" min="0.5" max="20" step="0.5" value="2" title="Alto (casillas)" placeholder="Alto" class="portal-input px-2 py-1 text-[11px] font-mono-tech" />
+        </div>
+        <div class="flex items-center gap-1.5">
+          <select id="selCustomPropMapKey" class="portal-input px-2 py-1 text-[11px] flex-1 min-w-0" title="Pack de props">
+            <option value="">Pack de props</option>
+          </select>
+          <button type="submit" class="portal-btn portal-btn-accent px-3 py-1 rounded-full text-[11px] font-semibold shrink-0">Guardar</button>
+        </div>
+      </form>
     </div>
   </div>
 

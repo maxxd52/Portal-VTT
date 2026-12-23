@@ -328,15 +328,17 @@ test('S3: openTokenItemEditor populates customItemForm for GM and guards against
   assert.equal(openedForm, false);
   assert.equal(mockCompendiumView.editingTokenItem, undefined);
 
-  // GM opens editor
+  // GM opens editor in centered modal without mutating drawerOpen / journalOpen
   Service.state.role = 'gm';
+  Service.state.drawerOpen = false;
+  Service.state.journalOpen = true;
   mockCompendiumView.openTokenItemEditor(tok.id, item.uid);
   assert.equal(openedForm, true);
   assert.deepEqual(mockCompendiumView.editingTokenItem, { tokenId: tok.id, invUid: item.uid });
   assert.equal(mockCompendiumView.editingCompendiumKey, null);
   assert.equal(mockCompendiumView.compendiumTab, 'items');
-  assert.equal(Service.state.drawerOpen, true);
-  assert.equal(Service.state.journalOpen, false);
+  assert.equal(Service.state.drawerOpen, false);
+  assert.equal(Service.state.journalOpen, true);
   assert.equal(mockCompendiumView.els.lblCustomItemFormTitle.textContent, `Editar en ${tok.name}`);
   assert.equal(mockCompendiumView.els.inpCustomItemName.value, 'Maza rúnica');
   assert.ok(folderClasses.has('hidden'));

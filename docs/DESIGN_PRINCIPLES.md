@@ -25,7 +25,7 @@ Creation and editing across **all** panels (Diario, Baúl, Fichas, Carpetas, Pan
 Never mix controls from different mental modes in the same header or card:
 - **Browse / List mode:** Clean clickable cards (thumbnail, title, compact metadata/status badge). Do not clutter list cards with destructive or multi-step action buttons.
 - **Read mode:** Optimized for calm reading and primary contextual actions (e.g., `Mostrar`, `Editar`, `Eliminar` in Diario). Media elements must always remain readable at full intended size (`shrink-0` inside scrollable flex columns).
-- **Edit mode:** Focused exclusively on authoring (`Cancelar` + `Guardar`). Hide projection, sharing, and quick-eye controls while editing.
+- **Edit mode:** Focused exclusively on authoring (`Cancelar` + `Guardar`) inside centered dimmed modals (`z-40`, with child sub-modals/previews at `z-50`) so side rails stay reserved for Browse · Read · Act with the tabletop visible. Hide projection, sharing, and quick-eye controls while editing.
 
 ### Law 3 — Zero Redundant Controls (One Entry Point per Intent)
 Every user intent should have **one** obvious, natural entry point:
@@ -56,7 +56,7 @@ Any GM action that projects or reveals potentially private information to player
 | **Drawer Header** | `Nueva carpeta` (toggle), `+` (toggle, purple when drafting), `×` close | Immediate note creation on `+` click |
 | **Notes List** | Folder filter pills, search input, clickable note cards with subtle `Compartida` / `DJ` status pill | Quick-present eye buttons on every list card |
 | **Note Read View** | `← Notas`, `Mostrar` (GM only, opens central Share modal), `Editar`, `Eliminar` | Split dropdown `▾`, inline recipient bar, per-block eye buttons |
-| **Note Create / Edit View** | `Cancelar` (or `←`), `Guardar` (purple), title, folder, image picker/capture, blocks (`+ Bloque`, reorder, delete) | Silent auto-save on blur, `Mostrar` button, per-block eye buttons |
+| **Note Create / Edit View** | Centered modal (`#journalEditorModal`): `Cancelar`, `Guardar` (purple), title, folder, image picker/capture, blocks (`+ Bloque`, reorder, delete) | Silent auto-save on blur, `Mostrar` button, per-block eye buttons |
 | **Central Share Modal (`Mostrar`)** | Recipient selector (`Toda la mesa` / `Jugadores`), image & block inclusion toggles, live preview card, `Cancelar` + `Mostrar ahora` | Blind one-click broadcast of private blocks without preview |
 
 ---

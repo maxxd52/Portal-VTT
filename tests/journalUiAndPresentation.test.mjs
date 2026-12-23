@@ -420,3 +420,96 @@ test('UX Audit (Item 5): Revealed note annotations separate Read mode from + Apu
   assert.ok(afterSaveHtml.includes('Traer cuerdas.'));
   assert.equal(afterSaveHtml.includes('<textarea'), false, 'After Guardar, annotations must return to clean Read view');
 });
+
+test('S2-modal: journalDraftNote renders into journalEditorModalBody and keeps journalContent in Browse/Read', () => {
+  Service.state = createInitialState();
+  Service.state.role = 'gm';
+  Service.state.isHostGm = true;
+  Service.state.journalOpen = true;
+
+  const note = Service.createJournalNote({
+    title: 'Nota de prueba',
+    folder: 'Lore',
+    blocks: [{ heading: 'Pista', body: 'Texto original', visibility: 'private' }]
+  });
+  Service.activeJournalNoteId = note.id;
+  Service.activeJournalNoteKind = 'gm';
+
+  const makeMockContainer = () => ({
+    _html: '',
+    set innerHTML(v) { this._html = v; },
+    get innerHTML() { return this._html; },
+    contains: () => false,
+    querySelector: () => null,
+    querySelectorAll: () => []
+  });
+
+  const modalEl = { classList: makeClassList() };
+  const modalBody = makeMockContainer();
+  const journalContent = makeMockContainer();
+
+  const ctx = makeJournalViewCtx({
+    els: {
+      btnNewJournalNote: { classList: makeClassList() },
+      journalContent,
+      journalEditorModal: modalEl,
+      journalEditorModalBody: modalBody
+    }
+  });
+
+  ctx.startEditJournalNote(note);
+  assert.equal(modalEl.classList.contains('is-open'), true, 'journalEditorModal must open when drafting');
+  assert.ok(modalBody.innerHTML.includes('<textarea'), 'Draft editor must render inside journalEditorModalBody');
+  assert.equal(journalContent.innerHTML.includes('<textarea'), false, 'journalContent must remain in Read/Browse mode');
+
+  ctx.cancelDraftJournalNote();
+  assert.equal(modalEl.classList.contains('is-open'), false, 'journalEditorModal must close on cancel');
+  assert.equal(modalBody.innerHTML, '');
+});
+
+test('Review fix: journalEditorModal backdrop ignores text-selection drags that start inside the panel', () => {
+  Service.state = createInitialState();
+  Service.state.role = 'gm';
+  Service.state.isHostGm = true;
+  Service.state.journalOpen = true;
+
+  const listeners = {};
+  const modalEl = {
+    classList: makeClassList(),
+    addEventListener: (ev, fn) => { listeners[ev] = fn; }
+  };
+  const modalBody = {
+    _html: '',
+    set innerHTML(v) { this._html = v; },
+    get innerHTML() { return this._html; },
+    contains: () => false,
+    querySelector: () => null,
+    querySelectorAll: () => []
+  };
+
+  const ctx = makeJournalViewCtx({
+    els: {
+      btnNewJournalNote: { classList: makeClassList(), addEventListener: () => {} },
+      journalContent: { ...modalBody },
+      journalEditorModal: modalEl,
+      journalEditorModalBody: modalBody
+    }
+  });
+  ctx.bindJournalEvents();
+  ctx.journalDraftNote = { id: '__draft__', _kind: 'draft', _editingNoteId: '', title: 'Draft', folder: '', blocks: [] };
+  ctx.renderJournalEditorModal(Service.state);
+  assert.equal(modalEl.classList.contains('is-open'), true);
+
+  // Drag starts on inner textarea/panel, ends on backdrop -> MUST NOT close draft
+  const innerEl = {};
+  listeners.pointerdown?.({ target: innerEl });
+  listeners.click?.({ target: modalEl });
+  assert.ok(ctx.journalDraftNote, 'Draft must NOT be discarded when pointerdown started inside modal');
+  assert.equal(modalEl.classList.contains('is-open'), true);
+
+  // Clean click starting and ending on backdrop -> closes draft
+  listeners.pointerdown?.({ target: modalEl });
+  listeners.click?.({ target: modalEl });
+  assert.equal(ctx.journalDraftNote, null);
+  assert.equal(modalEl.classList.contains('is-open'), false);
+});

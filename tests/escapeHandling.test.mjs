@@ -43,6 +43,8 @@ function setupViewHarness() {
     noteModal: false,
     mapGrid: false,
     tokenEditor: false,
+    compendiumEditor: false,
+    journalEditor: false,
     contextMenu: false,
     dicePopover: false,
     diceHistory: false,
@@ -58,6 +60,8 @@ function setupViewHarness() {
     noteEditorModal: makeMockEl(['hidden']),
     mapGridModal: makeMockEl(),
     tokenEditorModal: makeMockEl(),
+    compendiumEditorModal: makeMockEl(),
+    journalEditorModal: makeMockEl(),
     systemModal: makeMockEl(),
     roomModal: makeMockEl(),
     driveModal: makeMockEl(),
@@ -83,6 +87,15 @@ function setupViewHarness() {
   View.closeTokenEditor = () => {
     closedFlags.tokenEditor = true;
     View.els.tokenEditorModal.classList.remove('is-open');
+  };
+  View.closeAllCompendiumForms = () => {
+    closedFlags.compendiumEditor = true;
+    View.els.compendiumEditorModal.classList.remove('is-open');
+  };
+  View.cancelDraftJournalNote = () => {
+    closedFlags.journalEditor = true;
+    View.journalDraftNote = null;
+    View.els.journalEditorModal.classList.remove('is-open');
   };
   View.hideContextMenu = () => {
     closedFlags.contextMenu = true;
@@ -272,4 +285,74 @@ test('Space respects role permissions on restore, ignores when modal/chat open, 
   Service.state.journalOpen = true;
   assert.equal(View.handleEscapeKey(), 'drawers');
   assert.equal(View.handleSpaceKey(), null);
+});
+
+test('Escape closes child sub-modals (tokenEditorModal/mapGridModal) before compendiumEditorModal, then drawers', () => {
+  const closed = setupViewHarness();
+  Service.state.drawerOpen = true;
+  View.els.compendiumEditorModal.classList.add('is-open');
+  View.els.tokenEditorModal.classList.add('is-open');
+
+  // 1st Escape: closes tokenEditorModal (z-50) only
+  assert.equal(View.handleEscapeKey(), 'modal');
+  assert.equal(closed.tokenEditor, true);
+  assert.equal(closed.compendiumEditor, false);
+  assert.equal(View.els.compendiumEditorModal.classList.contains('is-open'), true);
+  assert.equal(Service.state.drawerOpen, true);
+
+  // Also test mapGridModal over compendiumEditorModal
+  View.els.mapGridModal.classList.add('is-open');
+  assert.equal(View.handleEscapeKey(), 'modal');
+  assert.equal(closed.mapGrid, true);
+  assert.equal(closed.compendiumEditor, false);
+  assert.equal(View.els.compendiumEditorModal.classList.contains('is-open'), true);
+
+  // 2nd Escape: closes compendiumEditorModal (z-40)
+  assert.equal(View.handleEscapeKey(), 'modal');
+  assert.equal(closed.compendiumEditor, true);
+  assert.equal(View.els.compendiumEditorModal.classList.contains('is-open'), false);
+  assert.equal(Service.state.drawerOpen, true);
+
+  // 3rd Escape: closes side drawer
+  assert.equal(View.handleEscapeKey(), 'drawers');
+  assert.equal(Service.state.drawerOpen, false);
+});
+
+test('Escape closes journalEditorModal via cancelDraftJournalNote before closing journalDrawer', () => {
+  const closed = setupViewHarness();
+  Service.state.journalOpen = true;
+  View.journalDraftNote = { id: '__draft__', title: 'Borrador', blocks: [] };
+  View.els.journalEditorModal.classList.add('is-open');
+
+  assert.equal(View.handleEscapeKey(), 'modal');
+  assert.equal(closed.journalEditor, true);
+  assert.equal(View.els.journalEditorModal.classList.contains('is-open'), false);
+  assert.equal(Service.state.journalOpen, true);
+
+  assert.equal(View.handleEscapeKey(), 'drawers');
+  assert.equal(Service.state.journalOpen, false);
+});
+
+test('Review fix: switching to player role closes compendiumEditorModal', () => {
+  setupViewHarness();
+  Service.state.role = 'player';
+  View.els.lblActiveTokensCount = { textContent: '' };
+  View.els.btnRoleGM = makeMockEl();
+  View.els.btnRolePlayer = makeMockEl();
+  View.els.drawToolPill = makeMockEl();
+  View.els.wallModePill = makeMockEl();
+  View.els.characterSheetDrawer = makeMockEl();
+  View.els.tokenDrawer = makeMockEl();
+  View.els.compendiumEditorModal.classList.add('is-open');
+  View.syncGraphicsQualityUi = () => {};
+
+  let closedForms = false;
+  View.closeAllCompendiumForms = () => {
+    closedForms = true;
+    View.els.compendiumEditorModal.classList.remove('is-open');
+  };
+
+  View.renderHudControls(Service.state);
+  assert.equal(closedForms, true);
+  assert.equal(View.els.compendiumEditorModal.classList.contains('is-open'), false);
 });

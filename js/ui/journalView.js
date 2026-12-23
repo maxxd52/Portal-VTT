@@ -231,6 +231,16 @@ export const JournalViewMethods = {
   _suppressJournalRender: false,
 
   bindJournalEvents() {
+    let journalBackdropPointerDown = false;
+    this.els.journalEditorModal?.addEventListener('pointerdown', (e) => {
+      journalBackdropPointerDown = e.target === this.els.journalEditorModal;
+    });
+    this.els.journalEditorModal?.addEventListener('click', (e) => {
+      const shouldClose = journalBackdropPointerDown && e.target === this.els.journalEditorModal;
+      journalBackdropPointerDown = false;
+      if (shouldClose) this.cancelDraftJournalNote();
+    });
+
     this.els.btnNewJournalFolder?.addEventListener('click', () => {
       const form = this.els.journalFolderForm;
       if (!form) return;
@@ -337,7 +347,7 @@ export const JournalViewMethods = {
 
   _syncDraftInputsFromDom() {
     const draft = this.journalDraftNote;
-    const content = this.els?.journalContent;
+    const content = this.els?.journalEditorModalBody || this.els?.journalContent;
     if (!draft || !content) return;
     const titleInp = content.querySelector('[data-journal-note-title]');
     if (titleInp) draft.title = titleInp.value;
@@ -443,10 +453,17 @@ export const JournalViewMethods = {
     return res;
   },
 
+  buildJournalDraftHtml(state) {
+    if (!this.journalDraftNote) return '';
+    const esc = (s) => this.escapeHtml(s);
+    const scope = resolveJournalScopeData(state);
+    return buildDetailHtml(this, esc, scope, this.journalDraftNote);
+  },
+
   buildJournalInnerHtml(state) {
     const esc = (s) => this.escapeHtml(s);
     const scope = resolveJournalScopeData(state);
-    if (this.journalDraftNote) {
+    if (this.journalDraftNote && !this.els?.journalEditorModalBody) {
       return buildDetailHtml(this, esc, scope, this.journalDraftNote);
     }
     const activeId = Service.activeJournalNoteId;
@@ -514,6 +531,7 @@ export const JournalViewMethods = {
   renderJournal(state) {
     const isCreatingNew = Boolean(this.journalDraftNote && !this.journalDraftNote._editingNoteId);
     this.els.btnNewJournalNote?.classList.toggle('portal-btn-accent', isCreatingNew);
+    this.renderJournalEditorModal(state);
     const content = this.els.journalContent;
     if (!content || !state.journalOpen || this._suppressJournalRender) return;
     const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
@@ -522,6 +540,29 @@ export const JournalViewMethods = {
     }
     content.innerHTML = this.buildJournalInnerHtml(state);
     this._bindRenderedJournalContent(content, state);
+  },
+
+  renderJournalEditorModal(state) {
+    const modal = this.els.journalEditorModal;
+    const modalBody = this.els.journalEditorModalBody;
+    if (!modal || !modalBody) return;
+    const wasOpen = modal.classList.contains('is-open');
+    const isOpen = Boolean(this.journalDraftNote);
+    if (isOpen && !wasOpen) {
+      this.closeFloatingOverlays?.();
+    }
+    modal.classList.toggle('is-open', isOpen);
+    if (!isOpen) {
+      modalBody.innerHTML = '';
+      return;
+    }
+    if (this._suppressJournalRender) return;
+    const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+    if (activeEl && modalBody.contains(activeEl) && activeEl.dataset?.journalKeepFocus === '1') {
+      return;
+    }
+    modalBody.innerHTML = this.buildJournalDraftHtml(state);
+    this._bindRenderedJournalContent(modalBody, state);
   },
 
   _bindRenderedJournalContent(content, state) {

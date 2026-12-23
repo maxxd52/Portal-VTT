@@ -232,6 +232,9 @@ export const HudOverlayViewMethods = {
 
     this.els.characterSheetDrawer.classList.toggle('is-open', sheetOpen);
     this.els.tokenDrawer.classList.toggle('is-open', Boolean(!isPlayer && state.drawerOpen));
+    if (isPlayer && this.els.compendiumEditorModal?.classList.contains('is-open')) {
+      this.closeAllCompendiumForms?.();
+    }
     this.els.gmScreenDrawer?.classList.toggle('is-open', Boolean(!isPlayer && state.gmScreenOpen));
     this.els.journalDrawer?.classList.toggle('is-open', Boolean(state.journalOpen));
 
@@ -559,7 +562,12 @@ export const HudOverlayViewMethods = {
         () => this.closeNoteModal?.()
       ],
       [() => els.mapGridModal?.classList.contains('is-open'), () => this.closeMapGridEditor?.()],
-      [() => els.tokenEditorModal?.classList.contains('is-open'), () => this.closeTokenEditor?.()]
+      [() => els.tokenEditorModal?.classList.contains('is-open'), () => this.closeTokenEditor?.()],
+      [() => els.compendiumEditorModal?.classList.contains('is-open'), () => this.closeAllCompendiumForms?.()],
+      [
+        () => els.journalEditorModal?.classList.contains('is-open') || Boolean(this.journalDraftNote),
+        () => this.cancelDraftJournalNote?.()
+      ]
     ];
     for (const id of ['systemModal', 'roomModal', 'syncModal']) {
       modalClosers.push([
