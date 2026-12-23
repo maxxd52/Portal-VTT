@@ -234,10 +234,14 @@ body {
   zoom: var(--ui-scale, 1);
 }
 
+.portal-ui-scaled-modal[style*="--modal-max-w"] {
+  max-width: min(var(--modal-max-w), calc((100vw - 32px) / var(--ui-scale, 1)));
+}
+
 html[data-ui-scale="comfortable"] .portal-ui-scaled-modal,
 html[data-ui-scale="large"] .portal-ui-scaled-modal {
   max-height: calc(90vh / var(--ui-scale, 1));
-  max-width: min(var(--modal-max-w, calc(94vw / var(--ui-scale, 1))), calc(94vw / var(--ui-scale, 1)));
+  max-width: min(var(--modal-max-w, calc((100vw - 32px) / var(--ui-scale, 1))), calc((100vw - 32px) / var(--ui-scale, 1)));
 }
 
 html[data-ui-scale="comfortable"] .portal-drawer-left,

@@ -2,10 +2,10 @@
    VIEW EVENTS: GLOBAL HUD, RAIL, STAGE & OVERLAY EVENT BINDINGS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261220a1';
-import { Service } from '../core/service.js?v=20261220a1';
-import { TabletopAudio } from '../services/tabletopAudio.js?v=20261220a1';
-import { shouldAllowNativeContextMenu } from '../utils/contextMenuModel.js?v=20261220a1';
+import { Selector } from '../core/selector.js?v=20261223a3';
+import { Service } from '../core/service.js?v=20261223a3';
+import { TabletopAudio } from '../services/tabletopAudio.js?v=20261223a3';
+import { shouldAllowNativeContextMenu } from '../utils/contextMenuModel.js?v=20261223a3';
 
 export const ViewEventsMethods = {
   bindEvents() {
@@ -228,8 +228,14 @@ export const ViewEventsMethods = {
     });
 
     this.els.btnCloseNoteModal.addEventListener('click', () => this.closeNoteModal());
+    let noteBackdropPointerDown = false;
+    this.els.noteEditorModal.addEventListener('pointerdown', (e) => {
+      noteBackdropPointerDown = e.target === this.els.noteEditorModal;
+    });
     this.els.noteEditorModal.addEventListener('click', (e) => {
-      if (e.target === this.els.noteEditorModal) this.closeNoteModal();
+      const shouldClose = noteBackdropPointerDown && e.target === this.els.noteEditorModal;
+      noteBackdropPointerDown = false;
+      if (shouldClose) this.closeNoteModal();
     });
     this.els.btnDeleteNote.addEventListener('click', () => {
       if (this.editingNoteCtx?.id) {

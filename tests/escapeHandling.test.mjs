@@ -8,10 +8,10 @@ globalThis.window = globalThis.window || {
 };
 globalThis.document = globalThis.document || { activeElement: null };
 
-const { Service } = await import('../js/core/service.js?v=20261220a1');
-const { View } = await import('../js/core/view.js?v=20261220a1');
-const { createInitialState } = await import('../js/core/model.js?v=20261220a1');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261220a1');
+const { Service } = await import('../js/core/service.js?v=20261223a3');
+const { View } = await import('../js/core/view.js?v=20261223a3');
+const { createInitialState } = await import('../js/core/model.js?v=20261223a3');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261223a3');
 
 function makeClassList(initial = []) {
   const set = new Set(initial);
@@ -57,11 +57,12 @@ function setupViewHarness() {
     journalShareModal: makeMockEl(),
     handoutModal: makeMockEl(),
     tokenInspectModal: makeMockEl(),
-    noteEditorModal: makeMockEl(['hidden']),
+    noteEditorModal: makeMockEl(),
     mapGridModal: makeMockEl(),
     tokenEditorModal: makeMockEl(),
     compendiumEditorModal: makeMockEl(),
     journalEditorModal: makeMockEl(),
+    sheetNotesModal: makeMockEl(),
     systemModal: makeMockEl(),
     roomModal: makeMockEl(),
     driveModal: makeMockEl(),
@@ -78,7 +79,7 @@ function setupViewHarness() {
   };
   View.closeNoteModal = () => {
     closedFlags.noteModal = true;
-    View.els.noteEditorModal.classList.add('hidden');
+    View.els.noteEditorModal.classList.remove('is-open');
   };
   View.closeMapGridEditor = () => {
     closedFlags.mapGrid = true;
@@ -96,6 +97,10 @@ function setupViewHarness() {
     closedFlags.journalEditor = true;
     View.journalDraftNote = null;
     View.els.journalEditorModal.classList.remove('is-open');
+  };
+  View.closeSheetNotesEditor = () => {
+    closedFlags.sheetNotes = true;
+    View.els.sheetNotesModal.classList.remove('is-open');
   };
   View.hideContextMenu = () => {
     closedFlags.contextMenu = true;
@@ -169,9 +174,8 @@ test('Escape closes noteEditorModal, handout, inspection, and presentation modal
   const closed = setupViewHarness();
   Service.state.sheetOpen = true;
 
-  // noteEditorModal uses hidden/flex rather than is-open
-  View.els.noteEditorModal.classList.remove('hidden');
-  View.els.noteEditorModal.classList.add('flex');
+  // noteEditorModal uses portal-modal-backdrop is-open
+  View.els.noteEditorModal.classList.add('is-open');
   assert.equal(View.handleEscapeKey(), 'modal');
   assert.equal(closed.noteModal, true);
   assert.equal(Service.state.sheetOpen, true);
@@ -355,4 +359,89 @@ test('Review fix: switching to player role closes compendiumEditorModal', () => 
   View.renderHudControls(Service.state);
   assert.equal(closedForms, true);
   assert.equal(View.els.compendiumEditorModal.classList.contains('is-open'), false);
+});
+
+test('Responsive modal width cap: --modal-max-w applies at default scale with 16px Apple HIG mobile margins', () => {
+  const css = fs.readFileSync(path.resolve('css/styles.css'), 'utf8');
+  const html = fs.readFileSync(path.resolve('app.html'), 'utf8');
+
+  assert.match(
+    css,
+    /\.portal-ui-scaled-modal\[style\*="--modal-max-w"\]\s*\{[^}]*max-width:\s*min\(var\(--modal-max-w\),\s*calc\(\(100vw\s*-\s*32px\)\s*\/\s*var\(--ui-scale,\s*1\)\)\);/s,
+    'styles.css must cap .portal-ui-scaled-modal[style*="--modal-max-w"] at default scale with 16px side margins'
+  );
+
+  assert.match(
+    css,
+    /html\[data-ui-scale="comfortable"\]\s+\.portal-ui-scaled-modal,\s*html\[data-ui-scale="large"\]\s+\.portal-ui-scaled-modal\s*\{[^}]*max-width:\s*min\(var\(--modal-max-w,\s*calc\(\(100vw\s*-\s*32px\)\s*\/\s*var\(--ui-scale,\s*1\)\)\),\s*calc\(\(100vw\s*-\s*32px\)\s*\/\s*var\(--ui-scale,\s*1\)\)\);/s,
+    'styles.css must use calc((100vw - 32px) / var(--ui-scale, 1)) in comfortable/large modal scale rule'
+  );
+
+  assert.match(
+    html,
+    /id="journalEditorModal"[^>]*\bp-4\b[^>]*>[\s\S]*?--modal-max-w:\s*620px;/,
+    'journalEditorModal must keep p-4 backdrop and --modal-max-w: 620px'
+  );
+  assert.match(
+    html,
+    /id="compendiumEditorModal"[^>]*\bp-4\b[^>]*>[\s\S]*?--modal-max-w:\s*640px;/,
+    'compendiumEditorModal must keep p-4 backdrop and --modal-max-w: 640px'
+  );
+  assert.match(
+    html,
+    /id="mapGridModal"[^>]*\bp-4\b[^>]*>[\s\S]*?--modal-max-w:\s*720px;/,
+    'mapGridModal must keep p-4 backdrop and --modal-max-w: 720px'
+  );
+});
+
+test('Escape closes sheetNotesModal via closeSheetNotesEditor before closing characterSheetDrawer without mutating notes', () => {
+  const closed = setupViewHarness();
+  Service.state.tokens = [{ id: 'tok-1', name: 'Hero', publicDescription: 'Original public', privateNotes: 'Original private' }];
+  Service.state.selectedTokenId = 'tok-1';
+  Service.state.sheetOpen = true;
+  View.els.sheetNotesModal.classList.add('is-open');
+
+  assert.equal(View.handleEscapeKey(), 'modal');
+  assert.equal(closed.sheetNotes, true);
+  assert.equal(View.els.sheetNotesModal.classList.contains('is-open'), false);
+  assert.equal(Service.state.sheetOpen, true);
+  assert.equal(Service.state.tokens[0].publicDescription, 'Original public');
+  assert.equal(Service.state.tokens[0].privateNotes, 'Original private');
+
+  assert.equal(View.handleEscapeKey(), 'drawers');
+  assert.equal(Service.state.sheetOpen, false);
+});
+
+test('Review fix: renderHudControls closes sheetNotesModal when sheetOpen becomes false', () => {
+  const closed = setupViewHarness();
+  Service.state.role = 'gm';
+  Service.state.sheetOpen = false;
+  View.els.lblActiveTokensCount = { textContent: '' };
+  View.els.btnRoleGM = makeMockEl();
+  View.els.btnRolePlayer = makeMockEl();
+  View.els.drawToolPill = makeMockEl();
+  View.els.wallModePill = makeMockEl();
+  View.els.characterSheetDrawer = makeMockEl();
+  View.els.tokenDrawer = makeMockEl();
+  View.els.sheetNotesModal.classList.add('is-open');
+  View.syncGraphicsQualityUi = () => {};
+
+  View.renderHudControls(Service.state);
+  assert.equal(closed.sheetNotes, true);
+  assert.equal(View.els.sheetNotesModal.classList.contains('is-open'), false);
+});
+
+test('Visual polish: app.html uses monochrome SVG close buttons (no raw ✕) and portal-modal-backdrop on noteEditorModal', () => {
+  const html = fs.readFileSync(path.resolve('app.html'), 'utf8');
+  assert.equal(html.includes('>✕</button>'), false, 'app.html must not contain raw text >✕</button> close buttons');
+  assert.match(
+    html,
+    /id="noteEditorModal"[^>]*portal-modal-backdrop[^>]*role="dialog"[^>]*aria-modal="true"/,
+    '#noteEditorModal must use portal-modal-backdrop, role="dialog", and aria-modal="true"'
+  );
+  assert.match(
+    html,
+    /id="noteEditorForm"[^>]*--modal-max-w:\s*380px;/,
+    '#noteEditorForm must set --modal-max-w: 380px;'
+  );
 });

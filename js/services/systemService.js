@@ -2,12 +2,12 @@
    SYSTEM SERVICE: PRESETS, REGLAS DEL PORTAL Y CONSTRUCTOR DE PESTAÑAS/ATRIBUTOS
    ========================================================================== */
 
-import { DEFAULT_STATUS_DEFS, SYSTEM_PRESETS } from '../core/model.js?v=20261220a1';
-import { Selector } from '../core/selector.js?v=20261220a1';
-import { createDefaultGmScreen } from '../data/gmScreenPresets.js?v=20261220a1';
-import { DEFAULT_VISION_CONFIG, normalizeVisionConfig } from '../utils/lightingModel.js?v=20261220a1';
-import { buildSystemPackage, parseSystemPackage } from '../utils/systemPackageModel.js?v=20261220a1';
-import { BUILTIN_SYSTEM_PACKAGES } from '../data/systemPackages.js?v=20261220a1';
+import { DEFAULT_STATUS_DEFS, SYSTEM_PRESETS } from '../core/model.js?v=20261223a3';
+import { Selector } from '../core/selector.js?v=20261223a3';
+import { createDefaultGmScreen } from '../data/gmScreenPresets.js?v=20261223a3';
+import { DEFAULT_VISION_CONFIG, normalizeVisionConfig } from '../utils/lightingModel.js?v=20261223a3';
+import { buildSystemPackage, parseSystemPackage } from '../utils/systemPackageModel.js?v=20261223a3';
+import { BUILTIN_SYSTEM_PACKAGES } from '../data/systemPackages.js?v=20261223a3';
 
 const SYSTEM_LIBRARY_STORAGE_KEY = 'portal_vtt_system_library_v1';
 

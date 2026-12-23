@@ -2,9 +2,9 @@
    WALL SERVICE: WALLS, DOORS, CLIPBOARD & GEOMETRY MUTATIONS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261220a1';
-import { TabletopAudio } from './tabletopAudio.js?v=20261220a1';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261220a1';
+import { Selector } from '../core/selector.js?v=20261223a3';
+import { TabletopAudio } from './tabletopAudio.js?v=20261223a3';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261223a3';
 import {
   cloneWallsAtPoint,
   computeDoorPlacementOnWall,
@@ -15,7 +15,7 @@ import {
   normalizeWall,
   normalizeWallKind,
   splitWallForDoor
-} from '../utils/wallGeometry.js?v=20261220a1';
+} from '../utils/wallGeometry.js?v=20261223a3';
 
 export const WallServiceMethods = {
   setWallMode(mode) {

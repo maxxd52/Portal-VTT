@@ -3,7 +3,7 @@
    Zero DOM access, zero side effects — safe for Node unit tests.
    ========================================================================== */
 
-import { hashMediaSource } from './worldRedaction.js?v=20261220a1';
+import { hashMediaSource } from './worldRedaction.js?v=20261223a3';
 
 const MIN_DEDUP_URL_LEN = 256;
 

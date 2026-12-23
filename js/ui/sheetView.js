@@ -2,16 +2,16 @@
    SHEET VIEW: FICHA DE PERSONAJE, ATRIBUTOS, HABILIDADES, RASGOS E INVENTARIO
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261220a1';
-import { Service } from '../core/service.js?v=20261220a1';
+import { Selector } from '../core/selector.js?v=20261223a3';
+import { Service } from '../core/service.js?v=20261223a3';
 import {
   displayValueToMeters,
   formatDistance,
   hasExplicitTokenVision,
   metersToDisplayValue,
   resolveTokenLightMeters
-} from '../utils/lightingModel.js?v=20261220a1';
-import { clampTokenSize } from '../utils/tokenTemplateSync.js?v=20261220a1';
+} from '../utils/lightingModel.js?v=20261223a3';
+import { clampTokenSize } from '../utils/tokenTemplateSync.js?v=20261223a3';
 
 export const SheetViewMethods = {
   bindSheetEvents() {
@@ -85,15 +85,36 @@ export const SheetViewMethods = {
         Service.notify();
       });
     }
-    this.els.inpSheetPublicDesc?.addEventListener('change', (e) => {
-      const tok = Selector.getSelectedToken(Service.state);
-      if (!tok || !Service.canControlToken(tok)) return;
-      Service.updateTokenPublicDescription(tok.id, e.target.value);
+    this.els.btnToggleSheetNotes?.addEventListener('click', () => {
+      this.sheetNotesOpen = !this.sheetNotesOpen;
+      this.renderCharacterSheet(Service.state);
     });
-    this.els.inpSheetPrivateNotes?.addEventListener('change', (e) => {
+    this.els.btnBackToSheet?.addEventListener('click', () => {
+      this.sheetNotesOpen = false;
+      this.renderCharacterSheet(Service.state);
+    });
+    this.els.btnEditSheetNotes?.addEventListener('click', () => {
+      this.openSheetNotesEditor?.();
+    });
+    this.els.btnCancelSheetNotes?.addEventListener('click', () => {
+      this.closeSheetNotesEditor?.();
+    });
+    let sheetNotesBackdropPointerDown = false;
+    this.els.sheetNotesModal?.addEventListener('pointerdown', (e) => {
+      sheetNotesBackdropPointerDown = e.target === this.els.sheetNotesModal;
+    });
+    this.els.sheetNotesModal?.addEventListener('click', (e) => {
+      const shouldClose = sheetNotesBackdropPointerDown && e.target === this.els.sheetNotesModal;
+      sheetNotesBackdropPointerDown = false;
+      if (shouldClose) this.closeSheetNotesEditor?.();
+    });
+    this.els.sheetNotesForm?.addEventListener('submit', (e) => {
+      e.preventDefault();
       const tok = Selector.getSelectedToken(Service.state);
       if (!tok || !Service.canControlToken(tok)) return;
-      Service.updateTokenPrivateNotes(tok.id, e.target.value);
+      Service.updateTokenPublicDescription(tok.id, this.els.inpSheetPublicDesc?.value || '');
+      Service.updateTokenPrivateNotes(tok.id, this.els.inpSheetPrivateNotes?.value || '');
+      this.closeSheetNotesEditor?.();
     });
     if (this.els.inpSheetVision) {
       this.els.inpSheetVision.addEventListener('change', (e) => {
@@ -307,15 +328,45 @@ export const SheetViewMethods = {
     });
   },
 
+  openSheetNotesEditor() {
+    const tok = Selector.getSelectedToken(Service.state);
+    if (!tok || !Service.canControlToken(tok) || !this.els.sheetNotesModal) return;
+    if (this.els.lblSheetNotesModalTitle) {
+      this.els.lblSheetNotesModalTitle.textContent = `Notas · ${tok.name}`;
+    }
+    if (this.els.inpSheetPublicDesc) {
+      this.els.inpSheetPublicDesc.value = tok.publicDescription || '';
+    }
+    if (this.els.inpSheetPrivateNotes) {
+      this.els.inpSheetPrivateNotes.value = tok.privateNotes || '';
+    }
+    this.els.btnEditSheetNotes?.classList.add('portal-btn-accent');
+    this.els.sheetNotesModal.classList.add('is-open');
+    this.els.inpSheetPublicDesc?.focus();
+  },
+
+  closeSheetNotesEditor() {
+    this.els.sheetNotesModal?.classList.remove('is-open');
+    this.els.btnEditSheetNotes?.classList.remove('portal-btn-accent');
+  },
+
   renderCharacterSheet(state) {
     const tok = Selector.getSelectedToken(state);
     if (!tok || !Service.canControlToken(tok)) {
+      this.sheetNotesOpen = false;
+      this.closeSheetNotesEditor?.();
       this.els.characterSheetDrawer.classList.remove('is-open');
       if (this.els.sheetAssignedSwitchBar) {
         this.els.sheetAssignedSwitchBar.classList.add('hidden');
         this.els.sheetAssignedSwitchBar.classList.remove('flex');
       }
       return;
+    }
+
+    if (this._sheetNotesTokenId !== tok.id) {
+      this._sheetNotesTokenId = tok.id;
+      this.sheetNotesOpen = false;
+      this.closeSheetNotesEditor?.();
     }
 
     const switchBar = this.els.sheetAssignedSwitchBar;
@@ -378,11 +429,38 @@ export const SheetViewMethods = {
     if (this.els.inpSheetSpeed && document.activeElement !== this.els.inpSheetSpeed) {
       this.els.inpSheetSpeed.value = tok.speed || '30 ft';
     }
-    if (this.els.inpSheetPublicDesc && document.activeElement !== this.els.inpSheetPublicDesc) {
-      this.els.inpSheetPublicDesc.value = tok.publicDescription || '';
+    const modalOpen = Boolean(this.els.sheetNotesModal?.classList.contains('is-open'));
+    if (!modalOpen) {
+      if (this.els.inpSheetPublicDesc && document.activeElement !== this.els.inpSheetPublicDesc) {
+        this.els.inpSheetPublicDesc.value = tok.publicDescription || '';
+      }
+      if (this.els.inpSheetPrivateNotes && document.activeElement !== this.els.inpSheetPrivateNotes) {
+        this.els.inpSheetPrivateNotes.value = tok.privateNotes || '';
+      }
     }
-    if (this.els.inpSheetPrivateNotes && document.activeElement !== this.els.inpSheetPrivateNotes) {
-      this.els.inpSheetPrivateNotes.value = tok.privateNotes || '';
+    const pubText = String(tok.publicDescription || '').trim();
+    const privText = String(tok.privateNotes || '').trim();
+    const hasNotes = Boolean(pubText || privText);
+    const notesOpen = Boolean(this.sheetNotesOpen);
+    if (this.els.sheetMainBody) {
+      this.els.sheetMainBody?.classList.toggle('hidden', notesOpen);
+      this.els.sheetMainBody?.classList.toggle('flex', !notesOpen);
+    }
+    if (this.els.sheetNotesReadPanel) {
+      this.els.sheetNotesReadPanel.classList.toggle('hidden', !notesOpen);
+      this.els.sheetNotesReadPanel.classList.toggle('flex', notesOpen);
+    }
+    this.els.btnToggleSheetNotes?.classList.toggle('portal-btn-accent', notesOpen);
+    this.els.sheetNotesDot?.classList.toggle('hidden', !hasNotes || notesOpen);
+    if (this.els.lblSheetPublicDesc) {
+      this.els.lblSheetPublicDesc.textContent = pubText || 'Sin descripción pública.';
+      this.els.lblSheetPublicDesc.classList.toggle('opacity-50', !pubText);
+      this.els.lblSheetPublicDesc.classList.toggle('italic', !pubText);
+    }
+    if (this.els.lblSheetPrivateNotes) {
+      this.els.lblSheetPrivateNotes.textContent = privText || 'Sin notas privadas.';
+      this.els.lblSheetPrivateNotes.classList.toggle('opacity-50', !privText);
+      this.els.lblSheetPrivateNotes.classList.toggle('italic', !privText);
     }
 
     const visionCfg = Selector.getSystemVisionConfig(state);
@@ -469,9 +547,6 @@ export const SheetViewMethods = {
     const sysResByKey = new Map(sysResSchema.map((r) => [Selector.normalizeStatKey(r.name), r]));
 
     if (this.els.sheetHeaderFixedRow) {
-      const sheetTypes = Selector.getSystemSheetTypes(state);
-      const showTypePicker = state.role === 'gm' && sheetTypes.length > 1;
-      const curTypeId = Selector.resolveSheetTypeId(state, tok);
       if (hasBlocks) {
         const hdrBlocks = sysBlocks.filter((b) => (b.tabId || 'attrs') === 'header');
         if (hdrBlocks.length) {
@@ -496,20 +571,6 @@ export const SheetViewMethods = {
         } else {
           this.els.sheetHeaderFixedRow.innerHTML = '';
         }
-      }
-      if (showTypePicker) {
-        const bar = document.createElement('div');
-        bar.className = 'flex items-center justify-between gap-2 px-1 text-[10px]';
-        bar.innerHTML = `
-          <span class="opacity-60 font-medium">Tipo de ficha</span>
-          <select data-sheet-type-select class="portal-input px-2 py-0.5 text-[10.5px] font-semibold cursor-pointer">
-            ${sheetTypes.map((t) => `<option value="${this.escapeHtml(t.id)}"${t.id === curTypeId ? ' selected' : ''}>${this.escapeHtml(t.label)}</option>`).join('')}
-          </select>
-        `;
-        bar.querySelector('[data-sheet-type-select]')?.addEventListener('change', (e) => {
-          Service.setTokenSheetType(tok.id, e.target.value);
-        });
-        this.els.sheetHeaderFixedRow.prepend(bar);
       }
     }
 

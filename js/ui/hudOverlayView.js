@@ -2,16 +2,16 @@
    HUD OVERLAY VIEW: HUD CONTROLS, FLOATING OVERLAY DISMISSAL & ESC/SPACE
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261220a1';
-import { Service } from '../core/service.js?v=20261220a1';
-import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261220a1';
-import { resolveContextualHint } from '../utils/tooltipModel.js?v=20261220a1';
+import { Selector } from '../core/selector.js?v=20261223a3';
+import { Service } from '../core/service.js?v=20261223a3';
+import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261223a3';
+import { resolveContextualHint } from '../utils/tooltipModel.js?v=20261223a3';
 import {
   computeHorizontalWheelScrollDelta,
   reconcileMobileSurface,
   resolveMobileActiveTab
-} from '../utils/mobileShellModel.js?v=20261220a1';
-import { normalizeWallKind } from '../utils/wallGeometry.js?v=20261220a1';
+} from '../utils/mobileShellModel.js?v=20261223a3';
+import { normalizeWallKind } from '../utils/wallGeometry.js?v=20261223a3';
 
 export const HudOverlayViewMethods = {
   renderHudControls(state) {
@@ -231,6 +231,9 @@ export const HudOverlayViewMethods = {
     this.els.rightEdgeRail?.classList.toggle('is-hidden-by-drawer', rightOpen);
 
     this.els.characterSheetDrawer.classList.toggle('is-open', sheetOpen);
+    if (!sheetOpen && this.els.sheetNotesModal?.classList.contains('is-open')) {
+      this.closeSheetNotesEditor?.();
+    }
     this.els.tokenDrawer.classList.toggle('is-open', Boolean(!isPlayer && state.drawerOpen));
     if (isPlayer && this.els.compendiumEditorModal?.classList.contains('is-open')) {
       this.closeAllCompendiumForms?.();
@@ -558,7 +561,7 @@ export const HudOverlayViewMethods = {
         }
       ],
       [
-        () => Boolean(els.noteEditorModal && !els.noteEditorModal.classList.contains('hidden')),
+        () => Boolean(els.noteEditorModal?.classList.contains('is-open')),
         () => this.closeNoteModal?.()
       ],
       [() => els.mapGridModal?.classList.contains('is-open'), () => this.closeMapGridEditor?.()],
@@ -567,7 +570,8 @@ export const HudOverlayViewMethods = {
       [
         () => els.journalEditorModal?.classList.contains('is-open') || Boolean(this.journalDraftNote),
         () => this.cancelDraftJournalNote?.()
-      ]
+      ],
+      [() => els.sheetNotesModal?.classList.contains('is-open'), () => this.closeSheetNotesEditor?.()]
     ];
     for (const id of ['systemModal', 'roomModal', 'syncModal']) {
       modalClosers.push([

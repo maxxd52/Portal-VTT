@@ -31,7 +31,7 @@
     rel="stylesheet"
   />
 
-  <link rel="stylesheet" href="css/styles.css?v=20261220a1" />
+  <link rel="stylesheet" href="css/styles.css?v=20261223a3" />
 </head>
 <body>
   <!-- ========================================================================
@@ -211,7 +211,7 @@
       >
         <div class="flex items-center justify-between">
           <span class="font-semibold">Perfil del Narrador</span>
-          <button type="button" id="btnCloseProfilePopover" class="portal-btn portal-subpanel w-5 h-5 p-0 rounded-full flex items-center justify-center opacity-70">✕</button>
+          <button type="button" id="btnCloseProfilePopover" class="portal-btn portal-subpanel w-5 h-5 p-0 rounded-full flex items-center justify-center opacity-70" title="Cerrar" aria-label="Cerrar"><svg class="w-2.5 h-2.5" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
         </div>
         <div class="flex items-center gap-2.5">
           <div id="profilePreviewAvatar" class="w-10 h-10 rounded-full flex items-center justify-center font-bold text-xs text-white shrink-0 overflow-hidden border border-white/25"></div>
@@ -243,7 +243,7 @@
       >
         <div class="flex items-center justify-between px-1">
           <span class="font-semibold text-[11px]">Elegir ficha principal</span>
-          <button type="button" id="btnClosePlayerTokenPicker" class="portal-btn portal-subpanel w-5 h-5 p-0 rounded-full flex items-center justify-center opacity-70">✕</button>
+          <button type="button" id="btnClosePlayerTokenPicker" class="portal-btn portal-subpanel w-5 h-5 p-0 rounded-full flex items-center justify-center opacity-70" title="Cerrar" aria-label="Cerrar"><svg class="w-2.5 h-2.5" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
         </div>
         <div id="playerTokenPickerList" class="flex flex-col gap-1 max-h-48 overflow-y-auto"></div>
       </div>
@@ -649,13 +649,36 @@
           />
         </div>
       </div>
-      <button type="button" id="btnCloseSheet" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full flex items-center justify-center opacity-75 flex-shrink-0" title="Cerrar">
-        <svg class="w-2.5 h-2.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-      </button>
+      <div class="flex items-center gap-1 shrink-0">
+        <button type="button" id="btnToggleSheetNotes" class="relative portal-btn portal-subpanel w-6 h-6 p-0 rounded-full flex items-center justify-center opacity-80 hover:opacity-100" title="Descripción y Notas" aria-label="Descripción y Notas">
+          <svg class="w-3 h-3" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2.5h5.5L13 6v7.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" /><path d="M9.5 2.5V6H13M5.5 9h5M5.5 11.5h3.5" /></svg>
+          <span id="sheetNotesDot" class="hidden absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-violet-400"></span>
+        </button>
+        <button type="button" id="btnCloseSheet" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full flex items-center justify-center opacity-75 flex-shrink-0" title="Cerrar">
+          <svg class="w-2.5 h-2.5" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+        </button>
+      </div>
     </div>
 
     <div id="sheetAssignedSwitchBar" class="hidden items-center gap-1 flex-wrap pb-1.5 border-b" style="border-color: var(--hairline);"></div>
 
+    <!-- Vista lateral de lectura para Descripción Pública y Notas Privadas -->
+    <section id="sheetNotesReadPanel" class="hidden flex-1 min-h-0 overflow-y-auto flex-col gap-3 portal-subpanel rounded-xl p-3 text-[11.5px]">
+      <div class="flex items-center justify-between gap-2 pb-1.5 border-b shrink-0" style="border-color: var(--hairline);">
+        <button type="button" id="btnBackToSheet" class="portal-btn portal-subpanel px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold">← Ficha</button>
+        <button type="button" id="btnEditSheetNotes" class="portal-btn portal-subpanel px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold">Editar</button>
+      </div>
+      <div class="flex flex-col gap-0.5">
+        <span class="text-[9.5px] opacity-60 font-medium">Descripción pública</span>
+        <p id="lblSheetPublicDesc" class="text-[11px] leading-snug whitespace-pre-wrap break-words opacity-50 italic">Sin descripción pública.</p>
+      </div>
+      <div class="flex flex-col gap-0.5">
+        <span class="text-[9.5px] opacity-60 font-medium">Notas privadas (solo DJ / dueño)</span>
+        <p id="lblSheetPrivateNotes" class="text-[11px] leading-snug whitespace-pre-wrap break-words opacity-50 italic">Sin notas privadas.</p>
+      </div>
+    </section>
+
+    <div id="sheetMainBody" class="flex-1 min-h-0 flex flex-col gap-2">
     <!-- 2. Vista Fija (siempre visible arriba de las pestañas) -->
     <div id="sheetHpDefRow" class="grid grid-cols-2 gap-1.5">
       <div id="sheetHpCard" class="portal-subpanel rounded-xl px-2.5 py-1.5 flex flex-col gap-1">
@@ -798,34 +821,7 @@
         <div id="sheetInventoryList" class="flex-1 flex flex-col gap-0.5 overflow-y-auto min-h-0"></div>
       </div>
     </div>
-
-    <!-- Doble Capa: Descripción Pública vs. Notas Privadas -->
-    <details id="sheetIdentityNotesCard" class="portal-subpanel rounded-xl px-2.5 py-1.5 text-[10.5px] shrink-0">
-      <summary class="cursor-pointer font-semibold opacity-80 hover:opacity-100 select-none flex items-center justify-between">
-        <span>Descripción y Notas</span>
-        <span class="text-[9.5px] opacity-60">Pública / Privada</span>
-      </summary>
-      <div class="flex flex-col gap-1.5 pt-1.5">
-        <label class="flex flex-col gap-0.5">
-          <span class="text-[9.5px] opacity-65">Descripción pública (visible en Tarjeta de Inspección)</span>
-          <textarea
-            id="inpSheetPublicDesc"
-            rows="2"
-            placeholder="Apariencia y rasgos visibles a simple vista..."
-            class="portal-input px-2 py-1 text-[10.5px] resize-y min-h-[38px] max-h-24"
-          ></textarea>
-        </label>
-        <label class="flex flex-col gap-0.5">
-          <span class="text-[9.5px] opacity-65">Notas privadas (solo DJ / dueño)</span>
-          <textarea
-            id="inpSheetPrivateNotes"
-            rows="2"
-            placeholder="Secretos, motivaciones o apuntes internos..."
-            class="portal-input px-2 py-1 text-[10.5px] resize-y min-h-[38px] max-h-24"
-          ></textarea>
-        </label>
-      </div>
-    </details>
+    </div>
   </aside>
 
   <!-- ========================================================================
@@ -979,7 +975,7 @@
       class="portal-panel portal-pop portal-roll-card overflow-hidden rounded-2xl px-4 pt-3 pb-3 flex flex-col items-center justify-center text-center gap-1.5 pointer-events-auto"
     >
       <div id="sequenceWatermark" class="hidden absolute inset-0 items-center justify-center pointer-events-none select-none z-0" aria-hidden="true"></div>
-      <button type="button" id="btnCloseDice3d" class="portal-roll-close" title="Cerrar">✕</button>
+      <button type="button" id="btnCloseDice3d" class="portal-roll-close flex items-center justify-center" title="Cerrar" aria-label="Cerrar"><svg class="w-2.5 h-2.5" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
       <div id="sequenceHeaderBar" class="hidden items-center justify-center gap-1.5 px-6 max-w-full"></div>
       <div class="flex items-center justify-center gap-1.5 px-5 w-full">
         <span id="lblDiceFormula" class="portal-roll-pill font-mono-tech truncate max-w-[180px]">1d20 + 0</span>
@@ -1153,7 +1149,7 @@
         <button type="button" id="btnChatChannelTable" class="portal-seg-btn is-active px-2.5 py-0.5 rounded-full text-[11px] font-semibold">Mesa</button>
         <span id="lblChatTargetBadge" class="hidden px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/30 truncate max-w-[140px]"></span>
       </div>
-      <button type="button" id="btnCloseChatDrawer" class="portal-btn portal-subpanel w-5 h-5 p-0 rounded-full flex items-center justify-center opacity-70">✕</button>
+      <button type="button" id="btnCloseChatDrawer" class="portal-btn portal-subpanel w-5 h-5 p-0 rounded-full flex items-center justify-center opacity-70" title="Cerrar" aria-label="Cerrar"><svg class="w-2.5 h-2.5" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
     </div>
     <div id="chatTargetTokensRow" class="hidden flex-wrap items-center gap-1 pb-1.5 border-b" style="border-color: var(--hairline);"></div>
     <div id="chatMessagesList" class="max-h-56 min-h-[96px] overflow-y-auto flex flex-col gap-1.5 pr-1"></div>
@@ -1486,8 +1482,8 @@
   </div>
 
   <!-- Editor compacto de Nota / Pin en el mapa -->
-  <div id="noteEditorModal" class="hidden fixed inset-0 bg-black/50 z-50 items-center justify-center p-4">
-    <form id="noteEditorForm" class="portal-ui-scaled-modal portal-panel w-full max-w-xs rounded-2xl p-3.5 flex flex-col gap-2.5 text-xs" style="--modal-max-w: 20rem;">
+  <div id="noteEditorModal" class="fixed inset-0 bg-black/70 z-50 flex portal-modal-backdrop items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Editor de nota en mapa">
+    <form id="noteEditorForm" class="portal-ui-scaled-modal portal-panel w-full rounded-2xl p-3.5 flex flex-col gap-2.5 text-xs" style="--modal-max-w: 380px;">
       <div class="flex items-center justify-between">
         <span class="font-semibold text-xs">Nota en el escenario</span>
         <button type="button" id="btnCloseNoteModal" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full flex items-center justify-center opacity-75">
@@ -1975,7 +1971,7 @@
   <!-- ========================================================================
        10. MOTOR DE APLICACIÓN (ES MODULES)
        ======================================================================== -->
-  <script type="module" src="js/main.js?v=20261220a1"></script>
+  <script type="module" src="js/main.js?v=20261223a3"></script>
 
   <!-- Visor flotante de Handout compartido en mesa -->
   <div id="handoutModal" class="fixed inset-0 bg-black/75 z-50 flex portal-modal-backdrop items-center justify-center p-4" role="dialog" aria-modal="true">
@@ -2001,7 +1997,7 @@
           <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold portal-subpanel opacity-80">Inspección</span>
           <strong id="inspectTokenName" class="text-sm font-bold tracking-tight truncate">Personaje</strong>
         </div>
-        <button type="button" id="btnCloseTokenInspect" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full flex items-center justify-center opacity-75 hover:opacity-100" title="Cerrar" aria-label="Cerrar">✕</button>
+        <button type="button" id="btnCloseTokenInspect" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full flex items-center justify-center opacity-75 hover:opacity-100" title="Cerrar" aria-label="Cerrar"><svg class="w-2.5 h-2.5" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
       </div>
       <div id="inspectTokenMedia" class="rounded-2xl overflow-hidden bg-black/35 border flex items-center justify-center min-h-[180px] max-h-[300px] p-3" style="border-color: var(--border-subtle);"></div>
       <div class="portal-subpanel rounded-xl p-3 flex flex-col gap-1 max-h-48 overflow-y-auto">
@@ -2025,7 +2021,7 @@
           <span id="journalPresFolderPill" class="px-2 py-0.5 rounded-full text-[10px] font-semibold portal-subpanel opacity-80">Diario</span>
           <strong id="journalPresTitle" class="text-sm font-bold tracking-tight truncate">Nota revelada</strong>
         </div>
-        <button type="button" id="btnCloseJournalPresTop" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 shrink-0" title="Cerrar" aria-label="Cerrar">✕</button>
+        <button type="button" id="btnCloseJournalPresTop" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 shrink-0" title="Cerrar" aria-label="Cerrar"><svg class="w-2.5 h-2.5" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
       </div>
       <div id="journalPresMediaWrap" class="hidden rounded-2xl overflow-hidden bg-black/40 border items-center justify-center max-h-[260px] shrink-0" style="border-color: var(--border-subtle);">
         <img id="journalPresImg" src="" alt="" class="max-w-full max-h-[260px] object-contain" />
@@ -2049,6 +2045,39 @@
     </div>
   </div>
 
+  <!-- Modal Central: Editor de Descripción y Notas de Ficha -->
+  <div id="sheetNotesModal" class="fixed inset-0 bg-black/70 z-40 flex portal-modal-backdrop items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="lblSheetNotesModalTitle">
+    <div class="portal-ui-scaled-modal portal-panel w-full max-h-[86vh] rounded-2xl p-4 flex flex-col gap-2.5 text-xs overflow-hidden" style="--modal-max-w: 520px;">
+      <form id="sheetNotesForm" class="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2.5 pr-0.5">
+        <div class="flex items-center justify-between gap-2 pb-2 border-b shrink-0" style="border-color: var(--hairline);">
+          <strong id="lblSheetNotesModalTitle" class="text-sm font-bold tracking-tight truncate">Descripción y Notas</strong>
+          <button type="button" id="btnCancelSheetNotes" class="text-[11px] opacity-65 hover:opacity-100 shrink-0">Cancelar</button>
+        </div>
+        <label class="flex flex-col gap-1">
+          <span class="text-[10.5px] font-medium opacity-75">Descripción pública (visible en Tarjeta de Inspección)</span>
+          <textarea
+            id="inpSheetPublicDesc"
+            rows="3"
+            placeholder="Apariencia y rasgos visibles a simple vista..."
+            class="portal-input px-2.5 py-1.5 text-xs resize-y min-h-[68px] max-h-40"
+          ></textarea>
+        </label>
+        <label class="flex flex-col gap-1">
+          <span class="text-[10.5px] font-medium opacity-75">Notas privadas (solo DJ / dueño)</span>
+          <textarea
+            id="inpSheetPrivateNotes"
+            rows="4"
+            placeholder="Secretos, motivaciones o apuntes internos..."
+            class="portal-input px-2.5 py-1.5 text-xs resize-y min-h-[84px] max-h-52"
+          ></textarea>
+        </label>
+        <div class="flex items-center justify-end gap-2 pt-2 border-t shrink-0" style="border-color: var(--hairline);">
+          <button type="submit" id="btnSaveSheetNotes" class="portal-btn portal-btn-accent px-3.5 py-1.5 rounded-xl text-[11px] font-semibold">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Modal Central: Mostrar Nota del Diario (Selector + Vista Previa Anti-Spoiler) -->
   <div id="journalShareModal" class="fixed inset-0 bg-black/75 z-50 flex portal-modal-backdrop items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="journalShareTitle">
     <div class="portal-ui-scaled-modal portal-panel max-w-md w-full rounded-2xl p-4 flex flex-col gap-3 text-xs max-h-[86vh]" style="--modal-max-w: 448px;">
@@ -2057,7 +2086,7 @@
           <svg class="w-4 h-4 shrink-0" style="color: var(--accent-primary);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/></svg>
           <strong id="journalShareTitle" class="text-sm font-bold tracking-tight truncate">Mostrar a la mesa</strong>
         </div>
-        <button type="button" id="btnCloseJournalShareTop" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 shrink-0" title="Cerrar" aria-label="Cerrar">✕</button>
+        <button type="button" id="btnCloseJournalShareTop" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 shrink-0" title="Cerrar" aria-label="Cerrar"><svg class="w-2.5 h-2.5" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>
       </div>
       <div id="journalShareBody" class="flex-1 overflow-y-auto flex flex-col gap-3 pr-0.5"></div>
       <div class="flex items-center justify-end gap-2 pt-2 border-t shrink-0" style="border-color: var(--hairline);">

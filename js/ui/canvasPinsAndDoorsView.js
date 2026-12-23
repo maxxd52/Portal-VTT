@@ -2,16 +2,16 @@
    CANVAS PINS AND DOORS VIEW: MAP NOTES, LIGHT PINS & DOOR SPRITE GLYPHS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261220a1';
-import { Service } from '../core/service.js?v=20261220a1';
-import { MAP_LIGHT_TONE_META } from '../utils/lightingModel.js?v=20261220a1';
-import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261220a1';
+import { Selector } from '../core/selector.js?v=20261223a3';
+import { Service } from '../core/service.js?v=20261223a3';
+import { MAP_LIGHT_TONE_META } from '../utils/lightingModel.js?v=20261223a3';
+import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261223a3';
 import {
   isDoorVisibleToSeat,
   isWallDoor,
   isWallSecretDoor,
   resolveDoorVisualState
-} from '../utils/wallGeometry.js?v=20261220a1';
+} from '../utils/wallGeometry.js?v=20261223a3';
 
 export const CanvasPinsAndDoorsViewMethods = {
   openNoteModal(note, wx = 0, wy = 0) {
@@ -20,15 +20,13 @@ export const CanvasPinsAndDoorsViewMethods = {
     this.els.inpNoteBody.value = note ? note.body || '' : '';
     this.els.chkNoteGmOnly.checked = note ? Boolean(note.gmOnly) : false;
     this.els.btnDeleteNote.classList.toggle('hidden', !note);
-    this.els.noteEditorModal.classList.remove('hidden');
-    this.els.noteEditorModal.classList.add('flex');
+    this.els.noteEditorModal.classList.add('is-open');
     this.els.inpNoteTitle.focus();
   },
 
   closeNoteModal() {
     this.editingNoteCtx = null;
-    this.els.noteEditorModal.classList.add('hidden');
-    this.els.noteEditorModal.classList.remove('flex');
+    this.els.noteEditorModal.classList.remove('is-open');
   },
 
   renderMapNotes(state) {

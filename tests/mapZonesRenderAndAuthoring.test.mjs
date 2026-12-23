@@ -10,10 +10,10 @@ globalThis.window = globalThis.window || {
 };
 globalThis.document = globalThis.document || { activeElement: null };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261220a1');
-const { Service } = await import('../js/core/service.js?v=20261220a1');
-const { View } = await import('../js/core/view.js?v=20261220a1');
-const { dedupePolygonDraftPoints, normalizeMapZone } = await import('../js/utils/mapZoneModel.js?v=20261220a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261223a3');
+const { Service } = await import('../js/core/service.js?v=20261223a3');
+const { View } = await import('../js/core/view.js?v=20261223a3');
+const { dedupePolygonDraftPoints, normalizeMapZone } = await import('../js/utils/mapZoneModel.js?v=20261223a3');
 
 function makeClassList(initial = []) {
   const set = new Set(initial);
@@ -141,7 +141,7 @@ test('S2-RED: handleEscapeKey clears zonePolyDraft and selectedMapZoneIds', () =
     journalShareModal: { classList: makeClassList() },
     handoutModal: { classList: makeClassList() },
     tokenInspectModal: { classList: makeClassList() },
-    noteEditorModal: { classList: makeClassList(['hidden']) },
+    noteEditorModal: { classList: makeClassList() },
     mapGridModal: { classList: makeClassList() },
     tokenEditorModal: { classList: makeClassList() },
     systemModal: { classList: makeClassList() },

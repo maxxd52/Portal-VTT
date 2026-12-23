@@ -21,10 +21,10 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261220a1');
-const { Service } = await import('../js/core/service.js?v=20261220a1');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261220a1');
-const { resolveTokenDoubleClickAction } = await import('../js/utils/worldRedaction.js?v=20261220a1');
+const { createInitialState } = await import('../js/core/model.js?v=20261223a3');
+const { Service } = await import('../js/core/service.js?v=20261223a3');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261223a3');
+const { resolveTokenDoubleClickAction } = await import('../js/utils/worldRedaction.js?v=20261223a3');
 
 test('S4: saveCustomActor and spawnActorFromTemplate preserve publicDescription and dual-layer token notes enforce permissions', async () => {
   const origSend = RealtimeBridge.send;
@@ -174,5 +174,147 @@ test('S5: compendium and GM screen actor thumbnails disable native image drag an
     boardSrc.includes('this._isInternalDrag = true') && boardSrc.includes('if (this._isInternalDrag)'),
     'boardView must track internal dragstart and suppress dropModuleOverlay during internal compendium drags'
   );
+});
+
+test('S6: Sheet hides inline Tipo de ficha picker, moves notes to read-first lateral panel + centered edit modal', () => {
+  const html = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'app.html'), 'utf8');
+  const sheetSrc = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'js/ui/sheetView.js'), 'utf8');
+
+  assert.equal(html.includes('id="sheetIdentityNotesCard"'), false, 'Bottom sheetIdentityNotesCard must be removed');
+  assert.ok(html.includes('id="btnToggleSheetNotes"'), 'Header must include #btnToggleSheetNotes');
+  assert.ok(html.includes('id="btnCloseSheet"'), 'Header must include #btnCloseSheet');
+  assert.ok(html.includes('id="sheetNotesReadPanel"'), 'Sheet must include #sheetNotesReadPanel');
+  assert.ok(html.includes('id="btnBackToSheet"'), 'Read panel must include #btnBackToSheet');
+  assert.ok(html.includes('id="btnEditSheetNotes"'), 'Read panel must include #btnEditSheetNotes');
+  assert.match(
+    html,
+    /id="sheetNotesReadPanel"[^>]*flex-1 min-h-0 overflow-y-auto[\s\S]*?id="btnBackToSheet"/,
+    '#sheetNotesReadPanel must fill drawer height (flex-1 min-h-0 overflow-y-auto) and contain #btnBackToSheet'
+  );
+  assert.match(
+    html,
+    /id="sheetMainBody"[\s\S]*?id="sheetHpDefRow"[\s\S]*?id="sheetContentBox"/,
+    '#sheetMainBody must wrap #sheetHpDefRow through #sheetContentBox'
+  );
+  assert.match(
+    html,
+    /id="sheetNotesModal"[^>]*\bp-4\b[^>]*>[\s\S]*?--modal-max-w:\s*520px;[\s\S]*?id="inpSheetPublicDesc"[\s\S]*?id="inpSheetPrivateNotes"/,
+    '#sheetNotesModal must use p-4 backdrop, --modal-max-w: 520px, and host #inpSheetPublicDesc + #inpSheetPrivateNotes'
+  );
+  assert.equal(sheetSrc.includes('data-sheet-type-select'), false, 'sheetView.js must not render inline data-sheet-type-select');
+  assert.match(sheetSrc, /sheetMainBody\?\.classList\.toggle\('hidden',\s*notesOpen\)/, 'sheetView.js must hide sheetMainBody when notesOpen');
+});
+
+test('S6 behavioral: SheetViewMethods toggles read-first notes, resets on token switch, and cancels draft without mutating state', async () => {
+  const prevDoc = globalThis.document;
+  globalThis.document = prevDoc || { activeElement: null };
+  try {
+  const { SheetViewMethods } = await import('../js/ui/sheetView.js?v=20261223a3');
+  const makeClassList = (initial = []) => {
+    const set = new Set(initial);
+    return {
+      add: (...c) => c.forEach((x) => set.add(x)),
+      remove: (...c) => c.forEach((x) => set.delete(x)),
+      toggle: (x, force) => {
+        const next = typeof force === 'boolean' ? force : !set.has(x);
+        if (next) set.add(x);
+        else set.delete(x);
+        return next;
+      },
+      contains: (x) => set.has(x)
+    };
+  };
+  const makeEl = (initialClasses = []) => ({
+    classList: makeClassList(initialClasses),
+    style: {},
+    value: '',
+    textContent: '',
+    innerHTML: '',
+    focusCalled: false,
+    focus() {
+      this.focusCalled = true;
+    },
+    addEventListener() {},
+    querySelectorAll() {
+      return [];
+    }
+  });
+
+  const tokA = { id: 'tok-a', name: 'Aragorn', hp: 16, maxHp: 16, ac: 13, publicDescription: 'Ranger', privateNotes: 'Heir', isAlly: true };
+  const tokB = { id: 'tok-b', name: 'Legolas', hp: 14, maxHp: 14, ac: 14, publicDescription: '', privateNotes: '', isAlly: true };
+  Service.state = createInitialState();
+  Service.state.role = 'gm';
+  Service.state.tokens = [tokA, tokB];
+  Service.state.selectedTokenId = tokA.id;
+
+  const ctx = {
+    ...SheetViewMethods,
+    escapeHtml: (s) => String(s ?? ''),
+    renderSheetResources() {},
+    renderSheetStatusBadges() {},
+    renderStatCardsInto() {},
+    renderSheetBlocksInto() {},
+    renderFixedRollButtons() {},
+    renderSheetSkills() {},
+    renderSheetTraits() {},
+    renderSheetInventory() {},
+    els: {
+      characterSheetDrawer: makeEl(),
+      sheetPortraitBox: makeEl(),
+      inpSheetName: makeEl(),
+      inpSheetRole: makeEl(),
+      lblSheetHpCur: makeEl(),
+      inpSheetMaxHp: makeEl(),
+      barSheetHpFill: makeEl(),
+      inpSheetAc: makeEl(),
+      inpSheetLevel: makeEl(),
+      lblSheetPb: makeEl(),
+      inpSheetSpeed: makeEl(),
+      sheetMainBody: makeEl(),
+      sheetNotesReadPanel: makeEl(['hidden']),
+      btnToggleSheetNotes: makeEl(),
+      sheetNotesDot: makeEl(['hidden']),
+      btnEditSheetNotes: makeEl(),
+      lblSheetPublicDesc: makeEl(),
+      lblSheetPrivateNotes: makeEl(),
+      sheetNotesModal: makeEl(),
+      lblSheetNotesModalTitle: makeEl(),
+      inpSheetPublicDesc: makeEl(),
+      inpSheetPrivateNotes: makeEl(),
+      sheetStatsGrid: makeEl(),
+      sheetHeaderFixedRow: makeEl()
+    }
+  };
+
+  ctx.renderCharacterSheet(Service.state);
+  assert.equal(ctx.els.sheetMainBody.classList.contains('hidden'), false);
+  assert.equal(ctx.els.sheetNotesReadPanel.classList.contains('hidden'), true);
+  assert.equal(ctx.els.sheetNotesDot.classList.contains('hidden'), false);
+
+  ctx.sheetNotesOpen = true;
+  ctx.renderCharacterSheet(Service.state);
+  assert.equal(ctx.els.sheetMainBody.classList.contains('hidden'), true);
+  assert.equal(ctx.els.sheetNotesReadPanel.classList.contains('hidden'), false);
+  assert.equal(ctx.els.lblSheetPublicDesc.textContent, 'Ranger');
+  assert.equal(ctx.els.lblSheetPrivateNotes.textContent, 'Heir');
+
+  ctx.openSheetNotesEditor();
+  assert.equal(ctx.els.sheetNotesModal.classList.contains('is-open'), true);
+  assert.equal(ctx.els.inpSheetPublicDesc.value, 'Ranger');
+  ctx.els.inpSheetPublicDesc.value = 'Unsaved edit';
+  ctx.closeSheetNotesEditor();
+  assert.equal(ctx.els.sheetNotesModal.classList.contains('is-open'), false);
+  assert.equal(tokA.publicDescription, 'Ranger');
+
+  Service.state.selectedTokenId = tokB.id;
+  ctx.renderCharacterSheet(Service.state);
+  assert.equal(ctx.sheetNotesOpen, false);
+  assert.equal(ctx.els.sheetMainBody.classList.contains('hidden'), false);
+  assert.equal(ctx.els.sheetNotesReadPanel.classList.contains('hidden'), true);
+  assert.equal(ctx.els.lblSheetPublicDesc.textContent, 'Sin descripción pública.');
+  } finally {
+    if (prevDoc === undefined) delete globalThis.document;
+    else globalThis.document = prevDoc;
+  }
 });
 

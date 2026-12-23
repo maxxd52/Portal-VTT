@@ -8,8 +8,8 @@ import {
   extractTrackTitleFromSource,
   normalizeAudioSourceUrl,
   sanitizeMusicStatePayload
-} from '../utils/musicModel.js?v=20261220a1';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261220a1';
+} from '../utils/musicModel.js?v=20261223a3';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261223a3';
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));

@@ -2,9 +2,9 @@
    SYSTEM PACKAGE VIEW: LIBRARY, LOCKED BANNER & EXPORT / IMPORT .rattle-system.json
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261220a1';
-import { Service } from '../core/service.js?v=20261220a1';
-import { makeSystemPackageFilename } from '../utils/systemPackageModel.js?v=20261220a1';
+import { Selector } from '../core/selector.js?v=20261223a3';
+import { Service } from '../core/service.js?v=20261223a3';
+import { makeSystemPackageFilename } from '../utils/systemPackageModel.js?v=20261223a3';
 
 export const SystemPackageViewMethods = {
   renderSystemLockedBanner(state) {

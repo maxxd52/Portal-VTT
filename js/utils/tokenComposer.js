@@ -2,7 +2,7 @@
    TOKEN COMPOSER: DETECCIÓN DE TRANSPARENCIA, ENCUADRE Y MARCOS EN CANVAS 2D
    ========================================================================== */
 
-import { DriveUrlHelper } from './driveUrlHelper.js?v=20261220a1';
+import { DriveUrlHelper } from './driveUrlHelper.js?v=20261223a3';
 
 export const TOKEN_OUTPUT_SIZE = 512;
 export const TOKEN_OUTPUT_QUALITY = 0.86;

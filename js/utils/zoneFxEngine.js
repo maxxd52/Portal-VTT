@@ -6,7 +6,7 @@ import {
   MAP_ZONE_TONE_META,
   getMapZoneBounds,
   normalizeZoneFx
-} from './mapZoneModel.js?v=20261220a1';
+} from './mapZoneModel.js?v=20261223a3';
 
 const ZONE_FX_BUDGETS = {
   high: { minFrameMs: 33, densityScale: 1 },

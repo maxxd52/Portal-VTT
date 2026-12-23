@@ -2,9 +2,9 @@
    UVTT IMPORTER: UNIVERSAL VTT (.dd2vtt / .uvtt) PURE PARSER & MAPPER
    ========================================================================== */
 
-import { computeMapContentBounds, normalizeGridConfig } from './gridGeometry.js?v=20261220a1';
-import { normalizeAmbientLight, normalizeMapLight } from './lightingModel.js?v=20261220a1';
-import { normalizeWall } from './wallGeometry.js?v=20261220a1';
+import { computeMapContentBounds, normalizeGridConfig } from './gridGeometry.js?v=20261223a3';
+import { normalizeAmbientLight, normalizeMapLight } from './lightingModel.js?v=20261223a3';
+import { normalizeWall } from './wallGeometry.js?v=20261223a3';
 
 function round2(n) {
   return Math.round(n * 100) / 100;
