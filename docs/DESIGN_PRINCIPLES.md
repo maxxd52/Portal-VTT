@@ -47,6 +47,10 @@ Any GM action that projects or reveals potentially private information to player
 - **UI actions & controls:** All contextual menus, toolbars, and action buttons MUST use clean monochrome line-art SVGs (`fill="none"`, `stroke="currentColor"`, `stroke-width="1.8"`, rounded caps/joins) via `js/utils/uiIcons.js`, inheriting white/theme ink (or semantic danger red on destructive actions). Never use colorful OS emojis for UI controls.
 - **Reserved color:** Color in icons is reserved strictly for semantic status/condition badges (colored stroke when inactive, white over colored pill when active), HP deltas, and active accent toggles.
 
+### Law 7 — Single Hint Surface & Assistive Linear Sequences
+- **One place for hints:** All contextual help/instructional micro-hints (tool usage, dice-in-hand, target/area picking) MUST render exclusively in the designated hint bar above the dice dock (`resolveContextualHint` in `js/utils/tooltipModel.js`), never duplicated inside floating cards.
+- **Assistive, not automated:** Item sequences stay strictly linear (`Objetivos/Área` → `Tirada` → `Modificar`) as optional shortcuts over manual tabletop controls; cross-item modifiers compose live on compatible active steps (`+ Sumar` / `Reemplazar`) instead of requiring branching or subroutine authoring.
+
 ---
 
 ## 3. Reference Specification: Unified Journal (`Diario`)
@@ -69,3 +73,5 @@ Before shipping any UI change in Portal-VTT, verify:
 - [ ] Does any GM-to-player reveal show a live anti-spoiler preview before sending?
 - [ ] Do images and headers preserve their height (`shrink-0`) when content overflows and scrolls?
 - [ ] Do all UI actions use unified monochrome line-art SVGs (`uiIcons.js`), reserving color strictly for semantic states/conditions and danger actions?
+- [ ] Are instructional/help micro-hints routed exclusively through `resolveContextualHint` (`tooltipModel.js`) without duplicating them inside floating cards?
+- [ ] Do new sequence features stay strictly linear and compose live on compatible steps instead of adding branching/conditional automation?
