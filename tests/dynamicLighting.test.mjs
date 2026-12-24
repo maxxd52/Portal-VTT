@@ -33,15 +33,15 @@ const {
   resolveTokenVisionMeters,
   resolveTokenLightMeters,
   hasExplicitTokenVision
-} = await import('../js/utils/lightingModel.js?v=20261223b7');
-const { normalizeGridConfig, snapToGrid, measureGridDistance } = await import('../js/utils/gridGeometry.js?v=20261223b7');
-const { generateFogMistPixels } = await import('../js/utils/fogShader.js?v=20261223b7');
-const { createInitialState } = await import('../js/core/model.js?v=20261223b7');
-const { Selector } = await import('../js/core/selector.js?v=20261223b7');
-const { Service } = await import('../js/core/service.js?v=20261223b7');
-const { BrowserVault } = await import('../js/services/browserVault.js?v=20261223b7');
-const { COMPENDIUM_ITEMS } = await import('../js/data/compendium.js?v=20261223b7');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261223b7');
+} = await import('../js/utils/lightingModel.js?v=20261224b1');
+const { normalizeGridConfig, snapToGrid, measureGridDistance } = await import('../js/utils/gridGeometry.js?v=20261224b1');
+const { generateFogMistPixels } = await import('../js/utils/fogShader.js?v=20261224b1');
+const { createInitialState } = await import('../js/core/model.js?v=20261224b1');
+const { Selector } = await import('../js/core/selector.js?v=20261224b1');
+const { Service } = await import('../js/core/service.js?v=20261224b1');
+const { BrowserVault } = await import('../js/services/browserVault.js?v=20261224b1');
+const { COMPENDIUM_ITEMS } = await import('../js/data/compendium.js?v=20261224b1');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261224b1');
 
 function resetGmService() {
   Service.cancelAllTokenGlides();

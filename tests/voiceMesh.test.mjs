@@ -101,11 +101,11 @@ const {
   optimizeOpusVoiceSdp,
   normalizeIceServers,
   DEFAULT_ICE_SERVERS
-} = await import('../js/utils/audioMeshModel.js?v=20261223b7');
+} = await import('../js/utils/audioMeshModel.js?v=20261224b1');
 
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261223b7');
-const { Service } = await import('../js/core/service.js?v=20261223b7');
-const { createInitialState } = await import('../js/core/model.js?v=20261223b7');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261224b1');
+const { Service } = await import('../js/core/service.js?v=20261224b1');
+const { createInitialState } = await import('../js/core/model.js?v=20261224b1');
 
 function resetVoiceEnv(role = 'gm', isHostGm = role === 'gm') {
   Service.state = createInitialState();

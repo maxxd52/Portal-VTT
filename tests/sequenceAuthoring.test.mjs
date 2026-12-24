@@ -5,13 +5,13 @@ globalThis.window = globalThis.window || {
   location: { search: '', origin: 'http://localhost', pathname: '/' }
 };
 
-const { Selector } = await import('../js/core/selector.js?v=20261223b7');
-const { Service } = await import('../js/core/service.js?v=20261223b7');
-const { createInitialState } = await import('../js/core/model.js?v=20261223b7');
-const { ItemCreatorViewMethods } = await import('../js/ui/itemCreatorView.js?v=20261223b7');
-const { FormulaHelperViewMethods } = await import('../js/ui/formulaHelperView.js?v=20261223b7');
-const { SequenceViewMethods } = await import('../js/ui/sequenceView.js?v=20261223b7');
-const { buildSequenceFlowSummary, parseBarPayloadFormula } = await import('../js/utils/sequenceSummaryModel.js?v=20261223b7');
+const { Selector } = await import('../js/core/selector.js?v=20261224b1');
+const { Service } = await import('../js/core/service.js?v=20261224b1');
+const { createInitialState } = await import('../js/core/model.js?v=20261224b1');
+const { ItemCreatorViewMethods } = await import('../js/ui/itemCreatorView.js?v=20261224b1');
+const { FormulaHelperViewMethods } = await import('../js/ui/formulaHelperView.js?v=20261224b1');
+const { SequenceViewMethods } = await import('../js/ui/sequenceView.js?v=20261224b1');
+const { buildSequenceFlowSummary, parseBarPayloadFormula } = await import('../js/utils/sequenceSummaryModel.js?v=20261224b1');
 
 function makeState() {
   const st = createInitialState();

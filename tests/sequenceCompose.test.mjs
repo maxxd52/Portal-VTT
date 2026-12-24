@@ -19,15 +19,15 @@ globalThis.localStorage = globalThis.localStorage || {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261223b7');
-const { Selector } = await import('../js/core/selector.js?v=20261223b7');
-const { Service } = await import('../js/core/service.js?v=20261223b7');
+const { createInitialState } = await import('../js/core/model.js?v=20261224b1');
+const { Selector } = await import('../js/core/selector.js?v=20261224b1');
+const { Service } = await import('../js/core/service.js?v=20261224b1');
 const {
   findCompatibleComposeCandidate,
   formatComposePreview
-} = await import('../js/utils/sequenceComposeModel.js?v=20261223b7');
-const { resolveContextualHint } = await import('../js/utils/tooltipModel.js?v=20261223b7');
-const { View } = await import('../js/core/view.js?v=20261223b7');
+} = await import('../js/utils/sequenceComposeModel.js?v=20261224b1');
+const { resolveContextualHint } = await import('../js/utils/tooltipModel.js?v=20261224b1');
+const { View } = await import('../js/core/view.js?v=20261224b1');
 
 function makeRogueState() {
   const state = createInitialState();

@@ -2,9 +2,9 @@
    SELECTOR: CONSULTAS PURAS DE COORDENADAS, RAYCASTING 2D Y SERIALIZACIÓN
    ========================================================================== */
 
-import { createDefaultGmScreen } from '../data/gmScreenPresets.js?v=20261223b7';
-import { normalizeGridConfig, snapToGrid } from '../utils/gridGeometry.js?v=20261223b7';
-import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261223b7';
+import { createDefaultGmScreen } from '../data/gmScreenPresets.js?v=20261224b1';
+import { normalizeGridConfig, snapToGrid } from '../utils/gridGeometry.js?v=20261224b1';
+import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261224b1';
 import {
   castVisibilityRay,
   clipSegmentToRect,
@@ -14,7 +14,7 @@ import {
   isWallOpenDoor,
   normalizeWallKind,
   redactWallsForPlayer
-} from '../utils/wallGeometry.js?v=20261223b7';
+} from '../utils/wallGeometry.js?v=20261224b1';
 import {
   FULL_MAP_LOS_PX,
   NIGHT_DETECTION_METERS,
@@ -26,7 +26,7 @@ import {
   resolveTokenVisionMeters,
   resolveTokenLightMeters,
   metersToPixels
-} from '../utils/lightingModel.js?v=20261223b7';
+} from '../utils/lightingModel.js?v=20261224b1';
 import {
   canSeatSeeJournalBlock,
   collectPlayerAuthorizedMedia,
@@ -40,18 +40,18 @@ import {
   normalizeMediaAssets,
   redactCombatForSeat,
   redactTokenForNonOwner
-} from '../utils/worldRedaction.js?v=20261223b7';
+} from '../utils/worldRedaction.js?v=20261224b1';
 import {
   getMapZoneBounds,
   getMapZonePolygon,
   getZoneVirtualLight,
   getZoneVirtualWallSegments,
   normalizeMapZone
-} from '../utils/mapZoneModel.js?v=20261223b7';
-import { normalizeMapTile } from '../utils/mapTileModel.js?v=20261223b7';
-import { FormulaSelectorMethods } from '../utils/formulaSelector.js?v=20261223b7';
-import { SheetSchemaSelectorMethods } from '../utils/sheetSchemaSelector.js?v=20261223b7';
-import { TokenPathGeometryMethods } from '../utils/tokenPathGeometry.js?v=20261223b7';
+} from '../utils/mapZoneModel.js?v=20261224b1';
+import { normalizeMapTile } from '../utils/mapTileModel.js?v=20261224b1';
+import { FormulaSelectorMethods } from '../utils/formulaSelector.js?v=20261224b1';
+import { SheetSchemaSelectorMethods } from '../utils/sheetSchemaSelector.js?v=20261224b1';
+import { TokenPathGeometryMethods } from '../utils/tokenPathGeometry.js?v=20261224b1';
 
 export const Selector = {
   ...FormulaSelectorMethods,

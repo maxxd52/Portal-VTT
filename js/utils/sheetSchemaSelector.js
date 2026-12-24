@@ -2,7 +2,8 @@
    SHEET SCHEMA SELECTOR: PURE STAT, TAB, BLOCK, STATUS & ITEM NORMALIZATION
    ========================================================================== */
 
-import { DEFAULT_SHEET_SCHEMA, DEFAULT_STATUS_DEFS } from '../core/model.js?v=20261223b7';
+import { DEFAULT_SHEET_SCHEMA, DEFAULT_STATUS_DEFS } from '../core/model.js?v=20261224b1';
+import { BAND_LAYOUT_SPANS, normalizeBandLayout } from './sheetLayoutModel.js?v=20261224b1';
 
 export const SheetSchemaSelectorMethods = {
   normalizeStatKey(raw) {
@@ -63,9 +64,12 @@ export const SheetSchemaSelectorMethods = {
     const defaultBlocks = Array.isArray(cfg.sheetBlocks)
       ? cfg.sheetBlocks.map((b) => this.normalizeSheetBlock(b)).filter(Boolean)
       : [];
+    const defaultRows = Array.isArray(cfg.sheetRows)
+      ? cfg.sheetRows.filter((r) => r && r.id).map((r) => ({ id: String(r.id), tabId: String(r.tabId || 'attrs'), layout: normalizeBandLayout(r.layout) }))
+      : [];
     const rawTypes = Array.isArray(cfg.sheetTypes) ? cfg.sheetTypes : [];
     if (rawTypes.length === 0) {
-      return [{ id: 'default', label: 'Personaje', sheetTabs: defaultTabs, sheetBlocks: defaultBlocks }];
+      return [{ id: 'default', label: 'Personaje', sheetTabs: defaultTabs, sheetBlocks: defaultBlocks, sheetRows: defaultRows }];
     }
     const seen = new Set();
     const out = [];
@@ -88,16 +92,20 @@ export const SheetSchemaSelectorMethods = {
       const blocks = isDefault
         ? defaultBlocks
         : (Array.isArray(raw.sheetBlocks) ? raw.sheetBlocks : []).map((b) => this.normalizeSheetBlock(b)).filter(Boolean);
+      const rows = isDefault
+        ? defaultRows
+        : (Array.isArray(raw.sheetRows) ? raw.sheetRows : []).filter((r) => r && r.id).map((r) => ({ id: String(r.id), tabId: String(r.tabId || 'attrs'), layout: normalizeBandLayout(r.layout) }));
       out.push({
         id,
         label: String(raw.label || (isDefault ? 'Personaje' : 'Ficha')).trim() || 'Ficha',
         sheetTabs: tabs.length > 0 ? tabs : [{ id: 'attrs', label: 'Atributos', mode: 'fixed', sumTotal: false }],
-        sheetBlocks: blocks
+        sheetBlocks: blocks,
+        sheetRows: rows
       });
     }
     const defIdx = out.findIndex((t) => t.id === 'default');
     if (defIdx < 0) {
-      out.unshift({ id: 'default', label: 'Personaje', sheetTabs: defaultTabs, sheetBlocks: defaultBlocks });
+      out.unshift({ id: 'default', label: 'Personaje', sheetTabs: defaultTabs, sheetBlocks: defaultBlocks, sheetRows: defaultRows });
     } else if (defIdx > 0) {
       const [defEntry] = out.splice(defIdx, 1);
       out.unshift(defEntry);
@@ -174,9 +182,19 @@ export const SheetSchemaSelectorMethods = {
 
   normalizeSheetBlock(blk) {
     if (!blk || typeof blk !== 'object') return null;
+    const rawBandId = typeof blk.bandId === 'string' ? blk.bandId.trim() : '';
+    const bandLayout = rawBandId ? normalizeBandLayout(blk.bandLayout) : undefined;
+    const bandMeta = rawBandId
+      ? {
+          bandId: rawBandId,
+          bandLayout,
+          bandCol: Math.max(0, Math.min(BAND_LAYOUT_SPANS[bandLayout].length - 1, Math.trunc(Number(blk.bandCol) || 0)))
+        }
+      : {};
     if (blk.kind === 'roll') {
       return {
         ...blk,
+        ...bandMeta,
         kind: 'text',
         textMode: 'fixed',
         fixedText: String(blk.fixedText || ''),
@@ -189,10 +207,11 @@ export const SheetSchemaSelectorMethods = {
       };
     }
     if (blk.kind === 'number') {
-      const valueMode = ['manual', 'calc', 'die'].includes(blk.valueMode) ? blk.valueMode : 'manual';
+      const valueMode = ['manual', 'score', 'calc', 'die'].includes(blk.valueMode) ? blk.valueMode : 'manual';
       const rollMode = ['none', 'base', 'custom'].includes(blk.rollMode) ? blk.rollMode : 'base';
       return {
         ...blk,
+        ...bandMeta,
         valueMode,
         rollMode,
         hideValue: Boolean(blk.hideValue),
@@ -215,6 +234,7 @@ export const SheetSchemaSelectorMethods = {
       const resStyle = ['auto', 'bar', 'pips', 'counter'].includes(blk.resStyle) ? blk.resStyle : 'auto';
       return {
         ...blk,
+        ...bandMeta,
         maxMode,
         maxFormula: String(blk.maxFormula || ''),
         editableMax: blk.editableMax !== undefined ? Boolean(blk.editableMax) : blk.key === 'hp',
@@ -231,6 +251,7 @@ export const SheetSchemaSelectorMethods = {
     const clickAction = ['none', 'roll', 'announce'].includes(blk.clickAction) ? blk.clickAction : 'none';
     return {
       ...blk,
+      ...bandMeta,
       kind: 'text',
       textMode,
       fixedText: String(blk.fixedText || ''),
@@ -252,6 +273,18 @@ export const SheetSchemaSelectorMethods = {
     }
     const blocks = state?.systemConfig?.sheetBlocks;
     return Array.isArray(blocks) ? blocks.map((b) => this.normalizeSheetBlock(b)).filter(Boolean) : [];
+  },
+
+  getSystemSheetRows(state, tokOrId = null) {
+    const typeId = this.resolveSheetTypeId(state, tokOrId);
+    if (typeId !== 'default') {
+      const entry = this.getSystemSheetTypes(state).find((t) => t.id === typeId);
+      if (entry) return Array.isArray(entry.sheetRows) ? entry.sheetRows : [];
+    }
+    const rows = state?.systemConfig?.sheetRows;
+    return Array.isArray(rows)
+      ? rows.filter((r) => r && r.id).map((r) => ({ id: String(r.id), tabId: String(r.tabId || 'attrs'), layout: normalizeBandLayout(r.layout) }))
+      : [];
   },
 
   resolveBlockSize(block) {

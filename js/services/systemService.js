@@ -2,12 +2,24 @@
    SYSTEM SERVICE: PRESETS, REGLAS DEL PORTAL Y CONSTRUCTOR DE PESTAÑAS/ATRIBUTOS
    ========================================================================== */
 
-import { DEFAULT_STATUS_DEFS, SYSTEM_PRESETS } from '../core/model.js?v=20261223b7';
-import { Selector } from '../core/selector.js?v=20261223b7';
-import { createDefaultGmScreen } from '../data/gmScreenPresets.js?v=20261223b7';
-import { DEFAULT_VISION_CONFIG, normalizeVisionConfig } from '../utils/lightingModel.js?v=20261223b7';
-import { buildSystemPackage, parseSystemPackage } from '../utils/systemPackageModel.js?v=20261223b7';
-import { BUILTIN_SYSTEM_PACKAGES } from '../data/systemPackages.js?v=20261223b7';
+import { DEFAULT_STATUS_DEFS, SYSTEM_PRESETS } from '../core/model.js?v=20261224b1';
+import { Selector } from '../core/selector.js?v=20261224b1';
+import { createDefaultGmScreen } from '../data/gmScreenPresets.js?v=20261224b1';
+import { DEFAULT_VISION_CONFIG, normalizeVisionConfig } from '../utils/lightingModel.js?v=20261224b1';
+import { buildSystemPackage, parseSystemPackage } from '../utils/systemPackageModel.js?v=20261224b1';
+import {
+  addZoneRow,
+  applyVisualBlockDrop,
+  cleanupOrphanBands,
+  detachBlockFromBand,
+  moveBlockToSlot,
+  moveZoneRowOrder,
+  removeZoneRow,
+  setBandLayout,
+  setZoneRowLayout,
+  ungroupBand
+} from '../utils/sheetLayoutModel.js?v=20261224b1';
+import { BUILTIN_SYSTEM_PACKAGES } from '../data/systemPackages.js?v=20261224b1';
 
 const SYSTEM_LIBRARY_STORAGE_KEY = 'portal_vtt_system_library_v1';
 
@@ -38,6 +50,7 @@ export const SystemServiceMethods = {
       customTabs: Array.isArray(preset.customTabs) ? preset.customTabs.map((t) => ({ ...t })) : [],
       sheetTabs: Array.isArray(preset.sheetTabs) ? preset.sheetTabs.map((t) => ({ ...t })) : null,
       sheetBlocks: Array.isArray(preset.sheetBlocks) ? preset.sheetBlocks.map((b) => ({ ...b })) : null,
+      sheetRows: Array.isArray(preset.sheetRows) ? preset.sheetRows.map((r) => ({ ...r })) : null,
       headerColumns: Math.max(1, Math.min(3, Number(preset.headerColumns) || 2)),
       fixedRolls: Array.isArray(preset.fixedRolls) ? preset.fixedRolls.map((r) => ({ ...r })) : [],
       resourceSchema: Array.isArray(preset.resourceSchema) ? preset.resourceSchema.map((r) => ({ ...r })) : [],
@@ -74,18 +87,24 @@ export const SystemServiceMethods = {
       : Array.isArray(patch.sheetBlocks)
         ? patch.sheetBlocks
         : (Array.isArray(cur.sheetBlocks) ? cur.sheetBlocks : null);
+    const nextSheetRows = patch.sheetRows === null
+      ? null
+      : Array.isArray(patch.sheetRows)
+        ? patch.sheetRows
+        : (Array.isArray(cur.sheetRows) ? cur.sheetRows : null);
     let nextSheetTypes = patch.sheetTypes === null
       ? null
       : Array.isArray(patch.sheetTypes)
         ? JSON.parse(JSON.stringify(patch.sheetTypes))
         : (Array.isArray(cur.sheetTypes) ? JSON.parse(JSON.stringify(cur.sheetTypes)) : null);
-    if (Array.isArray(nextSheetTypes) && (Array.isArray(patch.sheetTabs) || Array.isArray(patch.sheetBlocks))) {
+    if (Array.isArray(nextSheetTypes) && (Array.isArray(patch.sheetTabs) || Array.isArray(patch.sheetBlocks) || Array.isArray(patch.sheetRows))) {
       const defIdx = nextSheetTypes.findIndex((t) => t && t.id === 'default');
       if (defIdx >= 0) {
         nextSheetTypes[defIdx] = {
           ...nextSheetTypes[defIdx],
           ...(Array.isArray(nextSheetTabs) ? { sheetTabs: JSON.parse(JSON.stringify(nextSheetTabs)) } : {}),
-          ...(Array.isArray(nextSheetBlocks) ? { sheetBlocks: JSON.parse(JSON.stringify(nextSheetBlocks)) } : {})
+          ...(Array.isArray(nextSheetBlocks) ? { sheetBlocks: JSON.parse(JSON.stringify(nextSheetBlocks)) } : {}),
+          ...(Array.isArray(nextSheetRows) ? { sheetRows: JSON.parse(JSON.stringify(nextSheetRows)) } : {})
         };
       }
     }
@@ -96,6 +115,7 @@ export const SystemServiceMethods = {
       customTabs: Array.isArray(patch.customTabs) ? patch.customTabs : (Array.isArray(cur.customTabs) ? cur.customTabs : []),
       sheetTabs: nextSheetTabs,
       sheetBlocks: nextSheetBlocks,
+      sheetRows: nextSheetRows,
       sheetTypes: nextSheetTypes,
       fixedRolls: Array.isArray(patch.fixedRolls) ? patch.fixedRolls : (Array.isArray(cur.fixedRolls) ? cur.fixedRolls : []),
       resourceSchema: Array.isArray(patch.resourceSchema) ? patch.resourceSchema : (Array.isArray(cur.resourceSchema) ? cur.resourceSchema : []),
@@ -245,17 +265,19 @@ export const SystemServiceMethods = {
     return {
       typeId: entry.id,
       sheetTabs: JSON.parse(JSON.stringify(entry.sheetTabs || [])),
-      sheetBlocks: JSON.parse(JSON.stringify(entry.sheetBlocks || []))
+      sheetBlocks: JSON.parse(JSON.stringify(entry.sheetBlocks || [])),
+      sheetRows: JSON.parse(JSON.stringify(entry.sheetRows || []))
     };
   },
 
-  _writeSheetLayout(sheetTypeId, { sheetTabs, sheetBlocks, ...extraPatch } = {}) {
+  _writeSheetLayout(sheetTypeId, { sheetTabs, sheetBlocks, sheetRows, ...extraPatch } = {}) {
     const typeId = Selector.resolveSheetTypeId(this.state, sheetTypeId || this.getActiveEditSheetTypeId());
     const cur = this.state.systemConfig || {};
     if (typeId === 'default') {
       const patch = { ...extraPatch };
       if (Array.isArray(sheetTabs)) patch.sheetTabs = sheetTabs;
       if (Array.isArray(sheetBlocks)) patch.sheetBlocks = sheetBlocks;
+      if (Array.isArray(sheetRows)) patch.sheetRows = sheetRows;
       this.updateSystemConfig(patch);
       return;
     }
@@ -264,7 +286,8 @@ export const SystemServiceMethods = {
       return {
         ...t,
         ...(Array.isArray(sheetTabs) ? { sheetTabs } : {}),
-        ...(Array.isArray(sheetBlocks) ? { sheetBlocks } : {})
+        ...(Array.isArray(sheetBlocks) ? { sheetBlocks } : {}),
+        ...(Array.isArray(sheetRows) ? { sheetRows } : {})
       };
     });
     this.updateSystemConfig({ ...extraPatch, sheetTypes: types });
@@ -289,6 +312,7 @@ export const SystemServiceMethods = {
 
     let sheetTabs;
     let sheetBlocks;
+    let sheetRows;
     if (mode === 'duplicate') {
       const srcId = Selector.resolveSheetTypeId(this.state, fromId || this.getActiveEditSheetTypeId());
       const src = types.find((t) => t.id === srcId) || types[0];
@@ -297,6 +321,7 @@ export const SystemServiceMethods = {
         ...JSON.parse(JSON.stringify(b)),
         id: `blk_${Date.now().toString(36)}_${idx}_${Math.random().toString(36).slice(2, 5)}`
       }));
+      sheetRows = JSON.parse(JSON.stringify(src.sheetRows || []));
     } else {
       sheetTabs = [{ id: 'attrs', label: 'Atributos', mode: 'fixed', sumTotal: false }];
       sheetBlocks = [
@@ -314,9 +339,10 @@ export const SystemServiceMethods = {
           size: '1/2'
         }
       ];
+      sheetRows = [];
     }
 
-    const created = { id, label, sheetTabs, sheetBlocks };
+    const created = { id, label, sheetTabs, sheetBlocks, sheetRows };
     types.push(created);
     this.activeEditSheetTypeId = id;
     this.updateSystemConfig({ sheetTypes: types });
@@ -419,7 +445,7 @@ export const SystemServiceMethods = {
   removeSystemCustomTab(tabId, opts = {}) {
     if (this.isSystemLocked()) return false;
     const cur = this.state.systemConfig || {};
-    const { typeId, sheetTabs: baseTabs, sheetBlocks: curBlocks } = this._readSheetLayout(opts.sheetTypeId);
+    const { typeId, sheetTabs: baseTabs, sheetBlocks: curBlocks, sheetRows: curRows } = this._readSheetLayout(opts.sheetTypeId);
     if (baseTabs.length <= 1) return false;
     const targetTab = baseTabs.find((t) => t.id === tabId);
     if (!targetTab) return false;
@@ -434,22 +460,23 @@ export const SystemServiceMethods = {
     }
 
     const sheetBlocks = curBlocks.filter((b) => b.tabId !== tabId);
+    const sheetRows = (curRows || []).filter((r) => (r.tabId || 'attrs') !== tabId);
     const sheetTabs = baseTabs.filter((t) => t.id !== tabId);
     if (typeId === 'default') {
       this.state.sheetSchema = Selector.getSheetStatsDef(this.state).filter((s) => s.tabId !== tabId);
       const fixedRolls = (cur.fixedRolls || []).filter((r) => r.tabId !== tabId);
       const resourceSchema = (cur.resourceSchema || []).filter((r) => r.tabId !== tabId);
       const customTabs = (cur.customTabs || []).filter((t) => t.id !== tabId);
-      this._writeSheetLayout(typeId, { sheetTabs, customTabs, sheetBlocks, fixedRolls, resourceSchema });
+      this._writeSheetLayout(typeId, { sheetTabs, customTabs, sheetBlocks, sheetRows, fixedRolls, resourceSchema });
     } else {
-      this._writeSheetLayout(typeId, { sheetTabs, sheetBlocks });
+      this._writeSheetLayout(typeId, { sheetTabs, sheetBlocks, sheetRows });
     }
     return true;
   },
 
   addSystemBlock(kind = 'number', opts = {}) {
     if (this.isSystemLocked()) return null;
-    const { typeId, sheetTabs, sheetBlocks: blocks } = this._readSheetLayout(opts.sheetTypeId);
+    const { typeId, sheetTabs, sheetBlocks: blocks, sheetRows } = this._readSheetLayout(opts.sheetTypeId);
     const effOpts = kind === 'roll' ? { textMode: 'fixed', clickAction: 'roll', ...opts } : opts;
     const cleanKind = kind === 'roll'
       ? 'text'
@@ -477,7 +504,7 @@ export const SystemServiceMethods = {
       : cleanKind === 'resource'
         ? '1/2'
         : '1/3';
-    const validSizes = new Set(['1/3', '1/2', '2/3', '1/1']);
+    const validSizes = new Set(['1/4', '1/3', '1/2', '2/3', '1/1']);
     const size = validSizes.has(effOpts.size) ? effOpts.size : defaultSize;
     const block = {
       id,
@@ -488,7 +515,7 @@ export const SystemServiceMethods = {
       size
     };
     if (cleanKind === 'number') {
-      block.valueMode = ['manual', 'calc', 'die'].includes(effOpts.valueMode) ? effOpts.valueMode : 'manual';
+      block.valueMode = ['manual', 'score', 'calc', 'die'].includes(effOpts.valueMode) ? effOpts.valueMode : 'manual';
       block.rollMode = ['none', 'base', 'custom'].includes(effOpts.rollMode) ? effOpts.rollMode : 'base';
       block.formula = String(effOpts.formula || '');
       block.hideValue = Boolean(effOpts.hideValue);
@@ -540,14 +567,21 @@ export const SystemServiceMethods = {
       block.isInitiative = Boolean(effOpts.isInitiative);
       block.placeholder = String(effOpts.placeholder || 'Escribir...');
     }
+    const zoneRows = (sheetRows || []).filter((r) => (r.tabId || 'attrs') === tabId);
+    if (zoneRows.length > 0) {
+      const lastRow = zoneRows[zoneRows.length - 1];
+      block.bandId = lastRow.id;
+      block.bandLayout = lastRow.layout || '50-50';
+      block.bandCol = 0;
+    }
     blocks.push(block);
-    this._writeSheetLayout(typeId, { sheetTabs, sheetBlocks: blocks });
+    this._writeSheetLayout(typeId, { sheetTabs, sheetBlocks: blocks, sheetRows });
     return block;
   },
 
   updateSystemBlock(blockId, patch = {}, opts = {}) {
     if (this.isSystemLocked()) return null;
-    const { typeId, sheetTabs, sheetBlocks: blocks } = this._readSheetLayout(opts.sheetTypeId);
+    const { typeId, sheetTabs, sheetBlocks: blocks, sheetRows } = this._readSheetLayout(opts.sheetTypeId);
     const rawTarget = blocks.find((b) => b.id === blockId);
     if (!rawTarget) return null;
     const target = Selector.normalizeSheetBlock(rawTarget) || rawTarget;
@@ -569,8 +603,13 @@ export const SystemServiceMethods = {
     }
 
     const updated = { ...target, ...patch, key: nextKey };
+    if (patch.tabId !== undefined && patch.tabId !== (target.tabId || 'attrs')) {
+      delete updated.bandId;
+      delete updated.bandLayout;
+      delete updated.bandCol;
+    }
     if (patch.size !== undefined) {
-      const validSizes = new Set(['1/3', '1/2', '2/3', '1/1']);
+      const validSizes = new Set(['1/4', '1/3', '1/2', '2/3', '1/1']);
       updated.size = validSizes.has(patch.size) ? patch.size : Selector.resolveBlockSize(target);
       delete updated.span;
     }
@@ -594,7 +633,7 @@ export const SystemServiceMethods = {
       updated.textRows = [1, 3, 5].includes(parsedRows) ? parsedRows : 1;
     }
     if (updated.kind === 'number') {
-      updated.valueMode = ['manual', 'calc', 'die'].includes(updated.valueMode) ? updated.valueMode : 'manual';
+      updated.valueMode = ['manual', 'score', 'calc', 'die'].includes(updated.valueMode) ? updated.valueMode : 'manual';
       if (updated.calcFormula !== undefined) updated.calcFormula = String(updated.calcFormula);
       updated.rollMode = ['none', 'base', 'custom'].includes(updated.rollMode) ? updated.rollMode : 'base';
       updated.hideValue = Boolean(updated.hideValue);
@@ -671,8 +710,12 @@ export const SystemServiceMethods = {
       });
     }
 
-    const nextBlocks = blocks.map((b) => (b.id === blockId ? updated : b));
-    this._writeSheetLayout(typeId, { sheetTabs, sheetBlocks: nextBlocks });
+    const explicitTabs = new Set((sheetRows || []).map((r) => r.tabId || 'attrs'));
+    const mapped = blocks.map((b) => (b.id === blockId ? updated : b));
+    const legacyCleaned = cleanupOrphanBands(mapped.filter((b) => !explicitTabs.has(b.tabId || 'attrs')));
+    const legacyById = new Map(legacyCleaned.map((b) => [b.id, b]));
+    const nextBlocks = mapped.map((b) => (explicitTabs.has(b.tabId || 'attrs') ? b : (legacyById.get(b.id) || b)));
+    this._writeSheetLayout(typeId, { sheetTabs, sheetBlocks: nextBlocks, sheetRows });
     return updated;
   },
 
@@ -695,10 +738,93 @@ export const SystemServiceMethods = {
 
   removeSystemBlock(blockId, opts = {}) {
     if (this.isSystemLocked()) return;
+    const { typeId, sheetTabs, sheetBlocks, sheetRows } = this._readSheetLayout(opts.sheetTypeId);
+    const filtered = sheetBlocks.filter((b) => b.id !== blockId);
+    if (filtered.length === sheetBlocks.length) return;
+    const explicitTabs = new Set((sheetRows || []).map((r) => r.tabId || 'attrs'));
+    const legacyCleaned = cleanupOrphanBands(filtered.filter((b) => !explicitTabs.has(b.tabId || 'attrs')));
+    const legacyById = new Map(legacyCleaned.map((b) => [b.id, b]));
+    const next = filtered.map((b) => (explicitTabs.has(b.tabId || 'attrs') ? b : (legacyById.get(b.id) || b)));
+    this._writeSheetLayout(typeId, { sheetTabs, sheetBlocks: next, sheetRows });
+  },
+
+  reorderSystemBlockVisual(sourceId, targetId, position = 'after', opts = {}) {
+    if (this.isSystemLocked()) return false;
     const { typeId, sheetTabs, sheetBlocks } = this._readSheetLayout(opts.sheetTypeId);
-    const next = sheetBlocks.filter((b) => b.id !== blockId);
-    if (next.length === sheetBlocks.length) return;
+    const next = applyVisualBlockDrop(sheetBlocks, { sourceId, targetId, position });
     this._writeSheetLayout(typeId, { sheetTabs, sheetBlocks: next });
+    return true;
+  },
+
+  setSystemBandLayout(bandId, layout, opts = {}) {
+    if (this.isSystemLocked()) return false;
+    const { typeId, sheetTabs, sheetBlocks } = this._readSheetLayout(opts.sheetTypeId);
+    const next = setBandLayout(sheetBlocks, bandId, layout);
+    this._writeSheetLayout(typeId, { sheetTabs, sheetBlocks: next });
+    return true;
+  },
+
+  ungroupSystemBand(bandId, opts = {}) {
+    if (this.isSystemLocked()) return false;
+    const { typeId, sheetTabs, sheetBlocks } = this._readSheetLayout(opts.sheetTypeId);
+    const next = ungroupBand(sheetBlocks, bandId);
+    this._writeSheetLayout(typeId, { sheetTabs, sheetBlocks: next });
+    return true;
+  },
+
+  detachSystemBlockFromBand(blockId, opts = {}) {
+    if (this.isSystemLocked()) return false;
+    const { typeId, sheetTabs, sheetBlocks } = this._readSheetLayout(opts.sheetTypeId);
+    const next = detachBlockFromBand(sheetBlocks, blockId);
+    this._writeSheetLayout(typeId, { sheetTabs, sheetBlocks: next });
+    return true;
+  },
+
+  addSystemRow(tabId, layout = '50-50', opts = {}) {
+    if (this.isSystemLocked()) return null;
+    const { typeId, sheetTabs, sheetBlocks, sheetRows } = this._readSheetLayout(opts.sheetTypeId);
+    const res = addZoneRow(sheetBlocks, sheetRows, tabId, layout, (b) => Selector.resolveBlockGridSpan(b));
+    this._writeSheetLayout(typeId, { sheetTabs, sheetBlocks: res.sheetBlocks, sheetRows: res.sheetRows });
+    return res.addedRow;
+  },
+
+  setSystemRowLayout(tabId, rowId, layout, opts = {}) {
+    if (this.isSystemLocked()) return false;
+    const { typeId, sheetTabs, sheetBlocks, sheetRows } = this._readSheetLayout(opts.sheetTypeId);
+    const res = setZoneRowLayout(sheetBlocks, sheetRows, tabId, rowId, layout, (b) => Selector.resolveBlockGridSpan(b));
+    this._writeSheetLayout(typeId, { sheetTabs, sheetBlocks: res.sheetBlocks, sheetRows: res.sheetRows });
+    return true;
+  },
+
+  moveSystemRowOrder(tabId, rowId, dir = 1, opts = {}) {
+    if (this.isSystemLocked()) return false;
+    const { typeId, sheetTabs, sheetBlocks, sheetRows } = this._readSheetLayout(opts.sheetTypeId);
+    const res = moveZoneRowOrder(sheetBlocks, sheetRows, tabId, rowId, dir, (b) => Selector.resolveBlockGridSpan(b));
+    this._writeSheetLayout(typeId, { sheetTabs, sheetBlocks: res.sheetBlocks, sheetRows: res.sheetRows });
+    return true;
+  },
+
+  removeSystemRow(tabId, rowId, opts = {}) {
+    if (this.isSystemLocked()) return false;
+    const { typeId, sheetTabs, sheetBlocks, sheetRows } = this._readSheetLayout(opts.sheetTypeId);
+    const res = removeZoneRow(sheetBlocks, sheetRows, tabId, rowId, (b) => Selector.resolveBlockGridSpan(b));
+    this._writeSheetLayout(typeId, { sheetTabs, sheetBlocks: res.sheetBlocks, sheetRows: res.sheetRows });
+    return true;
+  },
+
+  moveSystemBlockToSlot(sourceId, targetTabId, targetRowId, targetCol = 0, beforeBlockId = null, opts = {}) {
+    if (this.isSystemLocked()) return false;
+    const { typeId, sheetTabs, sheetBlocks, sheetRows } = this._readSheetLayout(opts.sheetTypeId);
+    const res = moveBlockToSlot(sheetBlocks, sheetRows, {
+      sourceId,
+      targetTabId,
+      targetRowId,
+      targetCol,
+      beforeBlockId,
+      resolveBlockSpanFn: (b) => Selector.resolveBlockGridSpan(b)
+    });
+    this._writeSheetLayout(typeId, { sheetTabs, sheetBlocks: res.sheetBlocks, sheetRows: res.sheetRows });
+    return true;
   },
 
   addSheetStatDef(rawLabel, tabId = 'attrs') {

@@ -2,8 +2,8 @@
    BLOCK INSPECTOR VIEW: EDITOR POLIMÓRFICO Y DE FÓRMULAS DE BLOQUES
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261223b7';
-import { Service } from '../core/service.js?v=20261223b7';
+import { Selector } from '../core/selector.js?v=20261224b1';
+import { Service } from '../core/service.js?v=20261224b1';
 
 export const SVG_ICONS = {
   number: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg>',
@@ -101,7 +101,7 @@ export const BlockInspectorViewMethods = {
     `;
   },
 
-  renderCalcFormulaEditor(state, { fieldName, formulaVal, selfKey, titleText, placeholderText }) {
+  renderCalcFormulaEditor(state, { fieldName, formulaVal, selfKey, titleText, placeholderText, includeValorChip = false }) {
     const esc = (s) => this.escapeHtml(s);
     const otherStats = Selector.getSheetStatsDef(state).filter((st) => (st.alias || st.key) !== selfKey);
     const calcOpChips = [
@@ -111,10 +111,13 @@ export const BlockInspectorViewMethods = {
     ]
       .map(([tokVal, lbl]) => `<button type="button" data-blk-calc-tok="${esc(tokVal)}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[10px] font-mono-tech">${lbl}</button>`)
       .join('');
-    const calcStatChips = otherStats.length
-      ? otherStats
+    const valorChip = includeValorChip
+      ? `<button type="button" data-blk-calc-tok="@valor" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[10px] font-semibold" style="color: var(--accent-primary);" title="Valor base del propio bloque">@valor</button>`
+      : '';
+    const calcStatChips = (valorChip || otherStats.length)
+      ? `${valorChip}${otherStats
           .map((st) => `<button type="button" data-blk-calc-tok="@${esc(st.alias || st.key)}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[10px] font-semibold" title="Insertar @${esc(st.alias || st.key)}">@${esc(st.label)}</button>`)
-          .join('')
+          .join('')}`
       : '<span class="text-[10px] opacity-55 italic">Crea bloques Número para referenciarlos aquí.</span>';
     return `
       <div data-blk-calc-box="${esc(fieldName)}" class="flex flex-col gap-1.5 p-2.5 rounded-xl portal-subpanel">
@@ -186,7 +189,7 @@ export const BlockInspectorViewMethods = {
       specificHtml = `
         <div class="flex flex-col gap-2">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 items-end">
-            ${renderSegGroup('Valor en la ficha', 'grid-cols-3', [['manual', 'Editable'], ['calc', 'Calc (fx)'], ['die', 'Dado']], vm, 'data-blk-valuemode')}
+            ${renderSegGroup('Valor en la ficha', 'grid-cols-4', [['manual', 'Editable'], ['score', 'Base→Bono'], ['calc', 'Calc (fx)'], ['die', 'Dado']], vm, 'data-blk-valuemode')}
             <label class="flex flex-col gap-1">
               <span class="text-[10.5px] opacity-70">Al hacer clic</span>
               <select data-blk-edit-rollmode="${esc(blk.id)}" class="portal-input px-2.5 py-1.5 text-[11px]">
@@ -231,15 +234,24 @@ export const BlockInspectorViewMethods = {
             }
           </div>
           ${
-            vm === 'calc'
+            vm === 'score'
               ? this.renderCalcFormulaEditor(state, {
                   fieldName: 'calcFormula',
-                  formulaVal: blk.calcFormula ?? '',
+                  formulaVal: blk.calcFormula || 'floor((@valor-10)/2)',
                   selfKey: blk.key,
-                  titleText: 'Fórmula de cálculo (solo lectura en ficha)',
-                  placeholderText: 'Ej: 10+@des o floor((@fue-10)/2)'
+                  titleText: 'Fórmula del bono (usa @valor)',
+                  placeholderText: 'Ej: floor((@valor-10)/2)',
+                  includeValorChip: true
                 })
-              : ''
+              : vm === 'calc'
+                ? this.renderCalcFormulaEditor(state, {
+                    fieldName: 'calcFormula',
+                    formulaVal: blk.calcFormula ?? '',
+                    selfKey: blk.key,
+                    titleText: 'Fórmula de cálculo (solo lectura en ficha)',
+                    placeholderText: 'Ej: 10+@des o floor((@fue-10)/2)'
+                  })
+                : ''
           }
           ${rm === 'custom' ? this.renderFormulaEditor(state, blk, 'Fórmula propia de tirada', `Ej: 2d6+@${blk.key}`, '') : ''}
           ${rm !== 'none' ? this.renderRollResultOptions(blk, { showInit: true }) : ''}
@@ -377,8 +389,6 @@ export const BlockInspectorViewMethods = {
             <code class="opacity-60 font-mono-tech text-[10px]">@${esc(blk.key)}</code>
           </span>
           <div class="flex items-center gap-1 shrink-0">
-            <button type="button" data-blk-move="${esc(blk.id)}:-1" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-lg" title="Mover antes">${SVG_ICONS.arrowLeft}</button>
-            <button type="button" data-blk-move="${esc(blk.id)}:1" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-lg" title="Mover después">${SVG_ICONS.arrowRight}</button>
             <button type="button" data-blk-del="${esc(blk.id)}" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-lg text-rose-400" title="Eliminar bloque">${SVG_ICONS.trash}</button>
             <button type="button" id="btnSysCloseInspector" class="portal-btn portal-btn-accent px-2.5 h-6 rounded-lg text-[10.5px] font-semibold">OK</button>
           </div>
@@ -394,12 +404,8 @@ export const BlockInspectorViewMethods = {
               ${fixedTargets.map((t) => `<option value="${esc(t.id)}" ${t.id === (blk.tabId || 'attrs') ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}
             </select>
           </label>
-          ${renderSegGroup('Tamaño en fila', 'grid-cols-5', [['1/4', '¼'], ['1/3', '⅓'], ['1/2', '½'], ['2/3', '⅔'], ['1/1', 'Todo']], Selector.resolveBlockSize(blk), 'data-blk-size')}
+          ${renderSegGroup('Grosor', 'grid-cols-2', [['0', 'Normal'], ['1', 'Compacto']], blk.compact ? '1' : '0', 'data-blk-compact')}
         </div>
-        <label class="inline-flex items-center gap-1.5 text-[10.5px] opacity-80 cursor-pointer select-none">
-          <input type="checkbox" data-blk-flag="compact" ${blk.compact ? 'checked' : ''} class="accent-violet-500 cursor-pointer" />
-          <span>Compacto (fila fina)</span>
-        </label>
         ${specificHtml}
       </div>
     `;
@@ -416,12 +422,23 @@ export const BlockInspectorViewMethods = {
       Service.removeSystemBlock(blkId);
     });
     [
-      ['[data-blk-move]', (el) => Service.moveSystemBlockOrder(blkId, Number(el.dataset.blkMove.split(':')[1]))],
-      ['[data-blk-size]', (el) => Service.updateSystemBlock(blkId, { size: el.dataset.blkSize })],
+      ['[data-blk-compact]', (el) => Service.updateSystemBlock(blkId, { compact: el.dataset.blkCompact === '1' })],
       ['[data-blk-text-rows]', (el) => Service.updateSystemBlock(blkId, { textRows: Number(el.dataset.blkTextRows) || 1 })],
       ['[data-blk-pip-shape]', (el) => Service.updateSystemBlock(blkId, { pipShape: el.dataset.blkPipShape })],
       ['[data-blk-pip-states]', (el) => Service.updateSystemBlock(blkId, { pipStates: Number(el.dataset.blkPipStates) || 1 })],
-      ['[data-blk-valuemode]', (el) => Service.updateSystemBlock(blkId, { valueMode: el.dataset.blkValuemode })],
+      ['[data-blk-valuemode]', (el) => {
+        const nextMode = el.dataset.blkValuemode;
+        const curBlk = Selector.getSystemSheetBlocks(Service.state, Service.getActiveEditSheetTypeId()).find((b) => b.id === blkId);
+        if (nextMode === 'score') {
+          Service.updateSystemBlock(blkId, {
+            valueMode: 'score',
+            calcFormula: curBlk?.calcFormula || 'floor((@valor-10)/2)',
+            showSign: curBlk?.showSign !== false
+          });
+          return;
+        }
+        Service.updateSystemBlock(blkId, { valueMode: nextMode });
+      }],
       ['[data-blk-maxmode]', (el) => Service.updateSystemBlock(blkId, { maxMode: el.dataset.blkMaxmode })],
       ['[data-blk-res-rollmode]', (el) => Service.updateSystemBlock(blkId, { rollMode: el.dataset.blkResRollmode })],
       ['[data-blk-textmode]', (el) => Service.updateSystemBlock(blkId, { textMode: el.dataset.blkTextmode })],

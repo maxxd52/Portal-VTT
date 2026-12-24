@@ -2,11 +2,12 @@
    SHEET BLOCKS VIEW: RENDERIZADO POLIMÓRFICO DE 3 BLOQUES (NÚMERO, RECURSO, TEXTO)
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261223b7';
-import { Service } from '../core/service.js?v=20261223b7';
+import { Selector } from '../core/selector.js?v=20261224b1';
+import { Service } from '../core/service.js?v=20261224b1';
+import { buildZoneRows } from '../utils/sheetLayoutModel.js?v=20261224b1';
 
 export const SheetBlocksViewMethods = {
-  renderSheetBlocksInto(containerEl, rawBlocks, tok, sysCfg, { sumTotal = false } = {}) {
+  renderSheetBlocksInto(containerEl, rawBlocks, tok, sysCfg, { sumTotal = false, editMode = false, zoneId = '', sheetRows = null } = {}) {
     if (!containerEl || !tok) return;
     const esc = (s) => this.escapeHtml(s);
     const blocks = (Array.isArray(rawBlocks) ? rawBlocks : [])
@@ -14,8 +15,14 @@ export const SheetBlocksViewMethods = {
       .filter(Boolean);
     const texts = tok.texts || {};
 
-    if (!blocks.length) {
-      containerEl.innerHTML = '<div class="text-[10px] opacity-55 text-center py-2">Sin bloques en esta zona (configuralos en Opciones → Sistema).</div>';
+    const resolvedZoneId = zoneId || blocks[0]?.tabId || 'attrs';
+    const rawRows = Array.isArray(sheetRows)
+      ? sheetRows
+      : (Array.isArray(sysCfg?.sheetRows) ? sysCfg.sheetRows : []);
+    const zoneRows = rawRows.filter((r) => r && (r.tabId || 'attrs') === resolvedZoneId);
+
+    if (!blocks.length && (!editMode || zoneRows.length === 0)) {
+      containerEl.innerHTML = '<div class="text-[10px] opacity-55 text-center py-2">Sin bloques en esta zona (agrega uno abajo).</div>';
       return;
     }
 
@@ -54,83 +61,96 @@ export const SheetBlocksViewMethods = {
       return `<span class="${cls}">${esc(blk.label)}</span>`;
     };
 
-    const cardsHtml = blocks
-      .map((blk) => {
-        const subSpan = Selector.resolveBlockGridSpan(blk);
-        const isCompact = Boolean(blk.compact);
-        const spanStyle = `grid-column: span ${subSpan} / span ${subSpan};`;
+    const renderBlockCard = (blk, subSpan, inColumn = false) => {
+      const isCompact = Boolean(blk.compact);
+      const spanStyle = inColumn ? '' : `grid-column: span ${subSpan} / span ${subSpan};`;
 
-        if (blk.kind === 'number') {
-          const isCalc = blk.valueMode === 'calc';
-          const isDie = blk.valueMode === 'die';
-          const isHidden = Boolean(blk.hideValue);
-          const val = Selector.resolveTokenBlockValue(evalState, tok, blk);
-          const canRoll = blk.rollMode !== 'none';
-          const rollHint = blk.rollMode === 'custom'
-            ? blk.formula
-            : isDie
-              ? `1d${val}`
-              : (sysCfg.rollFormula || '1d20+@stat');
-          const isWide = subSpan >= 6;
-          const showFormulaHint = canRoll && subSpan >= 8;
-          const isChecked = Boolean(blk.hasCheck && tok.blockChecks?.[blk.key]);
-          const checkBonus = Number(blk.checkBonus) || 0;
-          const checkDotHtml = blk.hasCheck
-            ? `<button type="button" data-blk-toggle-check="${esc(blk.key)}" class="w-4 h-4 rounded-full flex items-center justify-center shrink-0 transition-colors ${isChecked ? 'bg-violet-500/30 text-violet-300' : 'opacity-45 hover:opacity-90'}" title="Marca / Competencia (${checkBonus >= 0 ? `+${checkBonus}` : checkBonus})"><svg class="w-2.5 h-2.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="8" r="5"/>${isChecked ? '<circle cx="8" cy="8" r="2.4" fill="currentColor" stroke="none"/>' : ''}</svg></button>`
-            : '';
-          const checkBadgeHtml = isChecked && checkBonus !== 0
-            ? `<span class="text-[9.5px] font-mono-tech text-violet-300 font-semibold shrink-0">${checkBonus >= 0 ? `+${checkBonus}` : checkBonus}</span>`
-            : '';
+      if (blk.kind === 'number') {
+        const isCalc = blk.valueMode === 'calc';
+        const isScore = blk.valueMode === 'score';
+        const isDie = blk.valueMode === 'die';
+        const isHidden = Boolean(blk.hideValue);
+        const val = Selector.resolveTokenBlockValue(evalState, tok, blk);
+        const rawScore = isScore ? Selector.resolveTokenBlockRawScore(tok, blk) : val;
+        const scoreModTxt = `${(blk.showSign !== false && val >= 0) ? '+' : ''}${val}${blk.suffix || ''}`;
+        const canRoll = blk.rollMode !== 'none';
+        const rollHint = blk.rollMode === 'custom'
+          ? blk.formula
+          : isDie
+            ? `1d${val}`
+            : (sysCfg.rollFormula || '1d20+@stat');
+        const showFormulaHint = canRoll && subSpan >= 8;
+        const isChecked = Boolean(blk.hasCheck && tok.blockChecks?.[blk.key]);
+        const checkBonus = Number(blk.checkBonus) || 0;
+        const checkDotHtml = blk.hasCheck
+          ? `<button type="button" data-blk-toggle-check="${esc(blk.key)}" class="w-4 h-4 rounded-full flex items-center justify-center shrink-0 transition-colors ${isChecked ? 'bg-violet-500/30 text-violet-300' : 'opacity-45 hover:opacity-90'}" title="Marca / Competencia (${checkBonus >= 0 ? `+${checkBonus}` : checkBonus})"><svg class="w-2.5 h-2.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="8" r="5"/>${isChecked ? '<circle cx="8" cy="8" r="2.4" fill="currentColor" stroke="none"/>' : ''}</svg></button>`
+          : '';
+        const checkBadgeHtml = isChecked && checkBonus !== 0
+          ? `<span class="text-[9.5px] font-mono-tech text-violet-300 font-semibold shrink-0">${checkBonus >= 0 ? `+${checkBonus}` : checkBonus}</span>`
+          : '';
 
-          if (isHidden) {
-            const innerLbl = canRoll
-              ? `<button type="button" data-blk-roll-num="${esc(blk.id)}" class="flex-1 min-w-0 flex items-center ${isWide ? 'justify-between' : 'justify-center'} gap-1.5 hover:opacity-80 text-[11px] font-semibold" title="Tirar ${esc(blk.label)} (${esc(rollHint)})"><span class="inline-flex items-center gap-1 min-w-0 truncate"><span class="text-[10px] opacity-70 shrink-0">🎲</span><span class="truncate">${esc(blk.label)}</span></span>${showFormulaHint ? `<span class="text-[9.5px] font-mono-tech opacity-50 shrink-0">${esc(rollHint)}</span>` : ''}</button>`
-              : `<span class="flex-1 min-w-0 text-[11px] font-semibold opacity-80 truncate ${isWide ? 'text-left' : 'text-center'}">${esc(blk.label)}</span>`;
-            return `
-              <div style="${spanStyle}" class="portal-subpanel rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-1.5 min-w-0">
-                ${checkDotHtml}
-                ${innerLbl}
-                ${checkBadgeHtml}
-              </div>
-            `;
-          }
+        if (isHidden) {
+          const innerLbl = canRoll
+            ? `<button type="button" data-blk-roll-num="${esc(blk.id)}" class="flex-1 min-w-0 flex items-center justify-center gap-1.5 hover:opacity-80 text-[11px] font-semibold" title="Tirar ${esc(blk.label)} (${esc(rollHint)})"><span class="inline-flex items-center gap-1 min-w-0 truncate"><span class="text-[10px] opacity-70 shrink-0">🎲</span><span class="truncate">${esc(blk.label)}</span></span>${showFormulaHint ? `<span class="text-[9.5px] font-mono-tech opacity-50 shrink-0">${esc(rollHint)}</span>` : ''}</button>`
+            : `<span class="flex-1 min-w-0 text-[11px] font-semibold opacity-80 truncate text-center">${esc(blk.label)}</span>`;
+          return `
+            <div data-blk-id="${esc(blk.id)}" data-blk-compact="${isCompact ? '1' : '0'}" style="${spanStyle}" class="portal-subpanel rounded-xl px-2.5 ${isCompact ? 'py-0.5' : 'py-1.5'} flex items-center justify-between gap-1.5 min-w-0">
+              ${checkDotHtml}
+              ${innerLbl}
+              ${checkBadgeHtml}
+            </div>
+          `;
+        }
 
-          const fxBadge = isCalc ? '<span class="text-[8.5px] font-mono-tech opacity-55 shrink-0" title="Autocalculado">fx</span>' : '';
-          const lblInner = isWide
-            ? `<span class="flex items-center justify-between gap-2 min-w-0 w-full">
-                <span class="inline-flex items-center gap-1 min-w-0">${canRoll ? '<span class="text-[10px] opacity-60 shrink-0">🎲</span>' : ''}<span class="text-[11px] font-semibold opacity-80 truncate">${esc(blk.label)}</span>${fxBadge}</span>
-                ${showFormulaHint ? `<span class="text-[9.5px] font-mono-tech opacity-50 shrink-0">${esc(rollHint)}</span>` : ''}
-              </span>`
-            : `<span class="text-[9.5px] font-semibold opacity-75 tracking-wide truncate block">${esc(blk.label)}${isCalc ? ' <span class="opacity-55 font-mono-tech text-[8px]">fx</span>' : ''}</span>`;
-          const lblHtml = canRoll
-            ? `<button type="button" data-blk-roll-num="${esc(blk.id)}" class="${isWide ? 'flex-1 min-w-0 text-left' : 'w-full text-center'} hover:opacity-80" title="Tirar ${esc(blk.label)} (${esc(rollHint)})">${lblInner}</button>`
-            : `<span class="${isWide ? 'flex-1 min-w-0 text-left' : 'w-full text-center'}">${lblInner}</span>`;
+        const fxBadge = isCalc ? '<span class="text-[8.5px] font-mono-tech opacity-55 shrink-0" title="Autocalculado">fx</span>' : '';
+        const lblInner = `<span class="text-[9.5px] font-semibold opacity-75 tracking-wide truncate block">${esc(blk.label)}${isCalc ? ' <span class="opacity-55 font-mono-tech text-[8px]">fx</span>' : ''}</span>`;
+        const lblHtml = canRoll
+          ? `<button type="button" data-blk-roll-num="${esc(blk.id)}" class="w-full text-center hover:opacity-80" title="Tirar ${esc(blk.label)} (${esc(rollHint)})">${lblInner}</button>`
+          : `<span class="w-full text-center">${lblInner}</span>`;
 
-          let numDisplay = '';
-          if (isDie) {
-            numDisplay = `
-              <select data-blk-die="${esc(blk.key)}" class="portal-input ${isWide ? 'w-16 shrink-0' : 'w-full max-w-[64px]'} py-0.5 text-center text-xs font-mono-tech font-bold cursor-pointer">
+        let numDisplay = '';
+        if (isDie) {
+          numDisplay = `
+            <select data-blk-die="${esc(blk.key)}" class="portal-input w-full max-w-[64px] py-0.5 text-center text-xs font-mono-tech font-bold cursor-pointer">
+              ${[4, 6, 8, 10, 12, 20].map((d) => `<option value="${d}" ${val === d ? 'selected' : ''}>d${d}</option>`).join('')}
+            </select>`;
+        } else if (isScore) {
+          const scoreModEl = canRoll
+            ? `<button type="button" data-blk-roll-num="${esc(blk.id)}" class="min-w-[2.25rem] shrink-0 px-2 py-0.5 text-center text-sm font-bold tabular-nums rounded-md hover:opacity-85" style="background: var(--accent-soft); color: var(--accent-primary);" title="Tirar ${esc(blk.label)} (${esc(rollHint)})">${esc(scoreModTxt)}</button>`
+            : `<span data-blk-calc="${esc(blk.key)}" class="min-w-[2.25rem] shrink-0 px-2 py-0.5 text-center text-sm font-bold tabular-nums rounded-md select-none" style="background: var(--accent-soft); color: var(--accent-primary);" title="Bono calculado: ${esc(blk.calcFormula || 'floor((@valor-10)/2)')}">${esc(scoreModTxt)}</span>`;
+          numDisplay = `
+            <div class="inline-flex items-center justify-center gap-1.5 w-full">
+              <input type="number" data-blk-num="${esc(blk.key)}" value="${rawScore}" min="-99" max="999" class="portal-num-input w-10 text-center text-xs font-semibold tabular-nums bg-black/15 rounded-md py-0.5 outline-none" title="Valor base" />
+              ${scoreModEl}
+            </div>`;
+        } else if (isCalc) {
+          const calcTxt = `${blk.showSign && val >= 0 ? '+' : ''}${val}${blk.suffix || ''}`;
+          numDisplay = `<span data-blk-calc="${esc(blk.key)}" class="w-full max-w-[64px] text-center text-sm font-bold tabular-nums bg-black/15 rounded-md py-0.5 select-none opacity-90" title="Calculado: ${esc(blk.calcFormula || '0')}">${esc(calcTxt)}</span>`;
+        } else {
+          const signPrefix = blk.showSign && val >= 0 ? '<span class="text-xs font-bold opacity-70">+</span>' : '';
+          const suffixTxt = blk.suffix ? `<span class="text-[10px] opacity-65 shrink-0">${esc(blk.suffix)}</span>` : '';
+          numDisplay = `
+            <div class="inline-flex items-center justify-center gap-0.5 w-full">
+              ${signPrefix}
+              <input type="number" data-blk-num="${esc(blk.key)}" value="${val}" min="-99" max="999" class="portal-num-input w-full max-w-[56px] text-center text-sm font-bold tabular-nums bg-black/15 rounded-md py-0.5 outline-none" />
+              ${suffixTxt}
+            </div>`;
+        }
+
+        if (isCompact) {
+          const compactInp = isDie
+            ? `<select data-blk-die="${esc(blk.key)}" class="portal-input w-11 shrink-0 py-0 text-center text-[11px] font-mono-tech font-bold cursor-pointer">
                 ${[4, 6, 8, 10, 12, 20].map((d) => `<option value="${d}" ${val === d ? 'selected' : ''}>d${d}</option>`).join('')}
-              </select>`;
-          } else if (isCalc) {
-            const calcTxt = `${blk.showSign && val >= 0 ? '+' : ''}${val}${blk.suffix || ''}`;
-            numDisplay = `<span data-blk-calc="${esc(blk.key)}" class="${isWide ? 'min-w-[3.25rem] shrink-0 px-2' : 'w-full max-w-[64px]'} text-center text-sm font-bold tabular-nums bg-black/15 rounded-md py-0.5 select-none opacity-90" title="Calculado: ${esc(blk.calcFormula || '0')}">${esc(calcTxt)}</span>`;
-          } else {
-            const signPrefix = blk.showSign && val >= 0 ? '<span class="text-xs font-bold opacity-70">+</span>' : '';
-            const suffixTxt = blk.suffix ? `<span class="text-[10px] opacity-65 shrink-0">${esc(blk.suffix)}</span>` : '';
-            numDisplay = `
-              <div class="inline-flex items-center justify-center gap-0.5 ${isWide ? 'shrink-0' : 'w-full'}">
-                ${signPrefix}
-                <input type="number" data-blk-num="${esc(blk.key)}" value="${val}" min="-99" max="999" class="portal-num-input ${isWide ? 'w-14' : 'w-full max-w-[56px]'} text-center text-sm font-bold tabular-nums bg-black/15 rounded-md py-0.5 outline-none" />
-                ${suffixTxt}
-              </div>`;
-          }
-
-          if (isCompact) {
-            const compactInp = isDie
-              ? `<select data-blk-die="${esc(blk.key)}" class="portal-input w-11 shrink-0 py-0 text-center text-[11px] font-mono-tech font-bold cursor-pointer">
-                  ${[4, 6, 8, 10, 12, 20].map((d) => `<option value="${d}" ${val === d ? 'selected' : ''}>d${d}</option>`).join('')}
-                </select>`
+              </select>`
+            : isScore
+              ? `<div class="inline-flex items-center gap-1 shrink-0">
+                  <input type="number" data-blk-num="${esc(blk.key)}" value="${rawScore}" min="-99" max="999" class="portal-num-input portal-score-base w-8 text-center text-[10.5px] font-semibold tabular-nums bg-black/15 rounded py-0.5 outline-none" title="Valor base" />
+                  ${
+                    canRoll
+                      ? `<button type="button" data-blk-roll-num="${esc(blk.id)}" class="min-w-[1.9rem] shrink-0 px-1 text-center text-xs font-bold tabular-nums rounded py-0.5 hover:opacity-85" style="background: var(--accent-soft); color: var(--accent-primary);" title="Tirar ${esc(blk.label)} (${esc(rollHint)})">${esc(scoreModTxt)}</button>`
+                      : `<span data-blk-calc="${esc(blk.key)}" class="min-w-[1.9rem] shrink-0 px-1 text-center text-xs font-bold tabular-nums rounded py-0.5 select-none" style="background: var(--accent-soft); color: var(--accent-primary);" title="Bono calculado: ${esc(blk.calcFormula || 'floor((@valor-10)/2)')}">${esc(scoreModTxt)}</span>`
+                  }
+                </div>`
               : isCalc
                 ? `<span data-blk-calc="${esc(blk.key)}" class="min-w-[1.85rem] shrink-0 px-1 text-center text-xs font-bold tabular-nums bg-black/15 rounded py-0.5 select-none opacity-90" title="Calculado: ${esc(blk.calcFormula || '0')}">${esc(`${blk.showSign && val >= 0 ? '+' : ''}${val}${blk.suffix || ''}`)}</span>`
                 : `<div class="inline-flex items-center gap-0.5 shrink-0">
@@ -138,262 +158,288 @@ export const SheetBlocksViewMethods = {
                     <input type="number" data-blk-num="${esc(blk.key)}" value="${val}" min="-99" max="999" class="portal-num-input ${subSpan <= 3 ? 'w-7' : 'w-9'} text-center text-xs font-bold tabular-nums bg-black/15 rounded py-0.5 outline-none" />
                     ${blk.suffix ? `<span class="text-[9px] opacity-65 shrink-0">${esc(blk.suffix)}</span>` : ''}
                   </div>`;
-            const compactLbl = canRoll
-              ? `<button type="button" data-blk-roll-num="${esc(blk.id)}" class="flex-1 min-w-0 text-left text-[10px] font-semibold opacity-80 truncate hover:opacity-100" title="Tirar ${esc(blk.label)} (${esc(rollHint)})">${esc(blk.label)}</button>`
-              : `<span class="flex-1 min-w-0 text-left text-[10px] font-semibold opacity-80 truncate" title="${esc(blk.label)}">${esc(blk.label)}</span>`;
-            return `
-              <div style="${spanStyle}" class="portal-subpanel rounded-lg px-1.5 py-0.5 flex items-center justify-between gap-1 min-w-0">
-                ${checkDotHtml}
-                ${compactLbl}
-                ${checkBadgeHtml}
-                ${compactInp}
-              </div>
-            `;
-          }
-
-          if (isWide) {
-            return `
-              <div style="${spanStyle}" class="portal-subpanel rounded-xl px-2.5 py-1 flex items-center justify-between gap-2 min-w-0">
-                ${checkDotHtml}
-                ${lblHtml}
-                ${checkBadgeHtml}
-                ${numDisplay}
-              </div>
-            `;
-          }
+          const compactLbl = canRoll
+            ? `<button type="button" data-blk-roll-num="${esc(blk.id)}" class="flex-1 min-w-0 text-left text-[10px] font-semibold opacity-80 truncate hover:opacity-100" title="Tirar ${esc(blk.label)} (${esc(rollHint)})">${esc(blk.label)}</button>`
+            : `<span class="flex-1 min-w-0 text-left text-[10px] font-semibold opacity-80 truncate" title="${esc(blk.label)}">${esc(blk.label)}</span>`;
           return `
-            <div style="${spanStyle}" class="portal-subpanel rounded-xl p-1.5 flex flex-col items-center justify-center gap-1 min-w-0">
-              <div class="flex items-center justify-center gap-1 w-full min-w-0">
-                ${checkDotHtml}
-                ${lblHtml}
-              </div>
-              <div class="flex items-center justify-center gap-1 w-full">
-                ${numDisplay}
-                ${checkBadgeHtml}
-              </div>
+            <div data-blk-id="${esc(blk.id)}" data-blk-compact="${isCompact ? '1' : '0'}" style="${spanStyle}" class="portal-subpanel rounded-lg px-2 py-0.5 flex items-center justify-between gap-1 min-w-0">
+              ${checkDotHtml}
+              ${compactLbl}
+              ${checkBadgeHtml}
+              ${compactInp}
             </div>
           `;
         }
 
-        if (blk.kind === 'resource') {
-          const isHp = blk.key === 'hp';
-          const resObj = isHp ? null : ensureTokRes(blk);
-          const cur = isHp ? Math.max(0, Number(tok.hp) || 0) : Math.max(0, Number(resObj.cur) || 0);
-          const max = Selector.resolveResourceMax(evalState, tok, blk, resObj);
-          const color = blk.color || (isHp ? '#10b981' : '#8b5cf6');
-          const style = blk.resStyle || 'auto';
-          const maxPips = subSpan >= 8 ? 16 : 8;
-          const pipShape = ['circle', 'square', 'diamond'].includes(blk.pipShape) ? blk.pipShape : 'circle';
-          const pipStates = [1, 2, 3].includes(Number(blk.pipStates)) ? Number(blk.pipStates) : 1;
-          const usePips = max > 0 && style !== 'counter' && max <= maxPips && (style === 'pips' || (style === 'auto' && !isHp && max <= 6));
-          const isCounter = max === 0 || style === 'counter';
-          const pipsSource = isHp ? tok.hpPips : resObj?.pips;
-          const displayCur = usePips && pipStates > 1 && Array.isArray(pipsSource)
-            ? pipsSource.slice(0, max).filter((v) => v > 0).length
-            : cur;
-          const singleLineRes = !usePips && subSpan >= 12;
-          const pct = max > 0 ? Math.max(0, Math.min(100, Math.round((cur / max) * 100))) : 0;
-
-          let bodyHtml = '';
-          if (isCounter) {
-            bodyHtml = `
-              <div class="flex items-center justify-center gap-1.5">
-                <button type="button" data-blk-res-delta="${esc(blk.id)}:-1" class="portal-btn portal-panel w-5 h-5 p-0 rounded-full flex items-center justify-center shrink-0" aria-label="Restar"><svg class="w-2.5 h-2.5" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3.5 8h9" /></svg></button>
-                <input type="number" data-blk-res-cur="${esc(blk.id)}" value="${cur}" min="0" max="${max > 0 ? max : 999}" class="portal-num-input w-10 text-center text-xs font-bold tabular-nums bg-black/15 rounded-md py-0.5 outline-none" />
-                <button type="button" data-blk-res-delta="${esc(blk.id)}:1" class="portal-btn portal-panel w-5 h-5 p-0 rounded-full flex items-center justify-center shrink-0" aria-label="Sumar"><svg class="w-2.5 h-2.5" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" /></svg></button>
-              </div>
-            `;
-          } else if (usePips) {
-            const shapeCls = pipShape === 'square'
-              ? 'w-3.5 h-3.5 rounded-[3px]'
-              : pipShape === 'diamond'
-                ? 'w-3 h-3 rounded-[2px] rotate-45 mx-0.5'
-                : 'w-3.5 h-3.5 rounded-full';
-            const innerUnrotate = pipShape === 'diamond' ? '-rotate-45' : '';
-            const dots = Array.from({ length: max }, (_, idx) => {
-              const cellVal = pipStates > 1
-                ? (Array.isArray(pipsSource) ? (Number(pipsSource[idx]) || 0) : (idx < cur ? pipStates : 0))
-                : (idx < cur ? 1 : 0);
-              let fillStyle = 'background: transparent;';
-              let innerHtml = '';
-              let titleText = `${idx + 1}/${max}`;
-
-              if (pipStates === 1) {
-                fillStyle = `background: ${cellVal > 0 ? color : 'transparent'};`;
-              } else if (pipStates === 2) {
-                const stateNames = ['Vacío', 'Medio (½)', 'Lleno'];
-                titleText = `#${idx + 1} · ${stateNames[Math.min(2, cellVal)]}`;
-                fillStyle = cellVal >= 2
-                  ? `background: ${color};`
-                  : cellVal === 1
-                    ? `background: linear-gradient(135deg, ${color} 50%, transparent 50%);`
-                    : 'background: transparent;';
-              } else {
-                const stateNames = ['Vacío', 'Marca /', 'Marca ✕', 'Lleno'];
-                titleText = `#${idx + 1} · ${stateNames[Math.min(3, cellVal)]}`;
-                if (cellVal >= 3) {
-                  fillStyle = `background: ${color};`;
-                } else if (cellVal === 2) {
-                  fillStyle = 'background: transparent;';
-                  innerHtml = `<svg viewBox="0 0 12 12" class="w-full h-full ${innerUnrotate}"><path d="M2.5 9.5 L9.5 2.5 M2.5 2.5 L9.5 9.5" stroke="${color}" stroke-width="2" stroke-linecap="round"/></svg>`;
-                } else if (cellVal === 1) {
-                  fillStyle = 'background: transparent;';
-                  innerHtml = `<svg viewBox="0 0 12 12" class="w-full h-full ${innerUnrotate}"><path d="M2.5 9.5 L9.5 2.5" stroke="${color}" stroke-width="2" stroke-linecap="round"/></svg>`;
-                }
-              }
-
-              return `<button type="button" data-blk-res-pip="${esc(blk.id)}:${idx}:${pipStates}" class="${shapeCls} border inline-flex items-center justify-center transition-transform hover:scale-110 overflow-hidden" style="border-color:${color}; ${fillStyle}" title="${titleText}">${innerHtml}</button>`;
-            }).join('');
-            bodyHtml = `<div class="flex flex-wrap items-center ${pipShape === 'diamond' ? 'gap-1.5' : 'gap-1'} pt-0.5">${dots}</div>`;
-          } else {
-            bodyHtml = `
-              <div class="flex items-center justify-between gap-1">
-                <button type="button" data-blk-res-delta="${esc(blk.id)}:-1" class="portal-btn portal-panel w-5 h-5 p-0 rounded-full flex items-center justify-center shrink-0" aria-label="Restar"><svg class="w-2.5 h-2.5" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3.5 8h9" /></svg></button>
-                <div class="flex-1 h-1.5 rounded-full bg-black/25 overflow-hidden">
-                  <div class="h-full rounded-full transition-all" style="width:${pct}%; background:${color};"></div>
-                </div>
-                <button type="button" data-blk-res-delta="${esc(blk.id)}:1" class="portal-btn portal-panel w-5 h-5 p-0 rounded-full flex items-center justify-center shrink-0" aria-label="Sumar"><svg class="w-2.5 h-2.5" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" /></svg></button>
-              </div>
-            `;
-          }
-
-          const rightReadout = max === 0
-            ? '<span class="text-[9px] opacity-55 shrink-0">libre</span>'
-            : blk.editableMax && blk.maxMode === 'fixed'
-              ? `<div class="flex items-center gap-0.5 text-[10px] font-semibold tabular-nums shrink-0">
-                  <span>${displayCur}</span><span class="opacity-50">/</span>
-                  <input type="number" data-blk-res-max="${esc(blk.id)}" value="${max}" min="1" max="999" class="portal-num-input w-7 text-right bg-transparent outline-none" title="Máximo" />
-                </div>`
-              : `<span class="text-[10px] font-semibold tabular-nums opacity-85 shrink-0">${displayCur}/${max}</span>`;
-
-          const canRollRes = blk.rollMode === 'custom' && blk.formula;
-          const resNameHtml = canRollRes
-            ? `<button type="button" data-blk-roll-res="${esc(blk.id)}" class="text-[10px] font-medium truncate hover:opacity-80 text-left" title="Tirar ${esc(blk.label)} (${esc(blk.formula)})">🎲 ${esc(blk.label)}</button>`
-            : `<span class="text-[10px] font-medium truncate" title="${esc(blk.label)} · @${esc(blk.key)}">${esc(blk.label)}</span>`;
-
-          if (singleLineRes) {
-            return `
-              <div style="${spanStyle}" class="portal-subpanel rounded-xl px-2.5 py-1.5 flex items-center gap-2 min-w-0">
-                <span class="inline-flex items-center gap-1.5 min-w-0 max-w-[34%] shrink-0">
-                  <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${color};"></span>
-                  ${resNameHtml}
-                </span>
-                <div class="flex-1 min-w-0">${bodyHtml}</div>
-                ${rightReadout}
-              </div>
-            `;
-          }
-
-          return `
-            <div style="${spanStyle}" class="portal-subpanel rounded-xl ${isCompact ? 'px-2 py-1 gap-0.5' : 'px-2 py-1.5 gap-1'} flex flex-col justify-between min-w-0">
-              <div class="flex items-center justify-between gap-1">
-                <span class="inline-flex items-center gap-1 min-w-0">
-                  <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${color};"></span>
-                  ${resNameHtml}
-                </span>
-                ${rightReadout}
-              </div>
-              ${bodyHtml}
-            </div>
-          `;
-        }
-
-        const tm = blk.textMode || 'input';
-        const ca = blk.clickAction || 'none';
-
-        if (tm === 'fixed') {
-          const fixedSub = String(blk.fixedText || '').trim();
-          if (ca === 'roll') {
-            const showFormulaText = subSpan >= 6 && blk.formula;
-            return `
-              <button type="button" data-blk-roll-btn="${esc(blk.id)}" style="${spanStyle}" class="portal-btn portal-subpanel ${isCompact ? 'px-2 py-1 text-[10px]' : 'px-2.5 py-1.5 text-[10.5px]'} rounded-xl flex items-center ${showFormulaText ? 'justify-between' : 'justify-center'} gap-1.5 min-w-0 text-left" title="Tirar ${esc(blk.label)} (${esc(blk.formula || '1d20')})">
-                <span class="min-w-0 flex flex-col">
-                  <span class="font-semibold truncate">🎲 ${esc(blk.label)}</span>
-                  ${fixedSub ? `<span class="text-[9px] opacity-65 truncate font-normal">${esc(fixedSub)}</span>` : ''}
-                </span>
-                ${showFormulaText ? `<span class="text-[9.5px] font-mono-tech opacity-65 shrink-0">${esc(blk.formula)}</span>` : ''}
-              </button>
-            `;
-          }
-          if (ca === 'announce') {
-            return `
-              <button type="button" data-blk-announce="${esc(blk.id)}" style="${spanStyle}" class="portal-btn portal-subpanel ${isCompact ? 'px-2 py-1' : 'px-2.5 py-1.5'} rounded-xl flex flex-col items-start justify-center gap-0.5 text-left min-w-0" title="Anunciar en mesa">
-                <span class="${isCompact ? 'text-[10px]' : 'text-[11px]'} font-semibold truncate w-full">${esc(blk.label)}</span>
-                ${fixedSub ? `<span class="text-[10px] opacity-70 leading-snug w-full truncate font-normal">${esc(fixedSub)}</span>` : ''}
-              </button>
-            `;
-          }
-          if (fixedSub) {
-            return `
-              <div style="${spanStyle}" class="portal-subpanel rounded-xl ${isCompact ? 'px-2 py-1' : 'px-2.5 py-1.5'} flex flex-col justify-center gap-0.5 text-left min-w-0">
-                <span class="text-[9.5px] font-semibold opacity-65 tracking-wide truncate">${esc(blk.label)}</span>
-                <span class="${isCompact ? 'text-[10px]' : 'text-[11px]'} font-medium leading-snug break-words">${esc(fixedSub)}</span>
-              </div>
-            `;
-          }
-          return `
-            <div style="${spanStyle}" class="px-1 pt-1.5 pb-0.5 flex items-center gap-2 min-w-0">
-              <span class="text-[10px] font-bold uppercase tracking-wider opacity-60 truncate">${esc(blk.label)}</span>
-              <span class="flex-1 h-px" style="background: var(--hairline);"></span>
-            </div>
-          `;
-        }
-
-        if (tm === 'select') {
-          const curVal = String(texts[blk.key] || '');
-          const opts = Array.isArray(blk.options) ? blk.options : [];
-          const hasCur = !curVal || opts.includes(curVal);
-          const isInline = isCompact || subSpan >= 8;
-          return `
-            <div style="${spanStyle}" class="portal-subpanel rounded-xl ${isCompact ? 'px-2 py-0.5 flex items-center gap-1.5' : isInline ? 'px-2.5 py-1 flex items-center gap-2' : 'px-2 py-1.5 flex flex-col justify-center gap-0.5'} text-left min-w-0">
-              ${renderTextHeaderBtn(blk, `${isCompact ? 'text-[10px] opacity-75 shrink-0 max-w-[40%]' : isInline ? 'text-[10.5px] opacity-75 shrink-0 max-w-[38%]' : 'text-[9.5px] opacity-65'} font-semibold tracking-wide truncate text-left`)}
-              <select data-blk-text="${esc(blk.key)}" class="portal-input px-1.5 ${isCompact ? 'py-0 text-[10.5px]' : 'py-0.5 text-[11px]'} font-medium flex-1 min-w-0 cursor-pointer">
-                <option value="">—</option>
-                ${!hasCur ? `<option value="${esc(curVal)}" selected>${esc(curVal)}</option>` : ''}
-                ${opts.map((o) => `<option value="${esc(o)}" ${curVal === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}
-              </select>
-            </div>
-          `;
-        }
-
-        if (tm === 'tags') {
-          const tags = String(texts[blk.key] || '').split('\n').map((s) => s.trim()).filter(Boolean);
-          const tagsHtml = tags.length
-            ? `<div class="flex flex-wrap gap-1">${tags
-                .map((tag, tIdx) => {
-                  const tagText = ca === 'announce'
-                    ? `<button type="button" data-blk-tag-announce="${esc(blk.id)}:${tIdx}" class="hover:opacity-80 text-left truncate max-w-[140px]" title="Anunciar en mesa">${esc(tag)}</button>`
-                    : `<span class="truncate max-w-[140px]">${esc(tag)}</span>`;
-                  return `<span class="portal-roll-pill inline-flex items-center gap-1 text-[10px]">${tagText}<button type="button" data-blk-tag-rm="${esc(blk.key)}:${tIdx}" class="opacity-60 hover:opacity-100 leading-none" title="Quitar">×</button></span>`;
-                })
-                .join('')}</div>`
-            : '';
-          return `
-            <div style="${spanStyle}" class="portal-subpanel rounded-xl px-2.5 py-2 flex flex-col gap-1.5 text-left min-w-0">
-              ${renderTextHeaderBtn(blk, 'text-[10px] font-semibold opacity-70 tracking-wide truncate text-left')}
-              ${tagsHtml}
-              <input type="text" data-blk-tag-add="${esc(blk.key)}" placeholder="${esc(blk.placeholder || 'Añadir y Enter...')}" class="portal-input px-2 py-1 text-[10.5px]" />
-            </div>
-          `;
-        }
-
-        const textRows = subSpan >= 12 ? Math.max(1, Math.min(5, Number(blk.textRows) || 1)) : 1;
-        if (textRows > 1) {
-          return `
-            <div style="${spanStyle}" class="portal-subpanel rounded-xl px-2.5 py-2 flex flex-col gap-1 text-left min-w-0">
-              ${renderTextHeaderBtn(blk, 'text-[10px] font-semibold opacity-70 tracking-wide truncate text-left')}
-              <textarea data-blk-text="${esc(blk.key)}" rows="${textRows}" placeholder="${esc(blk.placeholder || '...')}" class="w-full text-[11px] font-medium leading-relaxed bg-black/15 rounded-lg px-2 py-1.5 border border-white/10 focus:border-violet-400 outline-none resize-y">${esc(texts[blk.key] || '')}</textarea>
-            </div>
-          `;
-        }
-
-        const isInlineText = isCompact || subSpan >= 8;
         return `
-          <div style="${spanStyle}" class="portal-subpanel rounded-xl ${isCompact ? 'px-2 py-0.5 flex items-center gap-1.5' : isInlineText ? 'px-2.5 py-1 flex items-center gap-2' : 'px-2 py-1.5 flex flex-col justify-center gap-0.5'} text-left min-w-0">
-            ${renderTextHeaderBtn(blk, `${isCompact ? 'text-[10px] opacity-75 shrink-0 max-w-[40%]' : isInlineText ? 'text-[10.5px] opacity-75 shrink-0 max-w-[38%]' : 'text-[9.5px] opacity-65'} font-semibold tracking-wide truncate text-left`)}
-            <input type="text" data-blk-text="${esc(blk.key)}" value="${esc(texts[blk.key] || '')}" placeholder="${esc(blk.placeholder || '...')}" class="${isInlineText ? `flex-1 min-w-0 border-white/10 ${isCompact ? 'py-0' : 'py-0.5'}` : 'w-full border-transparent'} ${isCompact ? 'text-[10.5px]' : 'text-[11px]'} font-medium bg-transparent border-b focus:border-violet-400 outline-none" />
+          <div data-blk-id="${esc(blk.id)}" data-blk-compact="${isCompact ? '1' : '0'}" style="${spanStyle}" class="portal-subpanel rounded-xl p-1.5 flex flex-col items-center justify-center gap-1 min-w-0">
+            <div class="flex items-center justify-center gap-1 w-full min-w-0">
+              ${checkDotHtml}
+              ${lblHtml}
+            </div>
+            <div class="flex items-center justify-center gap-1 w-full">
+              ${numDisplay}
+              ${checkBadgeHtml}
+            </div>
           </div>
         `;
+      }
+
+      if (blk.kind === 'resource') {
+        const isHp = blk.key === 'hp';
+        const resObj = isHp ? null : ensureTokRes(blk);
+        const cur = isHp ? Math.max(0, Number(tok.hp) || 0) : Math.max(0, Number(resObj.cur) || 0);
+        const max = Selector.resolveResourceMax(evalState, tok, blk, resObj);
+        const color = blk.color || (isHp ? '#10b981' : '#8b5cf6');
+        const style = blk.resStyle || 'auto';
+        const maxPips = subSpan >= 8 ? 16 : 8;
+        const pipShape = ['circle', 'square', 'diamond'].includes(blk.pipShape) ? blk.pipShape : 'circle';
+        const pipStates = [1, 2, 3].includes(Number(blk.pipStates)) ? Number(blk.pipStates) : 1;
+        const usePips = max > 0 && style !== 'counter' && max <= maxPips && (style === 'pips' || (style === 'auto' && !isHp && max <= 6));
+        const isCounter = max === 0 || style === 'counter';
+        const pipsSource = isHp ? tok.hpPips : resObj?.pips;
+        const displayCur = usePips && pipStates > 1 && Array.isArray(pipsSource)
+          ? pipsSource.slice(0, max).filter((v) => v > 0).length
+          : cur;
+        const singleLineRes = isCompact;
+        const pct = max > 0 ? Math.max(0, Math.min(100, Math.round((cur / max) * 100))) : 0;
+
+        let bodyHtml = '';
+        if (isCounter) {
+          bodyHtml = `
+            <div class="flex items-center justify-center gap-1.5">
+              <button type="button" data-blk-res-delta="${esc(blk.id)}:-1" class="portal-btn portal-panel w-5 h-5 p-0 rounded-full flex items-center justify-center shrink-0" aria-label="Restar"><svg class="w-2.5 h-2.5" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3.5 8h9" /></svg></button>
+              <input type="number" data-blk-res-cur="${esc(blk.id)}" value="${cur}" min="0" max="${max > 0 ? max : 999}" class="portal-num-input w-10 text-center text-xs font-bold tabular-nums bg-black/15 rounded-md py-0.5 outline-none" />
+              <button type="button" data-blk-res-delta="${esc(blk.id)}:1" class="portal-btn portal-panel w-5 h-5 p-0 rounded-full flex items-center justify-center shrink-0" aria-label="Sumar"><svg class="w-2.5 h-2.5" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" /></svg></button>
+            </div>
+          `;
+        } else if (usePips) {
+          const shapeCls = pipShape === 'square'
+            ? 'w-3.5 h-3.5 rounded-[3px]'
+            : pipShape === 'diamond'
+              ? 'w-3 h-3 rounded-[2px] rotate-45 mx-0.5'
+              : 'w-3.5 h-3.5 rounded-full';
+          const innerUnrotate = pipShape === 'diamond' ? '-rotate-45' : '';
+          const dots = Array.from({ length: max }, (_, idx) => {
+            const cellVal = pipStates > 1
+              ? (Array.isArray(pipsSource) ? (Number(pipsSource[idx]) || 0) : (idx < cur ? pipStates : 0))
+              : (idx < cur ? 1 : 0);
+            let fillStyle = 'background: transparent;';
+            let innerHtml = '';
+            let titleText = `${idx + 1}/${max}`;
+
+            if (pipStates === 1) {
+              fillStyle = `background: ${cellVal > 0 ? color : 'transparent'};`;
+            } else if (pipStates === 2) {
+              const stateNames = ['Vacío', 'Medio (½)', 'Lleno'];
+              titleText = `#${idx + 1} · ${stateNames[Math.min(2, cellVal)]}`;
+              fillStyle = cellVal >= 2
+                ? `background: ${color};`
+                : cellVal === 1
+                  ? `background: linear-gradient(135deg, ${color} 50%, transparent 50%);`
+                  : 'background: transparent;';
+            } else {
+              const stateNames = ['Vacío', 'Marca /', 'Marca ✕', 'Lleno'];
+              titleText = `#${idx + 1} · ${stateNames[Math.min(3, cellVal)]}`;
+              if (cellVal >= 3) {
+                fillStyle = `background: ${color};`;
+              } else if (cellVal === 2) {
+                fillStyle = 'background: transparent;';
+                innerHtml = `<svg viewBox="0 0 12 12" class="w-full h-full ${innerUnrotate}"><path d="M2.5 9.5 L9.5 2.5 M2.5 2.5 L9.5 9.5" stroke="${color}" stroke-width="2" stroke-linecap="round"/></svg>`;
+              } else if (cellVal === 1) {
+                fillStyle = 'background: transparent;';
+                innerHtml = `<svg viewBox="0 0 12 12" class="w-full h-full ${innerUnrotate}"><path d="M2.5 9.5 L9.5 2.5" stroke="${color}" stroke-width="2" stroke-linecap="round"/></svg>`;
+              }
+            }
+
+            return `<button type="button" data-blk-res-pip="${esc(blk.id)}:${idx}:${pipStates}" class="${shapeCls} border inline-flex items-center justify-center transition-transform hover:scale-110 overflow-hidden" style="border-color:${color}; ${fillStyle}" title="${titleText}">${innerHtml}</button>`;
+          }).join('');
+          bodyHtml = `<div class="flex flex-wrap items-center ${pipShape === 'diamond' ? 'gap-1.5' : 'gap-1'} pt-0.5">${dots}</div>`;
+        } else {
+          bodyHtml = `
+            <div class="flex items-center justify-between gap-1">
+              <button type="button" data-blk-res-delta="${esc(blk.id)}:-1" class="portal-btn portal-panel w-5 h-5 p-0 rounded-full flex items-center justify-center shrink-0" aria-label="Restar"><svg class="w-2.5 h-2.5" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3.5 8h9" /></svg></button>
+              <div class="portal-res-bar-track flex-1 h-1.5 rounded-full bg-black/25 overflow-hidden">
+                <div class="h-full rounded-full transition-all" style="width:${pct}%; background:${color};"></div>
+              </div>
+              <button type="button" data-blk-res-delta="${esc(blk.id)}:1" class="portal-btn portal-panel w-5 h-5 p-0 rounded-full flex items-center justify-center shrink-0" aria-label="Sumar"><svg class="w-2.5 h-2.5" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" /></svg></button>
+            </div>
+          `;
+        }
+
+        const rightReadout = max === 0
+          ? '<span class="text-[9px] opacity-55 shrink-0">libre</span>'
+          : blk.editableMax && blk.maxMode === 'fixed'
+            ? `<div class="flex items-center gap-0.5 text-[10px] font-semibold tabular-nums shrink-0">
+                <span>${displayCur}</span><span class="opacity-50">/</span>
+                <input type="number" data-blk-res-max="${esc(blk.id)}" value="${max}" min="1" max="999" class="portal-num-input w-7 text-right bg-transparent outline-none" title="Máximo" />
+              </div>`
+            : `<span class="text-[10px] font-semibold tabular-nums opacity-85 shrink-0">${displayCur}/${max}</span>`;
+
+        const canRollRes = blk.rollMode === 'custom' && blk.formula;
+        const resNameHtml = canRollRes
+          ? `<button type="button" data-blk-roll-res="${esc(blk.id)}" class="text-[10px] font-medium truncate hover:opacity-80 text-left" title="Tirar ${esc(blk.label)} (${esc(blk.formula)})">🎲 ${esc(blk.label)}</button>`
+          : `<span class="text-[10px] font-medium truncate" title="${esc(blk.label)} · @${esc(blk.key)}">${esc(blk.label)}</span>`;
+
+        if (singleLineRes) {
+          const bgFillHtml = !isCounter && !usePips && max > 0
+            ? `<div class="portal-res-bg-fill" style="width:${pct}%; background:${color};"></div>`
+            : '';
+          return `
+            <div data-blk-id="${esc(blk.id)}" data-blk-compact="${isCompact ? '1' : '0'}" style="${spanStyle}" class="portal-subpanel portal-res-compact relative overflow-hidden rounded-lg px-2 py-0.5 flex items-center gap-1.5 min-w-0">
+              ${bgFillHtml}
+              <span class="portal-res-label relative z-[1] inline-flex items-center gap-1 min-w-0 max-w-[38%] shrink-0">
+                <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${color};"></span>
+                ${resNameHtml}
+              </span>
+              <div class="portal-res-controls relative z-[1] flex-1 min-w-0">${bodyHtml}</div>
+              <span class="relative z-[1] shrink-0">${rightReadout}</span>
+            </div>
+          `;
+        }
+
+        return `
+          <div data-blk-id="${esc(blk.id)}" data-blk-compact="${isCompact ? '1' : '0'}" style="${spanStyle}" class="portal-subpanel rounded-xl ${isCompact ? 'px-2 py-1 gap-1' : 'px-2 py-1.5 gap-1.5'} flex flex-col justify-center min-w-0">
+            <div class="flex items-center justify-between gap-1">
+              <span class="inline-flex items-center gap-1 min-w-0">
+                <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${color};"></span>
+                ${resNameHtml}
+              </span>
+              ${rightReadout}
+            </div>
+            ${bodyHtml}
+          </div>
+        `;
+      }
+
+      const tm = blk.textMode || 'input';
+      const ca = blk.clickAction || 'none';
+
+      if (tm === 'fixed') {
+        const fixedSub = String(blk.fixedText || '').trim();
+        if (ca === 'roll') {
+          const showFormulaText = subSpan >= 6 && blk.formula;
+          return `
+            <button type="button" data-blk-id="${esc(blk.id)}" data-blk-compact="${isCompact ? '1' : '0'}" data-blk-roll-btn="${esc(blk.id)}" style="${spanStyle}" class="portal-btn portal-subpanel ${isCompact ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1.5 text-[10.5px]'} rounded-xl flex items-center ${showFormulaText ? 'justify-between' : 'justify-center'} gap-1.5 min-w-0 text-left" title="Tirar ${esc(blk.label)} (${esc(blk.formula || '1d20')})">
+              <span class="min-w-0 flex ${isCompact ? 'items-center gap-1.5' : 'flex-col'}">
+                <span class="font-semibold truncate">🎲 ${esc(blk.label)}</span>
+                ${fixedSub ? `<span class="text-[9px] opacity-65 truncate font-normal">${esc(fixedSub)}</span>` : ''}
+              </span>
+              ${showFormulaText ? `<span class="portal-roll-hint text-[9.5px] font-mono-tech opacity-65 shrink-0">${esc(blk.formula)}</span>` : ''}
+            </button>
+          `;
+        }
+        if (ca === 'announce') {
+          return `
+            <button type="button" data-blk-id="${esc(blk.id)}" data-blk-compact="${isCompact ? '1' : '0'}" data-blk-announce="${esc(blk.id)}" style="${spanStyle}" class="portal-btn portal-subpanel ${isCompact ? 'px-2 py-0.5 flex items-center justify-between gap-1.5' : 'px-2.5 py-1.5 flex flex-col items-start justify-center gap-0.5'} rounded-xl text-left min-w-0" title="Anunciar en mesa">
+              <span class="${isCompact ? 'text-[10px] shrink-0' : 'text-[11px] w-full'} font-semibold truncate">${esc(blk.label)}</span>
+              ${fixedSub ? `<span class="text-[10px] opacity-70 leading-snug ${isCompact ? 'truncate' : 'w-full truncate'} font-normal">${esc(fixedSub)}</span>` : ''}
+            </button>
+          `;
+        }
+        if (fixedSub) {
+          return `
+            <div data-blk-id="${esc(blk.id)}" data-blk-compact="${isCompact ? '1' : '0'}" style="${spanStyle}" class="portal-subpanel rounded-xl ${isCompact ? 'px-2 py-0.5 flex items-center justify-between gap-1.5' : 'px-2.5 py-1.5 flex flex-col justify-center gap-0.5'} text-left min-w-0">
+              <span class="${isCompact ? 'text-[10px] opacity-75 shrink-0 max-w-[40%]' : 'text-[9.5px] opacity-65'} font-semibold tracking-wide truncate">${esc(blk.label)}</span>
+              <span class="${isCompact ? 'text-[10px] truncate' : 'text-[11px] leading-snug break-words'} font-medium">${esc(fixedSub)}</span>
+            </div>
+          `;
+        }
+        return `
+          <div data-blk-id="${esc(blk.id)}" data-blk-compact="${isCompact ? '1' : '0'}" data-blk-divider="1" style="${spanStyle}" class="px-1 pt-1.5 pb-0.5 flex items-center gap-2 min-w-0">
+            <span class="text-[10px] font-bold uppercase tracking-wider opacity-60 truncate">${esc(blk.label)}</span>
+            <span class="flex-1 h-px" style="background: var(--hairline);"></span>
+          </div>
+        `;
+      }
+
+      if (tm === 'select') {
+        const curVal = String(texts[blk.key] || '');
+        const opts = Array.isArray(blk.options) ? blk.options : [];
+        const hasCur = !curVal || opts.includes(curVal);
+        const isInline = isCompact;
+        return `
+          <div data-blk-id="${esc(blk.id)}" data-blk-compact="${isCompact ? '1' : '0'}" style="${spanStyle}" class="portal-subpanel rounded-xl ${isCompact ? 'px-2 py-0.5 flex items-center gap-1.5' : isInline ? 'px-2.5 py-1 flex items-center gap-2' : 'px-2 py-1.5 flex flex-col justify-center gap-0.5'} text-left min-w-0">
+            ${renderTextHeaderBtn(blk, `${isCompact ? 'text-[10px] opacity-75 shrink-0 max-w-[40%]' : isInline ? 'text-[10.5px] opacity-75 shrink-0 max-w-[38%]' : 'text-[9.5px] opacity-65'} font-semibold tracking-wide truncate text-left`)}
+            <select data-blk-text="${esc(blk.key)}" class="portal-input px-1.5 ${isCompact ? 'py-0 text-[10.5px]' : 'py-0.5 text-[11px]'} font-medium flex-1 min-w-0 cursor-pointer">
+              <option value="">—</option>
+              ${!hasCur ? `<option value="${esc(curVal)}" selected>${esc(curVal)}</option>` : ''}
+              ${opts.map((o) => `<option value="${esc(o)}" ${curVal === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}
+            </select>
+          </div>
+        `;
+      }
+
+      if (tm === 'tags') {
+        const tags = String(texts[blk.key] || '').split('\n').map((s) => s.trim()).filter(Boolean);
+        const tagsHtml = tags.length
+          ? `<div class="flex flex-wrap gap-1">${tags
+              .map((tag, tIdx) => {
+                const tagText = ca === 'announce'
+                  ? `<button type="button" data-blk-tag-announce="${esc(blk.id)}:${tIdx}" class="hover:opacity-80 text-left truncate max-w-[140px]" title="Anunciar en mesa">${esc(tag)}</button>`
+                  : `<span class="truncate max-w-[140px]">${esc(tag)}</span>`;
+                return `<span class="portal-roll-pill inline-flex items-center gap-1 text-[10px]">${tagText}<button type="button" data-blk-tag-rm="${esc(blk.key)}:${tIdx}" class="opacity-60 hover:opacity-100 leading-none" title="Quitar">×</button></span>`;
+              })
+              .join('')}</div>`
+          : '';
+        return `
+          <div data-blk-id="${esc(blk.id)}" data-blk-compact="${isCompact ? '1' : '0'}" style="${spanStyle}" class="portal-subpanel rounded-xl px-2.5 py-2 flex flex-col gap-1.5 text-left min-w-0">
+            ${renderTextHeaderBtn(blk, 'text-[10px] font-semibold opacity-70 tracking-wide truncate text-left')}
+            ${tagsHtml}
+            <input type="text" data-blk-tag-add="${esc(blk.key)}" placeholder="${esc(blk.placeholder || 'Añadir y Enter...')}" class="portal-input px-2 py-1 text-[10.5px]" />
+          </div>
+        `;
+      }
+
+      const textRows = subSpan >= 12 ? Math.max(1, Math.min(5, Number(blk.textRows) || 1)) : 1;
+      if (textRows > 1) {
+        return `
+          <div data-blk-id="${esc(blk.id)}" data-blk-compact="${isCompact ? '1' : '0'}" style="${spanStyle}" class="portal-subpanel rounded-xl px-2.5 py-2 flex flex-col gap-1 text-left min-w-0">
+            ${renderTextHeaderBtn(blk, 'text-[10px] font-semibold opacity-70 tracking-wide truncate text-left')}
+            <textarea data-blk-text="${esc(blk.key)}" rows="${textRows}" placeholder="${esc(blk.placeholder || '...')}" class="w-full text-[11px] font-medium leading-relaxed bg-black/15 rounded-lg px-2 py-1.5 border border-white/10 focus:border-violet-400 outline-none resize-y">${esc(texts[blk.key] || '')}</textarea>
+          </div>
+        `;
+      }
+
+      const isInlineText = isCompact;
+      return `
+        <div data-blk-id="${esc(blk.id)}" data-blk-compact="${isCompact ? '1' : '0'}" style="${spanStyle}" class="portal-subpanel rounded-xl ${isCompact ? 'px-2 py-0.5 flex items-center gap-1.5' : isInlineText ? 'px-2.5 py-1 flex items-center gap-2' : 'px-2 py-1.5 flex flex-col justify-center gap-0.5'} text-left min-w-0">
+          ${renderTextHeaderBtn(blk, `${isCompact ? 'text-[10px] opacity-75 shrink-0 max-w-[40%]' : isInlineText ? 'text-[10.5px] opacity-75 shrink-0 max-w-[38%]' : 'text-[9.5px] opacity-65'} font-semibold tracking-wide truncate text-left`)}
+          <input type="text" data-blk-text="${esc(blk.key)}" value="${esc(texts[blk.key] || '')}" placeholder="${esc(blk.placeholder || '...')}" class="${isInlineText ? `flex-1 min-w-0 border-white/10 ${isCompact ? 'py-0' : 'py-0.5'}` : 'w-full border-transparent'} ${isCompact ? 'text-[10.5px]' : 'text-[11px]'} font-medium bg-transparent border-b focus:border-violet-400 outline-none" />
+        </div>
+      `;
+    };
+
+    const rows = buildZoneRows(blocks, zoneRows, (b) => Selector.resolveBlockGridSpan(b));
+    const visibleRows = editMode
+      ? rows
+      : rows.filter((r) => r.columns.some((col) => col.length > 0));
+
+    const blockUnits = (blk) => {
+      if (blk.compact) return 1;
+      if (blk.kind === 'text' && blk.textMode === 'tags') return 3;
+      if (blk.kind === 'text' && (Number(blk.textRows) || 1) > 1) return Math.max(2, Number(blk.textRows) || 2);
+      return 2;
+    };
+
+    const bandsHtml = visibleRows
+      .map((row) => {
+        const colUnits = row.columns.map((col) => col.reduce((sum, b) => sum + blockUnits(b), 0));
+        const rowMaxUnits = Math.max(0, ...colUnits);
+        const colsHtml = row.columns
+          .map((colBlocks, colIdx) => {
+            const colSpan = row.colSpans[colIdx] || 6;
+            const slotAttr = editMode ? ` data-sys-slot="${esc(resolvedZoneId)}:${esc(row.id)}:${colIdx}"` : '';
+            const slotCls = editMode ? 'portal-slot-box ' : '';
+            const allCompact = colBlocks.length > 0 && colBlocks.every((b) => Boolean(b.compact));
+            const hasEmptyUnits = allCompact && colUnits[colIdx] < rowMaxUnits;
+            const cardsHtml = colBlocks.length
+              ? `${colBlocks.map((blk) => renderBlockCard(blk, colSpan, true)).join('')}${editMode && hasEmptyUnits ? '<div class="portal-slot-empty portal-slot-tail">Arrastra aquí</div>' : ''}`
+              : (editMode ? '<div class="portal-slot-empty">Arrastra aquí</div>' : '');
+            return `<div data-sheet-band-col="${colIdx}"${slotAttr} class="${slotCls}flex flex-col gap-1.5 min-w-0" style="grid-column: span ${colSpan} / span ${colSpan};">${cardsHtml}</div>`;
+          })
+          .join('');
+        return `<div data-sheet-band-id="${esc(row.id)}" data-sheet-band-layout="${esc(row.layout)}" class="grid gap-1.5 items-stretch" style="grid-template-columns: repeat(12, minmax(0, 1fr));">${colsHtml}</div>`;
       })
       .join('');
 
@@ -404,8 +450,8 @@ export const SheetBlocksViewMethods = {
     );
 
     containerEl.innerHTML = `
-      <div class="grid gap-1.5 items-stretch" style="grid-template-columns: repeat(12, minmax(0, 1fr));">
-        ${cardsHtml}
+      <div class="flex flex-col gap-1.5">
+        ${bandsHtml}
       </div>
       ${
         sumTotal && numBlocks.length > 0

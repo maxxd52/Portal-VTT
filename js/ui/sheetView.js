@@ -2,16 +2,16 @@
    SHEET VIEW: FICHA DE PERSONAJE, ATRIBUTOS, HABILIDADES, RASGOS E INVENTARIO
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261223b7';
-import { Service } from '../core/service.js?v=20261223b7';
+import { Selector } from '../core/selector.js?v=20261224b1';
+import { Service } from '../core/service.js?v=20261224b1';
 import {
   displayValueToMeters,
   formatDistance,
   hasExplicitTokenVision,
   metersToDisplayValue,
   resolveTokenLightMeters
-} from '../utils/lightingModel.js?v=20261223b7';
-import { clampTokenSize } from '../utils/tokenTemplateSync.js?v=20261223b7';
+} from '../utils/lightingModel.js?v=20261224b1';
+import { clampTokenSize } from '../utils/tokenTemplateSync.js?v=20261224b1';
 
 export const SheetViewMethods = {
   bindSheetEvents() {
@@ -550,7 +550,10 @@ export const SheetViewMethods = {
       if (hasBlocks) {
         const hdrBlocks = sysBlocks.filter((b) => (b.tabId || 'attrs') === 'header');
         if (hdrBlocks.length) {
-          this.renderSheetBlocksInto(this.els.sheetHeaderFixedRow, hdrBlocks, tok, tokSysCfg);
+          this.renderSheetBlocksInto(this.els.sheetHeaderFixedRow, hdrBlocks, tok, tokSysCfg, {
+            zoneId: 'header',
+            sheetRows: Selector.getSystemSheetRows(state, tok)
+          });
         } else {
           this.els.sheetHeaderFixedRow.innerHTML = '';
         }
@@ -616,9 +619,17 @@ export const SheetViewMethods = {
             blkWrap.className = 'sheet-attrs-extras flex flex-col gap-1.5';
             paneEl.appendChild(blkWrap);
           }
-          this.renderSheetBlocksInto(blkWrap, tabBlocks, tok, tokSysCfg, { sumTotal: targetTabObj.sumTotal });
+          this.renderSheetBlocksInto(blkWrap, tabBlocks, tok, tokSysCfg, {
+            sumTotal: targetTabObj.sumTotal,
+            zoneId: targetTabObj.id,
+            sheetRows: Selector.getSystemSheetRows(state, tok)
+          });
         } else {
-          this.renderSheetBlocksInto(paneEl, tabBlocks, tok, tokSysCfg, { sumTotal: targetTabObj.sumTotal });
+          this.renderSheetBlocksInto(paneEl, tabBlocks, tok, tokSysCfg, {
+            sumTotal: targetTabObj.sumTotal,
+            zoneId: targetTabObj.id,
+            sheetRows: Selector.getSystemSheetRows(state, tok)
+          });
         }
         return;
       }

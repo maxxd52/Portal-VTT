@@ -2,12 +2,12 @@
    SYSTEM OPTIONS VIEW: PREFERENCIAS ESTILO APPLE (REGLAS, INICIATIVA Y ESTADOS)
    ========================================================================== */
 
-import { DEFAULT_STATUS_DEFS, SYSTEM_PRESETS } from '../core/model.js?v=20261223b7';
-import { Selector } from '../core/selector.js?v=20261223b7';
-import { Service } from '../core/service.js?v=20261223b7';
-import { displayValueToMeters, formatDistance, metersToDisplayValue } from '../utils/lightingModel.js?v=20261223b7';
-import { SVG_ICONS, SystemBlockBuilderViewMethods } from './systemBlockBuilderView.js?v=20261223b7';
-import { SystemPackageViewMethods } from './systemPackageView.js?v=20261223b7';
+import { DEFAULT_STATUS_DEFS, SYSTEM_PRESETS } from '../core/model.js?v=20261224b1';
+import { Selector } from '../core/selector.js?v=20261224b1';
+import { Service } from '../core/service.js?v=20261224b1';
+import { displayValueToMeters, formatDistance, metersToDisplayValue } from '../utils/lightingModel.js?v=20261224b1';
+import { SVG_ICONS, SystemBlockBuilderViewMethods } from './systemBlockBuilderView.js?v=20261224b1';
+import { SystemPackageViewMethods } from './systemPackageView.js?v=20261224b1';
 
 export const SystemOptionsViewMethods = {
   ...SystemBlockBuilderViewMethods,
@@ -453,7 +453,9 @@ export const SystemOptionsViewMethods = {
       const activeTypeId = Service.getActiveEditSheetTypeId();
       const allTabs = Selector.getSystemSheetTabs(state, activeTypeId);
       const blocks = Selector.getSystemSheetBlocks(state, activeTypeId);
-      const previewCfg = { ...cfg, sheetTabs: allTabs, sheetBlocks: blocks };
+      const sheetRows = Selector.getSystemSheetRows(state, activeTypeId);
+      const unlocked = !Service.isSystemLocked();
+      const previewCfg = { ...cfg, sheetTabs: allTabs, sheetBlocks: blocks, sheetRows };
       const activePreviewTab = allTabs.find((t) => t.id === this.sysPreviewTabId) || allTabs[0] || null;
       const baseTok = state.tokens?.find((t) => t.id === state.selectedTokenId) || state.tokens?.[0];
       const previewTok = baseTok
@@ -463,15 +465,24 @@ export const SystemOptionsViewMethods = {
       const headerBox = body.querySelector('#sysPreviewHeaderBlocks');
       const headerBlocks = blocks.filter((b) => (b.tabId || 'attrs') === 'header');
       if (headerBox) {
-        this.renderSheetBlocksInto(headerBox, headerBlocks, previewTok, previewCfg);
-        this.annotatePreviewBlocks(headerBox, headerBlocks);
+        this.renderSheetBlocksInto(headerBox, headerBlocks, previewTok, previewCfg, {
+          editMode: unlocked,
+          zoneId: 'header',
+          sheetRows
+        });
+        this.annotatePreviewBlocks(headerBox, 'header');
       }
       if (activePreviewTab?.mode === 'fixed') {
         const tabBox = body.querySelector('#sysPreviewTabBody');
         const tabBlocks = blocks.filter((b) => (b.tabId || 'attrs') === activePreviewTab.id);
         if (tabBox) {
-          this.renderSheetBlocksInto(tabBox, tabBlocks, previewTok, previewCfg, { sumTotal: Boolean(activePreviewTab.sumTotal) });
-          this.annotatePreviewBlocks(tabBox, tabBlocks);
+          this.renderSheetBlocksInto(tabBox, tabBlocks, previewTok, previewCfg, {
+            sumTotal: Boolean(activePreviewTab.sumTotal),
+            editMode: unlocked,
+            zoneId: activePreviewTab.id,
+            sheetRows
+          });
+          this.annotatePreviewBlocks(tabBox, activePreviewTab.id);
         }
       }
     }

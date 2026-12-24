@@ -2,10 +2,10 @@
    ENTRYPOINT: INICIALIZACIÓN DE LA APLICACIÓN
    ========================================================================== */
 
-import { resolveRuntimeConfig } from './config/runtimeConfig.js?v=20261223b7';
-import { Service } from './core/service.js?v=20261223b7';
-import { RealtimeBridge } from './services/realtimeBridge.js?v=20261223b7';
-import { View } from './core/view.js?v=20261223b7';
+import { resolveRuntimeConfig } from './config/runtimeConfig.js?v=20261224b1';
+import { Service } from './core/service.js?v=20261224b1';
+import { RealtimeBridge } from './services/realtimeBridge.js?v=20261224b1';
+import { View } from './core/view.js?v=20261224b1';
 
 const initialRuntimeConfig = resolveRuntimeConfig();
 const initialTp =

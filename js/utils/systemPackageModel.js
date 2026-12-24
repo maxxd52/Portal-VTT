@@ -121,6 +121,9 @@ export function parseSystemPackage(raw) {
         if (!Array.isArray(sysCfg.sheetBlocks) && Array.isArray(def.sheetBlocks)) {
           sysCfg.sheetBlocks = cloneJson(def.sheetBlocks);
         }
+        if (!Array.isArray(sysCfg.sheetRows) && Array.isArray(def.sheetRows)) {
+          sysCfg.sheetRows = cloneJson(def.sheetRows);
+        }
       }
     }
   } else if (obj.systemConfig && typeof obj.systemConfig === 'object' && !Array.isArray(obj.systemConfig)) {

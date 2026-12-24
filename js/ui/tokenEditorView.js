@@ -7,7 +7,7 @@ import {
   TokenComposer,
   computeDrawTransform,
   getDefaultFitMode
-} from '../utils/tokenComposer.js?v=20261223b7';
+} from '../utils/tokenComposer.js?v=20261224b1';
 
 const ZOOM_MIN = 0.6;
 const ZOOM_MAX = 3.5;

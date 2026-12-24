@@ -4,7 +4,7 @@ import {
   clampMeasureBadgePosition,
   createDragMeasureSession,
   updateDragMeasureSession
-} from '../js/utils/dragMeasureModel.js?v=20261223b7';
+} from '../js/utils/dragMeasureModel.js?v=20261224b1';
 
 const SQUARE_GRID = {
   type: 'square',

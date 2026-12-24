@@ -1,8 +1,8 @@
-import { Dice3DEngine } from './dice3dEngine.js?v=20261223b7';
-import { DiceFormulaServiceMethods } from './diceFormulaService.js?v=20261223b7';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261223b7';
-import { DEFAULT_DICE_STYLE } from '../core/model.js?v=20261223b7';
-import { parseFormulaToHand } from '../utils/armedRollModel.js?v=20261223b7';
+import { Dice3DEngine } from './dice3dEngine.js?v=20261224b1';
+import { DiceFormulaServiceMethods } from './diceFormulaService.js?v=20261224b1';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261224b1';
+import { DEFAULT_DICE_STYLE } from '../core/model.js?v=20261224b1';
+import { parseFormulaToHand } from '../utils/armedRollModel.js?v=20261224b1';
 
 /**
  * Dice hand, style, rolling & private/public visibility methods mixed into Service.

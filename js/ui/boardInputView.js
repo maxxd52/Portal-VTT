@@ -2,18 +2,18 @@
    BOARD INPUT VIEW: DBLCLICK, CONTEXT MENU, WHEEL, DRAG-AND-DROP & SHORTCUTS
    ========================================================================== */
 
-import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS, COMPENDIUM_MAPS } from '../data/compendium.js?v=20261223b7';
-import { CartridgePacker } from '../services/cartridgePacker.js?v=20261223b7';
-import { WebPConverter } from '../utils/webpConverter.js?v=20261223b7';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261223b7';
-import { resolveTokenDoubleClickAction } from '../utils/worldRedaction.js?v=20261223b7';
-import { findWallNearPoint, resolveWallDrawPoint } from '../utils/wallGeometry.js?v=20261223b7';
-import { findMapZoneAtPoint, canEditMapZone } from '../utils/mapZoneModel.js?v=20261223b7';
-import { findMapTileAtPoint } from '../utils/mapTileModel.js?v=20261223b7';
-import { resolveDropAction } from '../utils/compendiumDragModel.js?v=20261223b7';
-import { isUvttFileName } from '../utils/uvttImporter.js?v=20261223b7';
-import { Selector } from '../core/selector.js?v=20261223b7';
-import { Service } from '../core/service.js?v=20261223b7';
+import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS, COMPENDIUM_MAPS } from '../data/compendium.js?v=20261224b1';
+import { CartridgePacker } from '../services/cartridgePacker.js?v=20261224b1';
+import { WebPConverter } from '../utils/webpConverter.js?v=20261224b1';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261224b1';
+import { resolveTokenDoubleClickAction } from '../utils/worldRedaction.js?v=20261224b1';
+import { findWallNearPoint, resolveWallDrawPoint } from '../utils/wallGeometry.js?v=20261224b1';
+import { findMapZoneAtPoint, canEditMapZone } from '../utils/mapZoneModel.js?v=20261224b1';
+import { findMapTileAtPoint } from '../utils/mapTileModel.js?v=20261224b1';
+import { resolveDropAction } from '../utils/compendiumDragModel.js?v=20261224b1';
+import { isUvttFileName } from '../utils/uvttImporter.js?v=20261224b1';
+import { Selector } from '../core/selector.js?v=20261224b1';
+import { Service } from '../core/service.js?v=20261224b1';
 
 export const BoardInputViewMethods = {
   async executeCompendiumDrop(dragSpec, { clientX = 0, clientY = 0, target = null } = {}) {

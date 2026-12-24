@@ -2,14 +2,14 @@
    SEQUENCE SERVICE: SECUENCIAS DE ACCIONES, ÁREAS Y SOLICITUDES DE TIRADA
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261223b7';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261223b7';
-import { parseBarPayloadFormula } from '../utils/sequenceSummaryModel.js?v=20261223b7';
-import { formatArmedHandSummary } from '../utils/armedRollModel.js?v=20261223b7';
+import { Selector } from '../core/selector.js?v=20261224b1';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261224b1';
+import { parseBarPayloadFormula } from '../utils/sequenceSummaryModel.js?v=20261224b1';
+import { formatArmedHandSummary } from '../utils/armedRollModel.js?v=20261224b1';
 import {
   findCompatibleComposeCandidate,
   formatComposePreview
-} from '../utils/sequenceComposeModel.js?v=20261223b7';
+} from '../utils/sequenceComposeModel.js?v=20261224b1';
 
 export const SequenceServiceMethods = {
   _resolveRequestFormula(rawStatKey, explicitFormula, actor = null) {

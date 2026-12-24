@@ -2,27 +2,27 @@
    WORLD LIFECYCLE SERVICE: PORTAL CREATION, OPENING, VAULT RESTORE & HYDRATION
    ========================================================================== */
 
-import { createInitialState, generateRoomCode } from '../core/model.js?v=20261223b7';
-import { Selector } from '../core/selector.js?v=20261223b7';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261223b7';
+import { createInitialState, generateRoomCode } from '../core/model.js?v=20261224b1';
+import { Selector } from '../core/selector.js?v=20261224b1';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261224b1';
 import {
   normalizeAmbientLight,
   normalizeMapLight,
   normalizeSceneLighting,
   normalizeVisionConfig
-} from '../utils/lightingModel.js?v=20261223b7';
-import { normalizeMapZone } from '../utils/mapZoneModel.js?v=20261223b7';
-import { normalizeMapTile } from '../utils/mapTileModel.js?v=20261223b7';
-import { mergeAssignedTokensForScene } from '../utils/scenePartySync.js?v=20261223b7';
-import { normalizeWalls } from '../utils/wallGeometry.js?v=20261223b7';
-import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261223b7';
+} from '../utils/lightingModel.js?v=20261224b1';
+import { normalizeMapZone } from '../utils/mapZoneModel.js?v=20261224b1';
+import { normalizeMapTile } from '../utils/mapTileModel.js?v=20261224b1';
+import { mergeAssignedTokensForScene } from '../utils/scenePartySync.js?v=20261224b1';
+import { normalizeWalls } from '../utils/wallGeometry.js?v=20261224b1';
+import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261224b1';
 import {
   mergeRedactedTokensPreservingGmPrivate,
   normalizeMediaAssets
-} from '../utils/worldRedaction.js?v=20261223b7';
-import { hydrateWorldFromWire } from '../utils/worldSyncDelta.js?v=20261223b7';
-import { BrowserVault } from './browserVault.js?v=20261223b7';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261223b7';
+} from '../utils/worldRedaction.js?v=20261224b1';
+import { hydrateWorldFromWire } from '../utils/worldSyncDelta.js?v=20261224b1';
+import { BrowserVault } from './browserVault.js?v=20261224b1';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261224b1';
 
 export const WorldLifecycleServiceMethods = {
   async restoreFromVault() {

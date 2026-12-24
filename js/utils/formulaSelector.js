@@ -239,14 +239,22 @@ export const FormulaSelectorMethods = {
     return Number.isFinite(res) ? Math.round(res) : 0;
   },
 
-  evaluateTokenFormula(state, tok, formulaStr, selfKey = '', visited = new Set()) {
+  resolveTokenBlockRawScore(tok, rawBlk) {
+    const blk = this.normalizeSheetBlock(rawBlk);
+    if (!tok || !blk) return 0;
+    return blk.key === 'ac'
+      ? (Number.isFinite(Number(tok.ac)) ? Number(tok.ac) : 10)
+      : (Number(tok.stats?.[blk.key]) || 0);
+  },
+
+  evaluateTokenFormula(state, tok, formulaStr, selfKey = '', visited = new Set(), extraVars = null) {
     if (!tok) return 0;
     const key = String(selfKey || '');
     if (key && (visited.has(key) || visited.size > 6)) return 0;
     const nextVisited = new Set(visited);
     if (key) nextVisited.add(key);
 
-    const allBlocks = this.getSystemSheetBlocks(state);
+    const allBlocks = this.getSystemSheetBlocks(state, tok);
     const numBlocks = allBlocks.filter((b) => b.kind === 'number');
     const byKey = new Map();
     numBlocks.forEach((b) => {
@@ -266,6 +274,13 @@ export const FormulaSelectorMethods = {
       .toLowerCase()
       .replace(/@([a-z0-9_]+)/gi, (_, rawKey) => {
         const k = String(rawKey || '').toLowerCase();
+        if (extraVars && Object.prototype.hasOwnProperty.call(extraVars, k)) {
+          return `(${Number(extraVars[k]) || 0})`;
+        }
+        if (k.endsWith('_base')) {
+          const baseBlk = byKey.get(k.slice(0, -5));
+          if (baseBlk) return `(${this.resolveTokenBlockRawScore(tok, baseBlk)})`;
+        }
         const refBlk = byKey.get(k);
         if (refBlk) return `(${this.resolveTokenBlockValue(state, tok, refBlk, nextVisited)})`;
         if (k === 'hp') return `(${Number(tok.hp) || 0})`;
@@ -291,10 +306,20 @@ export const FormulaSelectorMethods = {
       const raw = Number(tok.stats?.[blk.key]);
       return validDice.includes(raw) ? raw : 6;
     }
+    if (blk.valueMode === 'score') {
+      const rawScore = this.resolveTokenBlockRawScore(tok, blk);
+      const selfKey = String(blk.key || blk.id || '');
+      return this.evaluateTokenFormula(
+        state,
+        tok,
+        blk.calcFormula || 'floor((@valor-10)/2)',
+        selfKey,
+        visited,
+        { valor: rawScore, val: rawScore, base: rawScore, self: rawScore }
+      );
+    }
     if (blk.valueMode !== 'calc') {
-      return blk.key === 'ac'
-        ? (Number.isFinite(Number(tok.ac)) ? Number(tok.ac) : 10)
-        : (Number(tok.stats?.[blk.key]) || 0);
+      return this.resolveTokenBlockRawScore(tok, blk);
     }
     const selfKey = String(blk.key || blk.id || '');
     return this.evaluateTokenFormula(state, tok, blk.calcFormula || '0', selfKey, visited);
