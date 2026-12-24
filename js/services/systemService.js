@@ -2,11 +2,11 @@
    SYSTEM SERVICE: PRESETS, REGLAS DEL PORTAL Y CONSTRUCTOR DE PESTAÑAS/ATRIBUTOS
    ========================================================================== */
 
-import { DEFAULT_STATUS_DEFS, SYSTEM_PRESETS } from '../core/model.js?v=20261224b1';
-import { Selector } from '../core/selector.js?v=20261224b1';
-import { createDefaultGmScreen } from '../data/gmScreenPresets.js?v=20261224b1';
-import { DEFAULT_VISION_CONFIG, normalizeVisionConfig } from '../utils/lightingModel.js?v=20261224b1';
-import { buildSystemPackage, parseSystemPackage } from '../utils/systemPackageModel.js?v=20261224b1';
+import { DEFAULT_STATUS_DEFS, SYSTEM_PRESETS } from '../core/model.js?v=20261224c1';
+import { Selector } from '../core/selector.js?v=20261224c1';
+import { createDefaultGmScreen } from '../data/gmScreenPresets.js?v=20261224c1';
+import { DEFAULT_VISION_CONFIG, normalizeVisionConfig } from '../utils/lightingModel.js?v=20261224c1';
+import { buildSystemPackage, parseSystemPackage } from '../utils/systemPackageModel.js?v=20261224c1';
 import {
   addZoneRow,
   applyVisualBlockDrop,
@@ -17,9 +17,10 @@ import {
   removeZoneRow,
   setBandLayout,
   setZoneRowLayout,
-  ungroupBand
-} from '../utils/sheetLayoutModel.js?v=20261224b1';
-import { BUILTIN_SYSTEM_PACKAGES } from '../data/systemPackages.js?v=20261224b1';
+  ungroupBand,
+  updateZoneRowMeta
+} from '../utils/sheetLayoutModel.js?v=20261224c1';
+import { BUILTIN_SYSTEM_PACKAGES } from '../data/systemPackages.js?v=20261224c1';
 
 const SYSTEM_LIBRARY_STORAGE_KEY = 'portal_vtt_system_library_v1';
 
@@ -480,15 +481,17 @@ export const SystemServiceMethods = {
     const effOpts = kind === 'roll' ? { textMode: 'fixed', clickAction: 'roll', ...opts } : opts;
     const cleanKind = kind === 'roll'
       ? 'text'
-      : ['number', 'resource', 'text'].includes(kind)
+      : ['number', 'resource', 'text', 'container'].includes(kind)
         ? kind
         : 'number';
     const tabId = String(effOpts.tabId || 'attrs');
     const defaultLabel = cleanKind === 'resource'
       ? 'Recurso'
-      : cleanKind === 'text'
-        ? (effOpts.clickAction === 'roll' ? 'Tirada' : 'Nota')
-        : 'Atributo';
+      : cleanKind === 'container'
+        ? 'Contenedor'
+        : cleanKind === 'text'
+          ? (effOpts.clickAction === 'roll' ? 'Tirada' : 'Nota')
+          : 'Atributo';
     const label = String(effOpts.label || defaultLabel).trim() || defaultLabel;
     const baseKey = Selector.normalizeStatKey(label) || cleanKind;
     const usedKeys = new Set(blocks.map((b) => b.key));
@@ -499,11 +502,13 @@ export const SystemServiceMethods = {
       idx += 1;
     }
     const id = `blk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
-    const defaultSize = cleanKind === 'text'
-      ? (effOpts.textMode === 'fixed' ? '1/3' : '1/1')
-      : cleanKind === 'resource'
-        ? '1/2'
-        : '1/3';
+    const defaultSize = cleanKind === 'container'
+      ? '1/1'
+      : cleanKind === 'text'
+        ? (effOpts.textMode === 'fixed' ? '1/3' : '1/1')
+        : cleanKind === 'resource'
+          ? '1/2'
+          : '1/3';
     const validSizes = new Set(['1/4', '1/3', '1/2', '2/3', '1/1']);
     const size = validSizes.has(effOpts.size) ? effOpts.size : defaultSize;
     const block = {
@@ -556,6 +561,10 @@ export const SystemServiceMethods = {
           }
         });
       }
+    } else if (cleanKind === 'container') {
+      block.collapsible = effOpts.collapsible !== false;
+      block.compact = Boolean(effOpts.compact);
+      block.placeholder = String(effOpts.placeholder || '');
     } else {
       block.textMode = ['input', 'fixed', 'select', 'tags'].includes(effOpts.textMode) ? effOpts.textMode : 'input';
       block.fixedText = String(effOpts.fixedText || '');
@@ -588,7 +597,7 @@ export const SystemServiceMethods = {
 
     const oldKey = target.key;
     let nextKey = oldKey;
-    if (patch.label !== undefined && oldKey !== 'hp' && oldKey !== 'ac') {
+    if (patch.label !== undefined && oldKey !== 'hp' && oldKey !== 'ac' && target.kind !== 'container') {
       const candidate = Selector.normalizeStatKey(patch.label);
       if (candidate && candidate !== oldKey) {
         const used = new Set(blocks.filter((b) => b.id !== blockId).map((b) => b.key));
@@ -612,6 +621,11 @@ export const SystemServiceMethods = {
       const validSizes = new Set(['1/4', '1/3', '1/2', '2/3', '1/1']);
       updated.size = validSizes.has(patch.size) ? patch.size : Selector.resolveBlockSize(target);
       delete updated.span;
+    }
+    if (updated.kind === 'container') {
+      updated.collapsible = updated.collapsible !== false;
+      updated.compact = Boolean(updated.compact);
+      updated.placeholder = String(updated.placeholder || '');
     }
     if (updated.kind === 'text') {
       updated.textMode = ['input', 'fixed', 'select', 'tags'].includes(updated.textMode) ? updated.textMode : 'input';
@@ -808,6 +822,14 @@ export const SystemServiceMethods = {
     if (this.isSystemLocked()) return false;
     const { typeId, sheetTabs, sheetBlocks, sheetRows } = this._readSheetLayout(opts.sheetTypeId);
     const res = removeZoneRow(sheetBlocks, sheetRows, tabId, rowId, (b) => Selector.resolveBlockGridSpan(b));
+    this._writeSheetLayout(typeId, { sheetTabs, sheetBlocks: res.sheetBlocks, sheetRows: res.sheetRows });
+    return true;
+  },
+
+  updateSystemRowMeta(tabId, rowId, patch = {}, opts = {}) {
+    if (this.isSystemLocked()) return false;
+    const { typeId, sheetTabs, sheetBlocks, sheetRows } = this._readSheetLayout(opts.sheetTypeId);
+    const res = updateZoneRowMeta(sheetBlocks, sheetRows, tabId, rowId, patch, (b) => Selector.resolveBlockGridSpan(b));
     this._writeSheetLayout(typeId, { sheetTabs, sheetBlocks: res.sheetBlocks, sheetRows: res.sheetRows });
     return true;
   },

@@ -3869,3 +3869,16 @@ html[data-rails-swapped="true"] .portal-drawer-right:not(.is-open) {
   pointer-events: none;
 }
 
+@keyframes portalContainerPulse {
+  0% {
+    box-shadow: 0 0 0 2px var(--accent-primary);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+.portal-container-pulse {
+  animation: portalContainerPulse 650ms var(--ease-mac);
+}
+

@@ -8,12 +8,12 @@ globalThis.window = globalThis.window || {
 };
 globalThis.document = globalThis.document || { activeElement: null };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261224b1');
-const { Service } = await import('../js/core/service.js?v=20261224b1');
-const { View } = await import('../js/core/view.js?v=20261224b1');
-const { MAP_ZONE_FX, normalizeMapZone } = await import('../js/utils/mapZoneModel.js?v=20261224b1');
-const { buildMapZoneMenuSpec } = await import('../js/utils/contextMenuModel.js?v=20261224b1');
-const { resolveZoneFxFrameBudget, drawZoneFxInBounds } = await import('../js/utils/zoneFxEngine.js?v=20261224b1');
+const { createInitialState } = await import('../js/core/model.js?v=20261224c1');
+const { Service } = await import('../js/core/service.js?v=20261224c1');
+const { View } = await import('../js/core/view.js?v=20261224c1');
+const { MAP_ZONE_FX, normalizeMapZone } = await import('../js/utils/mapZoneModel.js?v=20261224c1');
+const { buildMapZoneMenuSpec } = await import('../js/utils/contextMenuModel.js?v=20261224c1');
+const { resolveZoneFxFrameBudget, drawZoneFxInBounds } = await import('../js/utils/zoneFxEngine.js?v=20261224c1');
 
 function makeMockCtx() {
   const calls = [];

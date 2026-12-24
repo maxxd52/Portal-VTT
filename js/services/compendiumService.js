@@ -1,21 +1,21 @@
-import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS } from '../data/compendium.js?v=20261224b1';
-import { Selector } from '../core/selector.js?v=20261224b1';
-import { BrowserVault } from './browserVault.js?v=20261224b1';
-import { CartridgePacker } from './cartridgePacker.js?v=20261224b1';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261224b1';
+import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS } from '../data/compendium.js?v=20261224c1';
+import { Selector } from '../core/selector.js?v=20261224c1';
+import { BrowserVault } from './browserVault.js?v=20261224c1';
+import { CartridgePacker } from './cartridgePacker.js?v=20261224c1';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261224c1';
 import { DriveUrlHelper } from '../utils/driveUrlHelper.js';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261224b1';
-import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261224b1';
-import { normalizeSceneLighting, resolveTokenDarkvisionMeters } from '../utils/lightingModel.js?v=20261224b1';
-import { parseUvttMap } from '../utils/uvttImporter.js?v=20261224b1';
-import { WebPConverter } from '../utils/webpConverter.js?v=20261224b1';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261224c1';
+import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261224c1';
+import { normalizeSceneLighting, resolveTokenDarkvisionMeters } from '../utils/lightingModel.js?v=20261224c1';
+import { parseUvttMap } from '../utils/uvttImporter.js?v=20261224c1';
+import { WebPConverter } from '../utils/webpConverter.js?v=20261224c1';
 import {
   applyActorTemplateToLiveToken,
   clampTokenSize,
   normalizeItemUsage,
   normalizeTemplateStats,
   reconcileInventoryWithStarterItems
-} from '../utils/tokenTemplateSync.js?v=20261224b1';
+} from '../utils/tokenTemplateSync.js?v=20261224c1';
 
 /**
  * Custom compendium CRUD, folder management & .portal cartridge/shelf methods mixed into Service.
@@ -195,6 +195,7 @@ export const CompendiumServiceMethods = {
       else badge = 'Equipo';
     }
     const { usageMode, maxUses, maxUsesFormula } = normalizeItemUsage(tpl);
+    const consumeResourceKey = String(tpl.consumeResourceKey || '').trim();
     const entry = {
       key: tpl.key || `citem-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
       isCustom: true,
@@ -204,6 +205,7 @@ export const CompendiumServiceMethods = {
       usageMode,
       maxUses,
       ...(usageMode !== 'permanent' && maxUsesFormula ? { maxUsesFormula } : {}),
+      ...(consumeResourceKey ? { consumeResourceKey } : {}),
       badge,
       message: String(tpl.message || '').trim(),
       formula: String(tpl.formula || '').trim(),

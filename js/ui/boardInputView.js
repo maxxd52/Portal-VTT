@@ -2,18 +2,18 @@
    BOARD INPUT VIEW: DBLCLICK, CONTEXT MENU, WHEEL, DRAG-AND-DROP & SHORTCUTS
    ========================================================================== */
 
-import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS, COMPENDIUM_MAPS } from '../data/compendium.js?v=20261224b1';
-import { CartridgePacker } from '../services/cartridgePacker.js?v=20261224b1';
-import { WebPConverter } from '../utils/webpConverter.js?v=20261224b1';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261224b1';
-import { resolveTokenDoubleClickAction } from '../utils/worldRedaction.js?v=20261224b1';
-import { findWallNearPoint, resolveWallDrawPoint } from '../utils/wallGeometry.js?v=20261224b1';
-import { findMapZoneAtPoint, canEditMapZone } from '../utils/mapZoneModel.js?v=20261224b1';
-import { findMapTileAtPoint } from '../utils/mapTileModel.js?v=20261224b1';
-import { resolveDropAction } from '../utils/compendiumDragModel.js?v=20261224b1';
-import { isUvttFileName } from '../utils/uvttImporter.js?v=20261224b1';
-import { Selector } from '../core/selector.js?v=20261224b1';
-import { Service } from '../core/service.js?v=20261224b1';
+import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS, COMPENDIUM_MAPS } from '../data/compendium.js?v=20261224c1';
+import { CartridgePacker } from '../services/cartridgePacker.js?v=20261224c1';
+import { WebPConverter } from '../utils/webpConverter.js?v=20261224c1';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261224c1';
+import { resolveTokenDoubleClickAction } from '../utils/worldRedaction.js?v=20261224c1';
+import { findWallNearPoint, resolveWallDrawPoint } from '../utils/wallGeometry.js?v=20261224c1';
+import { findMapZoneAtPoint, canEditMapZone } from '../utils/mapZoneModel.js?v=20261224c1';
+import { findMapTileAtPoint } from '../utils/mapTileModel.js?v=20261224c1';
+import { resolveDropAction } from '../utils/compendiumDragModel.js?v=20261224c1';
+import { isUvttFileName } from '../utils/uvttImporter.js?v=20261224c1';
+import { Selector } from '../core/selector.js?v=20261224c1';
+import { Service } from '../core/service.js?v=20261224c1';
 
 export const BoardInputViewMethods = {
   async executeCompendiumDrop(dragSpec, { clientX = 0, clientY = 0, target = null } = {}) {
@@ -84,9 +84,18 @@ export const BoardInputViewMethods = {
       const allItems = [...(Service.state.customItems || []), ...COMPENDIUM_ITEMS];
       const itemTpl = allItems.find((i) => i.key === resolved.key);
       if (itemTpl) {
-        this.activeSheetTab = this.getItemCategory(itemTpl.kind);
+        const targetTok = (Service.state.tokens || []).find((t) => t.id === targetId) || null;
+        const destId = this.getItemCategory(itemTpl.kind, targetTok);
+        const destObj = Selector.getSystemItemTabs(Service.state, targetTok).find((x) => x.id === destId);
+        this.activeSheetTab = destObj?.mode === 'container' ? (destObj.tabId || 'attrs') : destId;
+        if (destObj?.mode === 'container') {
+          this.collapsedSheetContainers?.delete(destId);
+          const destBlk = Selector.getSystemSheetBlocks(Service.state, targetTok).find((b) => b.id === destId);
+          if (destBlk?.bandId) this.collapsedSheetRows?.delete(destBlk.bandId);
+          this._flashContainerId = destId;
+        }
         const res = Service.equipItemToToken(targetId, itemTpl);
-        if (res) this.showActionToast(`${itemTpl.name} equipado en ${res.token.name}.`);
+        if (res) this.showActionToast(`${itemTpl.name} añadido a ${destObj?.label || res.token.name}.`);
       }
     } else if (resolved.action === 'pin_gm_screen') {
       const pool =
@@ -381,31 +390,45 @@ export const BoardInputViewMethods = {
       }
     });
 
-    // Dropzone directa en la Ficha Izquierda
-    this.els.sheetInventoryDropzone.addEventListener('dragover', (e) => {
-      if (!String(this._activeDragSpec || '').startsWith('item:')) return;
-      e.preventDefault();
-      this.els.sheetInventoryDropzone.classList.add('sheet-drop-active');
-    });
-    this.els.sheetInventoryDropzone.addEventListener('dragleave', () => {
-      this.els.sheetInventoryDropzone.classList.remove('sheet-drop-active');
-    });
-    this.els.sheetInventoryDropzone.addEventListener('drop', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      this.els.sheetInventoryDropzone.classList.remove('sheet-drop-active');
-      const dragSpec = e.dataTransfer ? e.dataTransfer.getData('text/plain') : '';
-      if (dragSpec.startsWith('item:') && Service.state.selectedTokenId) {
-        const key = dragSpec.replace('item:', '');
-        const allItems = [...(Service.state.customItems || []), ...COMPENDIUM_ITEMS];
-        const itemTpl = allItems.find((i) => i.key === key);
-        if (itemTpl) {
-          this.activeSheetTab = this.getItemCategory(itemTpl.kind);
-          const res = Service.equipItemToToken(Service.state.selectedTokenId, itemTpl);
-          if (res) this.showActionToast(`${itemTpl.name} equipado en ${res.token.name}.`);
+    // Dropzone global en la Ficha Izquierda (enrutado automático al contenedor designado)
+    const sheetDropEl = this.els.characterSheetDrawer || this.els.sheetInventoryDropzone;
+    if (sheetDropEl) {
+      sheetDropEl.addEventListener('dragover', (e) => {
+        if (!String(this._activeDragSpec || '').startsWith('item:')) return;
+        e.preventDefault();
+        sheetDropEl.classList.add('sheet-drop-active');
+      });
+      sheetDropEl.addEventListener('dragleave', (e) => {
+        if (e.relatedTarget && sheetDropEl.contains(e.relatedTarget)) return;
+        sheetDropEl.classList.remove('sheet-drop-active');
+      });
+      sheetDropEl.addEventListener('drop', (e) => {
+        const dragSpec = (e.dataTransfer ? e.dataTransfer.getData('text/plain') : '') || this._activeDragSpec || '';
+        if (!String(dragSpec).startsWith('item:')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        sheetDropEl.classList.remove('sheet-drop-active');
+        if (Service.state.selectedTokenId) {
+          const key = dragSpec.replace('item:', '');
+          const allItems = [...(Service.state.customItems || []), ...COMPENDIUM_ITEMS];
+          const itemTpl = allItems.find((i) => i.key === key);
+          if (itemTpl) {
+            const targetTok = Selector.getSelectedToken(Service.state);
+            const destId = this.getItemCategory(itemTpl.kind, targetTok);
+            const destObj = Selector.getSystemItemTabs(Service.state, targetTok).find((x) => x.id === destId);
+            this.activeSheetTab = destObj?.mode === 'container' ? (destObj.tabId || 'attrs') : destId;
+            if (destObj?.mode === 'container') {
+              this.collapsedSheetContainers?.delete(destId);
+              const destBlk = Selector.getSystemSheetBlocks(Service.state, targetTok).find((b) => b.id === destId);
+              if (destBlk?.bandId) this.collapsedSheetRows?.delete(destBlk.bandId);
+              this._flashContainerId = destId;
+            }
+            const res = Service.equipItemToToken(Service.state.selectedTokenId, itemTpl);
+            if (res) this.showActionToast(`${itemTpl.name} añadido a ${destObj?.label || res.token.name}.`);
+          }
         }
-      }
-    });
+      });
+    }
 
     // 7. Menú Contextual de Iconos
     this.els.contextIconMenu.addEventListener('click', (e) => {

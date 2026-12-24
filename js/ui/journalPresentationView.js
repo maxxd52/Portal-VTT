@@ -2,7 +2,7 @@
    JOURNAL PRESENTATION VIEW: TARJETA DESTACADA DE NOTA REVELADA EN MESA
    ========================================================================== */
 
-import { Service } from '../core/service.js?v=20261224b1';
+import { Service } from '../core/service.js?v=20261224c1';
 
 export const JournalPresentationViewMethods = {
   bindJournalPresentationEvents() {

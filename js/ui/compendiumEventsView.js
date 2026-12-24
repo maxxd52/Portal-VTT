@@ -2,18 +2,18 @@
    COMPENDIUM EVENTS VIEW: FORMULARIOS, PICKERS Y DRAG-AND-DROP DE CARPETAS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224b1';
-import { Service } from '../core/service.js?v=20261224b1';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261224b1';
+import { Selector } from '../core/selector.js?v=20261224c1';
+import { Service } from '../core/service.js?v=20261224c1';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261224c1';
 import {
   displayValueToMeters,
   normalizeSceneLighting
-} from '../utils/lightingModel.js?v=20261224b1';
-import { clampTokenSize } from '../utils/tokenTemplateSync.js?v=20261224b1';
-import { parseDragSpec } from '../utils/compendiumDragModel.js?v=20261224b1';
-import { isUvttFileName } from '../utils/uvttImporter.js?v=20261224b1';
-import { WebPConverter } from '../utils/webpConverter.js?v=20261224b1';
-import { CompendiumTouchDragViewMethods } from './compendiumTouchDragView.js?v=20261224b1';
+} from '../utils/lightingModel.js?v=20261224c1';
+import { clampTokenSize } from '../utils/tokenTemplateSync.js?v=20261224c1';
+import { parseDragSpec } from '../utils/compendiumDragModel.js?v=20261224c1';
+import { isUvttFileName } from '../utils/uvttImporter.js?v=20261224c1';
+import { WebPConverter } from '../utils/webpConverter.js?v=20261224c1';
+import { CompendiumTouchDragViewMethods } from './compendiumTouchDragView.js?v=20261224c1';
 
 export const CompendiumEventsViewMethods = {
   ...CompendiumTouchDragViewMethods,
@@ -22,6 +22,7 @@ export const CompendiumEventsViewMethods = {
     this.closeAllCompendiumForms = () => {
       this.editingCompendiumKey = null;
       this.editingTokenItem = null;
+      this.creatingTokenContainer = null;
       this.pendingCustomPropImageUrl = '';
       this.els.inpCustomItemFolder?.classList.remove('hidden');
       this.els.compendiumEditorModal?.classList.remove('is-open');
@@ -79,10 +80,12 @@ export const CompendiumEventsViewMethods = {
       const wasOpen = !keepEditKey && formEl && !formEl.classList.contains('hidden');
       const prevEditKey = keepEditKey ? this.editingCompendiumKey : null;
       const prevTokenItem = keepEditKey ? this.editingTokenItem : null;
+      const prevCreateTarget = keepEditKey ? this.creatingTokenContainer : null;
       closeAllCompendiumForms();
       this.editingCompendiumKey = prevEditKey;
       this.editingTokenItem = prevTokenItem;
-      if (prevTokenItem) {
+      if (prevCreateTarget) this.creatingTokenContainer = prevCreateTarget;
+      if (prevTokenItem || prevCreateTarget) {
         this.els.inpCustomItemFolder?.classList.add('hidden');
       }
       if (!wasOpen && formEl) {

@@ -2,8 +2,8 @@
    TOKEN SHEET SERVICE: INVENTORY, PASSIVE BONUSES & SHEET RESOURCES
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224b1';
-import { normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261224b1';
+import { Selector } from '../core/selector.js?v=20261224c1';
+import { normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261224c1';
 
 export const TokenSheetServiceMethods = {
   _resolveItemMaxUses(tok, item) {
@@ -52,6 +52,7 @@ export const TokenSheetServiceMethods = {
     if (!tok || !itemTpl) return null;
     if (!Array.isArray(tok.inventory)) tok.inventory = [];
     const { usageMode, maxUses, maxUsesFormula } = this._resolveItemMaxUses(tok, itemTpl);
+    const consumeResourceKey = String(itemTpl.consumeResourceKey || '').trim();
     const invEntry = {
       uid: `inv-${Date.now().toString().slice(-6)}-${Math.floor(Math.random() * 99)}`,
       key: itemTpl.key || 'custom_item',
@@ -62,6 +63,7 @@ export const TokenSheetServiceMethods = {
       maxUses,
       ...(usageMode !== 'permanent' && maxUsesFormula ? { maxUsesFormula } : {}),
       ...(usageMode !== 'permanent' ? { uses: maxUses } : {}),
+      ...(consumeResourceKey ? { consumeResourceKey } : {}),
       badge: itemTpl.badge || itemTpl.formula || 'ATQ +2',
       message: String(itemTpl.message || '').trim(),
       formula: String(itemTpl.formula || '').trim(),
@@ -90,10 +92,59 @@ export const TokenSheetServiceMethods = {
     return { token: tok, item: invEntry };
   },
 
+  _resolveItemResourceCost(tok, inv) {
+    const resKey = String(inv?.consumeResourceKey || '').trim();
+    if (!resKey || !tok) return null;
+    const resBlk = Selector.getSystemSheetBlocks(this.state, tok).find(
+      (b) => b && b.kind === 'resource' && b.key === resKey
+    );
+    if (!resBlk) return null;
+    if (resBlk.key === 'hp') {
+      return {
+        blk: resBlk,
+        isHp: true,
+        cur: Math.max(0, Number(tok.hp) || 0),
+        max: Selector.resolveResourceMax(this.state, tok, resBlk),
+        label: resBlk.label || 'Salud'
+      };
+    }
+    const resObj = Array.isArray(tok.resources)
+      ? tok.resources.find((r) => r.id === resBlk.id || Selector.normalizeStatKey(r.name) === resBlk.key)
+      : null;
+    const max = Selector.resolveResourceMax(this.state, tok, resBlk, resObj);
+    const cur = resObj ? Math.max(0, Number(resObj.cur) || 0) : max;
+    return { blk: resBlk, resObj, isHp: false, cur, max, label: resBlk.label || resKey };
+  },
+
+  _deductItemResourceCost(tok, inv) {
+    const cost = this._resolveItemResourceCost(tok, inv);
+    if (!cost || cost.cur <= 0) return false;
+    if (cost.isHp) {
+      tok.hp = Math.max(0, (Number(tok.hp) || 0) - 1);
+      return true;
+    }
+    if (!Array.isArray(tok.resources)) tok.resources = [];
+    let resObj = cost.resObj;
+    if (!resObj) {
+      resObj = {
+        id: cost.blk.id,
+        name: cost.blk.label,
+        cur: cost.max,
+        max: cost.max,
+        color: cost.blk.color || '#8b5cf6',
+        kind: cost.blk.resStyle === 'pips' || cost.blk.resStyle === 'bar' ? cost.blk.resStyle : cost.max > 0 && cost.max <= 6 ? 'pips' : 'bar'
+      };
+      tok.resources.push(resObj);
+    }
+    resObj.cur = Math.max(0, (Number(resObj.cur) || 0) - 1);
+    return true;
+  },
+
   _consumeInventoryItemUse(tok, inv) {
     if (!tok || !inv) return { consumed: false, removed: false, uses: 0 };
+    const resDeducted = this._deductItemResourceCost(tok, inv);
     const { usageMode, maxUses } = this._resolveItemMaxUses(tok, inv);
-    if (usageMode === 'permanent') return { consumed: false, removed: false, uses: 0 };
+    if (usageMode === 'permanent') return { consumed: resDeducted, removed: false, uses: 0 };
     const curUses = inv.uses !== undefined ? Math.max(0, Math.trunc(Number(inv.uses) || 0)) : maxUses;
     const nextUses = Math.max(0, curUses - 1);
     inv.usageMode = usageMode;
@@ -144,9 +195,31 @@ export const TokenSheetServiceMethods = {
     return inv;
   },
 
+  rechargeTokenContainerItems(tokenId, containerId) {
+    const tok = (this.state.tokens || []).find((t) => t.id === tokenId);
+    if (!tok || !Array.isArray(tok.inventory)) return 0;
+    let count = 0;
+    for (const inv of tok.inventory) {
+      if (!inv || Selector.resolveItemTabId(this.state, inv.kind, tok) !== containerId) continue;
+      const { usageMode, maxUses } = this._resolveItemMaxUses(tok, inv);
+      const curUses = inv.uses !== undefined ? Math.max(0, Math.trunc(Number(inv.uses) || 0)) : maxUses;
+      if (usageMode === 'charges' && maxUses > 0 && curUses < maxUses) {
+        inv.usageMode = 'charges';
+        inv.maxUses = maxUses;
+        inv.uses = maxUses;
+        count += 1;
+      }
+    }
+    if (count > 0) {
+      this.recordEvent('RECARGAR_CONTENEDOR', `${tok.name} · ${count} recargado(s)`);
+      this.notify();
+    }
+    return count;
+  },
+
   _completeArmedItemRoll(armed, roll) {
     const payload = armed?.payload;
-    if (!payload || payload.usageMode === 'permanent') return;
+    if (!payload || (payload.usageMode === 'permanent' && !payload.consumeResourceKey)) return;
     const tok = (this.state.tokens || []).find((t) => t.id === payload.tokenId);
     const inv = tok && Array.isArray(tok.inventory) ? tok.inventory.find((i) => i.uid === payload.invUid) : null;
     if (!tok || !inv) return;
@@ -174,6 +247,11 @@ export const TokenSheetServiceMethods = {
     if (usageMode === 'charges' && curUses <= 0) {
       return `${inv.name} sin cargas (0/${maxUses}).`;
     }
+    const resCost = this._resolveItemResourceCost(tok, inv);
+    if (resCost && resCost.cur <= 0) {
+      return `${inv.name}: sin ${resCost.label} (0/${resCost.max}).`;
+    }
+    const hasCost = usageMode !== 'permanent' || Boolean(resCost);
 
     if (!opts.skipComposeCheck && this.tryOfferSequenceCompose?.(tokenId, inv, {
       usageMode,
@@ -186,13 +264,13 @@ export const TokenSheetServiceMethods = {
 
     if (Array.isArray(inv.steps) && inv.steps.length > 0) {
       this.startItemSequence(tokenId, inv, {
-        deferConsume: usageMode !== 'permanent',
+        deferConsume: hasCost,
         invUid: inv.uid,
         lightMeters: Boolean(inv.lightMeters)
       });
       return '';
     }
-    if (inv.message && usageMode === 'permanent' && !inv.formula && !(inv.die > 0)) {
+    if (inv.message && !hasCost && !inv.formula && !(inv.die > 0)) {
       this.startItemSequence(tokenId, inv);
       return '';
     }
@@ -202,6 +280,7 @@ export const TokenSheetServiceMethods = {
         tokenId: tok.id,
         invUid: inv.uid,
         usageMode,
+        consumeResourceKey: inv.consumeResourceKey || '',
         heal: inv.heal,
         kind: inv.kind,
         lightMeters: Boolean(inv.lightMeters)
@@ -233,7 +312,7 @@ export const TokenSheetServiceMethods = {
 
     if (inv.die > 0) {
       this.rollDice(inv.die, `${tok.name} · ${inv.name}`, inv.message, inv.bonusMod || 0);
-      if (usageMode !== 'permanent') {
+      if (hasCost) {
         this._consumeInventoryItemUse(tok, inv);
         this.notify({ redrawFog: Boolean(inv.lightMeters) });
       }
@@ -242,14 +321,14 @@ export const TokenSheetServiceMethods = {
 
     if (inv.message) {
       this.recordEvent('USAR_OBJETO', `${tok.name} · ${inv.name}: ${inv.message}`);
-      if (usageMode !== 'permanent') {
+      if (hasCost) {
         this._consumeInventoryItemUse(tok, inv);
       }
       this.notify({ redrawFog: Boolean(inv.lightMeters) });
       return `${tok.name} usa ${inv.name}: ${inv.message}`;
     }
 
-    if (usageMode !== 'permanent') {
+    if (hasCost) {
       const res = this._consumeInventoryItemUse(tok, inv);
       this.recordEvent('USAR_OBJETO', `${tok.name} usa ${inv.name}`);
       this.notify({ redrawFog: Boolean(inv.lightMeters) });
@@ -388,6 +467,11 @@ export const TokenSheetServiceMethods = {
     } else {
       const curUses = inv.uses !== undefined ? Math.max(0, Math.trunc(Number(inv.uses) || 0)) : maxUses;
       inv.uses = Math.max(0, Math.min(maxUses, curUses));
+    }
+    if (patch.consumeResourceKey !== undefined) {
+      const nextResKey = String(patch.consumeResourceKey || '').trim();
+      if (nextResKey) inv.consumeResourceKey = nextResKey;
+      else delete inv.consumeResourceKey;
     }
 
     inv.formula = formula;

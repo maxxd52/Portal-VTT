@@ -2,14 +2,15 @@
    BLOCK INSPECTOR VIEW: EDITOR POLIMÓRFICO Y DE FÓRMULAS DE BLOQUES
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224b1';
-import { Service } from '../core/service.js?v=20261224b1';
+import { Selector } from '../core/selector.js?v=20261224c1';
+import { Service } from '../core/service.js?v=20261224c1';
 
 export const SVG_ICONS = {
   number: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg>',
   resource: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="10" rx="5"/><line x1="8" y1="12" x2="14" y2="12"/></svg>',
   roll: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/></svg>',
   text: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg>',
+  container: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>',
   coin: '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v10"/></svg>',
   deck: '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M12 9l2 3-2 3-2-3z"/></svg>',
   compendium: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>',
@@ -25,7 +26,8 @@ export const SVG_ICONS = {
 export const BLOCK_BADGES = {
   number: { icon: SVG_ICONS.number, name: 'Número' },
   resource: { icon: SVG_ICONS.resource, name: 'Recurso' },
-  text: { icon: SVG_ICONS.text, name: 'Texto' }
+  text: { icon: SVG_ICONS.text, name: 'Texto' },
+  container: { icon: SVG_ICONS.container, name: 'Contenedor' }
 };
 
 export const BlockInspectorViewMethods = {
@@ -329,6 +331,22 @@ export const BlockInspectorViewMethods = {
                  </label>`
               : ''
           }
+        </div>
+      `;
+    } else if (blk.kind === 'container') {
+      specificHtml = `
+        <div class="flex flex-col gap-2">
+          <div class="portal-subpanel rounded-xl px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input type="checkbox" data-blk-flag="collapsible" ${blk.collapsible !== false ? 'checked' : ''} class="accent-violet-500 cursor-pointer" />
+              <span>Plegable en la ficha</span>
+            </label>
+            <span class="text-[10px] opacity-60">Aparece como destino en el Baúl · Filtro automático con ≥7 ítems</span>
+          </div>
+          <label class="flex flex-col gap-1">
+            <span class="text-[10.5px] opacity-70">Texto guía cuando está vacío (opcional)</span>
+            <input type="text" data-blk-edit="placeholder" value="${esc(blk.placeholder || '')}" placeholder="Ej: Arrastra conjuros desde el Baúl..." class="portal-input px-2.5 py-1.5 text-[11px]" />
+          </label>
         </div>
       `;
     } else {

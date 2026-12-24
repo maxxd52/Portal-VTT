@@ -303,6 +303,7 @@ export function collectViewElements() {
     inpCustomItemMaxUses: byId('inpCustomItemMaxUses'),
     btnToggleMaxUsesFormulaHelper: byId('btnToggleMaxUsesFormulaHelper'),
     customItemMaxUsesHelperSlot: byId('customItemMaxUsesHelperSlot'),
+    selCustomItemConsumeRes: byId('selCustomItemConsumeRes'),
     btnToggleItemIconPicker: byId('btnToggleItemIconPicker'),
     customItemIconGrid: byId('customItemIconGrid'),
     itemBlockPalette: byId('itemBlockPalette'),

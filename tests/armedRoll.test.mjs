@@ -5,10 +5,10 @@ globalThis.window = globalThis.window || {
   location: { search: '', origin: 'http://localhost', pathname: '/' }
 };
 
-const { parseFormulaToHand, formatArmedHandSummary } = await import('../js/utils/armedRollModel.js?v=20261224b1');
-const { Service } = await import('../js/core/service.js?v=20261224b1');
-const { SequenceViewMethods } = await import('../js/ui/sequenceView.js?v=20261224b1');
-const { DiceViewMethods } = await import('../js/ui/diceView.js?v=20261224b1');
+const { parseFormulaToHand, formatArmedHandSummary } = await import('../js/utils/armedRollModel.js?v=20261224c1');
+const { Service } = await import('../js/core/service.js?v=20261224c1');
+const { SequenceViewMethods } = await import('../js/ui/sequenceView.js?v=20261224c1');
+const { DiceViewMethods } = await import('../js/ui/diceView.js?v=20261224c1');
 
 test('parseFormulaToHand parses standard, fudge, card, coin, parenthesized, constant, negative, and cap', () => {
   assert.deepEqual(parseFormulaToHand('1d20+5'), {

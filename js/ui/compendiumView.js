@@ -3,19 +3,19 @@ import {
   COMPENDIUM_ITEMS,
   COMPENDIUM_MAPS,
   buildPresetWallsForMap
-} from '../data/compendium.js?v=20261224b1';
-import { Selector } from '../core/selector.js?v=20261224b1';
-import { Service } from '../core/service.js?v=20261224b1';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261224b1';
+} from '../data/compendium.js?v=20261224c1';
+import { Selector } from '../core/selector.js?v=20261224c1';
+import { Service } from '../core/service.js?v=20261224c1';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261224c1';
 import {
   metersToDisplayValue,
   normalizeSceneLighting
-} from '../utils/lightingModel.js?v=20261224b1';
-import { clampTokenSize, normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261224b1';
-import { resolveMapCardDescriptor } from '../utils/compendiumCardModel.js?v=20261224b1';
-import { resolveEntryFolder } from '../utils/compendiumDragModel.js?v=20261224b1';
-import { groupPropsByPackKey } from '../utils/mapTileModel.js?v=20261224b1';
-import { drawPresetMapBackground } from './canvasView.js?v=20261224b1';
+} from '../utils/lightingModel.js?v=20261224c1';
+import { clampTokenSize, normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261224c1';
+import { resolveMapCardDescriptor } from '../utils/compendiumCardModel.js?v=20261224c1';
+import { resolveEntryFolder } from '../utils/compendiumDragModel.js?v=20261224c1';
+import { groupPropsByPackKey } from '../utils/mapTileModel.js?v=20261224c1';
+import { drawPresetMapBackground } from './canvasView.js?v=20261224c1';
 
 export const CompendiumViewMethods = {
   getPresetMapThumbnail(mapId) {
@@ -53,14 +53,33 @@ export const CompendiumViewMethods = {
 
     if (this.els.selCustomItemKind) {
       const itemTabs = Selector.getSystemItemTabs(state);
+      const allTabs = Selector.getSystemSheetTabs(state);
+      const tabLabelById = new Map(allTabs.map((t) => [t.id, t.label]));
+      const labelCounts = new Map();
+      itemTabs.forEach((it) => labelCounts.set(it.label, (labelCounts.get(it.label) || 0) + 1));
       const prevVal = this.els.selCustomItemKind.value;
       this.els.selCustomItemKind.innerHTML = itemTabs
-        .map((it) => `<option value="${this.escapeHtml(it.id)}">${this.escapeHtml(it.label)}</option>`)
+        .map((it) => {
+          const dup = (labelCounts.get(it.label) || 0) > 1 && it.tabId;
+          const displayLabel = dup ? `${it.label} (${tabLabelById.get(it.tabId) || it.tabId})` : it.label;
+          return `<option value="${this.escapeHtml(it.id)}">${this.escapeHtml(displayLabel)}</option>`;
+        })
         .join('');
       if (itemTabs.some((it) => it.id === prevVal)) {
         this.els.selCustomItemKind.value = prevVal;
       } else if (itemTabs[0]) {
         this.els.selCustomItemKind.value = itemTabs[0].id;
+      }
+    }
+    if (this.els.selCustomItemConsumeRes) {
+      const resBlocks = Selector.getSystemSheetBlocks(state).filter((b) => b && b.kind === 'resource');
+      const prevRes = this.els.selCustomItemConsumeRes.value;
+      this.els.selCustomItemConsumeRes.innerHTML = [
+        '<option value="">Sin gasto de recurso de ficha</option>',
+        ...resBlocks.map((b) => `<option value="${this.escapeHtml(b.key)}">Gasta 1 · ${this.escapeHtml(b.label)}</option>`)
+      ].join('');
+      if (resBlocks.some((b) => b.key === prevRes)) {
+        this.els.selCustomItemConsumeRes.value = prevRes;
       }
     }
 
@@ -717,10 +736,31 @@ export const CompendiumViewMethods = {
       this.els.inpCustomItemFolder.value = hideFolder ? '' : (it.folder || '');
       this.els.inpCustomItemFolder.classList.toggle('hidden', Boolean(hideFolder));
     }
+    if (this.els.selCustomItemConsumeRes) {
+      this.els.selCustomItemConsumeRes.value = it.consumeResourceKey || '';
+    }
     this.selectedItemColor = it.color || '#8b5cf6';
     this.selectedItemIcon = it.icon && this.itemIconDefs[it.icon] ? it.icon : this.getDefaultItemIcon(it.kind);
     this.renderCustomColorGrids();
     this.renderCustomItemIconGrid();
+  },
+
+  openNewItemForTokenContainer(tokenId, containerId) {
+    if (Service.state.role !== 'gm') return;
+    const tok = (Service.state.tokens || []).find((t) => t.id === tokenId);
+    if (!tok) return;
+    this.editingCompendiumKey = null;
+    this.editingTokenItem = null;
+    this.creatingTokenContainer = { tokenId, containerId };
+    this.compendiumTab = 'items';
+    this.openCompendiumForm?.(this.els.customItemForm, this.els.btnToggleCustomToken, this.els.inpCustomItemName, true);
+    if (this.els.lblCustomItemFormTitle) this.els.lblCustomItemFormTitle.textContent = `Nuevo complemento (${tok.name})`;
+    if (this.els.selCustomItemKind) this.els.selCustomItemKind.value = containerId;
+    if (this.els.inpCustomItemFolder) {
+      this.els.inpCustomItemFolder.value = '';
+      this.els.inpCustomItemFolder.classList.add('hidden');
+    }
+    if (this.els.selCustomItemConsumeRes) this.els.selCustomItemConsumeRes.value = '';
   },
 
   openTokenItemEditor(tokenId, invUid) {
@@ -729,6 +769,7 @@ export const CompendiumViewMethods = {
     const it = tok && Array.isArray(tok.inventory) ? tok.inventory.find((x) => x.uid === invUid) : null;
     if (!tok || !it) return;
     this.editingCompendiumKey = null;
+    this.creatingTokenContainer = null;
     this.editingTokenItem = { tokenId, invUid };
     this.compendiumTab = 'items';
     this.openCompendiumForm?.(this.els.customItemForm, this.els.btnToggleCustomToken, this.els.inpCustomItemName, true);
@@ -742,12 +783,14 @@ export const CompendiumViewMethods = {
     const { usageMode, maxUses, maxUsesFormula } = this.parseMaxUsesInput();
     const { passives, steps } = this.getCreatorPayload();
     const firstRoll = steps.find((s) => s.type === 'roll' && s.rollKind !== 'request');
+    const consumeResourceKey = this.els.selCustomItemConsumeRes?.value?.trim() || '';
     const itemPayload = {
       name,
       kind,
       usageMode,
       maxUses,
       ...(maxUsesFormula ? { maxUsesFormula } : {}),
+      ...(consumeResourceKey ? { consumeResourceKey } : {}),
       formula: firstRoll ? firstRoll.formula : '',
       message: this.els.inpCustomItemMsg ? this.els.inpCustomItemMsg.value.trim() : '',
       passives,
@@ -756,6 +799,8 @@ export const CompendiumViewMethods = {
       color: this.selectedItemColor || '#8b5cf6'
     };
     const tokenEdit = this.editingTokenItem;
+    const createTarget = this.creatingTokenContainer;
+    this.creatingTokenContainer = null;
     const saved = tokenEdit
       ? Service.updateTokenInventoryItem(tokenEdit.tokenId, tokenEdit.invUid, itemPayload)
       : Service.saveCustomItem({
@@ -763,12 +808,22 @@ export const CompendiumViewMethods = {
           ...itemPayload,
           folder: this.els.inpCustomItemFolder.value.trim()
         });
+    if (!tokenEdit && createTarget && saved) {
+      Service.equipItemToToken(createTarget.tokenId, saved);
+    }
     this.els.inpCustomItemName.value = '';
     this.els.inpCustomItemFolder.value = '';
+    if (this.els.selCustomItemConsumeRes) this.els.selCustomItemConsumeRes.value = '';
     this.resetItemCreatorBlocks();
     closeAllCompendiumForms?.();
     if (saved) {
-      this.showActionToast(tokenEdit ? `${saved.name} actualizado en ficha.` : `${saved.name} guardado en Complementos.`);
+      this.showActionToast(
+        tokenEdit
+          ? `${saved.name} actualizado en ficha.`
+          : createTarget
+            ? `${saved.name} creado y añadido a la ficha.`
+            : `${saved.name} guardado en Complementos.`
+      );
     }
   }
 };

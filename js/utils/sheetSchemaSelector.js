@@ -2,8 +2,8 @@
    SHEET SCHEMA SELECTOR: PURE STAT, TAB, BLOCK, STATUS & ITEM NORMALIZATION
    ========================================================================== */
 
-import { DEFAULT_SHEET_SCHEMA, DEFAULT_STATUS_DEFS } from '../core/model.js?v=20261224b1';
-import { BAND_LAYOUT_SPANS, normalizeBandLayout } from './sheetLayoutModel.js?v=20261224b1';
+import { DEFAULT_SHEET_SCHEMA, DEFAULT_STATUS_DEFS } from '../core/model.js?v=20261224c1';
+import { BAND_LAYOUT_SPANS, normalizeBandLayout } from './sheetLayoutModel.js?v=20261224c1';
 
 export const SheetSchemaSelectorMethods = {
   normalizeStatKey(raw) {
@@ -64,8 +64,15 @@ export const SheetSchemaSelectorMethods = {
     const defaultBlocks = Array.isArray(cfg.sheetBlocks)
       ? cfg.sheetBlocks.map((b) => this.normalizeSheetBlock(b)).filter(Boolean)
       : [];
+    const normalizeRowEntry = (r) => ({
+      id: String(r.id),
+      tabId: String(r.tabId || 'attrs'),
+      layout: normalizeBandLayout(r.layout),
+      ...(String(r.title || '').trim() ? { title: String(r.title).trim() } : {}),
+      ...(r.collapsible ? { collapsible: true } : {})
+    });
     const defaultRows = Array.isArray(cfg.sheetRows)
-      ? cfg.sheetRows.filter((r) => r && r.id).map((r) => ({ id: String(r.id), tabId: String(r.tabId || 'attrs'), layout: normalizeBandLayout(r.layout) }))
+      ? cfg.sheetRows.filter((r) => r && r.id).map(normalizeRowEntry)
       : [];
     const rawTypes = Array.isArray(cfg.sheetTypes) ? cfg.sheetTypes : [];
     if (rawTypes.length === 0) {
@@ -94,7 +101,7 @@ export const SheetSchemaSelectorMethods = {
         : (Array.isArray(raw.sheetBlocks) ? raw.sheetBlocks : []).map((b) => this.normalizeSheetBlock(b)).filter(Boolean);
       const rows = isDefault
         ? defaultRows
-        : (Array.isArray(raw.sheetRows) ? raw.sheetRows : []).filter((r) => r && r.id).map((r) => ({ id: String(r.id), tabId: String(r.tabId || 'attrs'), layout: normalizeBandLayout(r.layout) }));
+        : (Array.isArray(raw.sheetRows) ? raw.sheetRows : []).filter((r) => r && r.id).map(normalizeRowEntry);
       out.push({
         id,
         label: String(raw.label || (isDefault ? 'Personaje' : 'Ficha')).trim() || 'Ficha',
@@ -167,7 +174,23 @@ export const SheetSchemaSelectorMethods = {
   },
 
   getSystemItemTabs(state, tokOrId = null) {
-    return this.getSystemSheetTabs(state, tokOrId).filter((t) => t.mode === 'items');
+    const legacyTabs = this.getSystemSheetTabs(state, tokOrId)
+      .filter((t) => t.mode === 'items')
+      .map((t) => ({ id: t.id, label: t.label, mode: 'items' }));
+    const seen = new Set(legacyTabs.map((t) => t.id));
+    const containers = this.getSystemSheetBlocks(state, tokOrId)
+      .filter((b) => b && b.kind === 'container' && b.id && !seen.has(b.id))
+      .map((b) => {
+        seen.add(b.id);
+        return {
+          id: b.id,
+          label: b.label || 'Contenedor',
+          mode: 'container',
+          tabId: b.tabId || 'attrs',
+          blockId: b.id
+        };
+      });
+    return [...legacyTabs, ...containers];
   },
 
   resolveItemTabId(state, rawKind, tokOrId = null) {
@@ -247,6 +270,16 @@ export const SheetSchemaSelectorMethods = {
         compact: Boolean(blk.compact)
       };
     }
+    if (blk.kind === 'container') {
+      return {
+        ...blk,
+        ...bandMeta,
+        kind: 'container',
+        collapsible: blk.collapsible !== false,
+        compact: Boolean(blk.compact),
+        placeholder: String(blk.placeholder || '')
+      };
+    }
     const textMode = ['input', 'fixed', 'select', 'tags'].includes(blk.textMode) ? blk.textMode : 'input';
     const clickAction = ['none', 'roll', 'announce'].includes(blk.clickAction) ? blk.clickAction : 'none';
     return {
@@ -283,7 +316,15 @@ export const SheetSchemaSelectorMethods = {
     }
     const rows = state?.systemConfig?.sheetRows;
     return Array.isArray(rows)
-      ? rows.filter((r) => r && r.id).map((r) => ({ id: String(r.id), tabId: String(r.tabId || 'attrs'), layout: normalizeBandLayout(r.layout) }))
+      ? rows
+          .filter((r) => r && r.id)
+          .map((r) => ({
+            id: String(r.id),
+            tabId: String(r.tabId || 'attrs'),
+            layout: normalizeBandLayout(r.layout),
+            ...(String(r.title || '').trim() ? { title: String(r.title).trim() } : {}),
+            ...(r.collapsible ? { collapsible: true } : {})
+          }))
       : [];
   },
 
@@ -294,7 +335,7 @@ export const SheetSchemaSelectorMethods = {
     if (block?.span === 2) return '2/3';
     if (block?.span === 1) return '1/3';
     if (block?.kind === 'resource') return '1/2';
-    if (block?.kind === 'text') return '1/1';
+    if (block?.kind === 'text' || block?.kind === 'container') return '1/1';
     return '1/3';
   },
 

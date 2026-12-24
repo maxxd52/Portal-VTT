@@ -350,13 +350,23 @@ function inferRowLayoutFromSpans(spans) {
   return '100';
 }
 
-function makeRowObj(id, tabId, layout) {
+function normalizeRowMeta(row) {
+  const title = String(row?.title || '').trim();
+  const out = {};
+  if (title) out.title = title;
+  if (row?.collapsible) out.collapsible = true;
+  return out;
+}
+
+function makeRowObj(id, tabId, layout, meta = {}) {
   const normLayout = normalizeBandLayout(layout);
   const colSpans = BAND_LAYOUT_SPANS[normLayout];
   return {
     id,
     tabId,
     layout: normLayout,
+    title: String(meta?.title || '').trim(),
+    collapsible: Boolean(meta?.collapsible),
     colSpans,
     columns: colSpans.map(() => [])
   };
@@ -377,7 +387,7 @@ export function buildZoneRows(zoneBlocks, explicitZoneRows = [], resolveBlockSpa
     : [];
 
   if (explicit.length > 0) {
-    const rows = explicit.map((r) => makeRowObj(String(r.id), String(r.tabId || 'attrs'), r.layout));
+    const rows = explicit.map((r) => makeRowObj(String(r.id), String(r.tabId || 'attrs'), r.layout, normalizeRowMeta(r)));
     const byId = new Map(rows.map((r) => [r.id, r]));
     const orphans = [];
 
@@ -554,6 +564,37 @@ export function moveZoneRowOrder(allBlocks, allRows, tabId, rowId, dir = 1, reso
   const tmp = mat.sheetRows[a];
   mat.sheetRows[a] = mat.sheetRows[b];
   mat.sheetRows[b] = tmp;
+  return mat;
+}
+
+export function updateZoneRowMeta(allBlocks, allRows, tabId, rowId, patch = {}, resolveBlockSpanFn = () => 4) {
+  const zoneId = String(tabId || 'attrs');
+  const mat = materializeZoneRows(allBlocks, allRows, zoneId, resolveBlockSpanFn);
+  let effectiveRowId = rowId;
+  if (!mat.sheetRows.some((r) => r.id === effectiveRowId && (r.tabId || 'attrs') === zoneId)) {
+    const autoMatch = /^row_auto_(\d+)$/.exec(String(rowId || ''));
+    if (autoMatch) {
+      const zoneRows = mat.sheetRows.filter((r) => (r.tabId || 'attrs') === zoneId);
+      const idx = Number(autoMatch[1]) - 1;
+      if (idx >= 0 && idx < zoneRows.length) {
+        effectiveRowId = zoneRows[idx].id;
+      }
+    }
+  }
+  mat.sheetRows = mat.sheetRows.map((r) => {
+    if (r.id !== effectiveRowId || (r.tabId || 'attrs') !== zoneId) return r;
+    const next = { ...r };
+    if (patch.title !== undefined) {
+      const cleanTitle = String(patch.title || '').trim();
+      if (cleanTitle) next.title = cleanTitle;
+      else delete next.title;
+    }
+    if (patch.collapsible !== undefined) {
+      if (patch.collapsible) next.collapsible = true;
+      else delete next.collapsible;
+    }
+    return next;
+  });
   return mat;
 }
 

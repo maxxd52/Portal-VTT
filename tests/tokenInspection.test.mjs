@@ -21,10 +21,10 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261224b1');
-const { Service } = await import('../js/core/service.js?v=20261224b1');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261224b1');
-const { resolveTokenDoubleClickAction } = await import('../js/utils/worldRedaction.js?v=20261224b1');
+const { createInitialState } = await import('../js/core/model.js?v=20261224c1');
+const { Service } = await import('../js/core/service.js?v=20261224c1');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261224c1');
+const { resolveTokenDoubleClickAction } = await import('../js/utils/worldRedaction.js?v=20261224c1');
 
 test('S4: saveCustomActor and spawnActorFromTemplate preserve publicDescription and dual-layer token notes enforce permissions', async () => {
   const origSend = RealtimeBridge.send;
@@ -209,7 +209,7 @@ test('S6 behavioral: SheetViewMethods toggles read-first notes, resets on token 
   const prevDoc = globalThis.document;
   globalThis.document = prevDoc || { activeElement: null };
   try {
-  const { SheetViewMethods } = await import('../js/ui/sheetView.js?v=20261224b1');
+  const { SheetViewMethods } = await import('../js/ui/sheetView.js?v=20261224c1');
   const makeClassList = (initial = []) => {
     const set = new Set(initial);
     return {

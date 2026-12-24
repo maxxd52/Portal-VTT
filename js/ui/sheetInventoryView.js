@@ -2,14 +2,15 @@
    SHEET INVENTORY VIEW: INVENTARIO, LECTURA DE DETALLE Y DRAG & DROP
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224b1';
-import { Service } from '../core/service.js?v=20261224b1';
-import { buildSequenceFlowSummary } from '../utils/sequenceSummaryModel.js?v=20261224b1';
-import { normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261224b1';
+import { Selector } from '../core/selector.js?v=20261224c1';
+import { Service } from '../core/service.js?v=20261224c1';
+import { buildSequenceFlowSummary } from '../utils/sequenceSummaryModel.js?v=20261224c1';
+import { normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261224c1';
 
 export const SheetInventoryViewMethods = {
   inspectingInvTokenId: null,
   inspectingInvUid: null,
+  inspectingInvCategoryId: null,
 
   _buildInventoryReadSummary(item) {
     const norm = Selector.normalizeItemSchema(item);
@@ -40,9 +41,9 @@ export const SheetInventoryViewMethods = {
     return { ...flow, message: norm.message || '' };
   },
 
-  renderSheetInventoryReadView(tok, item, sheetTab, isInvTab) {
-    const box = this.els.sheetInventoryList;
+  renderSheetInventoryReadView(tok, item, sheetTab, isInvTab, { box = this.els.sheetInventoryList, onReRender = null } = {}) {
     if (!box || !tok || !item) return;
+    const reRender = typeof onReRender === 'function' ? onReRender : () => this.renderSheetInventory(tok, sheetTab, isInvTab);
     const esc = (v) => this.escapeHtml(v || '');
     const isActive = item.active !== false;
     const isGm = Service.state.role === 'gm' && !Service.state.playerPreview;
@@ -67,8 +68,14 @@ export const SheetInventoryViewMethods = {
         </div>
       `;
 
-    const passivesHtml = summary.passives.length
-      ? `<div class="flex flex-wrap gap-1">${summary.passives.map((p) => `<span class="portal-subpanel px-1.5 py-0.5 rounded-full text-[9.5px] font-medium">${esc(p)}</span>`).join('')}</div>`
+    const resCostPill = (() => {
+      const rk = String(item.consumeResourceKey || '').trim();
+      if (!rk) return '';
+      const rb = Selector.getSystemSheetBlocks(Service.state, tok).find((b) => b && b.kind === 'resource' && b.key === rk);
+      return `<span class="portal-subpanel px-1.5 py-0.5 rounded-full text-[9.5px] font-medium">Gasta 1 · ${esc(rb?.label || rk)}</span>`;
+    })();
+    const passivesHtml = summary.passives.length || resCostPill
+      ? `<div class="flex flex-wrap gap-1">${resCostPill}${summary.passives.map((p) => `<span class="portal-subpanel px-1.5 py-0.5 rounded-full text-[9.5px] font-medium">${esc(p)}</span>`).join('')}</div>`
       : '';
 
     const stepsHtml = summary.steps.length
@@ -124,13 +131,14 @@ export const SheetInventoryViewMethods = {
     box.querySelectorAll('[data-inv-back]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.inspectingInvUid = null;
-        this.renderSheetInventory(tok, sheetTab, isInvTab);
+        this.inspectingInvCategoryId = null;
+        reRender();
       });
     });
     box.querySelectorAll('[data-inv-toggle-active]').forEach((btn) => {
       btn.addEventListener('click', () => {
         Service.toggleTokenInventoryItemActive(tok.id, item.uid);
-        this.renderSheetInventory(tok, sheetTab, isInvTab);
+        reRender();
       });
     });
     box.querySelectorAll('[data-inv-use-detail]').forEach((btn) => {
@@ -157,44 +165,81 @@ export const SheetInventoryViewMethods = {
     });
   },
 
-  renderSheetInventory(tok, sheetTab, isInvTab) {
-    if (!this.els.sheetInventoryList || !tok) return;
+  renderItemCollectionInto(box, tok, categoryId, { compact = false, filterQuery = '', activeOnly = false, groupByBadge = false, compactEmpty = false, placeholder = '', onReRender = null } = {}) {
+    if (!box || !tok) return;
     if (this.inspectingInvTokenId !== tok.id) {
       this.inspectingInvTokenId = tok.id;
       this.inspectingInvUid = null;
+      this.inspectingInvCategoryId = null;
     }
 
-    const inv = Array.isArray(tok.inventory) ? tok.inventory : [];
-    const activeInv = isInvTab ? sheetTab : 'equipment';
-    const visibleInv = inv.filter((item) => this.getItemCategory(item.kind) === activeInv);
+    const reRender = typeof onReRender === 'function'
+      ? onReRender
+      : () => this.renderItemCollectionInto(box, tok, categoryId, { compact, filterQuery, placeholder, onReRender });
 
-    if (this.inspectingInvUid) {
+    const inv = Array.isArray(tok.inventory) ? tok.inventory : [];
+    const visibleInv = inv.filter((item) => this.getItemCategory(item.kind, tok) === categoryId);
+
+    if (this.inspectingInvUid && (!this.inspectingInvCategoryId || this.inspectingInvCategoryId === categoryId)) {
       const inspected = visibleInv.find((x) => x.uid === this.inspectingInvUid);
       if (inspected) {
-        this.renderSheetInventoryReadView(tok, inspected, sheetTab, isInvTab);
+        this.renderSheetInventoryReadView(tok, inspected, categoryId, true, { box, onReRender: reRender });
         return;
       }
       this.inspectingInvUid = null;
+      this.inspectingInvCategoryId = null;
     }
 
-    const isGm = Service.state.role === 'gm' && !Service.state.playerPreview;
+    const q = String(filterQuery || '').trim().toLowerCase();
+    const activeFiltered = activeOnly
+      ? visibleInv.filter((item) => item.active !== false)
+      : visibleInv;
+    const filteredInv = q
+      ? activeFiltered.filter((item) =>
+          String(item.name || '').toLowerCase().includes(q) ||
+          String(item.badge || '').toLowerCase().includes(q)
+        )
+      : activeFiltered;
 
-    this.els.sheetInventoryList.innerHTML = visibleInv.length
-      ? visibleInv
-          .map((item) => {
-            const isActive = item.active !== false;
-            const { usageMode, maxUses } = normalizeItemUsage(item);
-            const curUses = item.uses !== undefined ? Math.max(0, Math.trunc(Number(item.uses) || 0)) : maxUses;
-            const usagePill =
-              usageMode === 'consumable'
-                ? `<span class="text-[9.5px] font-mono-tech font-semibold px-1.5 py-0.5 rounded-full bg-white/10 opacity-85 shrink-0">×${curUses}</span>`
-                : usageMode === 'charges'
-                  ? `<span class="text-[9.5px] font-mono-tech font-semibold px-1.5 py-0.5 rounded-full shrink-0 ${curUses <= 0 ? 'bg-amber-500/20 text-amber-300' : 'bg-white/10 opacity-85'}">${curUses}/${maxUses}</span>`
-                  : '';
-            const inactivePill = !isActive
-              ? `<span class="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-white/10 opacity-75 shrink-0">Inactivo</span>`
-              : '';
-            return `
+    const isGm = Service.state.role === 'gm' && !Service.state.playerPreview;
+    const emptyText = q
+      ? 'Sin coincidencias.'
+      : (placeholder || 'Arrastra armas, escudos o pociones desde el Compendio.');
+
+    const renderRowHtml = (item) => {
+      const isActive = item.active !== false;
+      const { usageMode, maxUses } = normalizeItemUsage(item);
+      const curUses = item.uses !== undefined ? Math.max(0, Math.trunc(Number(item.uses) || 0)) : maxUses;
+      const usagePill =
+        usageMode === 'consumable'
+          ? `<span class="text-[9.5px] font-mono-tech font-semibold px-1.5 py-0.5 rounded-full bg-white/10 opacity-85 shrink-0">×${curUses}</span>`
+          : usageMode === 'charges'
+            ? `<span class="text-[9.5px] font-mono-tech font-semibold px-1.5 py-0.5 rounded-full shrink-0 ${curUses <= 0 ? 'bg-amber-500/20 text-amber-300' : 'bg-white/10 opacity-85'}">${curUses}/${maxUses}</span>`
+            : '';
+      const inactivePill = !isActive
+        ? `<span class="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-white/10 opacity-75 shrink-0">Inactivo</span>`
+        : '';
+      if (compact) {
+        return `
+          <div
+            draggable="true"
+            data-inv-uid="${item.uid}"
+            data-inv-inspect="${item.uid}"
+            class="group portal-list-row px-2 py-1 flex items-center justify-between gap-1.5 text-[10.5px] cursor-pointer transition-colors${!isActive ? ' opacity-50' : (usageMode === 'charges' && curUses <= 0 ? ' opacity-70' : '')}"
+          >
+            <div class="flex items-center gap-1.5 min-w-0 flex-1">
+              ${this.renderItemIconBadge(item, { interactive: true })}
+              <span class="font-semibold text-[11px] truncate">${this.escapeHtml(item.name)}</span>
+              ${usagePill}
+              ${inactivePill}
+            </div>
+            <button type="button" data-inv-menu="${item.uid}" class="portal-btn w-5 h-5 p-0 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity shrink-0" title="Opciones">
+              <span class="text-xs leading-none">⋯</span>
+            </button>
+          </div>
+        `;
+      }
+      return `
           <div
             draggable="true"
             data-inv-uid="${item.uid}"
@@ -217,9 +262,24 @@ export const SheetInventoryViewMethods = {
             </div>
           </div>
         `;
-          })
-          .join('')
-      : `<div class="text-[11px] opacity-55 text-center py-6 px-2">Arrastra armas, escudos o pociones desde el Compendio.</div>`;
+    };
+
+    const renderListHtml = () => {
+      if (!groupByBadge) return filteredInv.map(renderRowHtml).join('');
+      const groups = new Map();
+      for (const item of filteredInv) {
+        const g = String(item.badge || '').trim() || 'Otros';
+        if (!groups.has(g)) groups.set(g, []);
+        groups.get(g).push(item);
+      }
+      return Array.from(groups.entries())
+        .map(([gLabel, list]) => `<div class="text-[9.5px] font-semibold uppercase tracking-wider opacity-55 px-1 pt-1">${this.escapeHtml(gLabel)}</div>${list.map(renderRowHtml).join('')}`)
+        .join('');
+    };
+
+    box.innerHTML = filteredInv.length
+      ? renderListHtml()
+      : `<div class="${compactEmpty ? 'text-[10px] opacity-45 text-center py-1.5 px-2' : 'text-[10.5px] opacity-55 text-center py-3 px-2'}">${this.escapeHtml(emptyText)}</div>`;
 
     const openInvMenu = (uid, cx, cy) => {
       const item = visibleInv.find((x) => x.uid === uid);
@@ -234,7 +294,8 @@ export const SheetInventoryViewMethods = {
           onClick: () => {
             this.inspectingInvTokenId = tok.id;
             this.inspectingInvUid = item.uid;
-            this.renderSheetInventory(tok, sheetTab, isInvTab);
+            this.inspectingInvCategoryId = categoryId;
+            reRender();
           }
         },
         {
@@ -291,17 +352,18 @@ export const SheetInventoryViewMethods = {
       this.openListContextMenu(cx, cy, item.name, item.badge || 'Objeto', actions);
     };
 
-    this.els.sheetInventoryList.querySelectorAll('[data-inv-inspect]').forEach((row) => {
+    box.querySelectorAll('[data-inv-inspect]').forEach((row) => {
       const uid = row.dataset.invInspect || row.dataset.invUid;
       row.addEventListener('click', (e) => {
         if (e.target?.closest?.('[data-use-inv], [data-inv-menu]')) return;
         this.inspectingInvTokenId = tok.id;
         this.inspectingInvUid = uid;
-        this.renderSheetInventory(tok, sheetTab, isInvTab);
+        this.inspectingInvCategoryId = categoryId;
+        reRender();
       });
     });
 
-    this.els.sheetInventoryList.querySelectorAll('[data-inv-uid]').forEach((row) => {
+    box.querySelectorAll('[data-inv-uid]').forEach((row) => {
       const uid = row.dataset.invUid;
       row.addEventListener('contextmenu', (e) => {
         e.preventDefault();
@@ -319,7 +381,7 @@ export const SheetInventoryViewMethods = {
       row.addEventListener('dragend', () => {
         this.draggingInvUid = null;
         row.classList.remove('opacity-50');
-        this.els.sheetInventoryList.querySelectorAll('[data-inv-uid]').forEach((r) => {
+        box.querySelectorAll('[data-inv-uid]').forEach((r) => {
           r.style.borderTop = '';
           r.style.borderBottom = '';
         });
@@ -351,19 +413,27 @@ export const SheetInventoryViewMethods = {
       });
     });
 
-    this.els.sheetInventoryList.querySelectorAll('[data-use-inv]').forEach((btn) => {
+    box.querySelectorAll('[data-use-inv]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         const msg = Service.useTokenInventoryItem(tok.id, btn.dataset.useInv);
         if (msg) this.showActionToast(msg);
       });
     });
-    this.els.sheetInventoryList.querySelectorAll('[data-inv-menu]').forEach((btn) => {
+    box.querySelectorAll('[data-inv-menu]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         const r = btn.getBoundingClientRect();
         openInvMenu(btn.dataset.invMenu, r.right, r.bottom + 4);
       });
+    });
+  },
+
+  renderSheetInventory(tok, sheetTab, isInvTab) {
+    if (!this.els.sheetInventoryList || !tok) return;
+    const activeInv = isInvTab ? sheetTab : 'equipment';
+    this.renderItemCollectionInto(this.els.sheetInventoryList, tok, activeInv, {
+      onReRender: () => this.renderSheetInventory(tok, sheetTab, isInvTab)
     });
   }
 };

@@ -2,13 +2,18 @@
    SHEET BLOCKS VIEW: RENDERIZADO POLIMÓRFICO DE 3 BLOQUES (NÚMERO, RECURSO, TEXTO)
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224b1';
-import { Service } from '../core/service.js?v=20261224b1';
-import { buildZoneRows } from '../utils/sheetLayoutModel.js?v=20261224b1';
+import { Selector } from '../core/selector.js?v=20261224c1';
+import { Service } from '../core/service.js?v=20261224c1';
+import { buildZoneRows } from '../utils/sheetLayoutModel.js?v=20261224c1';
 
 export const SheetBlocksViewMethods = {
   renderSheetBlocksInto(containerEl, rawBlocks, tok, sysCfg, { sumTotal = false, editMode = false, zoneId = '', sheetRows = null } = {}) {
     if (!containerEl || !tok) return;
+    if (!this.collapsedSheetContainers) this.collapsedSheetContainers = new Set();
+    if (!this.collapsedSheetRows) this.collapsedSheetRows = new Set();
+    if (!this.sheetContainerFilters) this.sheetContainerFilters = new Map();
+    if (!this.sheetContainerActiveOnly) this.sheetContainerActiveOnly = new Set();
+    if (!this.sheetContainerGrouped) this.sheetContainerGrouped = new Set();
     const esc = (s) => this.escapeHtml(s);
     const blocks = (Array.isArray(rawBlocks) ? rawBlocks : [])
       .map((b) => Selector.normalizeSheetBlock(b))
@@ -391,6 +396,76 @@ export const SheetBlocksViewMethods = {
         `;
       }
 
+      if (blk.kind === 'container') {
+        if (editMode) {
+          return `
+            <div data-blk-id="${esc(blk.id)}" data-blk-compact="${isCompact ? '1' : '0'}" style="${spanStyle}" class="portal-subpanel rounded-xl px-2.5 py-2 flex items-center justify-between gap-2 min-w-0">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="text-[9.5px] px-1.5 py-0.5 rounded-full font-semibold shrink-0" style="background: var(--accent-soft); color: var(--accent-primary);">Contenedor</span>
+                <span class="text-[11px] font-semibold truncate">${esc(blk.label)}</span>
+              </div>
+              <span class="text-[10px] opacity-55 shrink-0">${isCompact ? 'Compacto' : 'Normal'}</span>
+            </div>
+          `;
+        }
+        const inv = Array.isArray(tok.inventory) ? tok.inventory : [];
+        const containerItems = inv.filter((it) => this.getItemCategory(it.kind, tok) === blk.id);
+        const itemCount = containerItems.length;
+        const hasInactive = containerItems.some((it) => it.active === false);
+        const needsRecharge = containerItems.some((it) => {
+          const max = Number(it.maxUses) || 0;
+          const cur = it.uses !== undefined ? Math.max(0, Math.trunc(Number(it.uses) || 0)) : max;
+          return (it.usageMode === 'charges' || (max > 0 && it.usageMode !== 'consumable')) && max > 0 && cur < max;
+        });
+        const isGm = Service.state.role === 'gm' && !Service.state.playerPreview;
+        const isActiveOnly = this.sheetContainerActiveOnly.has(blk.id);
+        const distinctBadges = new Set(containerItems.map((it) => String(it.badge || '').trim()).filter(Boolean));
+        const canGroup = itemCount >= 4 && distinctBadges.size >= 2;
+        const isGrouped = canGroup && this.sheetContainerGrouped.has(blk.id);
+        const isInspectingThis = Boolean(
+          this.inspectingInvTokenId === tok.id && this.inspectingInvUid && this.inspectingInvCategoryId === blk.id
+        );
+        const isFlashing = this._flashContainerId === blk.id;
+        const cardSpanStyle = isInspectingThis ? 'grid-column: 1 / -1;' : spanStyle;
+        const isCollapsed = Boolean(blk.collapsible && this.collapsedSheetContainers.has(blk.id));
+        const chevronSvg = `<svg class="w-3 h-3 opacity-65 transition-transform shrink-0 ${isCollapsed ? '' : 'rotate-90'}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg>`;
+        const rechargeBtnHtml = needsRecharge
+          ? `<button type="button" data-container-recharge="${esc(blk.id)}" class="portal-btn w-5 h-5 p-0 rounded-md flex items-center justify-center opacity-70 hover:opacity-100" title="Recargar cargas"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>`
+          : '';
+        const groupBtnHtml = canGroup
+          ? `<button type="button" data-container-group="${esc(blk.id)}" class="portal-btn px-1.5 py-0.5 rounded-full text-[9px] font-semibold ${isGrouped ? 'portal-btn-accent' : 'opacity-70 hover:opacity-100'}" title="Agrupar por etiqueta">Agrupar</button>`
+          : '';
+        const activeOnlyBtnHtml = hasInactive
+          ? `<button type="button" data-container-active-only="${esc(blk.id)}" class="portal-btn px-1.5 py-0.5 rounded-full text-[9px] font-semibold ${isActiveOnly ? 'portal-btn-accent' : 'opacity-70 hover:opacity-100'}" title="Mostrar solo activos">Activos</button>`
+          : '';
+        const addBtnHtml = isGm
+          ? `<button type="button" data-container-add="${esc(blk.id)}" class="portal-btn w-5 h-5 p-0 rounded-md flex items-center justify-center opacity-70 hover:opacity-100" title="Nuevo complemento aquí"><svg class="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3.5v9M3.5 8h9"/></svg></button>`
+          : '';
+        const rightMetaHtml = `<div class="flex items-center gap-1 shrink-0">${rechargeBtnHtml}${groupBtnHtml}${activeOnlyBtnHtml}${addBtnHtml}<span class="text-[9.5px] font-mono-tech font-semibold px-1.5 py-0.5 rounded-full bg-white/10 opacity-75 shrink-0">${itemCount}</span></div>`;
+        const headerHtml = blk.collapsible
+          ? `<div class="w-full flex items-center justify-between gap-1.5">
+              <button type="button" data-container-toggle="${esc(blk.id)}" class="flex-1 min-w-0 flex items-center gap-1.5 text-left hover:opacity-85">${chevronSvg}<span class="text-[11px] font-semibold truncate">${esc(blk.label)}</span></button>
+              ${rightMetaHtml}
+            </div>`
+          : `<div class="w-full flex items-center justify-between gap-1.5">
+              <span class="text-[11px] font-semibold truncate min-w-0">${esc(blk.label)}</span>
+              ${rightMetaHtml}
+            </div>`;
+        const filterVal = this.sheetContainerFilters.get(blk.id) || '';
+        const filterHtml = !isCollapsed && itemCount >= 7
+          ? `<input type="text" data-container-filter="${esc(blk.id)}" value="${esc(filterVal)}" placeholder="Filtrar..." class="portal-input px-2 py-1 text-[10.5px] w-full" />`
+          : '';
+        const bodyHtml = isCollapsed
+          ? ''
+          : `${filterHtml}<div data-container-body="${esc(blk.id)}" class="flex flex-col gap-1"></div>`;
+        return `
+          <div data-blk-id="${esc(blk.id)}" data-item-container-id="${esc(blk.id)}" data-blk-compact="${isCompact ? '1' : '0'}" style="${cardSpanStyle}" class="portal-subpanel rounded-xl px-2.5 py-2 flex flex-col gap-1.5 min-w-0 transition-colors${isFlashing ? ' portal-container-pulse' : ''}">
+            ${headerHtml}
+            ${bodyHtml}
+          </div>
+        `;
+      }
+
       const textRows = subSpan >= 12 ? Math.max(1, Math.min(5, Number(blk.textRows) || 1)) : 1;
       if (textRows > 1) {
         return `
@@ -429,6 +504,10 @@ export const SheetBlocksViewMethods = {
         const colsHtml = row.columns
           .map((colBlocks, colIdx) => {
             const colSpan = row.colSpans[colIdx] || 6;
+            const hasInspectingContainer = !editMode && colBlocks.some(
+              (b) => b.kind === 'container' && this.inspectingInvTokenId === tok.id && this.inspectingInvUid && this.inspectingInvCategoryId === b.id
+            );
+            const colSpanStyle = hasInspectingContainer ? 'grid-column: 1 / -1;' : `grid-column: span ${colSpan} / span ${colSpan};`;
             const slotAttr = editMode ? ` data-sys-slot="${esc(resolvedZoneId)}:${esc(row.id)}:${colIdx}"` : '';
             const slotCls = editMode ? 'portal-slot-box ' : '';
             const allCompact = colBlocks.length > 0 && colBlocks.every((b) => Boolean(b.compact));
@@ -436,10 +515,23 @@ export const SheetBlocksViewMethods = {
             const cardsHtml = colBlocks.length
               ? `${colBlocks.map((blk) => renderBlockCard(blk, colSpan, true)).join('')}${editMode && hasEmptyUnits ? '<div class="portal-slot-empty portal-slot-tail">Arrastra aquí</div>' : ''}`
               : (editMode ? '<div class="portal-slot-empty">Arrastra aquí</div>' : '');
-            return `<div data-sheet-band-col="${colIdx}"${slotAttr} class="${slotCls}flex flex-col gap-1.5 min-w-0" style="grid-column: span ${colSpan} / span ${colSpan};">${cardsHtml}</div>`;
+            return `<div data-sheet-band-col="${colIdx}"${slotAttr} class="${slotCls}flex flex-col gap-1.5 min-w-0" style="${colSpanStyle}">${cardsHtml}</div>`;
           })
           .join('');
-        return `<div data-sheet-band-id="${esc(row.id)}" data-sheet-band-layout="${esc(row.layout)}" class="grid gap-1.5 items-stretch" style="grid-template-columns: repeat(12, minmax(0, 1fr));">${colsHtml}</div>`;
+        const isRowCollapsed = Boolean(!editMode && row.title && row.collapsible && this.collapsedSheetRows.has(row.id));
+        const rowHeaderHtml = !editMode && row.title
+          ? (row.collapsible
+              ? `<button type="button" data-row-collapse="${esc(row.id)}" class="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider opacity-70 hover:opacity-100 px-0.5 text-left">
+                  <svg class="w-3 h-3 transition-transform shrink-0 ${isRowCollapsed ? '' : 'rotate-90'}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg>
+                  <span class="truncate">${esc(row.title)}</span>
+                </button>`
+              : `<div class="text-[10px] font-semibold uppercase tracking-wider opacity-60 px-0.5 truncate">${esc(row.title)}</div>`)
+          : '';
+        if (isRowCollapsed) {
+          return `<div class="flex flex-col gap-1">${rowHeaderHtml}</div>`;
+        }
+        const gridHtml = `<div data-sheet-band-id="${esc(row.id)}" data-sheet-band-layout="${esc(row.layout)}" class="grid gap-1.5 items-stretch" style="grid-template-columns: repeat(12, minmax(0, 1fr));">${colsHtml}</div>`;
+        return rowHeaderHtml ? `<div class="flex flex-col gap-1">${rowHeaderHtml}${gridHtml}</div>` : gridHtml;
       })
       .join('');
 
@@ -615,5 +707,97 @@ export const SheetBlocksViewMethods = {
         Service.cycleTokenResourcePip(tok.id, id, Number(idxStr) || 0, Number(statesStr) || 1, effMax);
       });
     });
+
+    if (!editMode) {
+      this._flashContainerId = null;
+      containerEl.querySelectorAll('[data-container-body]').forEach((bodyEl) => {
+        const id = bodyEl.dataset.containerBody;
+        const blk = blocks.find((b) => b.id === id && b.kind === 'container');
+        if (!blk) return;
+        this.renderItemCollectionInto?.(bodyEl, tok, blk.id, {
+          compact: Boolean(blk.compact),
+          filterQuery: this.sheetContainerFilters.get(blk.id) || '',
+          activeOnly: this.sheetContainerActiveOnly.has(blk.id),
+          groupByBadge: this.sheetContainerGrouped.has(blk.id),
+          compactEmpty: true,
+          placeholder: blk.placeholder || 'Arrastra complementos desde el Baúl.',
+          onReRender: () => this.renderCharacterSheet(Service.state)
+        });
+      });
+
+      containerEl.querySelectorAll('[data-container-group]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const id = btn.dataset.containerGroup;
+          if (this.sheetContainerGrouped.has(id)) this.sheetContainerGrouped.delete(id);
+          else this.sheetContainerGrouped.add(id);
+          this.renderCharacterSheet(Service.state);
+        });
+      });
+
+      containerEl.querySelectorAll('[data-container-recharge]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const id = btn.dataset.containerRecharge;
+          const n = Service.rechargeTokenContainerItems(tok.id, id);
+          if (n > 0) this.showActionToast?.(`${n} complemento${n > 1 ? 's' : ''} recargado${n > 1 ? 's' : ''}.`);
+        });
+      });
+
+      containerEl.querySelectorAll('[data-container-active-only]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const id = btn.dataset.containerActiveOnly;
+          if (this.sheetContainerActiveOnly.has(id)) this.sheetContainerActiveOnly.delete(id);
+          else this.sheetContainerActiveOnly.add(id);
+          this.renderCharacterSheet(Service.state);
+        });
+      });
+
+      containerEl.querySelectorAll('[data-container-add]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.openNewItemForTokenContainer?.(tok.id, btn.dataset.containerAdd);
+        });
+      });
+
+      containerEl.querySelectorAll('[data-container-toggle]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.containerToggle;
+          if (this.collapsedSheetContainers.has(id)) this.collapsedSheetContainers.delete(id);
+          else this.collapsedSheetContainers.add(id);
+          this.renderCharacterSheet(Service.state);
+        });
+      });
+
+      containerEl.querySelectorAll('[data-row-collapse]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.rowCollapse;
+          if (this.collapsedSheetRows.has(id)) this.collapsedSheetRows.delete(id);
+          else this.collapsedSheetRows.add(id);
+          this.renderCharacterSheet(Service.state);
+        });
+      });
+
+      containerEl.querySelectorAll('[data-container-filter]').forEach((inp) => {
+        inp.addEventListener('input', () => {
+          const id = inp.dataset.containerFilter;
+          const blk = blocks.find((b) => b.id === id && b.kind === 'container');
+          this.sheetContainerFilters.set(id, inp.value);
+          const bodyEl = containerEl.querySelector(`[data-container-body="${globalThis.CSS?.escape ? globalThis.CSS.escape(id) : id}"]`);
+          if (bodyEl && blk) {
+            this.renderItemCollectionInto?.(bodyEl, tok, blk.id, {
+              compact: Boolean(blk.compact),
+              filterQuery: inp.value,
+              activeOnly: this.sheetContainerActiveOnly.has(blk.id),
+              groupByBadge: this.sheetContainerGrouped.has(blk.id),
+              compactEmpty: true,
+              placeholder: blk.placeholder || 'Arrastra complementos desde el Baúl.',
+              onReRender: () => this.renderCharacterSheet(Service.state)
+            });
+          }
+        });
+      });
+    }
   }
 };

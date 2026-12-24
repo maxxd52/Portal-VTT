@@ -2,13 +2,13 @@
    SYSTEM BLOCK BUILDER VIEW: CONSTRUCTOR POR BLOQUES, PESTAÑAS Y VISTA PREVIA
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224b1';
-import { Service } from '../core/service.js?v=20261224b1';
+import { Selector } from '../core/selector.js?v=20261224c1';
+import { Service } from '../core/service.js?v=20261224c1';
 import {
   BLOCK_BADGES,
   BlockInspectorViewMethods,
   SVG_ICONS
-} from './blockInspectorView.js?v=20261224b1';
+} from './blockInspectorView.js?v=20261224c1';
 
 export { BLOCK_BADGES, SVG_ICONS };
 
@@ -42,11 +42,14 @@ export const SystemBlockBuilderViewMethods = {
 
   renderAddBlockPalette(zoneId, labelPrefix = 'Añadir:') {
     const esc = (s) => this.escapeHtml(s);
+    const kinds = zoneId === 'header'
+      ? ['number', 'resource', 'text']
+      : ['number', 'resource', 'text', 'container'];
     return `
       <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1.5 border-t" style="border-color: var(--hairline);">
         <div class="flex flex-wrap items-center gap-1.5">
           <span class="text-[10px] opacity-60 mr-0.5">${esc(labelPrefix)}</span>
-          ${['number', 'resource', 'text']
+          ${kinds
             .map((kind) => {
               const info = BLOCK_BADGES[kind];
               return `<button type="button" data-sys-add-blk="${esc(zoneId)}:${kind}" class="portal-btn portal-panel px-2 py-0.5 rounded-lg text-[10px] font-medium gap-1"><span class="opacity-75">${info.icon}</span><span>${info.name}</span></button>`;
@@ -186,10 +189,6 @@ export const SystemBlockBuilderViewMethods = {
           <form id="sysAddTabForm" class="portal-settings-col">
             <div class="flex flex-wrap items-center gap-1.5">
               <input type="text" id="inpSysNewTabName" placeholder="Nueva pestaña (ej. Disciplinas, Magia...)" required class="portal-input flex-1 min-w-[160px] px-2.5 py-1.5 text-xs" />
-              <select id="selSysNewTabMode" class="portal-input w-auto px-2.5 py-1.5 text-xs font-medium">
-                <option value="fixed">Fija (bloques)</option>
-                <option value="items">Complementos</option>
-              </select>
               <button type="submit" class="portal-btn portal-btn-accent px-3 py-1.5 rounded-xl text-[11px] font-semibold shrink-0">+ Crear</button>
             </div>
           </form>
@@ -281,18 +280,25 @@ export const SystemBlockBuilderViewMethods = {
         ['67-33', '⅔·⅓'],
         ['33-33-33', '⅓·⅓·⅓']
       ];
+      const activeTypeId = Service.getActiveEditSheetTypeId();
+      const rowMetaMap = new Map(
+        Selector.getSystemSheetRows(Service.state, activeTypeId).map((r) => [r.id, r])
+      );
       const bandEls = Array.from(containerEl.querySelectorAll('[data-sheet-band-id]'));
       bandEls.forEach((bandEl, idx) => {
         const rowId = bandEl.dataset.sheetBandId;
         const curLayout = bandEl.dataset.sheetBandLayout || '50-50';
+        const rowMeta = rowMetaMap.get(rowId);
         const bar = document.createElement('div');
         bar.className = 'portal-band-bar';
         bar.innerHTML = `
-          <div class="flex flex-wrap items-center gap-1">
+          <div class="flex flex-wrap items-center gap-1 min-w-0">
             <span class="text-[9px] uppercase tracking-wider opacity-60 font-semibold mr-0.5">Fila</span>
             ${layouts
               .map(([k, lbl]) => `<button type="button" data-sys-row-layout="${esc(zoneId)}:${esc(rowId)}:${k}" class="portal-btn px-1.5 py-0.5 text-[9.5px] font-semibold ${curLayout === k ? 'portal-btn-accent' : 'portal-panel opacity-75'}">${lbl}</button>`)
               .join('')}
+            <input type="text" data-sys-row-title="${esc(zoneId)}:${esc(rowId)}" value="${esc(rowMeta?.title || '')}" placeholder="Título sección..." class="portal-input px-1.5 py-0.5 text-[9.5px] w-28 min-w-0" title="Título opcional de sección para esta fila" />
+            <button type="button" data-sys-row-collapsible="${esc(zoneId)}:${esc(rowId)}" class="portal-btn px-1.5 py-0.5 text-[9.5px] font-semibold ${rowMeta?.collapsible ? 'portal-btn-accent' : 'portal-panel opacity-75'}" title="Hacer esta sección plegable en la ficha">Plegable</button>
           </div>
           <div class="flex items-center gap-1 shrink-0">
             ${idx > 0 ? `<button type="button" data-sys-row-move="${esc(zoneId)}:${esc(rowId)}:-1" class="portal-btn portal-panel w-5 h-5 p-0 flex items-center justify-center opacity-75 hover:opacity-100" title="Subir fila">${SVG_ICONS.arrowUp}</button>` : ''}
@@ -562,6 +568,28 @@ export const SystemBlockBuilderViewMethods = {
           const [zoneId, rowId] = btn.dataset.sysRowDel.split(':');
           this.sysModalSection = 'sheet';
           Service.removeSystemRow(zoneId, rowId);
+        });
+      });
+      body.querySelectorAll('[data-sys-row-title]').forEach((inp) => {
+        inp.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            inp.blur();
+          }
+        });
+        inp.addEventListener('change', () => {
+          const [zoneId, rowId] = inp.dataset.sysRowTitle.split(':');
+          this.sysModalSection = 'sheet';
+          Service.updateSystemRowMeta(zoneId, rowId, { title: inp.value });
+        });
+      });
+      body.querySelectorAll('[data-sys-row-collapsible]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const [zoneId, rowId] = btn.dataset.sysRowCollapsible.split(':');
+          const rows = Selector.getSystemSheetRows(Service.state, Service.getActiveEditSheetTypeId());
+          const curRow = rows.find((r) => r.id === rowId);
+          this.sysModalSection = 'sheet';
+          Service.updateSystemRowMeta(zoneId, rowId, { collapsible: !curRow?.collapsible });
         });
       });
     }

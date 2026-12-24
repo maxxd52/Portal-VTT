@@ -2,55 +2,55 @@
    VIEW: RENDERIZADO DE LIENZOS, COMPENDIO, FICHA IZQUIERDA Y MENÚ CONTEXTUAL
    ========================================================================== */
 
-import { BrowserVault } from '../services/browserVault.js?v=20261224b1';
-import { Dice3DEngine } from '../services/dice3dEngine.js?v=20261224b1';
-import { GmHostLock } from '../services/gmHostLock.js?v=20261224b1';
-import { TabletopAudio } from '../services/tabletopAudio.js?v=20261224b1';
-import { RealtimeBridge } from '../services/realtimeBridge.js?v=20261224b1';
-import { Selector } from './selector.js?v=20261224b1';
-import { Service } from './service.js?v=20261224b1';
-import { AudioControlViewMethods } from '../ui/audioControlView.js?v=20261224b1';
-import { BoardOverlayViewMethods } from '../ui/boardOverlayView.js?v=20261224b1';
-import { BoardViewMethods } from '../ui/boardView.js?v=20261224b1';
-import { CanvasViewMethods } from '../ui/canvasView.js?v=20261224b1';
-import { CombatTrackerViewMethods } from '../ui/combatTrackerView.js?v=20261224b1';
-import { CompendiumViewMethods } from '../ui/compendiumView.js?v=20261224b1';
-import { CompendiumPropPacksViewMethods } from '../ui/compendiumPropPacksView.js?v=20261224b1';
-import { CompendiumEventsViewMethods } from '../ui/compendiumEventsView.js?v=20261224b1';
-import { CompendiumFormsViewMethods } from '../ui/compendiumFormsView.js?v=20261224b1';
-import { ContextMenuViewMethods } from '../ui/contextMenuView.js?v=20261224b1';
-import { TokenContextMenuViewMethods } from '../ui/tokenContextMenuView.js?v=20261224b1';
-import { resolveItemBadgeStyle } from '../utils/compendiumCardModel.js?v=20261224b1';
-import { DiceViewMethods } from '../ui/diceView.js?v=20261224b1';
-import { collectViewElements, ITEM_ICON_DEFS, TOKEN_STATUS_SYMBOLS } from '../ui/domCache.js?v=20261224b1';
-import { GmScreenViewMethods } from '../ui/gmScreenView.js?v=20261224b1';
-import { GmScreenWidgetsViewMethods } from '../ui/gmScreenWidgetsView.js?v=20261224b1';
-import { GmScreenConfigViewMethods } from '../ui/gmScreenConfigView.js?v=20261224b1';
-import { HudOverlayViewMethods } from '../ui/hudOverlayView.js?v=20261224b1';
-import { FormulaHelperViewMethods } from '../ui/formulaHelperView.js?v=20261224b1';
-import { ItemCreatorViewMethods } from '../ui/itemCreatorView.js?v=20261224b1';
-import { JournalPresentationViewMethods } from '../ui/journalPresentationView.js?v=20261224b1';
-import { JournalShareViewMethods } from '../ui/journalShareView.js?v=20261224b1';
-import { JournalViewMethods } from '../ui/journalView.js?v=20261224b1';
-import { MapGridEditorViewMethods } from '../ui/mapGridEditorView.js?v=20261224b1';
-import { MapTilesViewMethods } from '../ui/mapTilesView.js?v=20261224b1';
-import { TileContextMenuViewMethods } from '../ui/tileContextMenuView.js?v=20261224b1';
-import { ModalsViewMethods } from '../ui/modalsView.js?v=20261224b1';
-import { PortalLobbyViewMethods } from '../ui/portalLobbyView.js?v=20261224b1';
-import { PortalSelectViewMethods } from '../ui/portalSelectView.js?v=20261224b1';
-import { PresenceViewMethods } from '../ui/presenceView.js?v=20261224b1';
-import { SequenceViewMethods } from '../ui/sequenceView.js?v=20261224b1';
-import { SheetViewMethods } from '../ui/sheetView.js?v=20261224b1';
-import { SheetBlocksViewMethods } from '../ui/sheetBlocksView.js?v=20261224b1';
-import { SheetInventoryViewMethods } from '../ui/sheetInventoryView.js?v=20261224b1';
-import { SheetResourcesViewMethods } from '../ui/sheetResourcesView.js?v=20261224b1';
-import { SystemOptionsViewMethods } from '../ui/systemOptionsView.js?v=20261224b1';
-import { TokenEditorViewMethods } from '../ui/tokenEditorView.js?v=20261224b1';
-import { TokenInspectViewMethods } from '../ui/tokenInspectView.js?v=20261224b1';
-import { TokenPhysicsViewMethods } from '../ui/tokenPhysicsView.js?v=20261224b1';
-import { TooltipViewMethods } from '../ui/tooltipView.js?v=20261224b1';
-import { ViewEventsMethods } from '../ui/viewEvents.js?v=20261224b1';
-import { buildSceneTransitionSignature } from '../utils/sceneTransitionModel.js?v=20261224b1';
+import { BrowserVault } from '../services/browserVault.js?v=20261224c1';
+import { Dice3DEngine } from '../services/dice3dEngine.js?v=20261224c1';
+import { GmHostLock } from '../services/gmHostLock.js?v=20261224c1';
+import { TabletopAudio } from '../services/tabletopAudio.js?v=20261224c1';
+import { RealtimeBridge } from '../services/realtimeBridge.js?v=20261224c1';
+import { Selector } from './selector.js?v=20261224c1';
+import { Service } from './service.js?v=20261224c1';
+import { AudioControlViewMethods } from '../ui/audioControlView.js?v=20261224c1';
+import { BoardOverlayViewMethods } from '../ui/boardOverlayView.js?v=20261224c1';
+import { BoardViewMethods } from '../ui/boardView.js?v=20261224c1';
+import { CanvasViewMethods } from '../ui/canvasView.js?v=20261224c1';
+import { CombatTrackerViewMethods } from '../ui/combatTrackerView.js?v=20261224c1';
+import { CompendiumViewMethods } from '../ui/compendiumView.js?v=20261224c1';
+import { CompendiumPropPacksViewMethods } from '../ui/compendiumPropPacksView.js?v=20261224c1';
+import { CompendiumEventsViewMethods } from '../ui/compendiumEventsView.js?v=20261224c1';
+import { CompendiumFormsViewMethods } from '../ui/compendiumFormsView.js?v=20261224c1';
+import { ContextMenuViewMethods } from '../ui/contextMenuView.js?v=20261224c1';
+import { TokenContextMenuViewMethods } from '../ui/tokenContextMenuView.js?v=20261224c1';
+import { resolveItemBadgeStyle } from '../utils/compendiumCardModel.js?v=20261224c1';
+import { DiceViewMethods } from '../ui/diceView.js?v=20261224c1';
+import { collectViewElements, ITEM_ICON_DEFS, TOKEN_STATUS_SYMBOLS } from '../ui/domCache.js?v=20261224c1';
+import { GmScreenViewMethods } from '../ui/gmScreenView.js?v=20261224c1';
+import { GmScreenWidgetsViewMethods } from '../ui/gmScreenWidgetsView.js?v=20261224c1';
+import { GmScreenConfigViewMethods } from '../ui/gmScreenConfigView.js?v=20261224c1';
+import { HudOverlayViewMethods } from '../ui/hudOverlayView.js?v=20261224c1';
+import { FormulaHelperViewMethods } from '../ui/formulaHelperView.js?v=20261224c1';
+import { ItemCreatorViewMethods } from '../ui/itemCreatorView.js?v=20261224c1';
+import { JournalPresentationViewMethods } from '../ui/journalPresentationView.js?v=20261224c1';
+import { JournalShareViewMethods } from '../ui/journalShareView.js?v=20261224c1';
+import { JournalViewMethods } from '../ui/journalView.js?v=20261224c1';
+import { MapGridEditorViewMethods } from '../ui/mapGridEditorView.js?v=20261224c1';
+import { MapTilesViewMethods } from '../ui/mapTilesView.js?v=20261224c1';
+import { TileContextMenuViewMethods } from '../ui/tileContextMenuView.js?v=20261224c1';
+import { ModalsViewMethods } from '../ui/modalsView.js?v=20261224c1';
+import { PortalLobbyViewMethods } from '../ui/portalLobbyView.js?v=20261224c1';
+import { PortalSelectViewMethods } from '../ui/portalSelectView.js?v=20261224c1';
+import { PresenceViewMethods } from '../ui/presenceView.js?v=20261224c1';
+import { SequenceViewMethods } from '../ui/sequenceView.js?v=20261224c1';
+import { SheetViewMethods } from '../ui/sheetView.js?v=20261224c1';
+import { SheetBlocksViewMethods } from '../ui/sheetBlocksView.js?v=20261224c1';
+import { SheetInventoryViewMethods } from '../ui/sheetInventoryView.js?v=20261224c1';
+import { SheetResourcesViewMethods } from '../ui/sheetResourcesView.js?v=20261224c1';
+import { SystemOptionsViewMethods } from '../ui/systemOptionsView.js?v=20261224c1';
+import { TokenEditorViewMethods } from '../ui/tokenEditorView.js?v=20261224c1';
+import { TokenInspectViewMethods } from '../ui/tokenInspectView.js?v=20261224c1';
+import { TokenPhysicsViewMethods } from '../ui/tokenPhysicsView.js?v=20261224c1';
+import { TooltipViewMethods } from '../ui/tooltipView.js?v=20261224c1';
+import { ViewEventsMethods } from '../ui/viewEvents.js?v=20261224c1';
+import { buildSceneTransitionSignature } from '../utils/sceneTransitionModel.js?v=20261224c1';
 
 export const View = {
   els: {},
@@ -119,8 +119,8 @@ export const View = {
   ...TooltipViewMethods,
   ...ViewEventsMethods,
 
-  getItemCategory(kind) {
-    return Selector.resolveItemTabId(Service.state, kind);
+  getItemCategory(kind, tok = null) {
+    return Selector.resolveItemTabId(Service.state, kind, tok);
   },
 
   getDefaultItemIcon(kind) {

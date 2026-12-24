@@ -19,15 +19,15 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261224b1');
-const { Selector } = await import('../js/core/selector.js?v=20261224b1');
-const { Service } = await import('../js/core/service.js?v=20261224b1');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261224b1');
+const { createInitialState } = await import('../js/core/model.js?v=20261224c1');
+const { Selector } = await import('../js/core/selector.js?v=20261224c1');
+const { Service } = await import('../js/core/service.js?v=20261224c1');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261224c1');
 const {
   findFreeSpawnPosition,
   getAssignedTokenIds,
   mergeAssignedTokensForScene
-} = await import('../js/utils/scenePartySync.js?v=20261224b1');
+} = await import('../js/utils/scenePartySync.js?v=20261224c1');
 
 function resetGmState() {
   Service.cancelAllTokenGlides();

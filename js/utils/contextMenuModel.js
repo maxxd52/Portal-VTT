@@ -2,8 +2,8 @@
    CONTEXT MENU MODEL: PURE APPLE-STYLE SPEC BUILDERS & SMART POSITIONING
    ========================================================================== */
 
-import { groupTacticalTemplatesByOwner, normalizeZoneFx } from './mapZoneModel.js?v=20261224b1';
-import { getWallDoorMode, isWallDoor, normalizeWallKind } from './wallGeometry.js?v=20261224b1';
+import { groupTacticalTemplatesByOwner, normalizeZoneFx } from './mapZoneModel.js?v=20261224c1';
+import { getWallDoorMode, isWallDoor, normalizeWallKind } from './wallGeometry.js?v=20261224c1';
 
 const DEFAULT_MARGIN = 8;
 const FLIP_GAP = 6;

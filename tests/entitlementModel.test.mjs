@@ -12,12 +12,12 @@ if (typeof globalThis.window === 'undefined') {
 }
 
 const { PLAN_TIERS, normalizePlanTier, resolveEntitlements, resolveTableAudioAccess } = await import(
-  '../js/utils/entitlementModel.js?v=20261224b1'
+  '../js/utils/entitlementModel.js?v=20261224c1'
 );
-const { AuthService } = await import('../js/services/authService.js?v=20261224b1');
-const { createInitialState } = await import('../js/core/model.js?v=20261224b1');
-const { Selector } = await import('../js/core/selector.js?v=20261224b1');
-const { Service } = await import('../js/core/service.js?v=20261224b1');
+const { AuthService } = await import('../js/services/authService.js?v=20261224c1');
+const { createInitialState } = await import('../js/core/model.js?v=20261224c1');
+const { Selector } = await import('../js/core/selector.js?v=20261224c1');
+const { Service } = await import('../js/core/service.js?v=20261224c1');
 
 test('resolveEntitlements returns local/guest defaults when unconfigured (audio capabilities locked in entitlement tier)', () => {
   const ent = resolveEntitlements({ configured: false });
