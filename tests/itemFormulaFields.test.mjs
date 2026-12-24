@@ -6,12 +6,12 @@ globalThis.window = globalThis.window || {
   location: { search: '', origin: 'http://localhost', pathname: '/' }
 };
 
-const { Selector } = await import('../js/core/selector.js?v=20261223a3');
-const { Service } = await import('../js/core/service.js?v=20261223a3');
-const { createInitialState } = await import('../js/core/model.js?v=20261223a3');
-const { normalizeItemUsage } = await import('../js/utils/tokenTemplateSync.js?v=20261223a3');
-const { ItemCreatorViewMethods } = await import('../js/ui/itemCreatorView.js?v=20261223a3');
-const { FormulaHelperViewMethods } = await import('../js/ui/formulaHelperView.js?v=20261223a3');
+const { Selector } = await import('../js/core/selector.js?v=20261223b7');
+const { Service } = await import('../js/core/service.js?v=20261223b7');
+const { createInitialState } = await import('../js/core/model.js?v=20261223b7');
+const { normalizeItemUsage } = await import('../js/utils/tokenTemplateSync.js?v=20261223b7');
+const { ItemCreatorViewMethods } = await import('../js/ui/itemCreatorView.js?v=20261223b7');
+const { FormulaHelperViewMethods } = await import('../js/ui/formulaHelperView.js?v=20261223b7');
 
 function makeState() {
   const st = createInitialState();
@@ -159,16 +159,20 @@ test('amountFormula on modify step resolves deterministic and dice-based amounts
     });
     assert.equal(Service.state.activeSequence.resolvedModifyAmount, 6);
 
-    // Dice formula (ignores tray modifier 7 and hand [6])
+    // Dice formula arms the hand and resolves on throwDiceHand
+    Service.state.dice.hand = [];
+    Service.state.dice.modifier = 0;
     Service.startItemSequence('t1', {
       name: 'Toque vampírico',
       steps: [
         { type: 'modify', effectMode: 'damage', amountFormula: '1d4+@int' }
       ]
     });
+    assert.equal(Service.state.activeSequence.mode, 'roll_armed');
+    Service.throwDiceHand();
     const amt = Service.state.activeSequence.resolvedModifyAmount;
-    assert.ok(amt >= 5 && amt <= 8, `Expected 1d4+4 in [5..8] ignoring tray +7/hand, got ${amt}`);
-    assert.deepEqual(Service.state.dice.hand, [6]);
+    assert.ok(amt >= 5 && amt <= 8, `Expected 1d4+4 in [5..8], got ${amt}`);
+    assert.deepEqual(Service.state.dice.hand, []);
   } finally {
     Service.state = prevState;
     Service.notify = prevNotify;

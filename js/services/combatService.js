@@ -2,8 +2,8 @@
    COMBAT SERVICE: INICIATIVA INTERACTIVA, AGRUPACIÓN DE SECUNDARIOS Y TURNOS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261223a3';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261223a3';
+import { Selector } from '../core/selector.js?v=20261223b7';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261223b7';
 
 const createSingleCombatEntry = (t) => ({
   id: t.id,
@@ -96,23 +96,41 @@ export const CombatServiceMethods = {
     this.state.pendingRollRequests = localQueue;
   },
 
-  rollTokenInitiative(tok) {
+  _completeArmedInitiativeRoll(armed, roll) {
+    const tokenId = armed?.payload?.tokenId;
+    if (!tokenId || !roll || !this.state.combat?.active) return;
+    const tok = (this.state.tokens || []).find((t) => t.id === tokenId);
+    const tokName = tok ? tok.name : (armed?.payload?.tokenName || '');
+    const displayLabel = roll.isDeckRoll ? roll.headline : '';
+    const total = Number(roll.total) || 0;
+    const isHost = this.isHostNetwork();
+    this.setTokenInitiative(tokenId, total, displayLabel, { skipBroadcast: !isHost });
+    if (!isHost) {
+      RealtimeBridge.send({
+        kind: 'ROLL_RESPONSE',
+        response: { requestId: `manual-${Date.now()}`, isInitiative: true, tokenId, tokenName: tokName, total, displayLabel }
+      });
+    }
+  },
+
+  rollTokenInitiative(tok, opts = {}) {
     if (!tok) return null;
     const formula = this.getSystemInitiativeFormula();
-    const roll = this.rollFormula(formula, tok, `${tok.name} · Iniciativa`);
-    if (roll && this.state.combat?.active) {
-      const displayLabel = roll.isDeckRoll ? roll.headline : '';
-      const total = Number(roll.total) || 0;
-      const isHost = this.isHostNetwork();
-      this.setTokenInitiative(tok.id, total, displayLabel, { skipBroadcast: !isHost });
-      if (!isHost) {
-        RealtimeBridge.send({
-          kind: 'ROLL_RESPONSE',
-          response: { requestId: `manual-${Date.now()}`, isInitiative: true, tokenId: tok.id, tokenName: tok.name, total, displayLabel }
-        });
-      }
+    const label = `${tok.name} · Iniciativa`;
+    if (opts.immediate) {
+      const roll = this.rollFormula(formula, tok, label);
+      this._completeArmedInitiativeRoll({ payload: { tokenId: tok.id, tokenName: tok.name } }, roll);
+      return roll;
     }
-    return roll;
+    const res = this.armFormulaToHand(formula, tok, {
+      source: 'initiative',
+      label,
+      payload: { tokenId: tok.id, tokenName: tok.name }
+    });
+    if (!res.armed) {
+      this._completeArmedInitiativeRoll({ payload: { tokenId: tok.id, tokenName: tok.name } }, res.roll);
+    }
+    return res;
   },
 
   startCombat() {

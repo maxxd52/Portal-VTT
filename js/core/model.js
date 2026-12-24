@@ -2,7 +2,7 @@
    MODEL: ESTADO INICIAL Y GENERADOR DE CÓDIGOS DE SALA
    ========================================================================== */
 
-import { DEFAULT_VISION_CONFIG } from '../utils/lightingModel.js?v=20261223a3';
+import { DEFAULT_VISION_CONFIG } from '../utils/lightingModel.js?v=20261223b7';
 
 export const DEFAULT_DICE_STYLE = {
   bodyColor: '#8b5cf6',
@@ -217,6 +217,7 @@ export function createInitialState() {
       successThreshold: 6,
       visibility: 'public', // 'public' | 'private'
       hand: [],
+      armedRoll: null,
       style: { ...DEFAULT_DICE_STYLE },
       lastRoll: null,
       history: []

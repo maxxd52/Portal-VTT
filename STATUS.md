@@ -1,17 +1,15 @@
 # Project Status — RattleVTT
-- **Goal:** Client-side minimalist 2.5D hybrid VTT ("Shake the fate.") ready for Stage 1 Open Beta (`https://portal-vtt.pages.dev`, `?v=20261220a1`).
+- **Goal:** Client-side minimalist 2.5D hybrid VTT ("Shake the fate.") ready for Stage 1 Open Beta (`https://portal-vtt.pages.dev`, `?v=20261223b7`).
 - **Completed:**
-  - **P0/P1 Launch, Sequences & 12-Col Sheet (`29c3436`–`82a1b3e`):** System Packages, static Tailwind CSS in `dist/`, fast guest join, mobile 3D dice, P2P auto-reconnect, `escala()`/`step()`, `Modificar`, `1/4` (`¼`) sheet blocks, and `compact` density.
-  - **Equipped Item Read View, Active Toggle & GM Instance Editing (`6d285b9`):** Inline Read view in `#sheetInventoryList`, `active` toggle, and GM-only `updateTokenInventoryItem` reusing `#customItemForm` without mutating Baúl templates.
-  - **Centered Authoring Modals (`#compendiumEditorModal`, `#journalEditorModal`):** Moved Baúl (`Personaje`, `Complemento`, `Escenario`, `Prop`) and Diario note editors from side drawers into `z-40` centered dimmed modals with `z-50` sub-modal stacking (`#tokenEditorModal`, `#mapGridModal`), `pointerdown` backdrop guard, role-switch cleanup, and `z-[60]` toasts.
-  - **13th Age (ES) Stress-Test (gitignored `tests/fixtures/local/13th-age/`):** `13th-age.rattle-system.json` + `13th-age.portal` (123 actors, 286 items, 6 notes, 3 GM tables).
-  - **Verified:** **574/574** unit tests passing (`node --test tests/*.test.mjs`), `npm run build` OK (`dist/`), real browser checks clean (`0` console errors).
+  - **P0/P1 Launch, `armedRoll` & Faceted Brand Identity (`29c3436`–`8462574`+):** System Packages, static Tailwind CSS in `dist/`, fast guest join, mobile 3D dice, P2P auto-reconnect, unified `"En mano → Lanzar en mesa"` flow, and 45° chamfered Alquimia/Parchment UI (`app.html` + `index.html`).
+  - **Linear Sequences & Live Step-Compatible Composition:** Pruned `choice`/`call`/`when` from authoring/execution (preserving `.portal` backward compatibility in `sheetSchemaSelector.js`), added live `+ Sumar` / `Reemplazar` composition across `roll_armed`, `targets`/`area`, `modify`, and manual dice hands (`sequenceComposeModel.js`, `sequenceService.js`, `diceService.js`, `sequenceView.js`), fixed parenthesized dice counts (`(@nivel)d8` in `diceFormulaService.js`), and centralized all sequence/dice hints into `resolveContextualHint` (`tooltipModel.js`).
+  - **Verified:** **614/614** unit tests passing (`node --test tests/*.test.mjs`), `npm run build` OK (`dist/`), real browser checks (`1440×900`, `540×844`, `390×844`) clean (`0` console errors).
 - **Closed Decisions:**
   - 3-Stage Roadmap: Stage 1 Open Beta (free P2P Core), Stage 2 Paid Pro (System Builder + AFX/VFX + charges/exploding/kh/rollable tables), Stage 3 Subscription (Voice/Music TURN + R2 Cloud).
-  - Side rails (`#tokenDrawer`, `#journalDrawer`, `#characterSheetDrawer`, `#gmScreenDrawer`) host Browse · Read · Act; centered dimmed modals (`z-40`, sub-modals `z-50`) host Create/Edit authoring (`DESIGN_PRINCIPLES.md`).
-  - Equipped item upgrades use GM-only instance editing + `active` toggle / named sequence steps (discarded nested sub-items).
+  - Side rails host Browse · Read · Act; centered dimmed modals (`z-40`/`z-50`) host Create/Edit (`DESIGN_PRINCIPLES.md`); explicit step-advance kept uniform across sequence steps; all help/hint text lives in the contextual hint bar above the dice dock (`tooltipModel.js`).
+  - Unified GM + Player tactile dice flow; linear sequences + live step-compatible composition replace branching/subroutines.
 - **Open Risks / Gotchas:**
-  - 3 VTT integration bugs surfaced by 13th Age stress-test (not yet patched): `compendiumView.js:412` throws if custom item omits `badge`; `diceFormulaService.js:407` skips parenthesized `(@nivel)d8`; System modal header still shows `"Sistema Genérico"` after importing `.rattle-system.json`.
+  - 2 remaining VTT integration bugs from 13th Age stress-test (unpatched): `compendiumView.js:412` throws if item omits `badge`; System modal header stays `"Sistema Genérico"` after `.rattle-system.json` import.
   - Public `0.peerjs.com` broker (~50-200 tables); `workers/vtt-turn/worker.js` needs manual `wrangler deploy`; never set `display: none` on `#dice3dOverlay:not(.is-open)`.
 - **Next Step:**
-  - Fix the 3 System Package/Baúl integration edge cases, enable Cloudflare Web Analytics + Beta feedback link, and continue Stage 2.
+  - Fix the 2 remaining System Package/Baúl edge cases (`compendiumView.js:412` missing `badge`, System modal header after `.rattle-system.json` import) and extract `sequenceComposeService.js` from `sequenceService.js` if needed.

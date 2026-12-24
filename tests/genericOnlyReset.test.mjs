@@ -5,15 +5,15 @@ if (!globalThis.window) {
   globalThis.window = { location: { search: '' }, innerWidth: 1280, innerHeight: 720 };
 }
 
-const { SYSTEM_PRESETS, createInitialState } = await import('../js/core/model.js?v=20261223a3');
-const { Service } = await import('../js/core/service.js?v=20261223a3');
-const { GM_SCREEN_PRESETS } = await import('../js/data/gmScreenPresets.js?v=20261223a3');
+const { SYSTEM_PRESETS, createInitialState } = await import('../js/core/model.js?v=20261223b7');
+const { Service } = await import('../js/core/service.js?v=20261223b7');
+const { GM_SCREEN_PRESETS } = await import('../js/data/gmScreenPresets.js?v=20261223b7');
 const {
   COMPENDIUM_ACTORS,
   COMPENDIUM_ITEMS,
   COMPENDIUM_MAPS,
   buildPresetWallsForMap
-} = await import('../js/data/compendium.js?v=20261223a3');
+} = await import('../js/data/compendium.js?v=20261223b7');
 
 test('Only generic system preset and generic GM screen preset exist', () => {
   assert.deepEqual(Object.keys(SYSTEM_PRESETS), ['free']);

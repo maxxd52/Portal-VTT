@@ -7,10 +7,10 @@ globalThis.window = globalThis.window || {
   location: { search: '', origin: 'http://localhost', pathname: '/' }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261223a3');
-const { Selector } = await import('../js/core/selector.js?v=20261223a3');
-const weatherMod = await import('../js/utils/weatherEngine.js?v=20261223a3');
-const { CanvasViewMethods } = await import('../js/ui/canvasView.js?v=20261223a3');
+const { createInitialState } = await import('../js/core/model.js?v=20261223b7');
+const { Selector } = await import('../js/core/selector.js?v=20261223b7');
+const weatherMod = await import('../js/utils/weatherEngine.js?v=20261223b7');
+const { CanvasViewMethods } = await import('../js/ui/canvasView.js?v=20261223b7');
 
 function createMockCtx() {
   const counts = {

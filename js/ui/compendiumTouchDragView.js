@@ -2,13 +2,13 @@
    COMPENDIUM TOUCH DRAG VIEW: MOBILE LONG-PRESS DRAG-AND-DROP FROM VAULT
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261223a3';
-import { Service } from '../core/service.js?v=20261223a3';
+import { Selector } from '../core/selector.js?v=20261223b7';
+import { Service } from '../core/service.js?v=20261223b7';
 import {
   getMobileDragTargetTabs,
   parseDragSpec,
   shouldCollapseVaultOnMobileDrag
-} from '../utils/compendiumDragModel.js?v=20261223a3';
+} from '../utils/compendiumDragModel.js?v=20261223b7';
 
 export const CompendiumTouchDragViewMethods = {
   bindMobileCompendiumTouchDrag() {

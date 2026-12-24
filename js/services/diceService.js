@@ -1,7 +1,8 @@
-import { Dice3DEngine } from './dice3dEngine.js?v=20261223a3';
-import { DiceFormulaServiceMethods } from './diceFormulaService.js?v=20261223a3';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261223a3';
-import { DEFAULT_DICE_STYLE } from '../core/model.js?v=20261223a3';
+import { Dice3DEngine } from './dice3dEngine.js?v=20261223b7';
+import { DiceFormulaServiceMethods } from './diceFormulaService.js?v=20261223b7';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261223b7';
+import { DEFAULT_DICE_STYLE } from '../core/model.js?v=20261223b7';
+import { parseFormulaToHand } from '../utils/armedRollModel.js?v=20261223b7';
 
 /**
  * Dice hand, style, rolling & private/public visibility methods mixed into Service.
@@ -86,10 +87,183 @@ export const DiceServiceMethods = {
   },
 
   clearDiceHand() {
-    if (!Array.isArray(this.state.dice.hand) || this.state.dice.hand.length === 0) return false;
+    const hasHand = Array.isArray(this.state.dice.hand) && this.state.dice.hand.length > 0;
+    const hasArmed = Boolean(this.state.dice.armedRoll);
+    if (!hasHand && !hasArmed) return false;
     this.state.dice.hand = [];
+    this.state.dice.pendingCombinedUses = [];
+    this.state.pendingSequenceCompose = null;
+    if (hasArmed) {
+      this._restoreArmedRollSnapshot(this.state.dice.armedRoll);
+      this.state.dice.armedRoll = null;
+    }
     this.notify();
     return true;
+  },
+
+  _restoreArmedRollSnapshot(armed) {
+    if (!armed || !this.state.dice) return;
+    if (armed.prevTrayModifier !== undefined) {
+      this.state.dice.modifier = armed.prevTrayModifier;
+    }
+    if (armed.prevResultMode !== undefined) {
+      this.state.dice.resultMode = armed.prevResultMode;
+    }
+    if (armed.prevSuccessThreshold !== undefined) {
+      this.state.dice.successThreshold = armed.prevSuccessThreshold;
+    }
+  },
+
+  clearArmedRoll({ clearHand = false, silent = false } = {}) {
+    const armed = this.state.dice?.armedRoll || null;
+    if (!armed && !clearHand) return false;
+    if (armed) {
+      this._restoreArmedRollSnapshot(armed);
+      this.state.dice.armedRoll = null;
+    }
+    if (clearHand) {
+      this.state.dice.hand = [];
+    }
+    if (!silent) this.notify({ skipVaultSave: true });
+    return true;
+  },
+
+  armFormulaToHand(formulaStr, tok = null, meta = {}) {
+    if (!this.state.dice) return { armed: false, roll: null };
+    const resolved = this.resolveFormulaExpression(formulaStr, tok);
+    const parsed = parseFormulaToHand(resolved);
+
+    if (!parsed.hasDice || parsed.hasNegativeDice || parsed.hasComplexDice) {
+      const roll = this.rollFormula(formulaStr, tok, meta.label || '', meta.message || '', {
+        resultMode: meta.resultMode || 'inherit',
+        successThreshold: meta.successThreshold,
+        target: meta.target
+      });
+      return { armed: false, roll };
+    }
+
+    if (!Array.isArray(this.state.dice.hand)) this.state.dice.hand = [];
+    const curArmed = this.state.dice.armedRoll;
+    if (curArmed) {
+      const prevBase = Array.isArray(curArmed.baseHand) ? curArmed.baseHand : [];
+      for (const side of prevBase) {
+        const idx = this.state.dice.hand.lastIndexOf(side);
+        if (idx !== -1) this.state.dice.hand.splice(idx, 1);
+      }
+      this._restoreArmedRollSnapshot(curArmed);
+      this.state.dice.armedRoll = null;
+    }
+
+    const prevTrayModifier = Number(this.state.dice.modifier) || 0;
+    const prevResultMode = this.state.dice.resultMode || 'sum';
+    const prevSuccessThreshold = Number(this.state.dice.successThreshold) || 6;
+
+    let curPhysical = this.getHandPhysicalCount(this.state.dice.hand);
+    for (const side of parsed.hand) {
+      const cost = Number(side) === 100 ? 2 : 1;
+      if (curPhysical + cost > 20) break;
+      this.state.dice.hand.push(side);
+      curPhysical += cost;
+    }
+
+    this.state.dice.modifier = prevTrayModifier + parsed.modifier;
+    if (meta.resultMode && meta.resultMode !== 'inherit') {
+      this.state.dice.resultMode = meta.resultMode;
+    }
+    if (Number(meta.successThreshold) > 0) {
+      this.state.dice.successThreshold = Math.max(1, Math.min(100, Math.round(Number(meta.successThreshold))));
+    }
+
+    const armedRoll = {
+      id: `arm-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      source: meta.source || 'generic',
+      label: String(meta.label || formulaStr || 'Tirada'),
+      message: String(meta.message || '').trim(),
+      formula: String(formulaStr || ''),
+      resolvedFormula: resolved,
+      baseHand: [...parsed.hand],
+      baseModifier: parsed.modifier,
+      prevTrayModifier,
+      prevResultMode,
+      prevSuccessThreshold,
+      resultMode: meta.resultMode || 'inherit',
+      successThreshold: Number(meta.successThreshold) || 0,
+      target: meta.target,
+      payload: meta.payload || null
+    };
+    this.state.dice.armedRoll = armedRoll;
+    Dice3DEngine.playPickup?.(this.state.dice.hand.length);
+    this.notify({ skipVaultSave: true });
+    return { armed: true, armedRoll };
+  },
+
+  addFormulaToArmedHand(formulaStr, tok = null, meta = {}) {
+    if (!this.state.dice) return { added: false };
+    const resolved = this.resolveFormulaExpression(formulaStr, tok);
+    const parsed = parseFormulaToHand(resolved);
+
+    if (!Array.isArray(this.state.dice.hand)) this.state.dice.hand = [];
+    let curPhysical = this.getHandPhysicalCount(this.state.dice.hand);
+    for (const side of parsed.hand) {
+      const cost = Number(side) === 100 ? 2 : 1;
+      if (curPhysical + cost > 20) break;
+      this.state.dice.hand.push(side);
+      curPhysical += cost;
+    }
+    this.state.dice.modifier = (Number(this.state.dice.modifier) || 0) + (Number(parsed.modifier) || 0);
+
+    const entry = {
+      tokenId: meta.tokenId || tok?.id || '',
+      invUid: meta.invUid || '',
+      itemName: String(meta.itemName || 'Complemento'),
+      preview: String(meta.preview || ''),
+      lightMeters: Boolean(meta.lightMeters),
+      deferConsume: Boolean(meta.deferConsume),
+      consumed: false
+    };
+
+    if (this.state.dice.armedRoll) {
+      if (!Array.isArray(this.state.dice.armedRoll.combinedItems)) {
+        this.state.dice.armedRoll.combinedItems = [];
+      }
+      this.state.dice.armedRoll.combinedItems.push(entry);
+    } else {
+      if (!Array.isArray(this.state.dice.pendingCombinedUses)) {
+        this.state.dice.pendingCombinedUses = [];
+      }
+      this.state.dice.pendingCombinedUses.push(entry);
+    }
+
+    if (this.state.activeSequence) {
+      if (!Array.isArray(this.state.activeSequence.combinedItems)) {
+        this.state.activeSequence.combinedItems = [];
+      }
+      this.state.activeSequence.combinedItems.push(entry);
+    }
+
+    Dice3DEngine.playPickup?.(this.state.dice.hand.length);
+    this.notify({ skipVaultSave: true });
+    return { added: true, parsed, resolved };
+  },
+
+  _consumeCombinedEntries(entries) {
+    if (!Array.isArray(entries) || entries.length === 0) return false;
+    let anyRedrawFog = false;
+    let anyConsumed = false;
+    for (const entry of entries) {
+      if (!entry || !entry.deferConsume || entry.consumed || !entry.tokenId || !entry.invUid) continue;
+      entry.consumed = true;
+      const tok = (this.state.tokens || []).find((t) => t.id === entry.tokenId);
+      const inv = tok && Array.isArray(tok.inventory) ? tok.inventory.find((i) => i.uid === entry.invUid) : null;
+      if (!tok || !inv) continue;
+      const res = this._consumeInventoryItemUse?.(tok, inv);
+      if (res?.consumed) {
+        anyConsumed = true;
+        if (entry.lightMeters) anyRedrawFog = true;
+      }
+    }
+    if (anyRedrawFog) this.notify({ redrawFog: true });
+    return anyConsumed;
   },
 
   setDiceResultMode(mode) {
@@ -140,18 +314,33 @@ export const DiceServiceMethods = {
   throwDiceHand(targetX = null, targetY = null) {
     const hand = Array.isArray(this.state.dice.hand) ? this.state.dice.hand : [];
     if (hand.length === 0) return null;
-    this.state.activeSequence = null;
-    this.state.activeRollRequest = null;
+    const armed = this.state.dice.armedRoll || null;
+    const pendingCombined = Array.isArray(this.state.dice.pendingCombinedUses)
+      ? [...this.state.dice.pendingCombinedUses]
+      : [];
+    this.state.dice.armedRoll = null;
+    this.state.dice.pendingCombinedUses = [];
+    this.state.pendingSequenceCompose = null;
+
+    if (!armed || armed.source !== 'sequence') {
+      this.state.activeSequence = null;
+    }
+    if (!armed || (armed.source !== 'sequence' && armed.source !== 'request')) {
+      this.state.activeRollRequest = null;
+    }
 
     const resultMode = this.state.dice.resultMode || 'sum';
+    const successThreshold = Number(this.state.dice.successThreshold) || 6;
     const mod = this.state.dice.modifier;
     const style = { ...DEFAULT_DICE_STYLE, ...this.state.dice.style };
 
     const results = hand.map((sides) => this.rollSingleHandDie(sides, style));
     const isDeckRoll = results.some((r) => r.kind === 'card');
 
-    const summary = this.computeRollSummary(results, mod, resultMode);
-    const label = this.formatHandFormula(hand);
+    const summary = this.computeRollSummary(results, mod, resultMode, successThreshold, { target: armed?.target });
+    const label = armed?.label || this.formatHandFormula(hand);
+    const message = armed?.message
+      || (isDeckRoll && results.some((r) => r.deckAutoShuffled) ? 'Baraja vacía: mezclada automáticamente' : '');
 
     const roll = this.recordRoll({
       sides: results[0].sides,
@@ -159,16 +348,21 @@ export const DiceServiceMethods = {
       mod,
       total: summary.total,
       resultMode,
+      successThreshold,
+      target: armed?.target,
       isCrit: summary.isCrit,
       isFumble: summary.isFumble,
       label,
-      message: isDeckRoll && results.some((r) => r.deckAutoShuffled) ? 'Baraja vacía: mezclada automáticamente' : '',
+      message,
       dice: results,
       headline: summary.headline,
       isDeckRoll,
       deckRemaining: isDeckRoll ? (this.state.deck?.cards?.length ?? 54) : undefined
     });
     this.state.dice.hand = [];
+    if (armed) {
+      this._restoreArmedRollSnapshot(armed);
+    }
 
     const can3D = typeof Dice3DEngine.canRoll3D === 'function' && Dice3DEngine.canRoll3D();
     if (can3D) {
@@ -177,6 +371,23 @@ export const DiceServiceMethods = {
     }
     this.broadcastRoll(roll);
     this.recordEvent('TIRADA_DADO', `${label}: ${summary.headline}`, { broadcast: roll.visibility !== 'private' });
+
+    if (armed?.source === 'sequence') {
+      this._completeArmedSequenceRoll?.(armed, roll);
+    } else if (armed?.source === 'request') {
+      this._completeArmedRollRequest?.(armed, roll);
+    } else if (armed?.source === 'item') {
+      this._completeArmedItemRoll?.(armed, roll);
+    } else if (armed?.source === 'initiative') {
+      this._completeArmedInitiativeRoll?.(armed, roll);
+    }
+
+    if (armed?.combinedItems) this._consumeCombinedEntries(armed.combinedItems);
+    if (pendingCombined.length > 0) this._consumeCombinedEntries(pendingCombined);
+    if (this.state.activeSequence?.combinedItems) {
+      this._consumeCombinedEntries(this.state.activeSequence.combinedItems);
+    }
+
     this.notify();
     if (can3D) {
       this.playSeatDiceFlight(

@@ -2,18 +2,14 @@
    SEQUENCE SERVICE: SECUENCIAS DE ACCIONES, ÁREAS Y SOLICITUDES DE TIRADA
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261223a3';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261223a3';
-import { parseBarPayloadFormula } from '../utils/sequenceSummaryModel.js?v=20261223a3';
+import { Selector } from '../core/selector.js?v=20261223b7';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261223b7';
+import { parseBarPayloadFormula } from '../utils/sequenceSummaryModel.js?v=20261223b7';
+import { formatArmedHandSummary } from '../utils/armedRollModel.js?v=20261223b7';
 import {
-  canPushSequenceCall,
-  evaluateStepCondition,
-  extractRollMetaForSequence,
-  findNextEligibleStepIndex,
-  getLatestRollMeta,
-  isStepEligible,
-  resolveCallableItem
-} from '../utils/sequenceConditionModel.js?v=20261223a3';
+  findCompatibleComposeCandidate,
+  formatComposePreview
+} from '../utils/sequenceComposeModel.js?v=20261223b7';
 
 export const SequenceServiceMethods = {
   _resolveRequestFormula(rawStatKey, explicitFormula, actor = null) {
@@ -42,6 +38,10 @@ export const SequenceServiceMethods = {
     if (steps.length === 0 && !itemMessage) return false;
 
     const caster = (this.state.tokens || []).find((t) => t.id === tokenId) || null;
+    if (this.state.dice?.armedRoll?.source === 'sequence') {
+      this.clearArmedRoll?.({ clearHand: true, silent: true });
+    }
+    this.state.pendingSequenceCompose = null;
     this.state.activeRollRequest = null;
     this.state.activeSequence = {
       id: `seq-${Date.now().toString(36)}`,
@@ -61,12 +61,11 @@ export const SequenceServiceMethods = {
         ? [this.state.selectedTokenId]
         : [],
       stepResults: {},
-      skippedSteps: {},
-      selectedBranch: '',
-      callStack: [],
       saveResults: {},
       selectedDamageStep: null,
       lastDamageTotal: 0,
+      combinedItems: [],
+      combinedConditions: [],
       pendingUse: opts.deferConsume
         ? { tokenId, invUid: opts.invUid || invItem.uid || '', lightMeters: Boolean(opts.lightMeters) }
         : null
@@ -80,59 +79,6 @@ export const SequenceServiceMethods = {
 
     if (steps.length > 0) {
       this.executeSequenceStep(0);
-    }
-    return true;
-  },
-
-  chooseSequenceBranch(branchId) {
-    const seq = this.state.activeSequence;
-    if (!seq) return false;
-    seq.selectedBranch = String(branchId || '').trim();
-    const startIdx = seq.currentIndex + 1;
-    const nextIdx = findNextEligibleStepIndex(seq.steps, startIdx, seq.stepResults, seq.selectedBranch);
-    const endSkip = nextIdx >= 0 ? nextIdx : seq.steps.length;
-    if (!seq.skippedSteps) seq.skippedSteps = {};
-    for (let i = startIdx; i < endSkip; i += 1) {
-      const st = seq.steps[i];
-      if (!st) continue;
-      seq.skippedSteps[i] = st.branch && st.branch !== seq.selectedBranch ? `Rama ${st.branch}` : 'Omitido';
-    }
-    if (nextIdx >= 0) {
-      this.executeSequenceStep(nextIdx);
-    } else {
-      this.notify({ skipVaultSave: true });
-    }
-    return true;
-  },
-
-  returnFromSequenceCall() {
-    const seq = this.state.activeSequence;
-    if (!seq || !Array.isArray(seq.callStack) || seq.callStack.length === 0) return false;
-    const parent = seq.callStack.pop();
-    Object.assign(seq, {
-      itemName: parent.itemName,
-      itemKind: parent.itemKind,
-      itemIcon: parent.itemIcon,
-      itemColor: parent.itemColor,
-      itemMessage: parent.itemMessage,
-      steps: parent.steps,
-      currentIndex: parent.currentIndex,
-      stepResults: parent.stepResults || {},
-      skippedSteps: parent.skippedSteps || {},
-      selectedBranch: parent.selectedBranch || '',
-      targetTokenIds: parent.targetTokenIds || [],
-      areaConfirmed: Boolean(parent.areaConfirmed),
-      selectedDamageStep: parent.selectedDamageStep ?? null,
-      lastDamageTotal: parent.lastDamageTotal || 0,
-      pendingUse: parent.pendingUse ?? null,
-      mode: 'info',
-      stepMessage: parent.itemMessage || ''
-    });
-    const nextIdx = findNextEligibleStepIndex(seq.steps, parent.currentIndex + 1, seq.stepResults, seq.selectedBranch);
-    if (nextIdx >= 0) {
-      this.executeSequenceStep(nextIdx);
-    } else {
-      this.notify({ skipVaultSave: true });
     }
     return true;
   },
@@ -153,6 +99,13 @@ export const SequenceServiceMethods = {
   executeSequenceStep(stepIndex, opts = {}) {
     const seq = this.state.activeSequence;
     if (!seq || !Array.isArray(seq.steps)) return;
+    if (this.state.dice?.armedRoll?.source === 'sequence') {
+      this.clearArmedRoll?.({ clearHand: true, silent: true });
+    }
+    if (Array.isArray(seq.combinedItems) && seq.combinedItems.length > 0) {
+      seq.combinedItems = seq.combinedItems.filter((c) => !c.deferConsume || c.consumed);
+    }
+    this.state.pendingSequenceCompose = null;
     if (stepIndex === -1 && seq.itemMessage) {
       if (this.state.tool === 'areaSelect') {
         this.state.tool = 'select';
@@ -167,24 +120,6 @@ export const SequenceServiceMethods = {
     }
     if (!seq.steps[stepIndex]) return;
     const step = seq.steps[stepIndex];
-    if (!opts.force && (step.when || step.branch)) {
-      if (!isStepEligible(step, stepIndex, seq.stepResults, seq.selectedBranch)) {
-        if (!seq.skippedSteps) seq.skippedSteps = {};
-        const meta = getLatestRollMeta(seq.stepResults, stepIndex);
-        const evalRes = evaluateStepCondition(step.when, meta);
-        seq.skippedSteps[stepIndex] = step.branch && step.branch !== seq.selectedBranch
-          ? `Rama ${step.branch}`
-          : (evalRes.reason || 'Condición no cumplida');
-        const nextIdx = findNextEligibleStepIndex(seq.steps, stepIndex + 1, seq.stepResults, seq.selectedBranch);
-        if (nextIdx >= 0) {
-          this.executeSequenceStep(nextIdx, opts);
-          return;
-        }
-        this.notify({ skipVaultSave: true });
-        return;
-      }
-    }
-    if (seq.skippedSteps) delete seq.skippedSteps[stepIndex];
     seq.currentIndex = stepIndex;
     if (this.state.tool === 'areaSelect' && step.type !== 'area' && step.type !== 'targets') {
       this.state.tool = 'select';
@@ -196,68 +131,6 @@ export const SequenceServiceMethods = {
     const stepMsg = String(step.message || '').trim();
     seq.stepMessage = stepMsg;
     seq.mode = step.type;
-
-    if (step.type === 'choice') {
-      this.notify({ skipVaultSave: true });
-      return;
-    }
-
-    if (step.type === 'call') {
-      const target = resolveCallableItem(this.state, seq.tokenId, step.callItemName);
-      const gate = canPushSequenceCall(seq, target?.name || step.callItemName);
-      const childNorm = target ? Selector.normalizeItemSchema(target) : null;
-      const hasChildContent = Boolean(childNorm && (childNorm.steps.length > 0 || childNorm.message));
-      if (!target || !gate.allowed || !hasChildContent) {
-        if (!seq.skippedSteps) seq.skippedSteps = {};
-        seq.skippedSteps[stepIndex] = gate.reason || 'Complemento no encontrado';
-        const nextIdx = findNextEligibleStepIndex(seq.steps, stepIndex + 1, seq.stepResults, seq.selectedBranch);
-        if (nextIdx >= 0) {
-          this.executeSequenceStep(nextIdx, opts);
-          return;
-        }
-        this.notify({ skipVaultSave: true });
-        return;
-      }
-      if (!Array.isArray(seq.callStack)) seq.callStack = [];
-      seq.callStack.push({
-        itemName: seq.itemName,
-        itemKind: seq.itemKind,
-        itemIcon: seq.itemIcon,
-        itemColor: seq.itemColor,
-        itemMessage: seq.itemMessage,
-        steps: seq.steps,
-        currentIndex: stepIndex,
-        stepResults: seq.stepResults,
-        skippedSteps: seq.skippedSteps,
-        selectedBranch: seq.selectedBranch,
-        targetTokenIds: seq.targetTokenIds,
-        areaConfirmed: seq.areaConfirmed,
-        selectedDamageStep: seq.selectedDamageStep,
-        lastDamageTotal: seq.lastDamageTotal,
-        pendingUse: seq.pendingUse
-      });
-      seq.itemName = target.name || step.callItemName;
-      seq.itemKind = target.kind || 'ability';
-      seq.itemIcon = String(target.icon || '').trim();
-      seq.itemColor = String(target.color || seq.itemColor || '#8b5cf6').trim();
-      seq.itemMessage = String(childNorm.message || target.message || '').trim();
-      seq.steps = childNorm.steps || [];
-      seq.currentIndex = -1;
-      seq.mode = 'info';
-      seq.stepMessage = seq.itemMessage;
-      seq.stepResults = {};
-      seq.skippedSteps = {};
-      seq.selectedBranch = '';
-      seq.pendingUse = null;
-      if (seq.itemMessage) {
-        this.notify({ skipVaultSave: true });
-        return;
-      }
-      if (seq.steps.length > 0) {
-        this.executeSequenceStep(0);
-      }
-      return;
-    }
 
     if (step.type === 'save_request' || (step.type === 'roll' && step.rollKind === 'request')) {
       this._consumePendingSequenceUse();
@@ -288,97 +161,45 @@ export const SequenceServiceMethods = {
     }
 
     if (step.type === 'roll' && step.rollKind === 'opposed') {
-      this._consumePendingSequenceUse();
       const casterFormula = String(step.formula || '').trim() || '1d20';
       const rollOpts = {
         resultMode: step.resultMode || 'inherit',
         successThreshold: Number(step.successThreshold) || 6
       };
-      const roll = this.rollFormula(
-        casterFormula,
-        caster,
-        `${casterPrefix}${step.label || seq.itemName}`,
-        stepMsg,
-        rollOpts
-      );
-      const casterTotal = roll ? Number(roll.total) || 0 : 0;
-      const casterMeta = extractRollMetaForSequence(roll, this.state.dice?.lastRoll);
-      if (!seq.stepResults) seq.stepResults = {};
-      seq.stepResults[stepIndex] = {
-        stepIndex,
-        label: step.label || seq.itemName,
-        total: casterTotal,
-        ...casterMeta,
-        opposed: true,
-        feedsModify: false
-      };
-
-      const oppStatRaw = String(step.opposedStatKey || '').trim();
-      const oppFormulaRaw = String(step.opposedFormula || '').trim();
-      let targetStatKey = '';
-      let targetFormula = casterFormula;
-      if (oppFormulaRaw || oppStatRaw) {
-        const resolved = this._resolveRequestFormula(oppStatRaw, oppFormulaRaw, caster);
-        targetStatKey = resolved.statKey;
-        targetFormula = resolved.formula;
-      }
-
-      const fallbackTargets =
-        this.state.selectedTokenId && this.state.selectedTokenId !== seq.tokenId
-          ? [this.state.selectedTokenId]
-          : [];
-      const targetIds = seq.targetTokenIds.length > 0 ? seq.targetTokenIds : fallbackTargets;
-      seq.mode = 'roll_request';
-      this.sendRollRequest({
-        label: step.label || 'Tirada enfrentada',
-        statKey: targetStatKey,
-        formula: targetFormula,
-        dc: casterTotal,
-        targetTokenIds: targetIds,
-        damageTotal: seq.lastDamageTotal || 0,
-        evalMode: 'opposed',
-        opposed: true,
-        casterTotal,
-        casterName: caster ? caster.name : '',
-        resultMode: step.resultMode && step.resultMode !== 'inherit' ? step.resultMode : '',
-        poolThreshold: Number(step.successThreshold) || 0
+      const payload = { stepIndex, rollKind: 'opposed', step };
+      const res = this.armFormulaToHand(casterFormula, caster, {
+        source: 'sequence',
+        label: `${casterPrefix}${step.label || seq.itemName}`,
+        message: stepMsg,
+        resultMode: rollOpts.resultMode,
+        successThreshold: rollOpts.successThreshold,
+        payload
       });
+      if (res.armed) {
+        seq.mode = 'roll_armed';
+        this.notify({ skipVaultSave: true });
+        return;
+      }
+      this._completeArmedSequenceRoll({ payload }, res.roll);
       return;
     }
 
     if (step.type === 'roll') {
-      this._consumePendingSequenceUse();
-      const roll = this.rollFormula(
-        step.formula || '1d20',
-        caster,
-        `${casterPrefix}${step.label || seq.itemName}`,
-        stepMsg,
-        {
-          resultMode: step.resultMode || 'inherit',
-          successThreshold: Number(step.successThreshold) || 6
-        }
-      );
-      if (roll) {
-        const totalVal = Math.max(0, Number(roll.total) || 0);
-        const rollMeta = extractRollMetaForSequence(roll, this.state.dice?.lastRoll);
-        const feedsModify = step.isDamage !== false && step.allowHpAction !== false;
-        if (!seq.stepResults) seq.stepResults = {};
-        seq.stepResults[stepIndex] = {
-          stepIndex,
-          label: step.label || seq.itemName,
-          total: totalVal,
-          ...rollMeta,
-          feedsModify
-        };
-        if (feedsModify) {
-          seq.selectedDamageStep = stepIndex;
-          seq.lastDamageTotal = totalVal;
-          if (this.state.activeRollRequest) {
-            this.state.activeRollRequest.damageTotal = totalVal;
-          }
-        }
+      const payload = { stepIndex, rollKind: 'roll', step };
+      const res = this.armFormulaToHand(step.formula || '1d20', caster, {
+        source: 'sequence',
+        label: `${casterPrefix}${step.label || seq.itemName}`,
+        message: stepMsg,
+        resultMode: step.resultMode || 'inherit',
+        successThreshold: Number(step.successThreshold) || 6,
+        payload
+      });
+      if (res.armed) {
+        seq.mode = 'roll_armed';
+        this.notify({ skipVaultSave: true });
+        return;
       }
-      this.notify({ skipVaultSave: true });
+      this._completeArmedSequenceRoll({ payload }, res.roll);
       return;
     }
 
@@ -415,7 +236,11 @@ export const SequenceServiceMethods = {
           maxTargets = Math.max(1, Math.min(20, Math.round(Number(roll?.total) || 1)));
           resolvedFormula = rawFormula;
         }
-        seq.targetTokenIds = [];
+        const preSel = this.state.selectedTokenId && this.state.selectedTokenId !== seq.tokenId
+          && (this.state.tokens || []).some((t) => t.id === this.state.selectedTokenId)
+          ? [this.state.selectedTokenId]
+          : [];
+        seq.targetTokenIds = preSel;
         this.state.ruler = null;
         this.state.areaSelectConfig = {
           shape: 'targets',
@@ -474,20 +299,48 @@ export const SequenceServiceMethods = {
     }
 
     if (step.type === 'modify' || step.type === 'apply_hp') {
-      this._consumePendingSequenceUse();
-      seq.mode = 'modify';
+      seq.bonusApplied = false;
       seq.resolvedBarPayload = null;
       if (step.effectMode === 'bonus' && step.amountFormula) {
         const resolvedExpr = this.resolveFormulaExpression(step.amountFormula, caster);
         const payload = parseBarPayloadFormula(resolvedExpr, step.bonusOp === '-' ? -1 : 1);
         if (payload.hasDiceSyntax || payload.dice.length > 0) {
+          this._consumePendingSequenceUse();
+          seq.mode = 'modify';
           seq.resolvedBarPayload = { ...payload, formula: step.amountFormula };
           seq.resolvedModifyAmount = null;
           seq.resolvedModifyFormula = '';
+          if (payload.dice.length > 0 || payload.modifier !== 0) {
+            seq.bonusApplied = true;
+            this.applySequenceBarPayload(payload);
+            return;
+          }
           this.notify({ skipVaultSave: true });
           return;
         }
       }
+      if (step.effectMode !== 'bonus' && step.amountFormula) {
+        const resolvedExpr = this.resolveFormulaExpression(step.amountFormula, caster);
+        const hasDice = /\b\d*(?:d\d+|df|moneda|carta|baraja|card)\b/i.test(resolvedExpr);
+        if (hasDice) {
+          const payload = { stepIndex, rollKind: 'modify_amount', step };
+          const res = this.armFormulaToHand(step.amountFormula, caster, {
+            source: 'sequence',
+            label: `${casterPrefix}${step.label || seq.itemName}`,
+            message: stepMsg,
+            payload
+          });
+          if (res.armed) {
+            seq.mode = 'roll_armed';
+            this.notify({ skipVaultSave: true });
+            return;
+          }
+          this._completeArmedSequenceRoll({ payload }, res.roll);
+          return;
+        }
+      }
+      this._consumePendingSequenceUse();
+      seq.mode = 'modify';
       if (step.amountFormula) {
         const resolved = this.resolveNumericFormula(step.amountFormula, caster, {
           fallback: Number(step.amount) || 0,
@@ -503,9 +356,100 @@ export const SequenceServiceMethods = {
         seq.resolvedModifyAmount = null;
         seq.resolvedModifyFormula = '';
       }
+      if (step.effectMode === 'bonus') {
+        const fixedAmt = seq.resolvedModifyAmount != null ? Number(seq.resolvedModifyAmount) : (Number(step.amount) || 0);
+        const amt = fixedAmt > 0 ? fixedAmt : Math.max(0, Number(seq.lastDamageTotal) || 0);
+        if (amt > 0) {
+          seq.bonusApplied = true;
+          this.applySequenceBonusToBar(step.bonusOp === '-' ? -amt : amt);
+          return;
+        }
+      }
       this.notify({ skipVaultSave: true });
       return;
     }
+  },
+
+  _completeArmedSequenceRoll(armed, roll) {
+    const seq = this.state.activeSequence;
+    const payload = armed?.payload;
+    if (!seq || !payload) return;
+    const { stepIndex, rollKind, step } = payload;
+    this._consumePendingSequenceUse();
+
+    const caster = (this.state.tokens || []).find((t) => t.id === seq.tokenId) || null;
+    if (rollKind === 'modify_amount') {
+      seq.mode = 'modify';
+      seq.resolvedBarPayload = null;
+      seq.resolvedModifyAmount = Math.max(0, Math.min(999, Math.round(Number(roll?.total) || 0)));
+      seq.resolvedModifyFormula = String(step?.amountFormula || '');
+      this.notify({ skipVaultSave: true });
+      return;
+    }
+    if (rollKind === 'opposed') {
+      const casterTotal = roll ? Number(roll.total) || 0 : 0;
+      if (!seq.stepResults) seq.stepResults = {};
+      seq.stepResults[stepIndex] = {
+        stepIndex,
+        label: step?.label || seq.itemName,
+        total: casterTotal,
+        opposed: true,
+        feedsModify: false
+      };
+
+      const casterFormula = String(step?.formula || '').trim() || '1d20';
+      const oppStatRaw = String(step?.opposedStatKey || '').trim();
+      const oppFormulaRaw = String(step?.opposedFormula || '').trim();
+      let targetStatKey = '';
+      let targetFormula = casterFormula;
+      if (oppFormulaRaw || oppStatRaw) {
+        const resolved = this._resolveRequestFormula(oppStatRaw, oppFormulaRaw, caster);
+        targetStatKey = resolved.statKey;
+        targetFormula = resolved.formula;
+      }
+      const fallbackTargets =
+        this.state.selectedTokenId && this.state.selectedTokenId !== seq.tokenId
+          ? [this.state.selectedTokenId]
+          : [];
+      const targetIds = seq.targetTokenIds.length > 0 ? seq.targetTokenIds : fallbackTargets;
+      seq.mode = 'roll_request';
+      this.sendRollRequest({
+        label: step?.label || 'Tirada enfrentada',
+        statKey: targetStatKey,
+        formula: targetFormula,
+        dc: casterTotal,
+        targetTokenIds: targetIds,
+        damageTotal: seq.lastDamageTotal || 0,
+        evalMode: 'opposed',
+        opposed: true,
+        casterTotal,
+        casterName: caster ? caster.name : '',
+        resultMode: step?.resultMode && step.resultMode !== 'inherit' ? step.resultMode : '',
+        poolThreshold: Number(step?.successThreshold) || 0
+      });
+      return;
+    }
+
+    seq.mode = 'roll';
+    if (roll) {
+      const totalVal = Math.max(0, Number(roll.total) || 0);
+      const feedsModify = step?.isDamage !== false && step?.allowHpAction !== false;
+      if (!seq.stepResults) seq.stepResults = {};
+      seq.stepResults[stepIndex] = {
+        stepIndex,
+        label: step?.label || seq.itemName,
+        total: totalVal,
+        feedsModify
+      };
+      if (feedsModify) {
+        seq.selectedDamageStep = stepIndex;
+        seq.lastDamageTotal = totalVal;
+        if (this.state.activeRollRequest) {
+          this.state.activeRollRequest.damageTotal = totalVal;
+        }
+      }
+    }
+    this.notify({ skipVaultSave: true });
   },
 
   updateAreaSelectConfig(patch = {}) {
@@ -558,6 +502,14 @@ export const SequenceServiceMethods = {
     this.state.tool = 'select';
     this.state.areaSelectConfig = null;
     this.state.ruler = null;
+    const seq = this.state.activeSequence;
+    if (seq && Array.isArray(seq.steps)) {
+      const nextIdx = seq.currentIndex + 1 < seq.steps.length ? seq.currentIndex + 1 : -1;
+      if (nextIdx >= 0) {
+        this.executeSequenceStep(nextIdx);
+        return;
+      }
+    }
     this.notify({ skipVaultSave: true });
   },
 
@@ -590,6 +542,14 @@ export const SequenceServiceMethods = {
     this.state.tool = 'select';
     this.state.areaSelectConfig = null;
     this.state.ruler = null;
+    const seq = this.state.activeSequence;
+    if (seq && Array.isArray(seq.steps)) {
+      const nextIdx = seq.currentIndex + 1 < seq.steps.length ? seq.currentIndex + 1 : -1;
+      if (nextIdx >= 0) {
+        this.executeSequenceStep(nextIdx);
+        return;
+      }
+    }
     this.notify({ skipVaultSave: true });
   },
 
@@ -615,6 +575,10 @@ export const SequenceServiceMethods = {
   },
 
   clearActiveSequence() {
+    if (this.state.dice?.armedRoll?.source === 'sequence') {
+      this.clearArmedRoll?.({ clearHand: true, silent: true });
+    }
+    this.state.pendingSequenceCompose = null;
     this.state.activeSequence = null;
     this.state.areaSelectConfig = null;
     this.state.activeRollRequest = null;
@@ -623,6 +587,191 @@ export const SequenceServiceMethods = {
       this.state.ruler = null;
     }
     this.notify({ skipVaultSave: true });
+  },
+
+  tryOfferSequenceCompose(tokenId, invItem, opts = {}) {
+    const seq = this.state.activeSequence;
+    const hasDiceInHand = Array.isArray(this.state.dice?.hand) && this.state.dice.hand.length > 0;
+    if (!seq && !hasDiceInHand) return false;
+
+    const activeContext = {
+      mode: seq ? seq.mode : '',
+      currentStep: seq && seq.currentIndex >= 0 ? seq.steps?.[seq.currentIndex] || null : null,
+      areaConfirmed: Boolean(seq?.areaConfirmed),
+      areaConfig: this.state.areaSelectConfig || null,
+      hasDiceInHand
+    };
+    const norm = Selector.normalizeItemSchema(invItem);
+    const match = findCompatibleComposeCandidate(activeContext, invItem, norm);
+    if (!match) {
+      this.state.pendingSequenceCompose = null;
+      return false;
+    }
+
+    const tok = (this.state.tokens || []).find((t) => t.id === tokenId) || null;
+    let resolvedPreview = '';
+    if (match.kind === 'roll' && match.formula) {
+      const resolvedExpr = this.resolveFormulaExpression(match.formula, tok);
+      const parsed = parseBarPayloadFormula(resolvedExpr, 1);
+      if (parsed.dice.length > 0) {
+        const hand = [];
+        parsed.dice.forEach(({ sides, count }) => {
+          for (let i = 0; i < count; i += 1) hand.push(sides);
+        });
+        resolvedPreview = formatArmedHandSummary(hand, parsed.modifier);
+      } else {
+        resolvedPreview = resolvedExpr;
+      }
+    } else if (match.kind === 'modify_condition' && match.conditionKey) {
+      const st = Selector.getSystemStatuses(this.state).find((s) => s.key === match.conditionKey);
+      resolvedPreview = st?.label || match.conditionKey;
+    }
+
+    this.state.pendingSequenceCompose = {
+      tokenId,
+      invUid: invItem.uid || '',
+      itemName: invItem.name || 'Complemento',
+      itemColor: String(invItem.color || '#8b5cf6').trim(),
+      kind: match.kind,
+      step: match.step,
+      formula: match.formula || '',
+      deltaFormula: match.deltaFormula || '',
+      deltaValue: Number(match.deltaValue) || 0,
+      amountFormula: match.amountFormula || '',
+      amount: Number(match.amount) || 0,
+      conditionKey: match.conditionKey || '',
+      preview: formatComposePreview(match, resolvedPreview),
+      usageMode: opts.usageMode || 'permanent',
+      lightMeters: Boolean(opts.lightMeters)
+    };
+    this.notify({ skipVaultSave: true });
+    return true;
+  },
+
+  dismissPendingSequenceCompose() {
+    if (!this.state.pendingSequenceCompose) return false;
+    this.state.pendingSequenceCompose = null;
+    this.notify({ skipVaultSave: true });
+    return true;
+  },
+
+  replaceWithPendingSequenceCompose() {
+    const pending = this.state.pendingSequenceCompose;
+    if (!pending) return false;
+    this.state.pendingSequenceCompose = null;
+    return this.useTokenInventoryItem(pending.tokenId, pending.invUid, { skipComposeCheck: true });
+  },
+
+  confirmPendingSequenceCompose() {
+    const pending = this.state.pendingSequenceCompose;
+    if (!pending) return false;
+    this.state.pendingSequenceCompose = null;
+
+    const tok = (this.state.tokens || []).find((t) => t.id === pending.tokenId) || null;
+    const inv = tok && Array.isArray(tok.inventory)
+      ? tok.inventory.find((i) => i.uid === pending.invUid)
+      : null;
+    const deferConsume = pending.usageMode !== 'permanent';
+    const seq = this.state.activeSequence;
+
+    if (pending.kind === 'roll') {
+      this.addFormulaToArmedHand(pending.formula || '1d20', tok, {
+        tokenId: pending.tokenId,
+        invUid: pending.invUid,
+        itemName: pending.itemName,
+        preview: pending.preview,
+        lightMeters: pending.lightMeters,
+        deferConsume
+      });
+      return true;
+    }
+
+    const consumeNow = () => {
+      if (!deferConsume || !tok || !inv) return;
+      const res = this._consumeInventoryItemUse?.(tok, inv);
+      if (res?.consumed) this.notify({ redrawFog: pending.lightMeters });
+    };
+
+    if (pending.kind === 'area_radius' && this.state.areaSelectConfig) {
+      let delta = Number(pending.deltaValue) || 1;
+      if (pending.deltaFormula) {
+        delta = this.resolveNumericFormula(pending.deltaFormula, tok, {
+          fallback: delta,
+          min: 0.5,
+          max: 20,
+          rollDice: false
+        }).value;
+      }
+      const nextRadius = Math.max(0.5, Math.min(20, (Number(this.state.areaSelectConfig.radiusCells) || 2) + delta));
+      if (seq) {
+        if (!Array.isArray(seq.combinedItems)) seq.combinedItems = [];
+        seq.combinedItems.push({ itemName: pending.itemName, preview: pending.preview });
+      }
+      consumeNow();
+      this.updateAreaSelectConfig({ radiusCells: nextRadius });
+      return true;
+    }
+
+    if (pending.kind === 'targets_count' && this.state.areaSelectConfig) {
+      let delta = Math.max(1, Math.round(Number(pending.deltaValue) || 1));
+      if (pending.deltaFormula) {
+        delta = Math.max(1, Math.round(this.resolveNumericFormula(pending.deltaFormula, tok, {
+          fallback: delta,
+          min: 1,
+          max: 20,
+          rollDice: false
+        }).value));
+      }
+      const nextMax = Math.max(1, Math.min(20, (Number(this.state.areaSelectConfig.maxTargets) || 1) + delta));
+      if (seq) {
+        if (!Array.isArray(seq.combinedItems)) seq.combinedItems = [];
+        seq.combinedItems.push({ itemName: pending.itemName, preview: pending.preview });
+      }
+      consumeNow();
+      this.updateAreaSelectConfig({ maxTargets: nextMax });
+      return true;
+    }
+
+    if (pending.kind === 'modify_amount' && seq) {
+      let delta = Math.max(0, Number(pending.amount) || 0);
+      if (pending.amountFormula) {
+        delta = this.resolveNumericFormula(pending.amountFormula, tok, {
+          fallback: delta,
+          min: 0,
+          max: 999,
+          rollDice: true,
+          label: `${tok ? tok.name + ' · ' : ''}${pending.itemName}`
+        }).value;
+      }
+      const curStep = seq.currentIndex >= 0 ? seq.steps?.[seq.currentIndex] : null;
+      const baseFixed = seq.resolvedModifyAmount != null
+        ? Number(seq.resolvedModifyAmount)
+        : (Number(curStep?.amount) || 0);
+      if (baseFixed > 0) {
+        seq.resolvedModifyAmount = Math.max(0, baseFixed + delta);
+      } else {
+        seq.lastDamageTotal = Math.max(0, (Number(seq.lastDamageTotal) || 0) + delta);
+      }
+      if (!Array.isArray(seq.combinedItems)) seq.combinedItems = [];
+      seq.combinedItems.push({ itemName: pending.itemName, preview: pending.preview });
+      consumeNow();
+      this.notify({ skipVaultSave: true });
+      return true;
+    }
+
+    if (pending.kind === 'modify_condition' && seq && pending.conditionKey) {
+      if (!Array.isArray(seq.combinedConditions)) seq.combinedConditions = [];
+      if (!seq.combinedConditions.includes(pending.conditionKey)) {
+        seq.combinedConditions.push(pending.conditionKey);
+      }
+      if (!Array.isArray(seq.combinedItems)) seq.combinedItems = [];
+      seq.combinedItems.push({ itemName: pending.itemName, preview: pending.preview });
+      consumeNow();
+      this.notify({ skipVaultSave: true });
+      return true;
+    }
+
+    return false;
   },
 
   sendRollRequest({
@@ -725,22 +874,15 @@ export const SequenceServiceMethods = {
     this.notify({ skipVaultSave: true });
   },
 
-  respondToRollRequest(requestId, tokenId, opts = {}) {
+  _completeArmedRollRequest(armed, roll) {
+    const { requestId, tokenId, item } = armed?.payload || {};
+    if (!requestId || !tokenId || !item) return;
     const queue = Array.isArray(this.state.pendingRollRequests) ? this.state.pendingRollRequests : [];
-    const idx = queue.findIndex((q) => q.requestId === requestId && q.tokenId === tokenId);
-    if (idx < 0) return;
-    const item = queue[idx];
-    const tok = (this.state.tokens || []).find((t) => t.id === tokenId) || null;
-    this.state.activeSequence = null;
-    const roll = this.rollFormula(item.formula, tok, `${item.tokenName} · ${item.label}`, '', {
-      silent: Boolean(opts.silent),
-      resultMode: item.resultMode || 'inherit',
-      successThreshold: item.successThreshold || undefined
-    });
-    this.state.pendingRollRequests = queue.filter((_, i) => i !== idx);
+    this.state.pendingRollRequests = queue.filter((q) => !(q.requestId === requestId && q.tokenId === tokenId));
 
     const displayLabel = roll?.isDeckRoll ? roll.headline : '';
     const total = roll ? Number(roll.total) || 0 : 0;
+    const firstDie = Array.isArray(roll?.dice) && roll.dice.length > 0 ? roll.dice[0] : roll;
     const resp = {
       requestId,
       isInitiative: Boolean(item.isInitiative),
@@ -748,14 +890,44 @@ export const SequenceServiceMethods = {
       tokenName: item.tokenName,
       total,
       displayLabel,
-      isCrit: roll ? roll.chosen === roll.sides : false,
-      isFumble: roll ? roll.chosen === 1 : false
+      isCrit: firstDie ? firstDie.chosen === firstDie.sides : false,
+      isFumble: firstDie ? firstDie.chosen === 1 : false
     };
     if (item.isInitiative) {
       this.setTokenInitiative(item.tokenId, total, displayLabel, { skipBroadcast: this.state.role === 'player' });
     }
     RealtimeBridge.send({ kind: 'ROLL_RESPONSE', response: resp });
     this.receiveRollResponse(resp);
+  },
+
+  respondToRollRequest(requestId, tokenId, opts = {}) {
+    const queue = Array.isArray(this.state.pendingRollRequests) ? this.state.pendingRollRequests : [];
+    const idx = queue.findIndex((q) => q.requestId === requestId && q.tokenId === tokenId);
+    if (idx < 0) return;
+    const item = queue[idx];
+    const tok = (this.state.tokens || []).find((t) => t.id === tokenId) || null;
+    this.state.activeSequence = null;
+
+    if (opts.silent || opts.immediate) {
+      const roll = this.rollFormula(item.formula, tok, `${item.tokenName} · ${item.label}`, '', {
+        silent: Boolean(opts.silent),
+        resultMode: item.resultMode || 'inherit',
+        successThreshold: item.successThreshold || undefined
+      });
+      this._completeArmedRollRequest({ payload: { requestId, tokenId, item } }, roll);
+      return;
+    }
+
+    const res = this.armFormulaToHand(item.formula, tok, {
+      source: 'request',
+      label: `${item.tokenName} · ${item.label}`,
+      resultMode: item.resultMode || 'inherit',
+      successThreshold: item.successThreshold || undefined,
+      payload: { requestId, tokenId, item }
+    });
+    if (!res.armed) {
+      this._completeArmedRollRequest({ payload: { requestId, tokenId, item } }, res.roll);
+    }
   },
 
   resolveRollRequestTargetForGm(tokenId) {
@@ -786,7 +958,7 @@ export const SequenceServiceMethods = {
     const queue = Array.isArray(this.state.pendingRollRequests) ? [...this.state.pendingRollRequests] : [];
     if (queue.length === 0) return;
     queue.forEach((item, idx) => {
-      this.respondToRollRequest(item.requestId, item.tokenId, { silent: idx < queue.length - 1 });
+      this.respondToRollRequest(item.requestId, item.tokenId, { silent: idx < queue.length - 1, immediate: true });
     });
   },
 

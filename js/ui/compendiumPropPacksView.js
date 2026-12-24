@@ -2,9 +2,9 @@
    COMPENDIUM PROP PACKS VIEW: MOSAIC CARDS, 3xN DRILL-DOWN & BATCH DROP
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261223a3';
-import { Service } from '../core/service.js?v=20261223a3';
-import { WebPConverter } from '../utils/webpConverter.js?v=20261223a3';
+import { Selector } from '../core/selector.js?v=20261223b7';
+import { Service } from '../core/service.js?v=20261223b7';
+import { WebPConverter } from '../utils/webpConverter.js?v=20261223b7';
 
 function measureImageCells(dataUrl) {
   return new Promise((resolve) => {

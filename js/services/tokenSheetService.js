@@ -2,8 +2,8 @@
    TOKEN SHEET SERVICE: INVENTORY, PASSIVE BONUSES & SHEET RESOURCES
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261223a3';
-import { normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261223a3';
+import { Selector } from '../core/selector.js?v=20261223b7';
+import { normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261223b7';
 
 export const TokenSheetServiceMethods = {
   _resolveItemMaxUses(tok, item) {
@@ -144,7 +144,23 @@ export const TokenSheetServiceMethods = {
     return inv;
   },
 
-  useTokenInventoryItem(tokenId, invUid) {
+  _completeArmedItemRoll(armed, roll) {
+    const payload = armed?.payload;
+    if (!payload || payload.usageMode === 'permanent') return;
+    const tok = (this.state.tokens || []).find((t) => t.id === payload.tokenId);
+    const inv = tok && Array.isArray(tok.inventory) ? tok.inventory.find((i) => i.uid === payload.invUid) : null;
+    if (!tok || !inv) return;
+    if (payload.kind === 'consumable' || payload.heal > 0) {
+      const healAmt = payload.heal > 0 ? payload.heal : Math.max(0, roll ? roll.total : 0);
+      if (healAmt > 0) {
+        tok.hp = Math.min(tok.maxHp, tok.hp + healAmt);
+      }
+    }
+    this._consumeInventoryItemUse(tok, inv);
+    this.notify({ redrawFog: Boolean(payload.lightMeters) });
+  },
+
+  useTokenInventoryItem(tokenId, invUid, opts = {}) {
     const tok = this.state.tokens.find((t) => t.id === tokenId);
     if (!tok || !Array.isArray(tok.inventory)) return '';
     const inv = tok.inventory.find((i) => i.uid === invUid);
@@ -157,6 +173,13 @@ export const TokenSheetServiceMethods = {
     const curUses = inv.uses !== undefined ? Math.max(0, Math.trunc(Number(inv.uses) || 0)) : maxUses;
     if (usageMode === 'charges' && curUses <= 0) {
       return `${inv.name} sin cargas (0/${maxUses}).`;
+    }
+
+    if (!opts.skipComposeCheck && this.tryOfferSequenceCompose?.(tokenId, inv, {
+      usageMode,
+      lightMeters: Boolean(inv.lightMeters)
+    })) {
+      return '';
     }
 
     const noteSuffix = inv.message ? ` — ${inv.message}` : '';
@@ -175,20 +198,22 @@ export const TokenSheetServiceMethods = {
     }
 
     if (inv.formula) {
-      const roll = this.rollFormula(inv.formula, tok, `${tok.name} · ${inv.name}`, inv.message);
-      if (usageMode !== 'permanent') {
-        if (inv.kind === 'consumable' || inv.heal > 0) {
-          const healAmt = inv.heal > 0 ? inv.heal : Math.max(0, roll ? roll.total : 0);
-          if (healAmt > 0) {
-            const prevHp = tok.hp;
-            tok.hp = Math.min(tok.maxHp, tok.hp + healAmt);
-            this._consumeInventoryItemUse(tok, inv);
-            this.notify({ redrawFog: Boolean(inv.lightMeters) });
-            return `${tok.name} usa ${inv.name} (+${tok.hp - prevHp} HP).`;
-          }
-        }
-        this._consumeInventoryItemUse(tok, inv);
-        this.notify({ redrawFog: Boolean(inv.lightMeters) });
+      const payload = {
+        tokenId: tok.id,
+        invUid: inv.uid,
+        usageMode,
+        heal: inv.heal,
+        kind: inv.kind,
+        lightMeters: Boolean(inv.lightMeters)
+      };
+      const res = this.armFormulaToHand(inv.formula, tok, {
+        source: 'item',
+        label: `${tok.name} · ${inv.name}`,
+        message: inv.message,
+        payload
+      });
+      if (!res.armed) {
+        this._completeArmedItemRoll({ payload }, res.roll);
       }
       return '';
     }

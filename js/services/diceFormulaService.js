@@ -1,6 +1,6 @@
-import { Dice3DEngine } from './dice3dEngine.js?v=20261223a3';
-import { DEFAULT_DICE_STYLE } from '../core/model.js?v=20261223a3';
-import { Selector } from '../core/selector.js?v=20261223a3';
+import { Dice3DEngine } from './dice3dEngine.js?v=20261223b7';
+import { DEFAULT_DICE_STYLE } from '../core/model.js?v=20261223b7';
+import { Selector } from '../core/selector.js?v=20261223b7';
 
 /**
  * Deck management, arithmetic & formula evaluation, and roll summary methods mixed into DiceServiceMethods.
@@ -347,7 +347,10 @@ export const DiceFormulaServiceMethods = {
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
         .replace(/@([a-z0-9_]+)/gi, (_, k) => dieVars[k] ?? String(vars[k] ?? 0))
-    );
+    ).replace(/\(([\d+\-*/.\s]+)\)\s*(d\d+|df|moneda|carta|baraja|card)\b/gi, (_, expr, die) => {
+      const n = Math.max(0, Math.floor(this.evaluateArithmetic(expr)));
+      return `${n}${die}`;
+    });
   },
 
   rollFormula(formulaStr, tok = null, label = '', message = '', opts = {}) {

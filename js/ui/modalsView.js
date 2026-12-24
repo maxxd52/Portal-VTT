@@ -1,11 +1,11 @@
-import { BrowserVault } from '../services/browserVault.js?v=20261223a3';
-import { CartridgePacker } from '../services/cartridgePacker.js?v=20261223a3';
-import { RealtimeBridge } from '../services/realtimeBridge.js?v=20261223a3';
-import { formatBytes } from '../utils/networkTelemetryModel.js?v=20261223a3';
-import { WebPConverter } from '../utils/webpConverter.js?v=20261223a3';
-import { createInitialState, generateRoomCode } from '../core/model.js?v=20261223a3';
-import { Selector } from '../core/selector.js?v=20261223a3';
-import { Service } from '../core/service.js?v=20261223a3';
+import { BrowserVault } from '../services/browserVault.js?v=20261223b7';
+import { CartridgePacker } from '../services/cartridgePacker.js?v=20261223b7';
+import { RealtimeBridge } from '../services/realtimeBridge.js?v=20261223b7';
+import { formatBytes } from '../utils/networkTelemetryModel.js?v=20261223b7';
+import { WebPConverter } from '../utils/webpConverter.js?v=20261223b7';
+import { createInitialState, generateRoomCode } from '../core/model.js?v=20261223b7';
+import { Selector } from '../core/selector.js?v=20261223b7';
+import { Service } from '../core/service.js?v=20261223b7';
 
 function escTelemetryHtml(v) {
   return String(v ?? '')

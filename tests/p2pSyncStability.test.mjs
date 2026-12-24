@@ -21,11 +21,11 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261223a3');
-const { Selector } = await import('../js/core/selector.js?v=20261223a3');
-const { Service } = await import('../js/core/service.js?v=20261223a3');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261223a3');
-const { PresenceViewMethods } = await import('../js/ui/presenceView.js?v=20261223a3');
+const { createInitialState } = await import('../js/core/model.js?v=20261223b7');
+const { Selector } = await import('../js/core/selector.js?v=20261223b7');
+const { Service } = await import('../js/core/service.js?v=20261223b7');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261223b7');
+const { PresenceViewMethods } = await import('../js/ui/presenceView.js?v=20261223b7');
 
 function resetService(role = 'gm', isHostGm = role === 'gm') {
   Service.cancelAllTokenGlides();

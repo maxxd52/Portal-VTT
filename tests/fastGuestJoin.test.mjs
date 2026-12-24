@@ -4,11 +4,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { Selector } from '../js/core/selector.js?v=20261223a3';
-import { RealtimeBridge } from '../js/services/realtimeBridge.js?v=20261223a3';
-import { NetworkSyncServiceMethods } from '../js/services/networkSyncService.js?v=20261223a3';
-import { WorldLifecycleServiceMethods } from '../js/services/worldLifecycleService.js?v=20261223a3';
-import { BrowserVault } from '../js/services/browserVault.js?v=20261223a3';
+import { Selector } from '../js/core/selector.js?v=20261223b7';
+import { RealtimeBridge } from '../js/services/realtimeBridge.js?v=20261223b7';
+import { NetworkSyncServiceMethods } from '../js/services/networkSyncService.js?v=20261223b7';
+import { WorldLifecycleServiceMethods } from '../js/services/worldLifecycleService.js?v=20261223b7';
+import { BrowserVault } from '../js/services/browserVault.js?v=20261223b7';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');

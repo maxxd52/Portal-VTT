@@ -2,8 +2,8 @@
    TILE CONTEXT MENU VIEW: LAYER, OPACITY, FLIP, ROTATE, VISIBILITY & DELETE
    ========================================================================== */
 
-import { Service } from '../core/service.js?v=20261223a3';
-import { MAP_TILE_LAYERS, normalizeRotationDeg } from '../utils/mapTileModel.js?v=20261223a3';
+import { Service } from '../core/service.js?v=20261223b7';
+import { MAP_TILE_LAYERS, normalizeRotationDeg } from '../utils/mapTileModel.js?v=20261223b7';
 
 const LAYER_LABELS = {
   under: 'Bajo',

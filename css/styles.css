@@ -3,75 +3,87 @@
    ========================================================================== */
 :root,
 [data-theme="slate"] {
-  --bg-canvas: #0b0e14;
-  --bg-surface: rgba(22, 26, 35, 0.78);
-  --bg-subpanel: rgba(255, 255, 255, 0.06);
-  --border-subtle: rgba(255, 255, 255, 0.1);
-  --hairline: rgba(255, 255, 255, 0.09);
-  --text-primary: #f5f5f7;
-  --text-muted: #98a2b3;
-  --accent-primary: #8b5cf6;
-  --accent-hover: #7c3aed;
-  --accent-soft: rgba(139, 92, 246, 0.18);
-  --shadow-float: 0 16px 38px rgba(0, 0, 0, 0.48);
-  --surface-spec: rgba(255, 255, 255, 0.08);
-  --seg-bg: rgba(0, 0, 0, 0.34);
-  --seg-border: rgba(255, 255, 255, 0.07);
-  --seg-active-bg: rgba(255, 255, 255, 0.16);
-  --seg-active-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
-  --dock-bg: rgba(15, 20, 30, 0.78);
-  --dock-border: rgba(255, 255, 255, 0.12);
-  --die-hover-bg: rgba(255, 255, 255, 0.09);
-  --roll-card-bg: rgba(13, 18, 28, 0.84);
-  --pill-bg: rgba(255, 255, 255, 0.07);
-  --pill-border: rgba(255, 255, 255, 0.09);
-  --chip-picked-bg: rgba(139, 92, 246, 0.24);
-  --chip-picked-text: #ffffff;
+  --bg-canvas: #05070a;
+  --bg-surface: rgba(15, 20, 27, 0.82);
+  --bg-surface-solid: #0f141b;
+  --bg-subpanel: rgba(255, 248, 232, 0.055);
+  --border-subtle: rgba(212, 175, 102, 0.18);
+  --hairline: rgba(255, 248, 232, 0.09);
+  --text-primary: #f6f2e9;
+  --text-muted: #93a1b0;
+  --accent-primary: #c99a3e;
+  --accent-hover: #ddb158;
+  --accent-ink: #0c1015;
+  --accent-soft: rgba(201, 154, 62, 0.18);
+  --secondary-accent: #3898ab;
+  --shadow-float: 0 16px 38px rgba(0, 0, 0, 0.56);
+  --surface-spec: rgba(255, 244, 218, 0.09);
+  --seg-bg: rgba(5, 7, 10, 0.44);
+  --seg-border: rgba(212, 175, 102, 0.12);
+  --seg-active-bg: rgba(255, 248, 232, 0.13);
+  --seg-active-shadow: 0 1px 2px rgba(0, 0, 0, 0.34);
+  --dock-bg: rgba(12, 16, 22, 0.84);
+  --dock-border: rgba(212, 175, 102, 0.18);
+  --die-hover-bg: rgba(255, 248, 232, 0.08);
+  --roll-card-bg: rgba(11, 15, 21, 0.88);
+  --pill-bg: rgba(255, 248, 232, 0.065);
+  --pill-border: rgba(212, 175, 102, 0.14);
+  --chip-picked-bg: rgba(201, 154, 62, 0.24);
+  --chip-picked-text: #f6f2e9;
   --crit-text: #6ee7b7;
   --fumble-text: #fca5a5;
   --ease-mac: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-fast: 150ms;
   --dur-ui: 210ms;
   --ui-scale: 1;
-  --desk-bg-base: #070a10;
-  --desk-bg-glow: rgba(34, 48, 74, 0.34);
-  --desk-bg-edge: rgba(2, 4, 9, 0.92);
-  --desk-grain-line: rgba(255, 255, 255, 0.018);
-  --board-mat-bg: #111622;
-  --board-slab-side: #05070c;
-  --board-edge-top: rgba(255, 255, 255, 0.14);
-  --board-edge-bottom: rgba(0, 0, 0, 0.58);
-  --board-edge-ring: rgba(255, 255, 255, 0.07);
-  --board-drop-shadow: 0 4px 0 1px var(--board-slab-side), 0 16px 36px rgba(0, 0, 0, 0.62), 0 40px 90px rgba(0, 0, 0, 0.78);
+  --font-display: 'Fraunces', Georgia, serif;
+  --chamfer-sm: 5px;
+  --chamfer-md: 9px;
+  --chamfer-lg: 12px;
+  --radius-sharp: 2px;
+  --radius-none: 0px;
+  --desk-bg-base: #05070a;
+  --desk-bg-glow: rgba(44, 122, 140, 0.16);
+  --desk-bg-edge: rgba(2, 3, 6, 0.95);
+  --desk-grain-line: rgba(255, 248, 232, 0.018);
+  --board-mat-bg: #0f141c;
+  --board-slab-side: #040609;
+  --board-edge-top: rgba(255, 244, 218, 0.18);
+  --board-edge-bottom: rgba(0, 0, 0, 0.64);
+  --board-edge-ring: rgba(212, 175, 102, 0.16);
+  --board-drop-shadow: 0 5px 0 1px var(--board-slab-side), 0 18px 40px rgba(0, 0, 0, 0.68), 0 44px 96px rgba(0, 0, 0, 0.84);
   --board-grain-opacity: 0.055;
 }
 
 [data-theme="parchment"],
 [data-theme="light"] {
-  --bg-canvas: #f2f2f7;
-  --bg-surface: rgba(255, 255, 255, 0.82);
-  --bg-subpanel: rgba(120, 120, 128, 0.1);
-  --border-subtle: rgba(15, 23, 42, 0.1);
-  --hairline: rgba(15, 23, 42, 0.08);
-  --text-primary: #1d1d1f;
-  --text-muted: #6e6e73;
-  --accent-primary: #7c3aed;
-  --accent-hover: #6d28d9;
-  --accent-soft: rgba(124, 58, 237, 0.12);
+  --bg-canvas: #f6f2ea;
+  --bg-surface: rgba(255, 253, 248, 0.88);
+  --bg-surface-solid: #fffdf8;
+  --bg-subpanel: rgba(110, 92, 58, 0.075);
+  --border-subtle: rgba(138, 104, 38, 0.2);
+  --hairline: rgba(26, 33, 41, 0.09);
+  --text-primary: #171d24;
+  --text-muted: #5a6570;
+  --accent-primary: #9c7120;
+  --accent-hover: #845e17;
+  --accent-ink: #fffcf5;
+  --accent-soft: rgba(156, 113, 32, 0.13);
+  --secondary-accent: #1f6c7d;
   --shadow-float: 0 14px 34px -8px rgba(15, 23, 42, 0.14), 0 1px 3px rgba(15, 23, 42, 0.06);
   --surface-spec: rgba(255, 255, 255, 0.88);
   --seg-bg: rgba(118, 118, 128, 0.13);
   --seg-border: rgba(15, 23, 42, 0.06);
   --seg-active-bg: #ffffff;
   --seg-active-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 1px rgba(0, 0, 0, 0.06);
-  --dock-bg: rgba(255, 255, 255, 0.84);
-  --dock-border: rgba(15, 23, 42, 0.1);
-  --die-hover-bg: rgba(15, 23, 42, 0.06);
-  --roll-card-bg: rgba(255, 255, 255, 0.88);
-  --pill-bg: rgba(15, 23, 42, 0.06);
-  --pill-border: rgba(15, 23, 42, 0.08);
-  --chip-picked-bg: rgba(124, 58, 237, 0.14);
-  --chip-picked-text: #5b21b6;
+  --dock-bg: rgba(255, 253, 248, 0.88);
+  --dock-border: rgba(138, 104, 38, 0.18);
+  --die-hover-bg: rgba(110, 92, 58, 0.08);
+  --roll-card-bg: rgba(255, 253, 248, 0.9);
+  --pill-bg: rgba(110, 92, 58, 0.075);
+  --pill-border: rgba(138, 104, 38, 0.14);
+  --chip-picked-bg: rgba(156, 113, 32, 0.16);
+  --chip-picked-text: #6e4e12;
   --crit-text: #047857;
   --fumble-text: #b91c1c;
   --desk-bg-base: #dfd9ce;
@@ -82,8 +94,8 @@
   --board-slab-side: #b6ab99;
   --board-edge-top: rgba(255, 255, 255, 0.62);
   --board-edge-bottom: rgba(70, 56, 38, 0.34);
-  --board-edge-ring: rgba(64, 52, 36, 0.14);
-  --board-drop-shadow: 0 4px 0 1px var(--board-slab-side), 0 14px 30px rgba(42, 34, 22, 0.24), 0 32px 68px rgba(42, 34, 22, 0.18);
+  --board-edge-ring: rgba(138, 104, 38, 0.18);
+  --board-drop-shadow: 0 5px 0 1px var(--board-slab-side), 0 16px 34px rgba(42, 34, 22, 0.26), 0 36px 72px rgba(42, 34, 22, 0.2);
   --board-grain-opacity: 0.06;
 }
 
@@ -97,6 +109,7 @@
   --text-muted: #b5ab99;
   --accent-primary: #d97706;
   --accent-hover: #b45309;
+  --accent-ink: #ffffff;
   --accent-soft: rgba(217, 119, 6, 0.2);
   --shadow-float: 0 16px 38px rgba(0, 0, 0, 0.56);
   --surface-spec: rgba(255, 236, 190, 0.08);
@@ -135,6 +148,7 @@
   --text-muted: #8ab4cc;
   --accent-primary: #06b6d4;
   --accent-hover: #0891b2;
+  --accent-ink: #ffffff;
   --accent-soft: rgba(6, 182, 212, 0.18);
   --shadow-float: 0 16px 38px rgba(0, 8, 20, 0.62);
   --surface-spec: rgba(125, 211, 252, 0.09);
@@ -173,6 +187,7 @@
   --text-muted: #a6959a;
   --accent-primary: #e11d48;
   --accent-hover: #be123c;
+  --accent-ink: #ffffff;
   --accent-soft: rgba(225, 29, 72, 0.18);
   --shadow-float: 0 18px 42px rgba(0, 0, 0, 0.68);
   --surface-spec: rgba(255, 210, 220, 0.06);
@@ -226,6 +241,27 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.font-display,
+.portal-scene-curtain-title,
+#lblDiceTotal,
+#btnBrandLobby > span,
+.portal-modal-backdrop > .portal-panel h2,
+#inpSheetName,
+#journalReadTitle,
+#journalPresentationTitle {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+}
+
+#btnBrandLobby > span {
+  letter-spacing: -0.015em;
+}
+
+#lblDiceTotal {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+
 /* ==========================================================================
    2. COMPONENTES BASE DE INTERFAZ
    ========================================================================== */
@@ -254,14 +290,107 @@ html[data-ui-scale="large"] #diceDockContainer {
 }
 
 .portal-panel {
+  --panel-chamfer: var(--chamfer-md);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0 !important;
+  box-shadow: var(--shadow-float), inset 0 1px 0 var(--surface-spec);
+  backdrop-filter: blur(10px) saturate(135%);
+  -webkit-backdrop-filter: blur(10px) saturate(135%);
+  clip-path: polygon(
+    var(--panel-chamfer) 0,
+    calc(100% - var(--panel-chamfer)) 0,
+    100% var(--panel-chamfer),
+    100% calc(100% - var(--panel-chamfer)),
+    calc(100% - var(--panel-chamfer)) 100%,
+    var(--panel-chamfer) 100%,
+    0 calc(100% - var(--panel-chamfer)),
+    0 var(--panel-chamfer)
+  );
+  background-image:
+    linear-gradient(135deg, transparent calc(var(--panel-chamfer) * 0.7071 - 0.5px), var(--border-subtle) calc(var(--panel-chamfer) * 0.7071), var(--border-subtle) calc(var(--panel-chamfer) * 0.7071 + 1px), transparent calc(var(--panel-chamfer) * 0.7071 + 1.5px)),
+    linear-gradient(225deg, transparent calc(var(--panel-chamfer) * 0.7071 - 0.5px), var(--border-subtle) calc(var(--panel-chamfer) * 0.7071), var(--border-subtle) calc(var(--panel-chamfer) * 0.7071 + 1px), transparent calc(var(--panel-chamfer) * 0.7071 + 1.5px)),
+    linear-gradient(315deg, transparent calc(var(--panel-chamfer) * 0.7071 - 0.5px), var(--border-subtle) calc(var(--panel-chamfer) * 0.7071), var(--border-subtle) calc(var(--panel-chamfer) * 0.7071 + 1px), transparent calc(var(--panel-chamfer) * 0.7071 + 1.5px)),
+    linear-gradient(45deg, transparent calc(var(--panel-chamfer) * 0.7071 - 0.5px), var(--border-subtle) calc(var(--panel-chamfer) * 0.7071), var(--border-subtle) calc(var(--panel-chamfer) * 0.7071 + 1px), transparent calc(var(--panel-chamfer) * 0.7071 + 1.5px));
+  background-position: top left, top right, bottom right, bottom left;
+  background-size: var(--panel-chamfer) var(--panel-chamfer);
+  background-repeat: no-repeat;
+  background-origin: border-box;
+}
+
+header .portal-panel,
+#tablePresenceBar,
+#publicClocksBar,
+#stageContextHintPill,
+#diceTrayBar,
+.portal-pop {
+  --panel-chamfer: var(--chamfer-sm);
+}
+
+/* Popover-hosting top bars render chamfered shell on ::before so child .portal-pop menus are never clipped */
+header .portal-panel:has(.portal-pop),
+#tablePresenceBar {
+  position: relative;
+  isolation: isolate;
+  background-color: transparent;
+  background-image: none;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  clip-path: none;
+}
+
+header .portal-panel:has(.portal-pop.is-open),
+#tablePresenceBar:has(.portal-pop.is-open) {
+  z-index: 60;
+}
+
+@media (max-width: 639px) {
+  #optionsPopover {
+    position: fixed;
+    right: 12px;
+    left: auto;
+    max-width: calc(100vw - 24px);
+  }
+}
+
+header .portal-panel:has(.portal-pop)::before,
+#tablePresenceBar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-float), inset 0 1px 0 var(--surface-spec);
   backdrop-filter: blur(10px) saturate(135%);
   -webkit-backdrop-filter: blur(10px) saturate(135%);
+  clip-path: polygon(
+    var(--panel-chamfer) 0,
+    calc(100% - var(--panel-chamfer)) 0,
+    100% var(--panel-chamfer),
+    100% calc(100% - var(--panel-chamfer)),
+    calc(100% - var(--panel-chamfer)) 100%,
+    var(--panel-chamfer) 100%,
+    0 calc(100% - var(--panel-chamfer)),
+    0 var(--panel-chamfer)
+  );
+  background-image:
+    linear-gradient(135deg, transparent calc(var(--panel-chamfer) * 0.7071 - 0.5px), var(--border-subtle) calc(var(--panel-chamfer) * 0.7071), var(--border-subtle) calc(var(--panel-chamfer) * 0.7071 + 1px), transparent calc(var(--panel-chamfer) * 0.7071 + 1.5px)),
+    linear-gradient(225deg, transparent calc(var(--panel-chamfer) * 0.7071 - 0.5px), var(--border-subtle) calc(var(--panel-chamfer) * 0.7071), var(--border-subtle) calc(var(--panel-chamfer) * 0.7071 + 1px), transparent calc(var(--panel-chamfer) * 0.7071 + 1.5px)),
+    linear-gradient(315deg, transparent calc(var(--panel-chamfer) * 0.7071 - 0.5px), var(--border-subtle) calc(var(--panel-chamfer) * 0.7071), var(--border-subtle) calc(var(--panel-chamfer) * 0.7071 + 1px), transparent calc(var(--panel-chamfer) * 0.7071 + 1.5px)),
+    linear-gradient(45deg, transparent calc(var(--panel-chamfer) * 0.7071 - 0.5px), var(--border-subtle) calc(var(--panel-chamfer) * 0.7071), var(--border-subtle) calc(var(--panel-chamfer) * 0.7071 + 1px), transparent calc(var(--panel-chamfer) * 0.7071 + 1.5px));
+  background-position: top left, top right, bottom right, bottom left;
+  background-size: var(--panel-chamfer) var(--panel-chamfer);
+  background-repeat: no-repeat;
+  background-origin: border-box;
 }
 
 html[data-graphics-quality="balanced"] .portal-panel,
+html[data-graphics-quality="balanced"] header .portal-panel:has(.portal-pop)::before,
+html[data-graphics-quality="balanced"] #tablePresenceBar::before,
 html[data-graphics-quality="balanced"] .seat-chat-bubble,
 html[data-graphics-quality="balanced"] .seat-roll-card,
 html[data-graphics-quality="balanced"] .portal-map-active-pill,
@@ -271,6 +400,8 @@ html[data-graphics-quality="balanced"] .portal-map-mode-pill {
 }
 
 html[data-graphics-quality="low"] .portal-panel,
+html[data-graphics-quality="low"] header .portal-panel:has(.portal-pop)::before,
+html[data-graphics-quality="low"] #tablePresenceBar::before,
 html[data-graphics-quality="low"] .seat-chat-bubble,
 html[data-graphics-quality="low"] .seat-roll-card,
 html[data-graphics-quality="low"] .portal-map-active-pill,
@@ -280,8 +411,15 @@ html[data-graphics-quality="low"] [class*="backdrop-blur"] {
   -webkit-backdrop-filter: none !important;
 }
 
-html[data-graphics-quality="low"] .portal-panel {
+html[data-graphics-quality="low"] .portal-panel,
+html[data-graphics-quality="low"] header .portal-panel:has(.portal-pop)::before,
+html[data-graphics-quality="low"] #tablePresenceBar::before {
   background-color: var(--bg-surface-solid, var(--bg-surface));
+}
+
+html[data-graphics-quality="low"] header .portal-panel:has(.portal-pop),
+html[data-graphics-quality="low"] #tablePresenceBar {
+  background-color: transparent;
 }
 
 .portal-subpanel {
@@ -294,7 +432,7 @@ html[data-graphics-quality="low"] .portal-panel {
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  border-radius: 0.65rem;
+  border-radius: var(--radius-sharp);
   transition:
     transform var(--dur-fast) var(--ease-mac),
     background-color var(--dur-fast) var(--ease-mac),
@@ -400,6 +538,13 @@ html[data-graphics-quality="low"] .portal-panel {
     visibility 0s linear var(--dur-ui);
 }
 
+.portal-modal-backdrop > .portal-panel,
+.portal-drawer-left,
+.portal-drawer-right {
+  border-top-color: color-mix(in srgb, var(--accent-primary) 42%, var(--border-subtle));
+  box-shadow: var(--shadow-float), inset 0 1px 0 color-mix(in srgb, var(--accent-primary) 52%, transparent);
+}
+
 .portal-modal-backdrop > .portal-panel {
   opacity: 0;
   transform: translate3d(0, 10px, 0) scale(0.96);
@@ -437,7 +582,7 @@ html[data-graphics-quality="low"] .portal-panel {
 /* Apple-style hairline list rows (Compendium & Sheet) */
 .portal-list-row {
   position: relative;
-  border-radius: 10px;
+  border-radius: var(--radius-sharp);
   transition: background-color var(--dur-fast) var(--ease-mac);
 }
 
@@ -466,7 +611,7 @@ html[data-graphics-quality="low"] .portal-panel {
 .portal-map-card {
   position: relative;
   flex-shrink: 0;
-  border-radius: 14px;
+  border-radius: var(--radius-sharp);
   overflow: hidden;
   background: var(--pill-bg);
   border: 1px solid var(--border-subtle);
@@ -522,7 +667,7 @@ html[data-graphics-quality="low"] .portal-panel {
   align-items: center;
   gap: 5px;
   padding: 2px 8px;
-  border-radius: 9999px;
+  border-radius: var(--radius-sharp);
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -548,7 +693,7 @@ html[data-graphics-quality="low"] .portal-panel {
   display: inline-flex;
   align-items: center;
   padding: 2px 8px;
-  border-radius: 9999px;
+  border-radius: var(--radius-sharp);
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -756,7 +901,7 @@ html[data-graphics-quality="low"] .portal-panel {
   right: 7px;
   width: 24px;
   height: 24px;
-  border-radius: 9999px;
+  border-radius: var(--radius-sharp);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -782,7 +927,7 @@ html[data-graphics-quality="low"] .portal-panel {
 .portal-list-action {
   background: var(--pill-bg);
   border: 1px solid var(--border-subtle);
-  border-radius: 9999px;
+  border-radius: var(--radius-sharp);
   color: var(--text-primary);
   font-weight: 600;
   transition:
@@ -970,7 +1115,7 @@ select.portal-input optgroup {
   overflow: hidden;
   background-color: var(--seg-bg);
   border: 1px solid var(--seg-border);
-  border-radius: 0.65rem;
+  border-radius: var(--radius-sharp);
   padding: 3px;
   gap: 3px;
 }
@@ -983,7 +1128,7 @@ select.portal-input optgroup {
   white-space: nowrap;
   text-align: center;
   line-height: 1.25;
-  border-radius: 0.48rem;
+  border-radius: var(--radius-sharp);
   padding: 4px 8px;
   font-size: 11px;
   font-weight: 500;
@@ -1059,7 +1204,7 @@ select.portal-input optgroup {
   gap: 1px;
   width: 32px;
   padding: 4px 0;
-  border-radius: 0.65rem;
+  border-radius: var(--radius-sharp);
   color: var(--text-primary);
   opacity: 0.84;
   background-color: transparent;
@@ -1081,7 +1226,7 @@ select.portal-input optgroup {
   padding: 0 4px;
   border-radius: 9999px;
   background-color: var(--accent-primary);
-  color: #ffffff;
+  color: var(--accent-ink, #ffffff);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 9.5px;
   font-weight: 700;
@@ -1131,20 +1276,10 @@ select.portal-input optgroup {
     opacity: 1;
   }
 
-  .portal-die-btn.is-featured:hover {
-    background-color: var(--accent-soft);
-    color: var(--accent-hover);
-  }
 }
 
 .portal-die-btn:active {
   transform: scale(0.94);
-}
-
-.portal-die-btn.is-featured {
-  color: var(--accent-primary);
-  background-color: var(--accent-soft);
-  opacity: 1;
 }
 
 .portal-stepper {
@@ -1152,7 +1287,7 @@ select.portal-input optgroup {
   align-items: center;
   background-color: var(--seg-bg);
   border: 1px solid var(--seg-border);
-  border-radius: 0.65rem;
+  border-radius: var(--radius-sharp);
   padding: 2px;
 }
 
@@ -1162,7 +1297,7 @@ select.portal-input optgroup {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 0.45rem;
+  border-radius: var(--radius-sharp);
   color: var(--text-muted);
   transition: background-color 130ms var(--ease-mac), color 130ms var(--ease-mac);
 }
@@ -1192,16 +1327,55 @@ select.portal-input optgroup {
 
 /* Tarjeta flotante de resultado estilo Dynamic HUD (tamaño estandarizado) */
 .portal-roll-card {
+  --roll-border: var(--dock-border);
   position: relative;
   width: min(268px, 92vw);
   min-width: min(268px, 92vw);
   max-width: min(268px, 92vw);
   min-height: 106px;
-  background:
-    radial-gradient(circle at 50% 42%, var(--roll-glow, rgba(139, 92, 246, 0.22)), transparent 70%),
-    var(--roll-card-bg);
-  border: 1px solid var(--dock-border);
+  background-color: var(--roll-card-bg);
+  background-image:
+    linear-gradient(135deg, transparent calc(var(--panel-chamfer) * 0.7071 - 0.5px), var(--roll-border) calc(var(--panel-chamfer) * 0.7071), var(--roll-border) calc(var(--panel-chamfer) * 0.7071 + 1px), transparent calc(var(--panel-chamfer) * 0.7071 + 1.5px)),
+    linear-gradient(225deg, transparent calc(var(--panel-chamfer) * 0.7071 - 0.5px), var(--roll-border) calc(var(--panel-chamfer) * 0.7071), var(--roll-border) calc(var(--panel-chamfer) * 0.7071 + 1px), transparent calc(var(--panel-chamfer) * 0.7071 + 1.5px)),
+    linear-gradient(315deg, transparent calc(var(--panel-chamfer) * 0.7071 - 0.5px), var(--roll-border) calc(var(--panel-chamfer) * 0.7071), var(--roll-border) calc(var(--panel-chamfer) * 0.7071 + 1px), transparent calc(var(--panel-chamfer) * 0.7071 + 1.5px)),
+    linear-gradient(45deg, transparent calc(var(--panel-chamfer) * 0.7071 - 0.5px), var(--roll-border) calc(var(--panel-chamfer) * 0.7071), var(--roll-border) calc(var(--panel-chamfer) * 0.7071 + 1px), transparent calc(var(--panel-chamfer) * 0.7071 + 1.5px)),
+    radial-gradient(circle at 50% 42%, var(--roll-glow, var(--accent-soft)), transparent 70%);
+  background-position: top left, top right, bottom right, bottom left, center;
+  background-size: var(--panel-chamfer) var(--panel-chamfer), var(--panel-chamfer) var(--panel-chamfer), var(--panel-chamfer) var(--panel-chamfer), var(--panel-chamfer) var(--panel-chamfer), 100% 100%;
+  background-repeat: no-repeat;
+  background-origin: border-box;
+  border: 1px solid var(--roll-border);
   box-shadow: var(--shadow-float), inset 0 1px 0 var(--surface-spec);
+}
+
+.portal-roll-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.08;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 104'%3E%3Cpolygon points='60,6 106,30 106,74 60,98 14,74 14,30' fill='none' stroke='%23c99a3e' stroke-width='1.2'/%3E%3Cpath d='M60 6v92M14 30l46 22 46-22M32 84L60 52l28 32' fill='none' stroke='%23c99a3e' stroke-width='0.8' stroke-opacity='0.7'/%3E%3C/svg%3E");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 96px 84px;
+}
+
+.portal-roll-card > :not(#sequenceWatermark):not(.portal-roll-close) {
+  position: relative;
+  z-index: 1;
+}
+
+.portal-roll-card[data-roll-outcome="crit"] {
+  --roll-border: color-mix(in srgb, var(--crit-text) 62%, transparent);
+}
+
+.portal-roll-card[data-roll-outcome="fumble"] {
+  --roll-border: color-mix(in srgb, var(--fumble-text) 62%, transparent);
+}
+
+.portal-roll-card[data-roll-outcome="partial"] {
+  --roll-border: rgba(245, 158, 11, 0.52);
 }
 
 .portal-roll-scroll {
@@ -1251,9 +1425,11 @@ select.portal-input optgroup {
   position: absolute;
   top: 8px;
   right: 8px;
+  z-index: 5;
   width: 20px;
   height: 20px;
-  border-radius: 9999px;
+  cursor: pointer;
+  border-radius: var(--radius-sharp);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1274,7 +1450,7 @@ select.portal-input optgroup {
   align-items: center;
   gap: 4px;
   padding: 2px 8px;
-  border-radius: 9999px;
+  border-radius: var(--radius-sharp);
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.03em;
@@ -1302,7 +1478,7 @@ select.portal-input optgroup {
   min-width: 24px;
   height: 22px;
   padding: 0 7px;
-  border-radius: 9999px;
+  border-radius: var(--radius-sharp);
   font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -1331,8 +1507,19 @@ select.portal-input optgroup {
 
 .portal-btn-accent {
   background-color: var(--accent-primary);
-  color: #ffffff;
+  color: var(--accent-ink, #ffffff);
   border: 1px solid transparent;
+  border-radius: 0 !important;
+  clip-path: polygon(
+    var(--chamfer-sm) 0,
+    calc(100% - var(--chamfer-sm)) 0,
+    100% var(--chamfer-sm),
+    100% calc(100% - var(--chamfer-sm)),
+    calc(100% - var(--chamfer-sm)) 100%,
+    var(--chamfer-sm) 100%,
+    0 calc(100% - var(--chamfer-sm)),
+    0 var(--chamfer-sm)
+  );
 }
 
 .portal-btn-accent:hover {
@@ -1370,7 +1557,7 @@ select.portal-input optgroup {
   width: 100%;
   background-color: var(--bg-subpanel);
   border: 1px solid var(--border-subtle);
-  border-radius: 0.6rem;
+  border-radius: var(--radius-sharp);
   color: var(--text-primary);
   outline: none;
 }
@@ -1383,7 +1570,7 @@ select.portal-input optgroup {
 .portal-settings-group {
   background-color: var(--bg-subpanel);
   border: 1px solid var(--border-subtle);
-  border-radius: 0.875rem;
+  border-radius: var(--radius-sharp);
   overflow: hidden;
 }
 
@@ -1420,7 +1607,7 @@ select.portal-input optgroup {
 .portal-formula-bar {
   background-color: var(--seg-bg);
   border: 1px solid var(--seg-border);
-  border-radius: 0.65rem;
+  border-radius: var(--radius-sharp);
   padding: 0.375rem;
   display: flex;
   flex-wrap: wrap;
@@ -1433,7 +1620,7 @@ select.portal-input optgroup {
   align-items: center;
   gap: 0.375rem;
   padding: 0.32rem 0.6rem;
-  border-radius: 0.6rem;
+  border-radius: var(--radius-sharp);
   background-color: var(--pill-bg);
   border: 1px solid var(--border-subtle);
   font-size: 11px;
@@ -1465,7 +1652,7 @@ select.portal-input optgroup {
   background-color: var(--bg-surface);
   border: 1px solid var(--accent-primary);
   box-shadow: var(--shadow-float), inset 0 1px 0 var(--surface-spec);
-  border-radius: 0.875rem;
+  border-radius: var(--radius-sharp);
   padding: 0.75rem;
 }
 
@@ -1481,17 +1668,7 @@ select.portal-input optgroup {
   background-color: var(--desk-bg-base);
   background-image:
     radial-gradient(ellipse 72% 66% at 50% 44%, var(--desk-bg-glow) 0%, transparent 68%),
-    radial-gradient(ellipse 115% 105% at 50% 50%, transparent 48%, var(--desk-bg-edge) 100%),
-    repeating-linear-gradient(
-      90deg,
-      transparent 0 28px,
-      var(--desk-grain-line) 28px 29px
-    ),
-    repeating-linear-gradient(
-      0deg,
-      transparent 0 36px,
-      var(--desk-grain-line) 36px 37px
-    );
+    radial-gradient(ellipse 115% 105% at 50% 50%, transparent 48%, var(--desk-bg-edge) 100%);
 }
 
 #vttStage::after {
@@ -1546,7 +1723,7 @@ select.portal-input optgroup {
   z-index: 0;
   pointer-events: none;
   background-color: var(--board-mat-bg);
-  border-radius: 8px;
+  border-radius: var(--radius-sharp);
   box-shadow: var(--board-drop-shadow);
 }
 
@@ -1560,7 +1737,7 @@ select.portal-input optgroup {
   height: var(--map-h);
   z-index: 8;
   pointer-events: none;
-  border-radius: 8px;
+  border-radius: var(--radius-sharp);
   box-shadow:
     inset 0 1.5px 0 var(--board-edge-top),
     inset 0 -3px 4px var(--board-edge-bottom),
@@ -1585,7 +1762,7 @@ select.portal-input optgroup {
   top: var(--map-y);
   width: var(--map-w);
   height: var(--map-h);
-  border-radius: 8px;
+  border-radius: var(--radius-sharp);
 }
 
 #mapCanvas,
@@ -1594,7 +1771,7 @@ select.portal-input optgroup {
 #gridCanvas,
 #drawCanvas,
 #fogCanvas {
-  border-radius: 8px;
+  border-radius: var(--radius-sharp);
 }
 
 #mapCanvas { z-index: 1; }
@@ -1880,7 +2057,7 @@ select.portal-input optgroup {
   position: relative;
   width: 224px;
   height: 224px;
-  border-radius: 1.25rem;
+  border-radius: var(--radius-sharp);
   border: 1px solid var(--border-subtle);
   box-shadow: inset 0 1px 0 var(--surface-spec), 0 10px 26px rgba(0, 0, 0, 0.25);
   overflow: hidden;
@@ -2174,7 +2351,7 @@ select.portal-input optgroup {
   gap: 8px;
   width: 100%;
   padding: 5px 8px;
-  border-radius: 12px;
+  border-radius: var(--radius-sharp);
   border: 1px solid transparent;
   background: var(--bg-subpanel);
   color: var(--text-primary);
@@ -2213,7 +2390,7 @@ select.portal-input optgroup {
   width: 18px;
   height: 18px;
   padding: 0;
-  border-radius: 9999px;
+  border-radius: var(--radius-sharp);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2230,7 +2407,7 @@ select.portal-input optgroup {
 
 .combat-order-init {
   padding: 2px 6px;
-  border-radius: 9999px;
+  border-radius: var(--radius-sharp);
   background: rgba(15, 23, 42, 0.85);
   color: #f8fafc;
   border: 1px solid rgba(255, 255, 255, 0.18);
@@ -2265,7 +2442,7 @@ select.portal-input optgroup {
   gap: 6px;
   width: 100%;
   padding: 4px 8px;
-  border-radius: 10px;
+  border-radius: var(--radius-sharp);
   background: var(--bg-subpanel);
   color: var(--text-primary);
   font-size: 11px;
@@ -2364,10 +2541,21 @@ select.portal-input optgroup {
 }
 
 .seat-chat-bubble {
+  --bubble-chamfer: var(--chamfer-sm);
   min-width: 44px;
   max-width: 180px;
   padding: 5px 10px;
-  border-radius: 14px;
+  border-radius: 0;
+  clip-path: polygon(
+    var(--bubble-chamfer) 0,
+    calc(100% - var(--bubble-chamfer)) 0,
+    100% var(--bubble-chamfer),
+    100% calc(100% - var(--bubble-chamfer)),
+    calc(100% - var(--bubble-chamfer)) 100%,
+    var(--bubble-chamfer) 100%,
+    0 calc(100% - var(--bubble-chamfer)),
+    0 var(--bubble-chamfer)
+  );
   background: var(--bg-surface);
   backdrop-filter: blur(18px) saturate(160%);
   -webkit-backdrop-filter: blur(18px) saturate(160%);
@@ -2434,7 +2622,7 @@ select.portal-input optgroup {
   max-width: 40px;
   min-height: 27px;
   padding: 4px 3px;
-  border-radius: 11px;
+  border-radius: var(--radius-sharp);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2468,7 +2656,7 @@ select.portal-input optgroup {
   min-width: 0;
   height: 14px;
   padding: 0 1.5px;
-  border-radius: 4.5px;
+  border-radius: var(--radius-sharp);
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.14);
   display: inline-flex;
@@ -2514,7 +2702,7 @@ select.portal-input optgroup {
   min-width: 176px;
   max-width: 224px;
   padding: 8px 10px;
-  border-radius: 15px;
+  border-radius: var(--radius-sharp);
   box-sizing: border-box;
   overflow: hidden;
   z-index: 50;
@@ -2522,7 +2710,7 @@ select.portal-input optgroup {
 
 .seat-roll-count-badge {
   padding: 1px 5px;
-  border-radius: 9999px;
+  border-radius: var(--radius-sharp);
   background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.16);
   font-family: 'JetBrains Mono', monospace;
@@ -2542,7 +2730,7 @@ select.portal-input optgroup {
   min-width: 22px;
   height: 21px;
   padding: 0 5px;
-  border-radius: 6px;
+  border-radius: var(--radius-sharp);
   background: rgba(255, 255, 255, 0.09);
   border: 1px solid rgba(255, 255, 255, 0.16);
   display: inline-flex;
@@ -2642,7 +2830,7 @@ select.portal-input optgroup {
 .seat-roll-close {
   width: 15px;
   height: 15px;
-  border-radius: 9999px;
+  border-radius: var(--radius-sharp);
   border: 0;
   background: rgba(255, 255, 255, 0.12);
   color: inherit;
@@ -2691,7 +2879,7 @@ select.portal-input optgroup {
 .seat-roll-outcome-tag {
   align-self: flex-start;
   padding: 1px 6px;
-  border-radius: 9999px;
+  border-radius: var(--radius-sharp);
   background: rgba(255, 255, 255, 0.08);
   font-size: 9px;
   font-weight: 800;
@@ -2716,7 +2904,7 @@ select.portal-input optgroup {
 
 .seat-roll-nat-chip {
   padding: 2.5px 6px;
-  border-radius: 8px;
+  border-radius: var(--radius-sharp);
   background: var(--bg-subpanel);
   font-size: 10px;
   opacity: 0.88;
@@ -2757,7 +2945,7 @@ select.portal-input optgroup {
 
 #tokenTemplatesGrid.is-root-drop-target {
   box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.28);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-sharp);
 }
 
 /* Scrollbars discretos */
@@ -2793,6 +2981,7 @@ select.portal-input optgroup {
 }
 
 .portal-edge-tab {
+  --tab-border: var(--border-subtle);
   width: 44px;
   height: 44px;
   padding: 0;
@@ -2800,33 +2989,75 @@ select.portal-input optgroup {
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  border-color: var(--tab-border);
   color: var(--text-primary);
   transition:
     transform var(--dur-fast) var(--ease-mac),
     border-color var(--dur-fast) var(--ease-mac),
     background-color var(--dur-fast) var(--ease-mac),
+    box-shadow var(--dur-fast) var(--ease-mac),
     color var(--dur-fast) var(--ease-mac);
 }
 
 .portal-edge-tab-left {
   border-left: 0;
-  border-radius: 0 0.9rem 0.9rem 0;
+  border-radius: 0 !important;
+  clip-path: polygon(
+    0 0,
+    calc(100% - 7px) 0,
+    100% 7px,
+    100% calc(100% - 7px),
+    calc(100% - 7px) 100%,
+    0 100%
+  );
+  background-image:
+    linear-gradient(225deg, transparent calc(7px * 0.7071 - 0.5px), var(--tab-border) calc(7px * 0.7071), var(--tab-border) calc(7px * 0.7071 + 1px), transparent calc(7px * 0.7071 + 1.5px)),
+    linear-gradient(315deg, transparent calc(7px * 0.7071 - 0.5px), var(--tab-border) calc(7px * 0.7071), var(--tab-border) calc(7px * 0.7071 + 1px), transparent calc(7px * 0.7071 + 1.5px));
+  background-position: top right, bottom right;
+  background-size: 7px 7px;
+  background-repeat: no-repeat;
+  background-origin: border-box;
 }
 
 .portal-edge-tab-right {
   border-right: 0;
-  border-radius: 0.9rem 0 0 0.9rem;
+  border-radius: 0 !important;
+  clip-path: polygon(
+    7px 0,
+    100% 0,
+    100% 100%,
+    7px 100%,
+    0 calc(100% - 7px),
+    0 7px
+  );
+  background-image:
+    linear-gradient(135deg, transparent calc(7px * 0.7071 - 0.5px), var(--tab-border) calc(7px * 0.7071), var(--tab-border) calc(7px * 0.7071 + 1px), transparent calc(7px * 0.7071 + 1.5px)),
+    linear-gradient(45deg, transparent calc(7px * 0.7071 - 0.5px), var(--tab-border) calc(7px * 0.7071), var(--tab-border) calc(7px * 0.7071 + 1px), transparent calc(7px * 0.7071 + 1.5px));
+  background-position: top left, bottom left;
+  background-size: 7px 7px;
+  background-repeat: no-repeat;
+  background-origin: border-box;
 }
 
 .portal-edge-tab:hover {
-  border-color: var(--accent-primary);
+  --tab-border: var(--accent-primary);
+  border-color: var(--tab-border);
   color: var(--accent-primary);
 }
 
 .portal-edge-tab.portal-btn-active {
-  border-color: var(--accent-primary);
-  background-color: var(--accent-soft);
-  color: var(--text-primary);
+  --tab-border: var(--accent-primary);
+  border-color: var(--tab-border);
+  background-color: var(--bg-surface);
+  color: var(--accent-primary);
+}
+
+.portal-edge-tab-left.portal-btn-active {
+  box-shadow: var(--shadow-float), inset 2.5px 0 0 var(--accent-primary);
+}
+
+.portal-edge-tab-right.portal-btn-active {
+  box-shadow: var(--shadow-float), inset -2.5px 0 0 var(--accent-primary);
 }
 
 /* ==========================================================================
@@ -2853,21 +3084,58 @@ html[data-rails-swapped="true"] .portal-edge-rail-right.is-hidden-by-drawer {
 }
 
 html[data-rails-swapped="true"] .portal-edge-tab-left {
-  border-left: 1px solid var(--border-subtle);
+  border-left: 1px solid var(--tab-border);
   border-right: 0;
-  border-radius: 0.9rem 0 0 0.9rem;
+  border-radius: 0 !important;
+  clip-path: polygon(
+    7px 0,
+    100% 0,
+    100% 100%,
+    7px 100%,
+    0 calc(100% - 7px),
+    0 7px
+  );
+  background-image:
+    linear-gradient(135deg, transparent calc(7px * 0.7071 - 0.5px), var(--tab-border) calc(7px * 0.7071), var(--tab-border) calc(7px * 0.7071 + 1px), transparent calc(7px * 0.7071 + 1.5px)),
+    linear-gradient(45deg, transparent calc(7px * 0.7071 - 0.5px), var(--tab-border) calc(7px * 0.7071), var(--tab-border) calc(7px * 0.7071 + 1px), transparent calc(7px * 0.7071 + 1.5px));
+  background-position: top left, bottom left;
+  background-size: 7px 7px;
+  background-repeat: no-repeat;
+  background-origin: border-box;
 }
 
 html[data-rails-swapped="true"] .portal-edge-tab-right {
-  border-right: 1px solid var(--border-subtle);
+  border-right: 1px solid var(--tab-border);
   border-left: 0;
-  border-radius: 0 0.9rem 0.9rem 0;
+  border-radius: 0 !important;
+  clip-path: polygon(
+    0 0,
+    calc(100% - 7px) 0,
+    100% 7px,
+    100% calc(100% - 7px),
+    calc(100% - 7px) 100%,
+    0 100%
+  );
+  background-image:
+    linear-gradient(225deg, transparent calc(7px * 0.7071 - 0.5px), var(--tab-border) calc(7px * 0.7071), var(--tab-border) calc(7px * 0.7071 + 1px), transparent calc(7px * 0.7071 + 1.5px)),
+    linear-gradient(315deg, transparent calc(7px * 0.7071 - 0.5px), var(--tab-border) calc(7px * 0.7071), var(--tab-border) calc(7px * 0.7071 + 1px), transparent calc(7px * 0.7071 + 1.5px));
+  background-position: top right, bottom right;
+  background-size: 7px 7px;
+  background-repeat: no-repeat;
+  background-origin: border-box;
 }
 
-html[data-rails-swapped="true"] #lblJournalUnread,
-html[data-rails-swapped="true"] #lblActiveTokensCount {
-  left: auto;
-  right: 0.25rem;
+html[data-rails-swapped="true"] .portal-edge-tab-left.portal-btn-active {
+  box-shadow: var(--shadow-float), inset -2.5px 0 0 var(--accent-primary);
+}
+
+html[data-rails-swapped="true"] .portal-edge-tab-right.portal-btn-active {
+  box-shadow: var(--shadow-float), inset 2.5px 0 0 var(--accent-primary);
+}
+
+html[data-rails-swapped="true"] #lblJournalUnread {
+  right: auto;
+  left: 0.25rem;
 }
 
 html[data-rails-swapped="true"] .portal-drawer-left {
@@ -2915,7 +3183,7 @@ html[data-rails-swapped="true"] .portal-drawer-right:not(.is-open) {
   width: 100%;
   min-height: 29px;
   padding: 4px 8px;
-  border-radius: 9px;
+  border-radius: var(--radius-sharp);
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-primary);
@@ -3005,7 +3273,7 @@ html[data-rails-swapped="true"] .portal-drawer-right:not(.is-open) {
 
 .portal-ctx-quick-btn {
   height: 28px;
-  border-radius: 8px;
+  border-radius: var(--radius-sharp);
   font-size: 11px;
   font-weight: 600;
 }
@@ -3040,7 +3308,7 @@ html[data-rails-swapped="true"] .portal-drawer-right:not(.is-open) {
   align-items: center;
   gap: 4px;
   padding: 4px 10px;
-  border-radius: 9999px;
+  border-radius: var(--radius-sharp);
   background: var(--dock-bg);
   border: 1px solid var(--dock-border);
   color: var(--text-primary);
@@ -3133,7 +3401,7 @@ html[data-rails-swapped="true"] .portal-drawer-right:not(.is-open) {
   gap: 6px;
   max-width: min(260px, calc(100vw - 16px));
   padding: 5px 9px;
-  border-radius: 9px;
+  border-radius: var(--radius-sharp);
   background: var(--bg-panel);
   color: var(--text-primary);
   border: 1px solid var(--border-subtle);
@@ -3166,7 +3434,7 @@ html[data-rails-swapped="true"] .portal-drawer-right:not(.is-open) {
   min-width: 18px;
   height: 17px;
   padding: 0 5px;
-  border-radius: 5px;
+  border-radius: var(--radius-sharp);
   background: var(--bg-subpanel);
   border: 1px solid var(--border-subtle);
   font-family: 'JetBrains Mono', ui-monospace, monospace;
@@ -3189,7 +3457,7 @@ html[data-rails-swapped="true"] .portal-drawer-right:not(.is-open) {
   gap: 2px;
   min-height: 48px;
   padding: 4px 2px;
-  border-radius: 12px;
+  border-radius: var(--radius-sharp);
   font-size: 10px;
   font-weight: 600;
   color: var(--text-primary);
@@ -3239,7 +3507,7 @@ html[data-rails-swapped="true"] .portal-drawer-right:not(.is-open) {
     max-width: none !important;
     height: 60dvh !important;
     max-height: 64dvh !important;
-    border-radius: 20px;
+    border-radius: 0;
     transform: translate3d(0, 24px, 0);
   }
 
@@ -3350,7 +3618,7 @@ html[data-rails-swapped="true"] .portal-drawer-right:not(.is-open) {
   z-index: 9999;
   pointer-events: none;
   padding: 6px 12px;
-  border-radius: 9999px;
+  border-radius: var(--radius-sharp);
   background: var(--bg-panel);
   border: 1px solid var(--accent-primary);
   color: var(--text-primary);
@@ -3401,7 +3669,7 @@ html[data-rails-swapped="true"] .portal-drawer-right:not(.is-open) {
   left: 50%;
   transform: translateX(-50%);
   padding: 2px 7px;
-  border-radius: 9999px;
+  border-radius: var(--radius-sharp);
   background: var(--bg-panel);
   border: 1px solid var(--accent-primary);
   color: var(--text-primary);
@@ -3435,5 +3703,40 @@ html[data-rails-swapped="true"] .portal-drawer-right:not(.is-open) {
 .map-tile-el.is-gm-hidden {
   outline: 2px dashed rgba(168, 85, 247, 0.75);
   outline-offset: -2px;
+}
+
+/* ==========================================================================
+   FACETED / SHARP GEOMETRY OVERRIDES (TIER 2: INNER CONTROLS)
+   ========================================================================== */
+.portal-btn.portal-panel {
+  clip-path: none;
+  background-image: none;
+  border-radius: var(--radius-sharp) !important;
+}
+
+.rounded,
+.rounded-md,
+.rounded-lg,
+.rounded-xl,
+.rounded-2xl,
+.rounded-3xl {
+  border-radius: var(--radius-sharp) !important;
+}
+
+.rounded-t-xl,
+.rounded-t-2xl {
+  border-top-left-radius: var(--radius-sharp) !important;
+  border-top-right-radius: var(--radius-sharp) !important;
+}
+
+.rounded-b-xl,
+.rounded-b-2xl {
+  border-bottom-left-radius: var(--radius-sharp) !important;
+  border-bottom-right-radius: var(--radius-sharp) !important;
+}
+
+.portal-btn.rounded-full,
+.portal-seg-btn.rounded-full {
+  border-radius: var(--radius-sharp) !important;
 }
 

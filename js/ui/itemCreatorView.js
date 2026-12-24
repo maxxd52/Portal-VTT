@@ -2,10 +2,9 @@
    ITEM CREATOR VIEW: CREADOR MODULAR DE COMPLEMENTOS EN 3 BLOQUES
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261223a3';
-import { Service } from '../core/service.js?v=20261223a3';
-import { buildSequenceFlowSummary } from '../utils/sequenceSummaryModel.js?v=20261223a3';
-import { collectDeclaredBranches, formatStepConditionLabel, nextChoiceOptionId, normalizeCallItemName, normalizeChoiceOptions, normalizeStepBranch, normalizeStepCondition, renderCallCardBodyHtml, renderChoiceCardBodyHtml, renderStepConditionFieldsHtml } from '../utils/sequenceConditionModel.js?v=20261223a3';
+import { Selector } from '../core/selector.js?v=20261223b7';
+import { Service } from '../core/service.js?v=20261223b7';
+import { buildSequenceFlowSummary } from '../utils/sequenceSummaryModel.js?v=20261223b7';
 
 const CREATOR_ICONS = {
   passive: '<svg class="w-3 h-3 opacity-80 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.2 8.7-7 10-3.8-1.3-7-5-7-10V6l7-3z"/></svg>',
@@ -14,8 +13,6 @@ const CREATOR_ICONS = {
   targets: '<svg class="w-3 h-3 opacity-80 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/></svg>',
   request: '<svg class="w-3 h-3 opacity-80 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 4 14 12 14 11 22 20 10 12 10 13 2"/></svg>',
   modify: '<svg class="w-3 h-3 opacity-80 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s5.5 6.2 5.5 10.5a5.5 5.5 0 1 1-11 0C6.5 9.2 12 3 12 3z"/></svg>',
-  choice: '<svg class="w-3 h-3 opacity-80 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M6 8.5v2a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3v-2"/><path d="M12 13.5v2"/></svg>',
-  call: '<svg class="w-3 h-3 opacity-80 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14l-4-4 4-4"/><path d="M5 10h11a4 4 0 0 1 0 8h-1"/></svg>',
   up: '<svg class="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10L8 5.5l4.5 4.5"/></svg>',
   down: '<svg class="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6L8 10.5 12.5 6"/></svg>',
   close: '<svg class="w-2.5 h-2.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>'
@@ -104,10 +101,6 @@ export const ItemCreatorViewMethods = {
         radiusCells: 2,
         message: ''
       });
-    } else if (type === 'choice') {
-      this.creatorBlocks.push({ type: 'choice', label: 'Elegir camino', options: [{ id: 'a', label: 'Opción A' }, { id: 'b', label: 'Opción B' }], message: '' });
-    } else if (type === 'call') {
-      this.creatorBlocks.push({ type: 'call', label: 'Llamar complemento', callItemName: '', message: '' });
     } else if (type === 'modify' || type === 'apply_hp' || type === 'passive') {
       const firstCond = Selector.getSystemStatuses(Service.state)[0]?.key || 'confused';
       this.creatorBlocks.push({
@@ -230,8 +223,6 @@ export const ItemCreatorViewMethods = {
       })
       .join('');
 
-    const declaredBranches = collectDeclaredBranches(this.creatorBlocks);
-    const branchLabelById = new Map(declaredBranches.map((b) => [b.id, b.label]));
     const blocksHtml = activeIndices
       .map((idx, activePos) => {
         const s = this.creatorBlocks[idx];
@@ -239,10 +230,7 @@ export const ItemCreatorViewMethods = {
         const rollSvg = s.type === 'roll'
           ? (s.rollKind === 'request' ? CREATOR_ICONS.request : s.rollKind === 'opposed' ? CREATOR_ICONS.opposed : CREATOR_ICONS.roll)
           : (CREATOR_ICONS[s.type] || CREATOR_ICONS.modify);
-        const condBadge = normalizeStepCondition(s.when) ? `<span class="px-1.5 py-0.5 rounded-full text-[9px] font-semibold shrink-0" style="background: var(--accent-soft); color: var(--accent-primary);">Si: ${esc(formatStepConditionLabel(s.when))}</span>` : '';
-        const brId = normalizeStepBranch(s.branch);
-        const branchBadge = brId ? `<span class="px-1.5 py-0.5 rounded-full text-[9px] font-semibold shrink-0 portal-subpanel">Rama: ${esc(branchLabelById.get(brId) || brId)}</span>` : '';
-        const stepBadge = `<span class="inline-flex items-center gap-1 font-semibold opacity-80 shrink-0">${rollSvg}<span>${stepNum}.</span>${condBadge}${branchBadge}</span>`;
+        const stepBadge = `<span class="inline-flex items-center gap-1 font-semibold opacity-80 shrink-0">${rollSvg}<span>${stepNum}.</span></span>`;
 
         const controls = `
           <div class="flex items-center gap-0.5 shrink-0">
@@ -252,7 +240,6 @@ export const ItemCreatorViewMethods = {
           </div>`;
 
         const stepNoteInput = `<input type="text" data-b-msg="${idx}" value="${esc(s.message)}" placeholder="Nota de este paso (opcional)..." class="portal-input px-2 py-0.5 text-[10px] opacity-85" />`;
-        const stepConditionHtml = renderStepConditionFieldsHtml(idx, s, declaredBranches);
 
         if (s.type === 'roll') {
           const isRequest = s.rollKind === 'request';
@@ -266,7 +253,7 @@ export const ItemCreatorViewMethods = {
             </div>`;
           const rMode = s.resultMode || 'inherit';
           const feedsModify = s.isDamage !== false && s.allowHpAction !== false;
-          const hasCustomAdv = Boolean(String(s.message || '').trim() || normalizeStepCondition(s.when) || normalizeStepBranch(s.branch) || (!isRequest && !isOpposed && !feedsModify) || (isRequest ? String(s.formula || '').trim() : rMode !== 'inherit') || (isOpposed && (s.opposedStatKey || String(s.opposedFormula || '').trim())));
+          const hasCustomAdv = Boolean(String(s.message || '').trim() || (!isRequest && !isOpposed && !feedsModify) || (isRequest ? String(s.formula || '').trim() : rMode !== 'inherit') || (isOpposed && (s.opposedStatKey || String(s.opposedFormula || '').trim())));
 
           let row2Html = '';
           if (isRequest) {
@@ -348,7 +335,6 @@ export const ItemCreatorViewMethods = {
                 ${midAdv}
                 ${oppAdv}
                 ${feedsCheckbox}
-                ${stepConditionHtml}
                 ${stepNoteInput}
               </div>`;
           }
@@ -371,7 +357,7 @@ export const ItemCreatorViewMethods = {
           const tgtDisplay = String(s.targetFormula || '').trim() || String(Math.max(1, Math.round(Number(s.maxTargets ?? s.radiusCells) || 1)));
           const val = Number(s.radiusCells) || 2;
           const tgtHelperKey = `block:${idx}:targets`;
-          const hasCustomAdv = Boolean(String(s.message || '').trim() || normalizeStepCondition(s.when) || normalizeStepBranch(s.branch));
+          const hasCustomAdv = Boolean(String(s.message || '').trim());
 
           let row2Html = '';
           if (isTargets) {
@@ -405,7 +391,7 @@ export const ItemCreatorViewMethods = {
               ${this.renderFormulaHelperBar(radHelperKey, stats)}`;
           }
 
-          const advHtml = isAdvOpen ? `<div class="pt-1.5 border-t flex flex-col gap-1.5" style="border-color: var(--hairline);">${stepConditionHtml}${stepNoteInput}</div>` : '';
+          const advHtml = isAdvOpen ? `<div class="pt-1.5 border-t flex flex-col gap-1.5" style="border-color: var(--hairline);">${stepNoteInput}</div>` : '';
 
           return this.renderCreatorCardShell(stepBadge, modeSwitch, controls, row2Html, advHtml);
         }
@@ -418,7 +404,7 @@ export const ItemCreatorViewMethods = {
           const curCond = s.conditionKey || statusDefs[0]?.key || 'confused';
           const isAdvOpen = this.activeAdvBlockIdx === idx;
           const resKey = s.resourceKey || 'hp';
-          const hasCustomAdv = Boolean(String(s.message || '').trim() || normalizeStepCondition(s.when) || normalizeStepBranch(s.branch));
+          const hasCustomAdv = Boolean(String(s.message || '').trim());
 
           const catSwitch = `
             <div class="portal-seg grid grid-cols-3 gap-0.5 text-[9.5px] flex-1 min-w-0">
@@ -479,17 +465,9 @@ export const ItemCreatorViewMethods = {
               ${this.renderFormulaHelperBar(amtHelperKey, stats)}`;
           }
 
-          const advHtml = isAdvOpen ? `<div class="pt-1.5 border-t flex flex-col gap-1.5" style="border-color: var(--hairline);">${stepConditionHtml}${stepNoteInput}</div>` : '';
+          const advHtml = isAdvOpen ? `<div class="pt-1.5 border-t flex flex-col gap-1.5" style="border-color: var(--hairline);">${stepNoteInput}</div>` : '';
 
           return this.renderCreatorCardShell(stepBadge, catSwitch, controls, row2Html, advHtml);
-        }
-        if (s.type === 'choice' || s.type === 'call') {
-          const isCall = s.type === 'call';
-          const isAdvOpen = this.activeAdvBlockIdx === idx;
-          const hasCustomAdv = Boolean(String(s.message || '').trim() || normalizeStepCondition(s.when) || (isCall && normalizeStepBranch(s.branch)));
-          const midHdr = `<span class="text-[10px] font-semibold opacity-75 flex-1 truncate">${isCall ? 'Llamar complemento' : 'Elegir camino'}</span>${this.renderAdvToggle(idx, hasCustomAdv)}`;
-          const advHtml = isAdvOpen ? `<div class="pt-1.5 border-t flex flex-col gap-1.5" style="border-color: var(--hairline);">${stepConditionHtml}${stepNoteInput}</div>` : '';
-          return this.renderCreatorCardShell(stepBadge, midHdr, controls, isCall ? renderCallCardBodyHtml(idx, s, esc) : renderChoiceCardBodyHtml(idx, s, esc), advHtml);
         }
         return '';
       })
@@ -506,8 +484,6 @@ export const ItemCreatorViewMethods = {
 
     this.updateCreatorFlowSummary(stats, resourceOptions, statusDefs);
 
-    const dl = typeof document !== 'undefined' ? document.getElementById('creatorCallableItemsList') : null;
-    if (dl) dl.innerHTML = (Service.state.customItems || []).map((i) => `<option value="${esc(i.name)}"></option>`).join('');
     box.innerHTML = passivesBox ? blocksHtml : (passivesHtml + blocksHtml);
     const section = this.els.customItemBlocksSection || box;
     const hasBlocks = Boolean(passivesBox ? blocksHtml : (passivesHtml || blocksHtml));
@@ -522,13 +498,6 @@ export const ItemCreatorViewMethods = {
     on('[data-b-label]', 'input', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bLabel)]; if (blk) { blk.label = el.value; this.updateCreatorFlowSummary(); } });
     on('[data-b-formula]', 'input', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bFormula)]; if (blk) { blk.formula = el.value; this.updateCreatorFlowSummary(); } });
     on('[data-b-msg]', 'input', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bMsg)]; if (blk) blk.message = el.value; });
-    on('[data-b-when-mode]', 'change', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bWhenMode)]; if (!blk) return; if (el.value === 'always') delete blk.when; else blk.when = normalizeStepCondition({ mode: el.value, value: blk.when?.value ?? 10 }); this.renderCreatorBlocks(); });
-    on('[data-b-when-val]', 'input', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bWhenVal)]; if (blk?.when) blk.when = normalizeStepCondition({ mode: blk.when.mode, value: el.value }); });
-    on('[data-b-branch]', 'change', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bBranch)]; if (!blk) return; if (el.value) blk.branch = el.value; else delete blk.branch; this.renderCreatorBlocks(); });
-    on('[data-b-choice-opt]', 'input', (el) => { const [i, oi] = el.dataset.bChoiceOpt.split(':').map(Number); const blk = this.creatorBlocks[i]; if (blk?.options?.[oi]) blk.options[oi].label = el.value; });
-    on('[data-b-choice-add]', 'click', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bChoiceAdd)]; if (!blk) return; blk.options = normalizeChoiceOptions(blk.options); const id = nextChoiceOptionId(blk.options); if (blk.options.length < 4 && id) { blk.options.push({ id, label: `Opción ${id.toUpperCase()}` }); this.renderCreatorBlocks(); } });
-    on('[data-b-choice-del]', 'click', (el) => { const [i, oi] = el.dataset.bChoiceDel.split(':').map(Number); const blk = this.creatorBlocks[i]; if (blk?.options?.length > 2) { blk.options.splice(oi, 1); this.renderCreatorBlocks(); } });
-    on('[data-b-call-item]', 'input', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bCallItem)]; if (blk) { blk.callItemName = normalizeCallItemName(el.value); blk.label = blk.callItemName || 'Llamar complemento'; } });
     on('[data-b-rollkind]', 'click', (btn) => {
       const [iRaw, kind] = btn.dataset.bRollkind.split(':');
       const blk = this.creatorBlocks[Number(iRaw)];

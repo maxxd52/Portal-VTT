@@ -2,12 +2,12 @@
    SYSTEM SERVICE: PRESETS, REGLAS DEL PORTAL Y CONSTRUCTOR DE PESTAÑAS/ATRIBUTOS
    ========================================================================== */
 
-import { DEFAULT_STATUS_DEFS, SYSTEM_PRESETS } from '../core/model.js?v=20261223a3';
-import { Selector } from '../core/selector.js?v=20261223a3';
-import { createDefaultGmScreen } from '../data/gmScreenPresets.js?v=20261223a3';
-import { DEFAULT_VISION_CONFIG, normalizeVisionConfig } from '../utils/lightingModel.js?v=20261223a3';
-import { buildSystemPackage, parseSystemPackage } from '../utils/systemPackageModel.js?v=20261223a3';
-import { BUILTIN_SYSTEM_PACKAGES } from '../data/systemPackages.js?v=20261223a3';
+import { DEFAULT_STATUS_DEFS, SYSTEM_PRESETS } from '../core/model.js?v=20261223b7';
+import { Selector } from '../core/selector.js?v=20261223b7';
+import { createDefaultGmScreen } from '../data/gmScreenPresets.js?v=20261223b7';
+import { DEFAULT_VISION_CONFIG, normalizeVisionConfig } from '../utils/lightingModel.js?v=20261223b7';
+import { buildSystemPackage, parseSystemPackage } from '../utils/systemPackageModel.js?v=20261223b7';
+import { BUILTIN_SYSTEM_PACKAGES } from '../data/systemPackages.js?v=20261223b7';
 
 const SYSTEM_LIBRARY_STORAGE_KEY = 'portal_vtt_system_library_v1';
 
@@ -923,7 +923,16 @@ export const SystemServiceMethods = {
       ? rollOpts.resultMode
       : (cfg.resultMode || 'inherit');
     const effThr = Number(rollOpts?.successThreshold) || cfg.successThreshold || 6;
-    return this.rollFormula(resolved, tok, label, '', {
+    if (rollOpts?.immediate) {
+      return this.rollFormula(resolved, tok, label, '', {
+        resultMode: effMode,
+        successThreshold: effThr,
+        target: usesRollUnderTarget ? val : undefined
+      });
+    }
+    return this.armFormulaToHand(resolved, tok, {
+      source: 'sheet',
+      label,
       resultMode: effMode,
       successThreshold: effThr,
       target: usesRollUnderTarget ? val : undefined

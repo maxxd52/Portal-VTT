@@ -2,8 +2,8 @@
    SHEET BLOCKS VIEW: RENDERIZADO POLIMÓRFICO DE 3 BLOQUES (NÚMERO, RECURSO, TEXTO)
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261223a3';
-import { Service } from '../core/service.js?v=20261223a3';
+import { Selector } from '../core/selector.js?v=20261223b7';
+import { Service } from '../core/service.js?v=20261223b7';
 
 export const SheetBlocksViewMethods = {
   renderSheetBlocksInto(containerEl, rawBlocks, tok, sysCfg, { sumTotal = false } = {}) {
@@ -198,9 +198,9 @@ export const SheetBlocksViewMethods = {
           if (isCounter) {
             bodyHtml = `
               <div class="flex items-center justify-center gap-1.5">
-                <button type="button" data-blk-res-delta="${esc(blk.id)}:-1" class="portal-btn portal-panel w-5 h-5 p-0 rounded-full text-xs leading-none shrink-0">-</button>
+                <button type="button" data-blk-res-delta="${esc(blk.id)}:-1" class="portal-btn portal-panel w-5 h-5 p-0 rounded-full flex items-center justify-center shrink-0" aria-label="Restar"><svg class="w-2.5 h-2.5" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3.5 8h9" /></svg></button>
                 <input type="number" data-blk-res-cur="${esc(blk.id)}" value="${cur}" min="0" max="${max > 0 ? max : 999}" class="portal-num-input w-10 text-center text-xs font-bold tabular-nums bg-black/15 rounded-md py-0.5 outline-none" />
-                <button type="button" data-blk-res-delta="${esc(blk.id)}:1" class="portal-btn portal-panel w-5 h-5 p-0 rounded-full text-xs leading-none shrink-0">+</button>
+                <button type="button" data-blk-res-delta="${esc(blk.id)}:1" class="portal-btn portal-panel w-5 h-5 p-0 rounded-full flex items-center justify-center shrink-0" aria-label="Sumar"><svg class="w-2.5 h-2.5" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" /></svg></button>
               </div>
             `;
           } else if (usePips) {
@@ -248,11 +248,11 @@ export const SheetBlocksViewMethods = {
           } else {
             bodyHtml = `
               <div class="flex items-center justify-between gap-1">
-                <button type="button" data-blk-res-delta="${esc(blk.id)}:-1" class="portal-btn portal-panel w-5 h-5 p-0 rounded-full text-xs leading-none shrink-0">-</button>
+                <button type="button" data-blk-res-delta="${esc(blk.id)}:-1" class="portal-btn portal-panel w-5 h-5 p-0 rounded-full flex items-center justify-center shrink-0" aria-label="Restar"><svg class="w-2.5 h-2.5" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3.5 8h9" /></svg></button>
                 <div class="flex-1 h-1.5 rounded-full bg-black/25 overflow-hidden">
                   <div class="h-full rounded-full transition-all" style="width:${pct}%; background:${color};"></div>
                 </div>
-                <button type="button" data-blk-res-delta="${esc(blk.id)}:1" class="portal-btn portal-panel w-5 h-5 p-0 rounded-full text-xs leading-none shrink-0">+</button>
+                <button type="button" data-blk-res-delta="${esc(blk.id)}:1" class="portal-btn portal-panel w-5 h-5 p-0 rounded-full flex items-center justify-center shrink-0" aria-label="Sumar"><svg class="w-2.5 h-2.5" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" /></svg></button>
               </div>
             `;
           }

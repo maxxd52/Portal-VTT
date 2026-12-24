@@ -2,23 +2,25 @@
    HUD OVERLAY VIEW: HUD CONTROLS, FLOATING OVERLAY DISMISSAL & ESC/SPACE
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261223a3';
-import { Service } from '../core/service.js?v=20261223a3';
-import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261223a3';
-import { resolveContextualHint } from '../utils/tooltipModel.js?v=20261223a3';
+import { Selector } from '../core/selector.js?v=20261223b7';
+import { Service } from '../core/service.js?v=20261223b7';
+import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261223b7';
+import { resolveContextualHint } from '../utils/tooltipModel.js?v=20261223b7';
 import {
   computeHorizontalWheelScrollDelta,
   reconcileMobileSurface,
   resolveMobileActiveTab
-} from '../utils/mobileShellModel.js?v=20261223a3';
-import { normalizeWallKind } from '../utils/wallGeometry.js?v=20261223a3';
+} from '../utils/mobileShellModel.js?v=20261223b7';
+import { normalizeWallKind } from '../utils/wallGeometry.js?v=20261223b7';
 
 export const HudOverlayViewMethods = {
   renderHudControls(state) {
     if (this.els.btnBrandLobby) {
       this.els.btnBrandLobby.title = `Volver a Portales · ${state.room.moduleTitle || 'Portal'} (${state.room.code})`;
     }
-    this.els.lblActiveTokensCount.textContent = String(state.tokens.length);
+    if (this.els.lblActiveTokensCount) {
+      this.els.lblActiveTokensCount.textContent = String(state.tokens.length);
+    }
     if (this.els.lblSyncBadge) {
       this.els.lblSyncBadge.textContent = String(Service.getActivePeers().length);
     }

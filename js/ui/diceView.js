@@ -2,14 +2,14 @@
    DICE VIEW: DOCK, HISTORIAL, OVERLAY 3D Y PERSONALIZACIÓN DE DADOS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261223a3';
-import { Service } from '../core/service.js?v=20261223a3';
-import { Dice3DEngine } from '../services/dice3dEngine.js?v=20261223a3';
-import { resolveDiceBarContextAction } from '../utils/contextMenuModel.js?v=20261223a3';
+import { Selector } from '../core/selector.js?v=20261223b7';
+import { Service } from '../core/service.js?v=20261223b7';
+import { Dice3DEngine } from '../services/dice3dEngine.js?v=20261223b7';
+import { resolveDiceBarContextAction } from '../utils/contextMenuModel.js?v=20261223b7';
 import {
   computeHorizontalWheelScrollDelta,
   shouldAutoSwitchToMobileDice
-} from '../utils/mobileShellModel.js?v=20261223a3';
+} from '../utils/mobileShellModel.js?v=20261223b7';
 
 export const DiceViewMethods = {
   positionDiceHandCursor(clientX, clientY) {
@@ -24,7 +24,7 @@ export const DiceViewMethods = {
   },
 
   shouldAutoHideRollCard(state = Service.state) {
-    return !state?.activeSequence && !state?.activeRollRequest;
+    return !state?.activeSequence && !state?.activeRollRequest && !state?.dice?.armedRoll && !state?.pendingSequenceCompose;
   },
 
   clearRollCardAutoHide() {
@@ -166,6 +166,9 @@ export const DiceViewMethods = {
       this.dismissedRoll = Service.state.dice.lastRoll || null;
       this.els.dice3dOverlay.classList.remove('is-open');
       Dice3DEngine.clear({ localOnly: true });
+      if (Service.state.dice?.armedRoll) {
+        Service.clearArmedRoll({ clearHand: true });
+      }
       if (Service.state.activeSequence || Service.state.activeRollRequest) {
         Service.clearActiveSequence();
       }
@@ -198,35 +201,15 @@ export const DiceViewMethods = {
       { passive: true }
     );
 
-    const applyDiceRollToSelected = (multiplier, isHeal) => {
-      const base = Math.max(0, Number(this.currentRollTotal) || 0);
-      const amount = Math.floor(base * multiplier);
-      if (amount <= 0) return;
-      const delta = isHeal ? amount : -amount;
-      const selIds = Array.isArray(Service.state.selectedTokenIds) ? Service.state.selectedTokenIds : [];
-      if (selIds.length > 1) {
-        const count = Service.adjustTokensHp(selIds, delta);
-        if (count > 0) {
-          this.showActionToast(`${isHeal ? '+' : '−'}${amount} HP a ${count} fichas.`);
-        }
-        return;
-      }
-      const tokId = Service.state.selectedTokenId;
-      const tok = Service.state.tokens.find((t) => t.id === tokId);
-      if (!tok || !Service.canControlToken(tok)) return;
-      Service.adjustTokenHp(tok.id, delta);
-      this.showActionToast(`${isHeal ? '+' : '−'}${amount} HP a ${tok.name} (${tok.hp}/${tok.maxHp}).`);
-    };
-    if (this.els.btnDiceApplyDmg) this.els.btnDiceApplyDmg.addEventListener('click', () => applyDiceRollToSelected(1, false));
-    if (this.els.btnDiceApplyHalfDmg) this.els.btnDiceApplyHalfDmg.addEventListener('click', () => applyDiceRollToSelected(0.5, false));
-    if (this.els.btnDiceApplyHeal) this.els.btnDiceApplyHeal.addEventListener('click', () => applyDiceRollToSelected(1, true));
-
     this.activeDiceSymbolTab = 'maxSymbol';
     const dismissRollCard = () => {
       this.clearRollCardAutoHide();
       this.dismissedRoll = Service.state.dice.lastRoll || null;
       this.els.dice3dOverlay?.classList.remove('is-open');
       Dice3DEngine.clear({ localOnly: true });
+      if (Service.state.dice?.armedRoll) {
+        Service.clearArmedRoll({ clearHand: true });
+      }
       if (Service.state.activeSequence || Service.state.activeRollRequest) {
         Service.clearActiveSequence();
       }
@@ -628,6 +611,93 @@ export const DiceViewMethods = {
     }
 
     const seq = state.activeSequence;
+    const armed = state.dice?.armedRoll || null;
+    if (!armed) {
+      this._lastMobileArmedRollId = '';
+    } else {
+      const isMobileViewport = typeof window !== 'undefined' && window.innerWidth < 768;
+      if (
+        isMobileViewport &&
+        armed.id !== this._lastMobileArmedRollId &&
+        (state.sheetOpen || state.gmScreenOpen || state.journalOpen || state.drawerOpen)
+      ) {
+        this._lastMobileArmedRollId = armed.id;
+        this.switchToMobileDiceForRoll?.();
+      } else {
+        this._lastMobileArmedRollId = armed.id;
+      }
+    }
+
+    if (!seq && armed) {
+      this._wasArmedStandalone = true;
+      this._lastRollAtArm = state.dice?.lastRoll || null;
+      this.els.lblDiceFormula.textContent = armed.label || 'Tirada';
+      if (this.els.lblDiceBadge) {
+        this.els.lblDiceBadge.className = 'portal-roll-pill shrink-0';
+        this.els.lblDiceBadge.textContent = 'En mano';
+      }
+      this.els.lblDiceTotal.classList.add('hidden');
+      this.els.lblDiceDetail.classList.add('hidden');
+      if (this.els.diceRollChips) {
+        this.els.diceRollChips.classList.add('hidden');
+        this.els.diceRollChips.classList.remove('flex');
+      }
+      const deckActionsEl = this.els.diceDeckActions || document.getElementById('diceDeckActions');
+      if (deckActionsEl) {
+        deckActionsEl.classList.add('hidden');
+        deckActionsEl.classList.remove('flex');
+      }
+      if (this.els.lblDiceMessage) {
+        const msgText = String(armed.message || '').trim();
+        this.els.lblDiceMessage.textContent = msgText;
+        this.els.lblDiceMessage.classList.toggle('hidden', !msgText);
+      }
+      if (this.els.dice3dOverlay.dataset) this.els.dice3dOverlay.dataset.rollOutcome = 'neutral';
+      this.els.dice3dOverlay.style.setProperty('--roll-glow', 'var(--accent-soft)');
+      this.clearRollCardAutoHide();
+      this.els.dice3dOverlay.classList.add('is-open');
+      return;
+    }
+
+    if (!seq && !armed && state.pendingSequenceCompose) {
+      this._wasManualCompose = true;
+      this.els.lblDiceFormula.textContent = 'En mano';
+      if (this.els.lblDiceBadge) {
+        this.els.lblDiceBadge.className = 'portal-roll-pill shrink-0';
+        this.els.lblDiceBadge.textContent = 'Combinar';
+      }
+      this.els.lblDiceTotal.classList.add('hidden');
+      this.els.lblDiceDetail.classList.add('hidden');
+      this.els.diceRollChips?.classList.add('hidden');
+      this.els.lblDiceMessage?.classList.add('hidden');
+      if (this.els.dice3dOverlay.dataset) this.els.dice3dOverlay.dataset.rollOutcome = 'neutral';
+      this.els.dice3dOverlay.style.setProperty('--roll-glow', 'var(--accent-soft)');
+      this.clearRollCardAutoHide();
+      this.els.dice3dOverlay.classList.add('is-open');
+      return;
+    }
+
+    if (this._wasManualCompose && !state.pendingSequenceCompose) {
+      this._wasManualCompose = false;
+      if (!seq && !armed && !state.activeRollRequest) {
+        this.clearRollCardAutoHide();
+        this.els.dice3dOverlay?.classList?.remove('is-open');
+        return;
+      }
+    }
+
+    if (this._wasArmedStandalone && !armed) {
+      this._wasArmedStandalone = false;
+      const unchangedRoll = state.dice?.lastRoll === this._lastRollAtArm;
+      this._lastRollAtArm = null;
+      if (!seq && unchangedRoll) {
+        this.dismissedRoll = state.dice?.lastRoll || null;
+        this.clearRollCardAutoHide();
+        this.els.dice3dOverlay?.classList?.remove('is-open');
+        return;
+      }
+    }
+
     if (!state.activeRollRequest) {
       this._lastMobileRollReqKey = '';
     }
@@ -653,13 +723,14 @@ export const DiceViewMethods = {
       this.els.lblDiceTotal.classList.add('hidden');
       this.els.lblDiceDetail.classList.add('hidden');
       this.els.diceRollChips?.classList.add('hidden');
-      this.els.diceRollActions?.classList.add('hidden');
       this.els.lblDiceMessage?.classList.add('hidden');
-      this.els.dice3dOverlay.style.setProperty('--roll-glow', 'rgba(139, 92, 246, 0.22)');
+      if (this.els.dice3dOverlay.dataset) this.els.dice3dOverlay.dataset.rollOutcome = 'neutral';
+      this.els.dice3dOverlay.style.setProperty('--roll-glow', 'var(--accent-soft)');
       this.clearRollCardAutoHide();
       this.els.dice3dOverlay.classList.add('is-open');
       return;
     }
+
     if (seq && seq.mode !== 'roll') {
       const curStep = Array.isArray(seq.steps) && seq.currentIndex >= 0 ? seq.steps[seq.currentIndex] : null;
       const modeTitle = curStep ? curStep.label || seq.itemName : seq.itemName;
@@ -667,7 +738,9 @@ export const DiceViewMethods = {
       this.els.lblDiceFormula.textContent = `${prefix}${modeTitle}`;
       if (this.els.lblDiceBadge) {
         const shapeNames = { circle: 'Círculo', cube: 'Cubo', cone: 'Cono', line: 'Línea', targets: 'Objetivos', self: 'A sí mismo' };
-        const badgeLbl = seq.mode === 'targets' || seq.mode === 'area'
+        const badgeLbl = seq.mode === 'roll_armed'
+          ? 'En mano'
+          : seq.mode === 'targets' || seq.mode === 'area'
           ? shapeNames[state.areaSelectConfig?.shape || curStep?.shape] || 'Objetivos'
           : seq.mode === 'roll_request' || seq.mode === 'save_request'
             ? 'Solicitud'
@@ -683,10 +756,6 @@ export const DiceViewMethods = {
         this.els.diceRollChips.classList.add('hidden');
         this.els.diceRollChips.classList.remove('flex');
       }
-      if (this.els.diceRollActions) {
-        this.els.diceRollActions.classList.add('hidden');
-        this.els.diceRollActions.classList.remove('flex');
-      }
       const deckActionsEl = this.els.diceDeckActions || document.getElementById('diceDeckActions');
       if (deckActionsEl) {
         deckActionsEl.classList.add('hidden');
@@ -699,7 +768,8 @@ export const DiceViewMethods = {
       }
       const glowColor = seq.itemColor
         ? `color-mix(in srgb, ${seq.itemColor} 30%, transparent)`
-        : 'rgba(139, 92, 246, 0.22)';
+        : 'var(--accent-soft)';
+      if (this.els.dice3dOverlay.dataset) this.els.dice3dOverlay.dataset.rollOutcome = 'neutral';
       this.els.dice3dOverlay.style.setProperty('--roll-glow', glowColor);
       this.clearRollCardAutoHide();
       this.els.dice3dOverlay.classList.add('is-open');
@@ -744,10 +814,6 @@ export const DiceViewMethods = {
     const rollThr = Number(roll.successThreshold) || Number(state.dice.successThreshold) || 6;
     const summary = Service.computeRollSummary(diceList, roll.mod, rollMode, rollThr, { target: roll.target });
     this.currentRollTotal = Math.max(0, Number(summary.total) || 0);
-    if (this.els.diceRollActions) {
-      this.els.diceRollActions.classList.add('hidden');
-      this.els.diceRollActions.classList.remove('flex');
-    }
     const deckActionsEl = this.els.diceDeckActions || document.getElementById('diceDeckActions');
     if (deckActionsEl) {
       const showDeck = Boolean(roll.isDeckRoll);
@@ -808,7 +874,16 @@ export const DiceViewMethods = {
           ? 'rgba(239, 68, 68, 0.28)'
           : isPartial
             ? 'rgba(245, 158, 11, 0.26)'
-            : 'rgba(139, 92, 246, 0.22)';
+            : 'var(--accent-soft)';
+    if (this.els.dice3dOverlay.dataset) {
+      this.els.dice3dOverlay.dataset.rollOutcome = isPositive
+        ? 'crit'
+        : isNegative
+          ? 'fumble'
+          : isPartial
+            ? 'partial'
+            : 'neutral';
+    }
     this.els.dice3dOverlay.style.setProperty('--roll-glow', glowColor);
 
     const isEachMulti = rollMode === 'each' && diceList.length > 1;

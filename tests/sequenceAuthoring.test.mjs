@@ -5,13 +5,13 @@ globalThis.window = globalThis.window || {
   location: { search: '', origin: 'http://localhost', pathname: '/' }
 };
 
-const { Selector } = await import('../js/core/selector.js?v=20261223a3');
-const { Service } = await import('../js/core/service.js?v=20261223a3');
-const { createInitialState } = await import('../js/core/model.js?v=20261223a3');
-const { ItemCreatorViewMethods } = await import('../js/ui/itemCreatorView.js?v=20261223a3');
-const { FormulaHelperViewMethods } = await import('../js/ui/formulaHelperView.js?v=20261223a3');
-const { SequenceViewMethods } = await import('../js/ui/sequenceView.js?v=20261223a3');
-const { buildSequenceFlowSummary, parseBarPayloadFormula } = await import('../js/utils/sequenceSummaryModel.js?v=20261223a3');
+const { Selector } = await import('../js/core/selector.js?v=20261223b7');
+const { Service } = await import('../js/core/service.js?v=20261223b7');
+const { createInitialState } = await import('../js/core/model.js?v=20261223b7');
+const { ItemCreatorViewMethods } = await import('../js/ui/itemCreatorView.js?v=20261223b7');
+const { FormulaHelperViewMethods } = await import('../js/ui/formulaHelperView.js?v=20261223b7');
+const { SequenceViewMethods } = await import('../js/ui/sequenceView.js?v=20261223b7');
+const { buildSequenceFlowSummary, parseBarPayloadFormula } = await import('../js/utils/sequenceSummaryModel.js?v=20261223b7');
 
 function makeState() {
   const st = createInitialState();
@@ -210,9 +210,11 @@ test('deferred sequence consumption does not consume on cancel and consumes once
     Service.clearActiveSequence();
     assert.equal(eq.item.uses, 3);
 
-    // Opening and executing step 0 consumes exactly 1 charge
+    // Opening and executing step 0 arms, and throwing consumes exactly 1 charge
     Service.useTokenInventoryItem('t1', eq.item.uid);
     Service.executeSequenceStep(0);
+    assert.equal(eq.item.uses, 3);
+    Service.throwDiceHand();
     assert.equal(eq.item.uses, 2);
   } finally {
     Service.state = prevState;
@@ -329,7 +331,7 @@ test('roll with allowHpAction: false does not pollute lastDamageTotal or modify 
   const prevState = Service.state;
   const prevNotify = Service.notify;
   const prevRecordEvent = Service.recordEvent;
-  const prevRollFormula = Service.rollFormula;
+  const prevRollSingle = Service.rollSingleHandDie;
   try {
     Service.notify = () => {};
     Service.recordEvent = () => {};
@@ -337,9 +339,9 @@ test('roll with allowHpAction: false does not pollute lastDamageTotal or modify 
     Service.state.tokens = [{ id: 't1', name: 'Guerrero', hp: 20, maxHp: 20, stats: { str: 3 } }];
 
     let rollSeq = 0;
-    Service.rollFormula = (formula) => {
+    Service.rollSingleHandDie = (sides) => {
       rollSeq += 1;
-      return { total: rollSeq === 1 ? 18 : 7, formula };
+      return { sides: Number(sides) || 20, chosen: rollSeq === 1 ? 15 : 4 };
     };
 
     Service.startItemSequence('t1', {
@@ -350,6 +352,7 @@ test('roll with allowHpAction: false does not pollute lastDamageTotal or modify 
         { type: 'modify', effectMode: 'damage', amount: 0 }
       ]
     });
+    Service.throwDiceHand();
 
     // Step 0 is Ataque (allowHpAction: false) -> lastDamageTotal remains 0, feedsModify: false
     assert.equal(Service.state.activeSequence.lastDamageTotal, 0);
@@ -357,6 +360,7 @@ test('roll with allowHpAction: false does not pollute lastDamageTotal or modify 
 
     // Step 1 is Daño -> sets lastDamageTotal to 7
     Service.executeSequenceStep(1);
+    Service.throwDiceHand();
     assert.equal(Service.state.activeSequence.lastDamageTotal, 7);
     assert.equal(Service.state.activeSequence.stepResults[1].feedsModify, true);
 
@@ -370,7 +374,7 @@ test('roll with allowHpAction: false does not pollute lastDamageTotal or modify 
     Service.state = prevState;
     Service.notify = prevNotify;
     Service.recordEvent = prevRecordEvent;
-    Service.rollFormula = prevRollFormula;
+    Service.rollSingleHandDie = prevRollSingle;
   }
 });
 
@@ -525,7 +529,6 @@ test('modify bonus step with dice formula resolves bar payload without rolling a
       formula: '(@fue+@int)d10'
     });
 
-    Service.applySequenceBarPayload(Service.state.activeSequence.resolvedBarPayload);
     assert.deepEqual(Service.state.dice.hand, [10, 10, 10, 10, 10]);
 
     // Removing 1d10 leaves 4 dice in hand

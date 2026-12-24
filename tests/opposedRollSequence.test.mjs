@@ -5,8 +5,8 @@ globalThis.window = globalThis.window || {
   location: { search: '', origin: 'http://localhost', pathname: '/' }
 };
 
-const { Selector } = await import('../js/core/selector.js?v=20261223a3');
-const { Service } = await import('../js/core/service.js?v=20261223a3');
+const { Selector } = await import('../js/core/selector.js?v=20261223b7');
+const { Service } = await import('../js/core/service.js?v=20261223b7');
 
 test('normalizeItemSchema preserves rollKind:"opposed" with opposedStatKey and opposedFormula', () => {
   const norm = Selector.normalizeItemSchema({
@@ -91,6 +91,7 @@ test('buildWireRollRequest forwards opposed, casterTotal, casterName and respect
 test('Service opposed roll step rolls caster, sends symmetric or asymmetric request, and resolves for GM', () => {
   const prevState = Service.state;
   const prevRollFormula = Service.rollFormula;
+  const prevRollSingle = Service.rollSingleHandDie;
   const prevNotify = Service.notify;
   const prevRecordEvent = Service.recordEvent;
 
@@ -98,6 +99,7 @@ test('Service opposed roll step rolls caster, sends symmetric or asymmetric requ
     const rollCalls = [];
     Service.notify = () => {};
     Service.recordEvent = () => {};
+    Service.rollSingleHandDie = (sides) => ({ sides: Number(sides) || 20, chosen: 11 });
     Service.rollFormula = (formula, actor, label) => {
       rollCalls.push({ formula, actorId: actor?.id, label });
       return { total: actor?.id === 't1' ? 14 : 11, chosen: 10, sides: 20 };
@@ -105,6 +107,7 @@ test('Service opposed roll step rolls caster, sends symmetric or asymmetric requ
     Service.state = {
       role: 'gm',
       selectedTokenId: 't2',
+      dice: { modifier: 0, hand: [], armedRoll: null, resultMode: 'sum', successThreshold: 6, visibility: 'public', style: {}, history: [] },
       sheetSchema: [
         { key: 'str', label: 'FUE', alias: 'fue' },
         { key: 'dex', label: 'DES', alias: 'des' }
@@ -135,9 +138,9 @@ test('Service opposed roll step rolls caster, sends symmetric or asymmetric requ
         }
       ]
     });
+    assert.equal(Service.state.dice.armedRoll?.formula, '1d20+@fue');
+    Service.throwDiceHand();
 
-    assert.equal(rollCalls.length, 1);
-    assert.equal(rollCalls[0].formula, '1d20+@fue');
     assert.equal(Service.state.activeSequence.stepResults[0].total, 14);
     assert.equal(Service.state.activeSequence.stepResults[0].opposed, true);
     assert.equal(Service.state.activeRollRequest.opposed, true);
@@ -165,6 +168,7 @@ test('Service opposed roll step rolls caster, sends symmetric or asymmetric requ
         }
       ]
     });
+    Service.throwDiceHand();
     assert.equal(Service.state.activeRollRequest.formula, '1d20+@des');
 
     // 3. Asymmetric override via explicit opposedFormula
@@ -180,10 +184,12 @@ test('Service opposed roll step rolls caster, sends symmetric or asymmetric requ
         }
       ]
     });
+    Service.throwDiceHand();
     assert.equal(Service.state.activeRollRequest.formula, '2d6+@fue');
   } finally {
     Service.state = prevState;
     Service.rollFormula = prevRollFormula;
+    Service.rollSingleHandDie = prevRollSingle;
     Service.notify = prevNotify;
     Service.recordEvent = prevRecordEvent;
   }

@@ -2,21 +2,21 @@
    TOKEN CONTEXT MENU VIEW: SINGLE & MULTI-TOKEN CONTEXTUAL MENUS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261223a3';
-import { Service } from '../core/service.js?v=20261223a3';
+import { Selector } from '../core/selector.js?v=20261223b7';
+import { Service } from '../core/service.js?v=20261223b7';
 import {
   formatDistance,
   resolveTokenDarkvisionMeters,
   resolveTokenLightMeters,
   stepDistanceMeters
-} from '../utils/lightingModel.js?v=20261223a3';
+} from '../utils/lightingModel.js?v=20261223b7';
 import {
   buildTokenMenuSpec,
   buildMultiTokenMenuSpec,
   parseHpInputExpression,
   stepPresetValue
-} from '../utils/contextMenuModel.js?v=20261223a3';
-import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261223a3';
+} from '../utils/contextMenuModel.js?v=20261223b7';
+import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261223b7';
 
 export const TokenContextMenuViewMethods = {
   renderTokenContextMenu(tok, state) {
@@ -325,7 +325,8 @@ export const TokenContextMenuViewMethods = {
       else if (act === 'light') Service.cycleTokensLight(ids);
       else if (act === 'aura') Service.cycleTokensAura(ids);
       else if (act === 'init') {
-        list.forEach((tok) => Service.rollTokenInitiative(tok));
+        const immediate = list.length > 1;
+        list.forEach((tok) => Service.rollTokenInitiative(tok, { immediate }));
       } else if (act === 'toggle-hide') Service.toggleTokensHidden(ids);
       else if (act === 'dup-toks') Service.duplicateTokens(ids);
       else if (act === 'del-toks') {

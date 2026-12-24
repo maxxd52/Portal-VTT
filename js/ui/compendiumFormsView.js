@@ -2,13 +2,13 @@
    COMPENDIUM FORMS VIEW: ICON PICKER, PALETAS DE COLOR Y FORMULA CHIPS
    ========================================================================== */
 
-import { COMPENDIUM_ITEMS, COMPENDIUM_MAPS } from '../data/compendium.js?v=20261223a3';
-import { Selector } from '../core/selector.js?v=20261223a3';
-import { Service } from '../core/service.js?v=20261223a3';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261223a3';
-import { metersToDisplayValue, normalizeSceneLighting } from '../utils/lightingModel.js?v=20261223a3';
-import { clampTokenSize } from '../utils/tokenTemplateSync.js?v=20261223a3';
-import { groupCompendiumItemsForPicker } from '../utils/pickerModel.js?v=20261223a3';
+import { COMPENDIUM_ITEMS, COMPENDIUM_MAPS } from '../data/compendium.js?v=20261223b7';
+import { Selector } from '../core/selector.js?v=20261223b7';
+import { Service } from '../core/service.js?v=20261223b7';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261223b7';
+import { metersToDisplayValue, normalizeSceneLighting } from '../utils/lightingModel.js?v=20261223b7';
+import { clampTokenSize } from '../utils/tokenTemplateSync.js?v=20261223b7';
+import { groupCompendiumItemsForPicker } from '../utils/pickerModel.js?v=20261223b7';
 
 const CURATED_COLORS = [
   ['#ef4444', 'Rojo'],

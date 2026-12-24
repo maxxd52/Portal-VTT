@@ -80,7 +80,13 @@ export function resolveContextualHint(state) {
   if (Array.isArray(state.dice?.hand) && state.dice.hand.length > 0) {
     return { text: 'Clic en la mesa para lanzar · Clic derecho o Esc para vaciar', shortcut: 'Esc' };
   }
+  if (state.activeSequence?.mode === 'roll_armed') {
+    return { text: 'Re-carga los dados del paso o Esc para cancelar', shortcut: 'Esc' };
+  }
   if (state.tool === 'areaSelect') {
+    if (state.areaSelectConfig?.shape === 'targets') {
+      return { text: 'Toca los tokens en el mapa · Esc cancela', shortcut: 'Esc' };
+    }
     return { text: 'Clic para fijar área · Q/E o Shift+Rueda rota · Esc cancela', shortcut: 'Esc' };
   }
   if (state.tool === 'ruler') {

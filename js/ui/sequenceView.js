@@ -2,18 +2,12 @@
    SEQUENCE VIEW: TARJETA ÚNICA PROGRESIVA Y BANNER DE SOLICITUD ENTRANTE
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261223a3';
-import { Service } from '../core/service.js?v=20261223a3';
-import {
-  findNextEligibleStepIndex,
-  formatStepConditionLabel,
-  isStepEligible
-} from '../utils/sequenceConditionModel.js?v=20261223a3';
+import { Selector } from '../core/selector.js?v=20261223b7';
+import { Service } from '../core/service.js?v=20261223b7';
+import { formatArmedHandSummary } from '../utils/armedRollModel.js?v=20261223b7';
 
 const SEQ_STEP_SVGS = {
   info: '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>',
-  choice: '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M6 8.5v2a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3v-2"/><path d="M12 13.5v2"/></svg>',
-  call: '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14l-4-4 4-4"/><path d="M5 10h11a4 4 0 0 1 0 8h-1"/></svg>',
   roll: '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/></svg>',
   targets: '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/></svg>',
   area: '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/></svg>',
@@ -91,22 +85,17 @@ export const SequenceViewMethods = {
     seq.steps.forEach((s, idx) => {
       const isCurrent = idx === seq.currentIndex;
       const isDone = seq.currentIndex >= 0 && idx < seq.currentIndex;
-      const condPassed = (s.when || s.branch) ? isStepEligible(s, idx, seq.stepResults, seq.selectedBranch) : true;
-      const isDimmed = Boolean((s.when || s.branch) && !condPassed && !isCurrent);
       const stepIcon = getStepSvg(s);
       const stateCls = isCurrent
         ? ''
-        : isDimmed
-          ? 'portal-subpanel opacity-40 line-through hover:opacity-75'
-          : isDone
-            ? 'portal-subpanel opacity-90'
-            : 'portal-subpanel opacity-55 hover:opacity-90';
+        : isDone
+          ? 'portal-subpanel opacity-90'
+          : 'portal-subpanel opacity-55 hover:opacity-90';
       const activeLabel = isCurrent
         ? `<span class="max-w-[90px] truncate leading-none">${esc(s.label || `Paso ${idx + 1}`)}</span>`
         : '';
-      const condHint = (s.when ? ` · Si: ${formatStepConditionLabel(s.when)}` : '') + (s.branch ? ` · Rama: ${s.branch}` : '');
       pills.push(`
-        <button type="button" data-seq-jump="${idx}" class="portal-btn h-5 px-1.5 rounded-full text-[9.5px] font-semibold gap-1 ${stateCls}" ${isCurrent ? `style="${activePillStyle}"` : ''} title="${esc((s.label || `Paso ${idx + 1}`) + condHint)}">
+        <button type="button" data-seq-jump="${idx}" class="portal-btn h-5 px-1.5 rounded-full text-[9.5px] font-semibold gap-1 ${stateCls}" ${isCurrent ? `style="${activePillStyle}"` : ''} title="${esc(s.label || `Paso ${idx + 1}`)}">
           ${stepIcon}
           <span class="tabular-nums leading-none">${idx + 1}</span>
           ${activeLabel}
@@ -135,28 +124,100 @@ export const SequenceViewMethods = {
     });
   },
 
+  _renderComposeBannerHtml(state, esc) {
+    const seq = state.activeSequence;
+    const armed = state.dice?.armedRoll || null;
+    const combined = Array.isArray(seq?.combinedItems) && seq.combinedItems.length > 0
+      ? seq.combinedItems
+      : (Array.isArray(armed?.combinedItems) && armed.combinedItems.length > 0
+          ? armed.combinedItems
+          : (Array.isArray(state.dice?.pendingCombinedUses) ? state.dice.pendingCombinedUses : []));
+    const chipsHtml = combined.length > 0
+      ? `<div class="flex items-center justify-center gap-1 flex-wrap">${combined.map((c) => `<span class="portal-subpanel px-2 py-0.5 rounded-full text-[9.5px] font-semibold">+ ${esc(c.itemName || 'Complemento')} <span class="opacity-75 font-mono-tech">${esc(c.preview || '')}</span></span>`).join('')}</div>`
+      : '';
+
+    const p = state.pendingSequenceCompose;
+    if (!p) return chipsHtml;
+    const accentStyle = `background: ${esc(p.itemColor || '#8b5cf6')}; color: #fff; border-color: transparent;`;
+    const promptHtml = `
+      <div class="portal-subpanel rounded-xl px-2 py-1.5 flex items-center justify-center gap-1.5 flex-wrap w-full">
+        <button type="button" data-seq-compose-confirm="1" class="portal-btn px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold gap-1" style="${accentStyle}">
+          <span>+ Sumar ${esc(p.itemName)}</span>
+          ${p.preview ? `<span class="font-mono-tech opacity-90">(${esc(p.preview)})</span>` : ''}
+        </button>
+        <button type="button" data-seq-compose-replace="1" class="portal-btn portal-subpanel px-2.5 py-0.5 rounded-full text-[10px] font-semibold">Reemplazar</button>
+        <button type="button" data-seq-compose-dismiss="1" class="portal-btn w-5 h-5 p-0 rounded-full text-[10px] opacity-70 hover:opacity-100" title="Cancelar">×</button>
+      </div>`;
+    return `${chipsHtml}${promptHtml}`;
+  },
+
+  _bindComposeBannerEvents(slot) {
+    if (!slot) return;
+    slot.querySelector('[data-seq-compose-confirm]')?.addEventListener('click', () => {
+      Service.confirmPendingSequenceCompose();
+    });
+    slot.querySelector('[data-seq-compose-replace]')?.addEventListener('click', () => {
+      Service.replaceWithPendingSequenceCompose();
+    });
+    slot.querySelector('[data-seq-compose-dismiss]')?.addEventListener('click', () => {
+      Service.dismissPendingSequenceCompose();
+    });
+  },
+
   renderSequenceBodySlot(state) {
     const slot = this.els.sequenceBodySlot;
     if (!slot) return;
     const seq = state.activeSequence;
     const activeReq = state.activeRollRequest;
+    const armed = state.dice?.armedRoll || null;
     const esc = (v) => this.escapeHtml(v || '');
+    const composeHtml = this._renderComposeBannerHtml(state, esc);
 
-    if (seq && seq.mode === 'choice') {
-      const curStep = Array.isArray(seq.steps) && seq.currentIndex >= 0 ? seq.steps[seq.currentIndex] : null;
-      const opts = Array.isArray(curStep?.options) ? curStep.options : [];
-      const itemColor = seq.itemColor || '#8b5cf6';
-      slot.innerHTML = opts.length
-        ? `<div class="flex items-center justify-center gap-1.5 flex-wrap">${opts.map((opt) => {
-            const active = seq.selectedBranch === opt.id;
-            const st = active ? `style="background:${esc(itemColor)};color:#fff;border-color:transparent;"` : '';
-            return `<button type="button" data-seq-branch="${esc(opt.id)}" class="portal-btn px-3 py-1 rounded-full text-[11px] font-semibold ${active ? '' : 'portal-subpanel hover:opacity-100'}" ${st}>${esc(opt.label)}</button>`;
-          }).join('')}</div>`
+    if (!seq && !armed && state.pendingSequenceCompose) {
+      slot.innerHTML = `<div class="flex flex-col items-center gap-1.5 w-full">${composeHtml}</div>`;
+      slot.classList.remove('hidden');
+      slot.classList.add('flex');
+      this._bindComposeBannerEvents(slot);
+      return;
+    }
+
+    if ((seq && seq.mode === 'roll_armed') || (!seq && armed)) {
+      const handList = Array.isArray(state.dice?.hand) ? state.dice.hand : [];
+      const isEmptySeqHand = Boolean(seq && seq.mode === 'roll_armed' && handList.length === 0);
+      const summaryTxt = isEmptySeqHand
+        ? 'Mano vacía'
+        : formatArmedHandSummary(handList, state.dice?.modifier || 0);
+      const itemColor = seq?.itemColor || '';
+      const throwBtnStyle = itemColor
+        ? `style="background:${esc(itemColor)};color:#fff;border-color:transparent;box-shadow:0 4px 12px color-mix(in srgb, ${esc(itemColor)} 38%, transparent);"`
         : '';
-      slot.classList.toggle('hidden', !opts.length);
-      slot.classList.toggle('flex', Boolean(opts.length));
-      slot.querySelectorAll('[data-seq-branch]').forEach((btn) => {
-        btn.addEventListener('click', () => Service.chooseSequenceBranch(btn.dataset.seqBranch));
+      const throwBtnCls = itemColor ? 'portal-btn' : 'portal-btn portal-btn-accent';
+      const primaryBtn = isEmptySeqHand
+        ? `<button type="button" data-armed-rearm="1" class="${throwBtnCls} px-3.5 py-1 rounded-full text-[11px] font-semibold gap-1.5" ${throwBtnStyle}>
+             <span>↺ Re-cargar</span>
+           </button>`
+        : `<button type="button" data-armed-throw="1" class="${throwBtnCls} px-3.5 py-1 rounded-full text-[11px] font-semibold gap-1.5" ${throwBtnStyle}>
+             ${SEQ_STEP_SVGS.roll}
+             <span>Lanzar</span>
+           </button>`;
+      slot.innerHTML = `
+        <div class="flex flex-col items-center gap-1.5 w-full">
+          <div class="font-mono-tech font-bold text-sm tracking-tight">${esc(summaryTxt)}</div>
+          ${composeHtml}
+          <div class="flex items-center justify-center gap-1.5 flex-wrap">
+            ${primaryBtn}
+          </div>
+        </div>`;
+      slot.classList.remove('hidden');
+      slot.classList.add('flex');
+      this._bindComposeBannerEvents(slot);
+      slot.querySelector('[data-armed-throw]')?.addEventListener('click', () => {
+        Service.throwDiceHand();
+      });
+      slot.querySelector('[data-armed-rearm]')?.addEventListener('click', () => {
+        if (Service.state.activeSequence) {
+          Service.executeSequenceStep(Service.state.activeSequence.currentIndex, { force: true });
+        }
       });
       return;
     }
@@ -187,16 +248,12 @@ export const SequenceViewMethods = {
                 <button type="button" data-area-size="1" class="w-4 h-4 rounded-full hover:bg-white/10">+</button>
               </div>
               ${targets.length > 0 ? '<button type="button" data-targets-done="1" class="portal-btn portal-btn-accent px-2.5 py-0.5 rounded-full text-[10px] font-semibold">✓ Listo</button>' : ''}
-            </div>
-            <div class="text-[10px] opacity-65">Toca los tokens en el mapa</div>`;
+            </div>`;
         } else {
           const isDir = curShape === 'cone' || curShape === 'line';
           const rotateBtn = isDir
             ? `<button type="button" data-area-rot="45" class="portal-btn portal-subpanel px-2 py-0.5 rounded-full text-[10px] font-semibold" title="Rotar 45° (también Q/E o Shift+Rueda)">↻ 45°</button>`
             : '';
-          const hintText = isDir
-            ? 'Clic marca · Arrastra para apuntar'
-            : 'Clic para marcar';
           controlsHtml = `
             <div class="flex items-center justify-center gap-1.5 flex-wrap">
               <div class="portal-subpanel rounded-full px-1.5 py-0.5 flex items-center gap-1 text-[10px] font-mono-tech">
@@ -205,8 +262,7 @@ export const SequenceViewMethods = {
                 <button type="button" data-area-size="0.5" class="w-4 h-4 rounded-full hover:bg-white/10">+</button>
               </div>
               ${rotateBtn}
-            </div>
-            <div class="text-[10px] opacity-65">${hintText}</div>`;
+            </div>`;
         }
       }
 
@@ -236,9 +292,10 @@ export const SequenceViewMethods = {
         ? `<div class="flex items-center justify-center gap-1.5 flex-wrap">${footerBtns.join('')}</div>`
         : '';
 
-      slot.innerHTML = `${controlsHtml}${chipsHtml}${footerRow}`;
+      slot.innerHTML = `${controlsHtml}${composeHtml}${chipsHtml}${footerRow}`;
       slot.classList.remove('hidden');
       slot.classList.add('flex');
+      this._bindComposeBannerEvents(slot);
 
       slot.querySelectorAll('[data-area-size]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -317,11 +374,15 @@ export const SequenceViewMethods = {
           const summaryTxt = parts.join(' ');
           const allNeg = (barPayload.dice || []).every((d) => d.count <= 0) && pMod <= 0;
           const handCount = Array.isArray(state.dice?.hand) ? state.dice.hand.length : 0;
+          const loadedBadge = seq.bonusApplied && parts.length > 0
+            ? `<span class="text-[10px] text-emerald-400 font-semibold">✓ Cargado: ${esc(summaryTxt)}</span>`
+            : '';
           const actionBtnHtml = parts.length > 0
-            ? `<button type="button" data-seq-bar-payload="1" class="portal-btn portal-btn-accent px-3 py-1 rounded-full text-[10.5px] font-semibold gap-1.5">${SEQ_STEP_SVGS.roll}<span>${allNeg ? `Quitar ${esc(summaryTxt)} de la mano` : `Cargar ${esc(summaryTxt)} a la mano`}</span></button>`
+            ? `<button type="button" data-seq-bar-payload="1" class="portal-btn ${seq.bonusApplied ? 'portal-subpanel opacity-85' : 'portal-btn-accent'} px-3 py-1 rounded-full text-[10.5px] font-semibold gap-1.5">${SEQ_STEP_SVGS.roll}<span>${allNeg ? `Quitar ${esc(summaryTxt)} de la mano` : `${seq.bonusApplied ? 'Volver a cargar' : 'Cargar'} ${esc(summaryTxt)} a la mano`}</span></button>`
             : '<span class="text-[10.5px] opacity-60">0 dados</span>';
           slot.innerHTML = `
             <div class="flex flex-col items-center gap-1.5 w-full">
+              ${loadedBadge}
               <div class="flex items-center justify-center gap-1.5 flex-wrap">
                 ${actionBtnHtml}
                 ${handCount > 0 ? `<button type="button" data-seq-hand-reset="1" class="portal-btn portal-subpanel px-2 py-1 rounded-full text-[10px] opacity-80">Mano (${handCount}) · ↺</button>` : ''}
@@ -342,11 +403,15 @@ export const SequenceViewMethods = {
         const isNeg = curStep?.bonusOp === '-';
         const signedAmt = isNeg ? -amt : amt;
         const bonusLbl = isNeg ? `Restar −${amt} a la barra` : `Sumar +${amt} a la barra`;
+        const loadedNumBadge = seq.bonusApplied && amt > 0
+          ? `<span class="text-[10px] text-emerald-400 font-semibold">✓ Aplicado a la barra (${signedAmt >= 0 ? `+${signedAmt}` : signedAmt})</span>`
+          : '';
         slot.innerHTML = `
           <div class="flex flex-col items-center gap-1.5 w-full">
             ${dmgPickerHtml}
+            ${loadedNumBadge}
             <div class="flex items-center justify-center gap-1.5 flex-wrap">
-              ${amt > 0 ? `<button type="button" data-seq-bonus="${signedAmt}" class="portal-btn portal-btn-accent px-3 py-1 rounded-full text-[10.5px] font-semibold gap-1.5">${SEQ_STEP_SVGS.save_request}<span>${bonusLbl}</span></button>` : '<span class="text-[10.5px] opacity-60">Sin valor de tirada</span>'}
+              ${amt > 0 ? `<button type="button" data-seq-bonus="${signedAmt}" class="portal-btn ${seq.bonusApplied ? 'portal-subpanel opacity-85' : 'portal-btn-accent'} px-3 py-1 rounded-full text-[10.5px] font-semibold gap-1.5">${SEQ_STEP_SVGS.save_request}<span>${bonusLbl}</span></button>` : '<span class="text-[10.5px] opacity-60">Sin valor de tirada</span>'}
               ${curBarMod !== 0 ? `<button type="button" data-seq-bonus-reset="1" class="portal-btn portal-subpanel px-2 py-1 rounded-full text-[10px] opacity-80">Barra ${barTxt} · ↺ 0</button>` : ''}
             </div>
           </div>`;
@@ -438,15 +503,26 @@ export const SequenceViewMethods = {
         }
       }
 
+      const combinedCondHtml = Array.isArray(seq.combinedConditions) && seq.combinedConditions.length > 0 && targets.length > 0
+        ? `<div class="flex items-center justify-end gap-1 flex-wrap pb-0.5">${seq.combinedConditions.map((ck) => {
+            const stDef = Selector.getSystemStatuses(state).find((s) => s.key === ck);
+            const cLabel = stDef ? stDef.label : ck;
+            return `<button type="button" data-seq-all-cond="${esc(ck)}" class="portal-btn portal-subpanel px-2.5 py-0.5 rounded-full text-[9.5px] font-semibold">+ ${esc(cLabel)}</button>`;
+          }).join('')}</div>`
+        : '';
+
       slot.innerHTML = `
         <div class="flex flex-col gap-1 w-full text-left">
           ${resBadge}
+          ${composeHtml}
           ${dmgPickerHtml}
           ${bulkHtml}
+          ${combinedCondHtml}
           ${rows || '<div class="text-[10.5px] opacity-65 text-center">Ningún objetivo seleccionado.</div>'}
         </div>`;
       slot.classList.remove('hidden');
       slot.classList.add('flex');
+      this._bindComposeBannerEvents(slot);
 
       const targetIdList = targets.map((t) => t.id);
       slot.querySelectorAll('[data-seq-by-save]').forEach((btn) => {
@@ -463,8 +539,10 @@ export const SequenceViewMethods = {
           Service.applySequenceResourceToAll(targetIdList, resourceKey, Number(val) || 0, mode);
         });
       });
-      slot.querySelector('[data-seq-all-cond]')?.addEventListener('click', (e) => {
-        Service.applySequenceConditionToAll(targetIdList, e.currentTarget.dataset.seqAllCond);
+      slot.querySelectorAll('[data-seq-all-cond]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          Service.applySequenceConditionToAll(targetIdList, e.currentTarget.dataset.seqAllCond);
+        });
       });
 
       slot.querySelectorAll('[data-seq-dmg-pick]').forEach((btn) => {
@@ -581,7 +659,7 @@ export const SequenceViewMethods = {
 
     const esc = (v) => this.escapeHtml(v || '');
     const rawNextIdx = seq.currentIndex < 0 ? 0 : seq.currentIndex + 1;
-    const nextIdx = findNextEligibleStepIndex(seq.steps, rawNextIdx, seq.stepResults, seq.selectedBranch);
+    const nextIdx = rawNextIdx < seq.steps.length ? rawNextIdx : -1;
     const nextStep = nextIdx >= 0 ? seq.steps[nextIdx] : null;
     const prevIdx = seq.currentIndex > 0
       ? seq.currentIndex - 1
@@ -591,7 +669,9 @@ export const SequenceViewMethods = {
       : '';
 
     let primaryBtnHtml = '';
-    if (nextStep) {
+    if (seq.mode === 'roll_armed') {
+      primaryBtnHtml = '';
+    } else if (nextStep) {
       const icon = getStepSvg(nextStep);
       const label = esc(nextStep.label || 'Ejecutar paso');
       const itemColor = seq.itemColor || '#8b5cf6';
@@ -602,14 +682,18 @@ export const SequenceViewMethods = {
           <span>${label}</span>
           <span class="text-[9.5px] opacity-80 font-mono-tech tabular-nums">${nextIdx + 1}/${seq.steps.length}</span>
         </button>`;
-    } else if (Array.isArray(seq.callStack) && seq.callStack.length > 0) {
-      const parentFrame = seq.callStack[seq.callStack.length - 1];
-      primaryBtnHtml = `<button type="button" data-seq-return="1" class="portal-btn portal-btn-accent px-3.5 py-1.5 rounded-full text-[11px] font-semibold gap-1">↩ Volver a ${esc(parentFrame.itemName || 'secuencia')}</button>`;
     } else {
       primaryBtnHtml = `<button type="button" data-seq-finish="1" class="portal-btn portal-subpanel px-3.5 py-1.5 rounded-full text-[11px] font-semibold gap-1">✓ Finalizar</button>`;
     }
 
-    box.innerHTML = `${prevBtnHtml}${primaryBtnHtml}`;
+    const htmlParts = `${prevBtnHtml}${primaryBtnHtml}`.trim();
+    if (!htmlParts) {
+      box.classList.add('hidden');
+      box.classList.remove('flex');
+      box.innerHTML = '';
+      return;
+    }
+    box.innerHTML = htmlParts;
     box.classList.remove('hidden');
     box.classList.add('flex');
     box.querySelector('[data-seq-prev]')?.addEventListener('click', (e) => {
@@ -617,9 +701,6 @@ export const SequenceViewMethods = {
     });
     box.querySelector('[data-seq-step]')?.addEventListener('click', () => {
       Service.executeSequenceStep(nextIdx);
-    });
-    box.querySelector('[data-seq-return]')?.addEventListener('click', () => {
-      Service.returnFromSequenceCall();
     });
     box.querySelector('[data-seq-finish]')?.addEventListener('click', () => {
       if (this.els?.btnCloseDice3d) {

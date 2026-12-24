@@ -2,8 +2,8 @@
    CONTEXT MENU VIEW: APPLE-STYLE UNIFIED CONTEXTUAL MENU ENGINE
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261223a3';
-import { Service } from '../core/service.js?v=20261223a3';
+import { Selector } from '../core/selector.js?v=20261223b7';
+import { Service } from '../core/service.js?v=20261223b7';
 import {
   AMBIENT_LIGHT_META,
   MAP_LIGHT_ANIMATION_META,
@@ -12,14 +12,14 @@ import {
   MAP_LIGHT_TONES,
   formatDistance,
   stepDistanceMeters
-} from '../utils/lightingModel.js?v=20261223a3';
+} from '../utils/lightingModel.js?v=20261223b7';
 import {
   MAP_ZONE_FX,
   MAP_ZONE_FX_META,
   MAP_ZONE_TONES,
   MAP_ZONE_TONE_META,
   normalizeZoneFx
-} from '../utils/mapZoneModel.js?v=20261223a3';
+} from '../utils/mapZoneModel.js?v=20261223b7';
 import {
   computeContextMenuPosition,
   buildDiceDieMenuSpec,
@@ -29,9 +29,9 @@ import {
   buildClearTemplatesMenuSpec,
   buildMapZoneMenuSpec,
   buildWallMenuSpec
-} from '../utils/contextMenuModel.js?v=20261223a3';
-import { WEATHER_META, normalizeWeatherType } from '../utils/weatherEngine.js?v=20261223a3';
-import { renderUiLineIcon, hasUiLineIcon } from '../utils/uiIcons.js?v=20261223a3';
+} from '../utils/contextMenuModel.js?v=20261223b7';
+import { WEATHER_META, normalizeWeatherType } from '../utils/weatherEngine.js?v=20261223b7';
+import { renderUiLineIcon, hasUiLineIcon } from '../utils/uiIcons.js?v=20261223b7';
 
 export const ContextMenuViewMethods = {
   positionContextMenu(clientX, clientY) {
@@ -322,6 +322,7 @@ export const ContextMenuViewMethods = {
     this.els.contextSubOptionsRow.innerHTML = '';
 
     const rollTwoWithMode = (sides, mode) => {
+      Service.clearArmedRoll?.({ clearHand: true, silent: true });
       const prevMode = Service.state.dice.resultMode || 'sum';
       Service.state.dice.resultMode = mode;
       Service.state.dice.hand = [sides, sides];
@@ -347,6 +348,7 @@ export const ContextMenuViewMethods = {
       } else if (act === 'roll-fudge-4') {
         Service.rollFudge(4);
       } else if (act === 'draw-card') {
+        Service.clearArmedRoll?.({ clearHand: true, silent: true });
         Service.state.dice.hand = ['card'];
         Service.throwDiceHand();
       } else if (act === 'shuffle-deck') {
