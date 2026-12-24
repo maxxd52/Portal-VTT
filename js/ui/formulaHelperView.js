@@ -2,8 +2,8 @@
    FORMULA HELPER VIEW: AYUDANTE COLAPSABLE DE FÓRMULAS PARA EL CREADOR DE ÍTEMS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224c1';
-import { Service } from '../core/service.js?v=20261224c1';
+import { Selector } from '../core/selector.js?v=20261224c2';
+import { Service } from '../core/service.js?v=20261224c2';
 
 export const FormulaHelperViewMethods = {
   activeFormulaHelperKey: null,

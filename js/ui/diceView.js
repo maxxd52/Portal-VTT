@@ -2,14 +2,14 @@
    DICE VIEW: DOCK, HISTORIAL, OVERLAY 3D Y PERSONALIZACIÓN DE DADOS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224c1';
-import { Service } from '../core/service.js?v=20261224c1';
-import { Dice3DEngine } from '../services/dice3dEngine.js?v=20261224c1';
-import { resolveDiceBarContextAction } from '../utils/contextMenuModel.js?v=20261224c1';
+import { Selector } from '../core/selector.js?v=20261224c2';
+import { Service } from '../core/service.js?v=20261224c2';
+import { Dice3DEngine } from '../services/dice3dEngine.js?v=20261224c2';
+import { resolveDiceBarContextAction } from '../utils/contextMenuModel.js?v=20261224c2';
 import {
   computeHorizontalWheelScrollDelta,
   shouldAutoSwitchToMobileDice
-} from '../utils/mobileShellModel.js?v=20261224c1';
+} from '../utils/mobileShellModel.js?v=20261224c2';
 
 export const DiceViewMethods = {
   positionDiceHandCursor(clientX, clientY) {

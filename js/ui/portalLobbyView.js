@@ -1,8 +1,8 @@
-import { BrowserVault } from '../services/browserVault.js?v=20261224c1';
-import { CartridgePacker } from '../services/cartridgePacker.js?v=20261224c1';
-import { GmHostLock } from '../services/gmHostLock.js?v=20261224c1';
-import { RealtimeBridge } from '../services/realtimeBridge.js?v=20261224c1';
-import { Service } from '../core/service.js?v=20261224c1';
+import { BrowserVault } from '../services/browserVault.js?v=20261224c2';
+import { CartridgePacker } from '../services/cartridgePacker.js?v=20261224c2';
+import { GmHostLock } from '../services/gmHostLock.js?v=20261224c2';
+import { RealtimeBridge } from '../services/realtimeBridge.js?v=20261224c2';
+import { Service } from '../core/service.js?v=20261224c2';
 
 function escapeAccountHtml(str) {
   return String(str || '')

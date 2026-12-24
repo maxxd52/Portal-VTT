@@ -1,14 +1,15 @@
 # Project Status — RattleVTT
-- **Goal:** Client-side minimalist 2.5D hybrid VTT ("Shake the fate.") ready for Stage 1 Open Beta (`https://portal-vtt.pages.dev`, `?v=20261224b1`).
+- **Goal:** Client-side minimalist 2.5D hybrid VTT ("Shake the fate.") ready for Stage 1 Open Beta (`https://portal-vtt.pages.dev`, `?v=20261224c2`, deployed on `main`).
 - **Completed:**
-  - **P0/P1 Launch, `armedRoll`, Linear Sequences & Faceted UI:** System Packages, static Tailwind CSS in `dist/`, fast guest join, mobile 3D dice, P2P auto-reconnect, unified `"En mano → Lanzar en mesa"` flow, linear item sequences with live composition (`sequenceComposeModel.js`), and 45° chamfered Alquimia/Parchment UI (`app.html` + `index.html`).
-  - **Visual Sheet Builder (Explicit Rows & Visible Slots) + `Base→Bono`:** Replaced implicit 4-edge drag-splitting with explicit `sheetRows` (max 3-col toolbar: `1`, `½·½`, `⅓·⅔`, `⅔·⅓`, `⅓·⅓·⅓`) and visible `.portal-slot-box` drop targets (`sheetLayoutModel.js`, `systemBlockBuilderView.js`, `sheetBlocksView.js`, `systemService.js`, `systemPackageModel.js`). Added single-block `Base→Bono` (`valueMode: 'score'` with `@valor` / `@key_base` in `formulaSelector.js` + `blockInspectorView.js`) and `@container` adaptive `28px`/`62px` rhythm (`styles.css`).
-  - **Verified:** **633/633** unit tests passing (`node --test tests/*.test.mjs`, including 22 tests in `tests/sheetBlockLayout.test.mjs`), `npm run build` OK (`dist/`), real browser checks clean (`0` console errors).
+  - **P0/P1 Launch, `armedRoll`, Linear Sequences & Faceted UI:** System Packages, static Tailwind CSS in `dist/`, fast guest join, mobile 3D dice, P2P auto-reconnect, unified `"En mano → Lanzar en mesa"` flow, linear item sequences (`sequenceComposeModel.js`), and 45° chamfered UI.
+  - **Visual Sheet Builder + `Container` Block:** Explicit `sheetRows`, `.portal-slot-box` drop targets, `Base→Bono`, `container` block (hybrid tabs, `Compacto`, `>=7` filter, `Activos`/`Agrupar`, recharge, global auto-routing by `item.kind`, `consumeResourceKey`).
+  - **Progressive Block Archetypes & Advanced Sheet Mechanics:** Non-destructive 1-click Archetypes (`blockArchetypeModel.js`), collapsible `Opciones avanzadas ▸`, formula `checkBonus` (`@prof`/`@nivel`) + 2-rank mastery (`○/●/◎`), per-block `rollUnder` (`≤ valor`), resource `+Temp` shield absorption + `startEmpty` + radial SVG `Reloj ◔`, container `maxSlots`/`maxSlotsFormula`, and zero-301 local dev server (`npm run dev`).
+  - **Verified:** **672/672** unit tests passing (`node --test tests/*.test.mjs`), `npm run build` OK (`dist/`), real browser check clean (`0` console errors).
 - **Closed Decisions:**
   - 3-Stage Roadmap: Stage 1 Open Beta (free P2P Core), Stage 2 Paid Pro (System Builder + AFX/VFX + charges/exploding/kh/rollable tables), Stage 3 Subscription (Voice/Music TURN + R2 Cloud).
-  - Side rails host Browse · Read · Act; centered dimmed modals (`z-40`/`z-50`) host Create/Edit (`DESIGN_PRINCIPLES.md`); explicit row templates + visible slots own block width while block inspector owns `Nombre`, `Ubicación`, and `Grosor` (`Normal`/`Compacto`).
+  - Keep only the 4 primitives (`Número`, `Recurso`, `Texto`, `Contenedor`) in the palette; advanced options stay collapsed behind `Opciones avanzadas ▸` (auto-expanded for `Personalizado` blocks) with 100% `.portal`/`.rattle-system.json` backward compat.
 - **Open Risks / Gotchas:**
   - 2 remaining VTT integration bugs from 13th Age stress-test (unpatched): `compendiumView.js:412` throws if item omits `badge`; System modal header stays `"Sistema Genérico"` after `.rattle-system.json` import.
   - Public `0.peerjs.com` broker (~50-200 tables); `workers/vtt-turn/worker.js` needs manual `wrangler deploy`; never set `display: none` on `#dice3dOverlay:not(.is-open)`.
 - **Next Step:**
-  - Fix the 2 remaining System Package/Baúl edge cases (`compendiumView.js:412` missing `badge`, System modal header after `.rattle-system.json` import) and extract `sequenceComposeService.js` from `sequenceService.js` if needed.
+  - Fix the 2 remaining System Package/Baúl edge cases (`compendiumView.js:412`, System modal header).

@@ -2,16 +2,16 @@
    TOKEN SERVICE: FICHAS, INVENTARIO, STATS, HABILIDADES Y VISIBILIDAD
    ========================================================================== */
 
-import { COMPENDIUM_ITEMS } from '../data/compendium.js?v=20261224c1';
+import { COMPENDIUM_ITEMS } from '../data/compendium.js?v=20261224c2';
 import { DriveUrlHelper } from '../utils/driveUrlHelper.js';
-import { Selector } from '../core/selector.js?v=20261224c1';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261224c1';
+import { Selector } from '../core/selector.js?v=20261224c2';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261224c2';
 import {
   DEFAULT_DARKVISION_METERS,
   formatDistance,
   legacyLightPxToMeters,
   resolveTokenDarkvisionMeters
-} from '../utils/lightingModel.js?v=20261224c1';
+} from '../utils/lightingModel.js?v=20261224c2';
 import {
   buildActorTemplateFromToken,
   clampTokenSize,
@@ -20,8 +20,8 @@ import {
   normalizeTemplateStats,
   resolveNextInstanceName,
   resolveStarterItemsInventory
-} from '../utils/tokenTemplateSync.js?v=20261224c1';
-import { resolveMovementAgainstWalls } from '../utils/wallGeometry.js?v=20261224c1';
+} from '../utils/tokenTemplateSync.js?v=20261224c2';
+import { resolveMovementAgainstWalls } from '../utils/wallGeometry.js?v=20261224c2';
 
 export const TokenServiceMethods = {
   selectToken(tokenId, openSheet = true) {
@@ -393,7 +393,7 @@ export const TokenServiceMethods = {
               return {
                 id: b.id,
                 name: b.label,
-                cur: effMax > 0 ? effMax : 0,
+                cur: b.startEmpty ? 0 : (effMax > 0 ? effMax : 0),
                 max: effMax,
                 color: b.color || '#8b5cf6',
                 kind: b.resStyle === 'pips' || b.resStyle === 'bar' ? b.resStyle : effMax > 0 && effMax <= 6 ? 'pips' : 'bar'
@@ -488,7 +488,17 @@ export const TokenServiceMethods = {
     const hpBlk = Selector.getSystemSheetBlocks(this.state).find((b) => b.kind === 'resource' && b.key === 'hp');
     const effMax = hpBlk ? Selector.resolveResourceMax(this.state, tok, hpBlk) : (Number(tok.maxHp) || 999);
     const upper = effMax === 0 ? 999 : Math.max(1, effMax);
-    tok.hp = Math.max(0, Math.min(upper, (Number(tok.hp) || 0) + delta));
+    const d = Math.trunc(Number(delta) || 0);
+    if (d < 0 && (Number(tok.tempHp) || 0) > 0) {
+      const dmg = Math.abs(d);
+      const curTemp = Math.max(0, Math.trunc(Number(tok.tempHp) || 0));
+      const absorbed = Math.min(curTemp, dmg);
+      tok.tempHp = curTemp - absorbed;
+      const rem = dmg - absorbed;
+      tok.hp = Math.max(0, Math.min(upper, (Number(tok.hp) || 0) - rem));
+    } else {
+      tok.hp = Math.max(0, Math.min(upper, (Number(tok.hp) || 0) + d));
+    }
     this.recordEvent('HP_FICHA', `${tok.name}: ${effMax > 0 ? `${tok.hp}/${upper}` : tok.hp}`);
     this.notify();
   },
@@ -589,7 +599,14 @@ export const TokenServiceMethods = {
     const cleanKey = Selector.normalizeStatKey(key);
     if (!tok || !cleanKey) return;
     if (!tok.blockChecks || typeof tok.blockChecks !== 'object') tok.blockChecks = {};
-    tok.blockChecks[cleanKey] = !tok.blockChecks[cleanKey];
+    const blk = Selector.getSystemSheetBlocks(this.state, tok).find((b) => b.key === cleanKey);
+    const maxRanks = blk && Number(blk.checkRanks) === 2 ? 2 : 1;
+    if (maxRanks === 2) {
+      const cur = Selector.getTokenBlockCheckRank(tok, blk);
+      tok.blockChecks[cleanKey] = (cur + 1) % 3;
+    } else {
+      tok.blockChecks[cleanKey] = !tok.blockChecks[cleanKey];
+    }
     this.notify();
   },
 

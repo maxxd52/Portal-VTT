@@ -10,7 +10,7 @@ const {
   buildWallShadowCacheKey,
   getLightingTemperaturePalette,
   computeActiveMapBounds
-} = await import('../js/utils/tabletopMaterial.js?v=20261224c1');
+} = await import('../js/utils/tabletopMaterial.js?v=20261224c2');
 
 test('S1: generateSurfaceGrainPixels produces deterministic, neutral-mean, seamless periodic grain', () => {
   const size = 64;

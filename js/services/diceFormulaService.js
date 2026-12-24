@@ -1,6 +1,6 @@
-import { Dice3DEngine } from './dice3dEngine.js?v=20261224c1';
-import { DEFAULT_DICE_STYLE } from '../core/model.js?v=20261224c1';
-import { Selector } from '../core/selector.js?v=20261224c1';
+import { Dice3DEngine } from './dice3dEngine.js?v=20261224c2';
+import { DEFAULT_DICE_STYLE } from '../core/model.js?v=20261224c2';
+import { Selector } from '../core/selector.js?v=20261224c2';
 
 /**
  * Deck management, arithmetic & formula evaluation, and roll summary methods mixed into DiceServiceMethods.
@@ -142,6 +142,27 @@ export const DiceFormulaServiceMethods = {
         isFumble: outcome.showCrits && hits === 0 && list.some((d) => d.chosen === (isLowPool ? d.sides : 1)),
         outcomeTag: '',
         outcomeTone: '',
+        critLabel: outcome.labels.crit,
+        fumbleLabel: outcome.labels.fumble
+      };
+    }
+
+    if (resultMode === 'rollUnder') {
+      const sum = list.reduce((acc, r) => acc + r.chosen, 0);
+      const total = sum + mod;
+      const hasTarget = opts.target !== undefined && opts.target !== null && Number.isFinite(Number(opts.target));
+      const tgt = hasTarget ? Number(opts.target) : Math.max(1, Number(successThreshold) || 10);
+      const ok = total <= tgt;
+      const baseDetail = single ? `Natural: ${single.chosen}` : `${list.map((d) => d.chosen).join(' + ')}`;
+      const modTxt = mod !== 0 ? (mod > 0 ? ` + ${mod}` : ` − ${Math.abs(mod)}`) : '';
+      return {
+        headline: String(total),
+        detail: `${baseDetail}${modTxt} · ${ok ? '≤' : '>'} ${tgt}`,
+        total,
+        isCrit: Boolean(outcome.showCrits && single && single.chosen === 1),
+        isFumble: Boolean(outcome.showCrits && single && single.chosen === single.sides),
+        outcomeTag: ok ? outcome.labels.success : outcome.labels.fail,
+        outcomeTone: ok ? 'success' : 'fail',
         critLabel: outcome.labels.crit,
         fumbleLabel: outcome.labels.fumble
       };
@@ -324,7 +345,7 @@ export const DiceFormulaServiceMethods = {
       const baseVal = blk && blk.valueMode === 'calc'
         ? Selector.resolveTokenBlockValue(this.state, tok, blk)
         : (Number(stats[def.key]) || 0);
-      const checkBonus = blk && blk.hasCheck && tok?.blockChecks?.[blk.key] ? (Number(blk.checkBonus) || 0) : 0;
+      const checkBonus = blk ? Selector.resolveTokenBlockCheckBonus(this.state, tok, blk) : 0;
       const val = baseVal + checkBonus;
       if (def.key) vars[def.key] = val;
       if (def.alias) vars[def.alias] = val;

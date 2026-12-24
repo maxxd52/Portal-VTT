@@ -2,9 +2,31 @@
    SHEET BLOCKS VIEW: RENDERIZADO POLIMÓRFICO DE 3 BLOQUES (NÚMERO, RECURSO, TEXTO)
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224c1';
-import { Service } from '../core/service.js?v=20261224c1';
-import { buildZoneRows } from '../utils/sheetLayoutModel.js?v=20261224c1';
+import { Selector } from '../core/selector.js?v=20261224c2';
+import { Service } from '../core/service.js?v=20261224c2';
+import { buildZoneRows } from '../utils/sheetLayoutModel.js?v=20261224c2';
+
+function renderClockSvg(cur, max, color) {
+  const segs = Math.max(2, Math.min(12, Math.trunc(Number(max) || 4)));
+  const filled = Math.max(0, Math.min(segs, Math.trunc(Number(cur) || 0)));
+  const r = 13;
+  const cx = 16;
+  const cy = 16;
+  const wedges = [];
+  for (let i = 0; i < segs; i += 1) {
+    const a0 = (-Math.PI / 2) + (i * 2 * Math.PI) / segs;
+    const a1 = (-Math.PI / 2) + ((i + 1) * 2 * Math.PI) / segs;
+    const x0 = (cx + r * Math.cos(a0)).toFixed(2);
+    const y0 = (cy + r * Math.sin(a0)).toFixed(2);
+    const x1 = (cx + r * Math.cos(a1)).toFixed(2);
+    const y1 = (cy + r * Math.sin(a1)).toFixed(2);
+    const largeArc = (a1 - a0) > Math.PI ? 1 : 0;
+    const d = `M ${cx} ${cy} L ${x0} ${y0} A ${r} ${r} 0 ${largeArc} 1 ${x1} ${y1} Z`;
+    const fill = i < filled ? color : 'transparent';
+    wedges.push(`<path d="${d}" fill="${fill}" stroke="currentColor" stroke-opacity="0.35" stroke-width="1"/>`);
+  }
+  return `<svg viewBox="0 0 32 32" width="28" height="28" class="w-7 h-7 shrink-0">${wedges.join('')}<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="currentColor" stroke-opacity="0.6" stroke-width="1.3"/></svg>`;
+}
 
 export const SheetBlocksViewMethods = {
   renderSheetBlocksInto(containerEl, rawBlocks, tok, sysCfg, { sumTotal = false, editMode = false, zoneId = '', sheetRows = null } = {}) {
@@ -45,7 +67,7 @@ export const SheetBlocksViewMethods = {
         found = {
           id: blk.id,
           name: blk.label,
-          cur: effMax > 0 ? effMax : 0,
+          cur: blk.startEmpty ? 0 : (effMax > 0 ? effMax : 0),
           max: effMax,
           color: blk.color || '#8b5cf6',
           kind: blk.resStyle === 'pips' || blk.resStyle === 'bar' ? blk.resStyle : effMax > 0 && effMax <= 6 ? 'pips' : 'bar'
@@ -85,12 +107,16 @@ export const SheetBlocksViewMethods = {
             ? `1d${val}`
             : (sysCfg.rollFormula || '1d20+@stat');
         const showFormulaHint = canRoll && subSpan >= 8;
-        const isChecked = Boolean(blk.hasCheck && tok.blockChecks?.[blk.key]);
-        const checkBonus = Number(blk.checkBonus) || 0;
+        const checkRank = Selector.getTokenBlockCheckRank(tok, blk);
+        const checkBonus = Selector.resolveTokenBlockCheckBonus(Service.state, tok, blk);
+        const checkLabel = checkRank === 2 ? 'Pericia ×2' : checkRank === 1 ? 'Competencia' : 'Sin marca';
+        const checkDotSvg = checkRank === 2
+          ? '<circle cx="8" cy="8" r="6.2"/><circle cx="8" cy="8" r="3.8"/><circle cx="8" cy="8" r="1.8" fill="currentColor" stroke="none"/>'
+          : `<circle cx="8" cy="8" r="5"/>${checkRank === 1 ? '<circle cx="8" cy="8" r="2.4" fill="currentColor" stroke="none"/>' : ''}`;
         const checkDotHtml = blk.hasCheck
-          ? `<button type="button" data-blk-toggle-check="${esc(blk.key)}" class="w-4 h-4 rounded-full flex items-center justify-center shrink-0 transition-colors ${isChecked ? 'bg-violet-500/30 text-violet-300' : 'opacity-45 hover:opacity-90'}" title="Marca / Competencia (${checkBonus >= 0 ? `+${checkBonus}` : checkBonus})"><svg class="w-2.5 h-2.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="8" r="5"/>${isChecked ? '<circle cx="8" cy="8" r="2.4" fill="currentColor" stroke="none"/>' : ''}</svg></button>`
+          ? `<button type="button" data-blk-toggle-check="${esc(blk.key)}" class="w-4 h-4 rounded-full flex items-center justify-center shrink-0 transition-colors ${checkRank > 0 ? 'bg-violet-500/30 text-violet-300' : 'opacity-45 hover:opacity-90'}" title="${checkLabel} (${checkBonus >= 0 ? `+${checkBonus}` : checkBonus})"><svg class="w-2.5 h-2.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8">${checkDotSvg}</svg></button>`
           : '';
-        const checkBadgeHtml = isChecked && checkBonus !== 0
+        const checkBadgeHtml = checkRank > 0 && checkBonus !== 0
           ? `<span class="text-[9.5px] font-mono-tech text-violet-300 font-semibold shrink-0">${checkBonus >= 0 ? `+${checkBonus}` : checkBonus}</span>`
           : '';
 
@@ -200,7 +226,8 @@ export const SheetBlocksViewMethods = {
         const maxPips = subSpan >= 8 ? 16 : 8;
         const pipShape = ['circle', 'square', 'diamond'].includes(blk.pipShape) ? blk.pipShape : 'circle';
         const pipStates = [1, 2, 3].includes(Number(blk.pipStates)) ? Number(blk.pipStates) : 1;
-        const usePips = max > 0 && style !== 'counter' && max <= maxPips && (style === 'pips' || (style === 'auto' && !isHp && max <= 6));
+        const isClock = max > 0 && style === 'clock';
+        const usePips = max > 0 && style !== 'counter' && !isClock && max <= maxPips && (style === 'pips' || (style === 'auto' && !isHp && max <= 6));
         const isCounter = max === 0 || style === 'counter';
         const pipsSource = isHp ? tok.hpPips : resObj?.pips;
         const displayCur = usePips && pipStates > 1 && Array.isArray(pipsSource)
@@ -260,6 +287,14 @@ export const SheetBlocksViewMethods = {
             return `<button type="button" data-blk-res-pip="${esc(blk.id)}:${idx}:${pipStates}" class="${shapeCls} border inline-flex items-center justify-center transition-transform hover:scale-110 overflow-hidden" style="border-color:${color}; ${fillStyle}" title="${titleText}">${innerHtml}</button>`;
           }).join('');
           bodyHtml = `<div class="flex flex-wrap items-center ${pipShape === 'diamond' ? 'gap-1.5' : 'gap-1'} pt-0.5">${dots}</div>`;
+        } else if (isClock) {
+          bodyHtml = `
+            <div class="flex items-center justify-center gap-1.5">
+              <button type="button" data-blk-res-delta="${esc(blk.id)}:-1" class="portal-btn portal-panel w-5 h-5 p-0 rounded-full flex items-center justify-center shrink-0" aria-label="Restar"><svg class="w-2.5 h-2.5" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3.5 8h9" /></svg></button>
+              <button type="button" data-blk-res-clock="${esc(blk.id)}" data-blk-res-delta="${esc(blk.id)}:1" class="inline-flex items-center justify-center rounded-full hover:scale-105 transition-transform" title="Avanzar reloj (${cur}/${max})">${renderClockSvg(cur, max, color)}</button>
+              <button type="button" data-blk-res-delta="${esc(blk.id)}:1" class="portal-btn portal-panel w-5 h-5 p-0 rounded-full flex items-center justify-center shrink-0" aria-label="Sumar"><svg class="w-2.5 h-2.5" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" /></svg></button>
+            </div>
+          `;
         } else {
           bodyHtml = `
             <div class="flex items-center justify-between gap-1">
@@ -272,7 +307,11 @@ export const SheetBlocksViewMethods = {
           `;
         }
 
-        const rightReadout = max === 0
+        const tempVal = isHp ? Math.max(0, Number(tok.tempHp) || 0) : Math.max(0, Number(resObj?.temp) || 0);
+        const tempBadgeHtml = blk.hasTemp
+          ? `<input type="number" data-blk-res-temp="${esc(blk.id)}" value="${tempVal > 0 ? tempVal : ''}" placeholder="+0" min="0" max="999" class="portal-num-input w-9 px-1 py-0 text-center text-[9.5px] font-semibold tabular-nums rounded bg-sky-500/15 text-sky-300 border border-sky-400/30 outline-none shrink-0" title="Temporal / Escudo (absorbe daño primero)" />`
+          : '';
+        const baseReadout = max === 0
           ? '<span class="text-[9px] opacity-55 shrink-0">libre</span>'
           : blk.editableMax && blk.maxMode === 'fixed'
             ? `<div class="flex items-center gap-0.5 text-[10px] font-semibold tabular-nums shrink-0">
@@ -280,6 +319,9 @@ export const SheetBlocksViewMethods = {
                 <input type="number" data-blk-res-max="${esc(blk.id)}" value="${max}" min="1" max="999" class="portal-num-input w-7 text-right bg-transparent outline-none" title="Máximo" />
               </div>`
             : `<span class="text-[10px] font-semibold tabular-nums opacity-85 shrink-0">${displayCur}/${max}</span>`;
+        const rightReadout = tempBadgeHtml
+          ? `<div class="flex items-center gap-1 shrink-0">${baseReadout}${tempBadgeHtml}</div>`
+          : baseReadout;
 
         const canRollRes = blk.rollMode === 'custom' && blk.formula;
         const resNameHtml = canRollRes
@@ -287,7 +329,7 @@ export const SheetBlocksViewMethods = {
           : `<span class="text-[10px] font-medium truncate" title="${esc(blk.label)} · @${esc(blk.key)}">${esc(blk.label)}</span>`;
 
         if (singleLineRes) {
-          const bgFillHtml = !isCounter && !usePips && max > 0
+          const bgFillHtml = !isCounter && !usePips && !isClock && max > 0
             ? `<div class="portal-res-bg-fill" style="width:${pct}%; background:${color};"></div>`
             : '';
           return `
@@ -441,7 +483,16 @@ export const SheetBlocksViewMethods = {
         const addBtnHtml = isGm
           ? `<button type="button" data-container-add="${esc(blk.id)}" class="portal-btn w-5 h-5 p-0 rounded-md flex items-center justify-center opacity-70 hover:opacity-100" title="Nuevo complemento aquí"><svg class="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3.5v9M3.5 8h9"/></svg></button>`
           : '';
-        const rightMetaHtml = `<div class="flex items-center gap-1 shrink-0">${rechargeBtnHtml}${groupBtnHtml}${activeOnlyBtnHtml}${addBtnHtml}<span class="text-[9.5px] font-mono-tech font-semibold px-1.5 py-0.5 rounded-full bg-white/10 opacity-75 shrink-0">${itemCount}</span></div>`;
+        const maxSlots = Selector.resolveContainerMaxSlots(evalState, tok, blk);
+        const isOverSlots = maxSlots > 0 && itemCount > maxSlots;
+        const countText = maxSlots > 0 ? `${itemCount}/${maxSlots}` : String(itemCount);
+        const countCls = isOverSlots ? 'bg-rose-500/25 text-rose-300' : 'bg-white/10 opacity-75';
+        const countTitle = isOverSlots
+          ? `Sobrecarga (${itemCount}/${maxSlots} ranuras)`
+          : maxSlots > 0
+            ? `${itemCount} de ${maxSlots} ranuras`
+            : '';
+        const rightMetaHtml = `<div class="flex items-center gap-1 shrink-0">${rechargeBtnHtml}${groupBtnHtml}${activeOnlyBtnHtml}${addBtnHtml}<span class="text-[9.5px] font-mono-tech font-semibold px-1.5 py-0.5 rounded-full ${countCls} shrink-0"${countTitle ? ` title="${esc(countTitle)}"` : ''}>${countText}</span></div>`;
         const headerHtml = blk.collapsible
           ? `<div class="w-full flex items-center justify-between gap-1.5">
               <button type="button" data-container-toggle="${esc(blk.id)}" class="flex-1 min-w-0 flex items-center gap-1.5 text-left hover:opacity-85">${chevronSvg}<span class="text-[11px] font-semibold truncate">${esc(blk.label)}</span></button>
@@ -569,7 +620,7 @@ export const SheetBlocksViewMethods = {
         const blk = blocks.find((b) => b.id === btn.dataset.blkRollNum);
         if (!blk || blk.rollMode === 'none') return;
         const val = Selector.resolveTokenBlockValue(evalState, tok, blk);
-        const checkExtra = blk.hasCheck && tok.blockChecks?.[blk.key] ? (Number(blk.checkBonus) || 0) : 0;
+        const checkExtra = Selector.resolveTokenBlockCheckBonus(evalState, tok, blk);
         const isDie = blk.valueMode === 'die';
         const roll = Service.rollSheetCheck(
           tok,
@@ -595,7 +646,8 @@ export const SheetBlocksViewMethods = {
         const usedFormula = isInit && !blk.formula ? Service.getSystemInitiativeFormula() : (blk.formula || '1d20');
         const roll = Service.rollSheetCheck(tok, `${tok.name} · ${blk.label}`, 0, usedFormula, {
           resultMode: blk.resultMode,
-          successThreshold: blk.successThreshold
+          successThreshold: blk.successThreshold,
+          target: blk.resultMode === 'rollUnder' ? (Number(blk.successThreshold) || 10) : undefined
         });
         if (isInit && roll && Service.state.combat?.active && sysCfg.autoInitiative !== false) {
           Service.setTokenInitiative(tok.id, roll.total, roll.isDeckRoll ? roll.headline : '');
@@ -697,6 +749,13 @@ export const SheetBlocksViewMethods = {
         } else {
           Service.setTokenResourceValue(tok.id, id, inp.value);
         }
+      });
+    });
+    containerEl.querySelectorAll('[data-blk-res-temp]').forEach((inp) => {
+      inp.addEventListener('change', () => {
+        const id = inp.dataset.blkResTemp;
+        const blk = blocks.find((b) => b.id === id);
+        Service.setTokenResourceTemp(tok.id, blk?.key === 'hp' ? 'hp' : id, inp.value);
       });
     });
     containerEl.querySelectorAll('[data-blk-res-pip]').forEach((btn) => {

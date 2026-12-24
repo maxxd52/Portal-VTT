@@ -2,10 +2,10 @@
    SCENE PREVIEW DRAW: RENDER VISUAL DE GRILLA, TOKEN DE PRUEBA Y LUZ EN PREVIEW
    ========================================================================== */
 
-import { fillFogMist } from './fogShader.js?v=20261224c1';
-import { computeMapContentBounds, drawGridOverlay, normalizeGridConfig } from './gridGeometry.js?v=20261224c1';
-import { formatDistance, metersToPixels } from './lightingModel.js?v=20261224c1';
-import { isWallDoor, isWallSecretDoor, normalizeWallKind } from './wallGeometry.js?v=20261224c1';
+import { fillFogMist } from './fogShader.js?v=20261224c2';
+import { computeMapContentBounds, drawGridOverlay, normalizeGridConfig } from './gridGeometry.js?v=20261224c2';
+import { formatDistance, metersToPixels } from './lightingModel.js?v=20261224c2';
+import { isWallDoor, isWallSecretDoor, normalizeWallKind } from './wallGeometry.js?v=20261224c2';
 
 function drawWorldWalls(ctx, walls, invZoom) {
   for (const w of walls || []) {

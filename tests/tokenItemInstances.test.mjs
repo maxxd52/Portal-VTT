@@ -5,11 +5,11 @@ if (!globalThis.window) {
   globalThis.window = { location: { search: '' }, innerWidth: 1280, innerHeight: 720 };
 }
 
-const { createInitialState } = await import('../js/core/model.js?v=20261224c1');
-const { Service } = await import('../js/core/service.js?v=20261224c1');
-const { getTokenEquippedLightMeters, resolveTokenLightMeters } = await import('../js/utils/lightingModel.js?v=20261224c1');
-const { SheetInventoryViewMethods } = await import('../js/ui/sheetInventoryView.js?v=20261224c1');
-const { CompendiumViewMethods } = await import('../js/ui/compendiumView.js?v=20261224c1');
+const { createInitialState } = await import('../js/core/model.js?v=20261224c2');
+const { Service } = await import('../js/core/service.js?v=20261224c2');
+const { getTokenEquippedLightMeters, resolveTokenLightMeters } = await import('../js/utils/lightingModel.js?v=20261224c2');
+const { SheetInventoryViewMethods } = await import('../js/ui/sheetInventoryView.js?v=20261224c2');
+const { CompendiumViewMethods } = await import('../js/ui/compendiumView.js?v=20261224c2');
 
 function setupToken() {
   Service.cancelAllTokenGlides();

@@ -2,16 +2,16 @@
    SCENERY SERVICE: MAP LIGHTS, MAP ZONES & SCENERY SELECTION
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224c1';
-import { normalizeMapLight } from '../utils/lightingModel.js?v=20261224c1';
+import { Selector } from '../core/selector.js?v=20261224c2';
+import { normalizeMapLight } from '../utils/lightingModel.js?v=20261224c2';
 import {
   MAX_PLAYER_TEMPLATES_PER_SCENE,
   buildTacticalTemplateZoneSpec,
   canEditMapZone,
   normalizeMapZone,
   translateMapZone
-} from '../utils/mapZoneModel.js?v=20261224c1';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261224c1';
+} from '../utils/mapZoneModel.js?v=20261224c2';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261224c2';
 
 export const SceneryServiceMethods = {
   addMapLight(x, y, opts = {}) {

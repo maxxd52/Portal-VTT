@@ -2,8 +2,8 @@
    MAP TILES VIEW: 2-LAYER TILE RENDERER, ROOF AUTO-FADE & SELECTOR HANDLES
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224c1';
-import { Service } from '../core/service.js?v=20261224c1';
+import { Selector } from '../core/selector.js?v=20261224c2';
+import { Service } from '../core/service.js?v=20261224c2';
 import {
   ROOF_FADE_OPACITY,
   computeRoofFadeState,
@@ -15,7 +15,7 @@ import {
   rotateMapTileTowardPoint,
   sortMapTilesForRender,
   translateMapTile
-} from '../utils/mapTileModel.js?v=20261224c1';
+} from '../utils/mapTileModel.js?v=20261224c2';
 
 export const MapTilesViewMethods = {
   renderMapTiles(state) {

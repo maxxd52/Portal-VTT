@@ -2,10 +2,10 @@
    SHEET INVENTORY VIEW: INVENTARIO, LECTURA DE DETALLE Y DRAG & DROP
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224c1';
-import { Service } from '../core/service.js?v=20261224c1';
-import { buildSequenceFlowSummary } from '../utils/sequenceSummaryModel.js?v=20261224c1';
-import { normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261224c1';
+import { Selector } from '../core/selector.js?v=20261224c2';
+import { Service } from '../core/service.js?v=20261224c2';
+import { buildSequenceFlowSummary } from '../utils/sequenceSummaryModel.js?v=20261224c2';
+import { normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261224c2';
 
 export const SheetInventoryViewMethods = {
   inspectingInvTokenId: null,

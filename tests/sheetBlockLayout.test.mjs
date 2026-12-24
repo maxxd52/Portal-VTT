@@ -19,8 +19,8 @@ globalThis.localStorage = globalThis.localStorage || {
   }
 };
 
-const { Selector } = await import('../js/core/selector.js?v=20261224c1');
-const { Service } = await import('../js/core/service.js?v=20261224c1');
+const { Selector } = await import('../js/core/selector.js?v=20261224c2');
+const { Service } = await import('../js/core/service.js?v=20261224c2');
 const {
   BAND_LAYOUT_SPANS,
   applyVisualBlockDrop,
@@ -30,7 +30,7 @@ const {
   normalizeBandLayout,
   setBandLayout,
   ungroupBand
-} = await import('../js/utils/sheetLayoutModel.js?v=20261224c1');
+} = await import('../js/utils/sheetLayoutModel.js?v=20261224c2');
 
 test('resolveBlockSize supports 1/4, 1/3, 1/2, 2/3, 1/1 and legacy span values', () => {
   assert.equal(Selector.resolveBlockSize({ kind: 'number', size: '1/4' }), '1/4');
@@ -306,7 +306,7 @@ const {
   moveZoneRowOrder,
   removeZoneRow,
   moveBlockToSlot
-} = await import('../js/utils/sheetLayoutModel.js?v=20261224c1');
+} = await import('../js/utils/sheetLayoutModel.js?v=20261224c2');
 
 test('ROW_LAYOUT_SPANS includes 100 and 25-25-25-25 templates and buildZoneRows packs legacy blocks cleanly', () => {
   assert.deepEqual(ROW_LAYOUT_SPANS['100'], [12]);

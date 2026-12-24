@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { resolveLocalDiceLandingZone } = await import('../js/utils/diceLayoutModel.js?v=20261224c1');
+const { resolveLocalDiceLandingZone } = await import('../js/utils/diceLayoutModel.js?v=20261224c2');
 
 test('places local dice tightly above card on desktop', () => {
   const res = resolveLocalDiceLandingZone({

@@ -1,8 +1,8 @@
-import { Dice3DEngine } from './dice3dEngine.js?v=20261224c1';
-import { DiceFormulaServiceMethods } from './diceFormulaService.js?v=20261224c1';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261224c1';
-import { DEFAULT_DICE_STYLE } from '../core/model.js?v=20261224c1';
-import { parseFormulaToHand } from '../utils/armedRollModel.js?v=20261224c1';
+import { Dice3DEngine } from './dice3dEngine.js?v=20261224c2';
+import { DiceFormulaServiceMethods } from './diceFormulaService.js?v=20261224c2';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261224c2';
+import { DEFAULT_DICE_STYLE } from '../core/model.js?v=20261224c2';
+import { parseFormulaToHand } from '../utils/armedRollModel.js?v=20261224c2';
 
 /**
  * Dice hand, style, rolling & private/public visibility methods mixed into Service.
@@ -267,7 +267,7 @@ export const DiceServiceMethods = {
   },
 
   setDiceResultMode(mode) {
-    const valid = ['sum', 'each', 'max', 'min', 'success'];
+    const valid = ['sum', 'each', 'max', 'min', 'success', 'rollUnder'];
     if (!valid.includes(mode)) return;
     this.state.dice.resultMode = mode;
     const last = this.state.dice.lastRoll;
@@ -277,7 +277,7 @@ export const DiceServiceMethods = {
       const diceList = Array.isArray(last.dice) && last.dice.length > 0
         ? last.dice
         : [{ sides: last.sides, chosen: last.chosen }];
-      const summary = this.computeRollSummary(diceList, last.mod, mode, thr);
+      const summary = this.computeRollSummary(diceList, last.mod, mode, thr, { target: last.target });
       last.total = summary.total;
       last.headline = summary.headline;
       last.isCrit = summary.isCrit;

@@ -298,9 +298,9 @@ test('UX Audit (Items 1, 2, 6, 7): GM Screen removes redundant settings gear & h
 });
 
 test('UX Audit (Items 3 & 4): GM Screen clocks, notes, and tables follow Law 1 (+/Editar toggle purple + local draft + Guardar)', async () => {
-  const { Service: TaggedService } = await import('../js/core/service.js?v=20261224c1');
-  const { GmScreenViewMethods } = await import('../js/ui/gmScreenView.js?v=20261224c1');
-  const { GmScreenWidgetsViewMethods } = await import('../js/ui/gmScreenWidgetsView.js?v=20261224c1');
+  const { Service: TaggedService } = await import('../js/core/service.js?v=20261224c2');
+  const { GmScreenViewMethods } = await import('../js/ui/gmScreenView.js?v=20261224c2');
+  const { GmScreenWidgetsViewMethods } = await import('../js/ui/gmScreenWidgetsView.js?v=20261224c2');
 
   TaggedService.state = createInitialState();
   TaggedService.state.role = 'gm';

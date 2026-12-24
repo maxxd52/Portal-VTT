@@ -19,8 +19,8 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261224c1');
-const { Service } = await import('../js/core/service.js?v=20261224c1');
+const { createInitialState } = await import('../js/core/model.js?v=20261224c2');
+const { Service } = await import('../js/core/service.js?v=20261224c2');
 
 const {
   isUvttFileName,
@@ -28,7 +28,7 @@ const {
   inferUvttAmbient,
   parseUvttDataUrl,
   parseUvttMap
-} = await import('../js/utils/uvttImporter.js?v=20261224c1');
+} = await import('../js/utils/uvttImporter.js?v=20261224c2');
 
 function resetServiceState(role = 'gm', isHostGm = role === 'gm') {
   Service.cancelAllTokenGlides();

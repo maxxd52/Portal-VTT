@@ -2,11 +2,11 @@
    SYSTEM SERVICE: PRESETS, REGLAS DEL PORTAL Y CONSTRUCTOR DE PESTAÑAS/ATRIBUTOS
    ========================================================================== */
 
-import { DEFAULT_STATUS_DEFS, SYSTEM_PRESETS } from '../core/model.js?v=20261224c1';
-import { Selector } from '../core/selector.js?v=20261224c1';
-import { createDefaultGmScreen } from '../data/gmScreenPresets.js?v=20261224c1';
-import { DEFAULT_VISION_CONFIG, normalizeVisionConfig } from '../utils/lightingModel.js?v=20261224c1';
-import { buildSystemPackage, parseSystemPackage } from '../utils/systemPackageModel.js?v=20261224c1';
+import { DEFAULT_STATUS_DEFS, SYSTEM_PRESETS } from '../core/model.js?v=20261224c2';
+import { Selector } from '../core/selector.js?v=20261224c2';
+import { createDefaultGmScreen } from '../data/gmScreenPresets.js?v=20261224c2';
+import { DEFAULT_VISION_CONFIG, normalizeVisionConfig } from '../utils/lightingModel.js?v=20261224c2';
+import { buildSystemPackage, parseSystemPackage } from '../utils/systemPackageModel.js?v=20261224c2';
 import {
   addZoneRow,
   applyVisualBlockDrop,
@@ -19,8 +19,8 @@ import {
   setZoneRowLayout,
   ungroupBand,
   updateZoneRowMeta
-} from '../utils/sheetLayoutModel.js?v=20261224c1';
-import { BUILTIN_SYSTEM_PACKAGES } from '../data/systemPackages.js?v=20261224c1';
+} from '../utils/sheetLayoutModel.js?v=20261224c2';
+import { BUILTIN_SYSTEM_PACKAGES } from '../data/systemPackages.js?v=20261224c2';
 
 const SYSTEM_LIBRARY_STORAGE_KEY = 'portal_vtt_system_library_v1';
 
@@ -528,6 +528,8 @@ export const SystemServiceMethods = {
       block.suffix = String(effOpts.suffix || '');
       block.hasCheck = Boolean(effOpts.hasCheck);
       block.checkBonus = Number(effOpts.checkBonus) || 0;
+      block.checkFormula = String(effOpts.checkFormula || '').trim().slice(0, 80);
+      block.checkRanks = Number(effOpts.checkRanks) === 2 ? 2 : 1;
       block.resultMode = effOpts.resultMode || 'inherit';
       block.successThreshold = Number(effOpts.successThreshold) || 6;
       block.isInitiative = Boolean(effOpts.isInitiative);
@@ -539,7 +541,9 @@ export const SystemServiceMethods = {
       block.maxFormula = String(effOpts.maxFormula || '');
       block.editableMax = Boolean(effOpts.editableMax);
       block.color = String(effOpts.color || '#8b5cf6');
-      block.resStyle = effOpts.resStyle || 'auto';
+      block.resStyle = ['auto', 'bar', 'pips', 'counter', 'clock'].includes(effOpts.resStyle) ? effOpts.resStyle : 'auto';
+      block.hasTemp = Boolean(effOpts.hasTemp);
+      block.startEmpty = Boolean(effOpts.startEmpty);
       block.rollMode = effOpts.rollMode === 'custom' ? 'custom' : 'none';
       block.formula = String(effOpts.formula || '');
       block.resultMode = effOpts.resultMode || 'inherit';
@@ -553,7 +557,7 @@ export const SystemServiceMethods = {
             tok.resources.push({
               id,
               name: label,
-              cur: effMax > 0 ? effMax : 0,
+              cur: block.startEmpty ? 0 : (effMax > 0 ? effMax : 0),
               max: effMax,
               color: block.color,
               kind: block.resStyle === 'pips' || block.resStyle === 'bar' ? block.resStyle : effMax > 0 && effMax <= 6 ? 'pips' : 'bar'
@@ -565,6 +569,8 @@ export const SystemServiceMethods = {
       block.collapsible = effOpts.collapsible !== false;
       block.compact = Boolean(effOpts.compact);
       block.placeholder = String(effOpts.placeholder || '');
+      block.maxSlots = Math.max(0, Math.min(999, Math.trunc(Number(effOpts.maxSlots) || 0)));
+      block.maxSlotsFormula = String(effOpts.maxSlotsFormula || '').trim().slice(0, 80);
     } else {
       block.textMode = ['input', 'fixed', 'select', 'tags'].includes(effOpts.textMode) ? effOpts.textMode : 'input';
       block.fixedText = String(effOpts.fixedText || '');
@@ -626,6 +632,8 @@ export const SystemServiceMethods = {
       updated.collapsible = updated.collapsible !== false;
       updated.compact = Boolean(updated.compact);
       updated.placeholder = String(updated.placeholder || '');
+      updated.maxSlots = Math.max(0, Math.min(999, Math.trunc(Number(updated.maxSlots) || 0)));
+      updated.maxSlotsFormula = String(updated.maxSlotsFormula || '').trim().slice(0, 80);
     }
     if (updated.kind === 'text') {
       updated.textMode = ['input', 'fixed', 'select', 'tags'].includes(updated.textMode) ? updated.textMode : 'input';
@@ -655,6 +663,8 @@ export const SystemServiceMethods = {
       updated.suffix = String(updated.suffix || '').trim().slice(0, 6);
       updated.hasCheck = Boolean(updated.hasCheck);
       updated.checkBonus = Math.max(-99, Math.min(99, Math.trunc(Number(updated.checkBonus) || 0)));
+      updated.checkFormula = String(updated.checkFormula || '').trim().slice(0, 80);
+      updated.checkRanks = Number(updated.checkRanks) === 2 ? 2 : 1;
       updated.resultMode = updated.resultMode || 'inherit';
       updated.successThreshold = Math.max(1, Math.min(100, Math.round(Number(updated.successThreshold) || 6)));
       updated.isInitiative = Boolean(updated.isInitiative);
@@ -676,7 +686,9 @@ export const SystemServiceMethods = {
         updated.max = Math.max(1, Math.min(999, rawMax > 0 ? rawMax : 4));
       }
       updated.editableMax = Boolean(updated.editableMax);
-      updated.resStyle = ['auto', 'bar', 'pips', 'counter'].includes(updated.resStyle) ? updated.resStyle : 'auto';
+      updated.resStyle = ['auto', 'bar', 'pips', 'counter', 'clock'].includes(updated.resStyle) ? updated.resStyle : 'auto';
+      updated.hasTemp = Boolean(updated.hasTemp);
+      updated.startEmpty = Boolean(updated.startEmpty);
       updated.pipShape = ['circle', 'square', 'diamond'].includes(updated.pipShape) ? updated.pipShape : 'circle';
       updated.pipStates = [1, 2, 3].includes(Number(updated.pipStates)) ? Number(updated.pipStates) : 1;
       updated.rollMode = updated.rollMode === 'custom' ? 'custom' : 'none';
@@ -1062,20 +1074,25 @@ export const SystemServiceMethods = {
         ? (val !== 0 ? `1d${dieSides}${val >= 0 ? `+${val}` : val}` : `1d${dieSides}`)
         : String(cfg.rollFormula || '1d20+@stat');
     const outcome = Selector.getSystemOutcomeConfig(this.state);
-    const usesRollUnderTarget = outcome.outcomeRule === 'low' && !/@stat\b/i.test(raw) && dieSides <= 0;
-    const resolved = raw
-      .replace(/\+\s*@stat(?![a-z0-9_])/gi, val >= 0 ? `+${val}` : String(val))
-      .replace(/@stat(?=d\d+)|@stat(?![a-z0-9_])/gi, String(val))
-      .replace(/\+\-/g, '-');
     const effMode = rollOpts?.resultMode && rollOpts.resultMode !== 'inherit'
       ? rollOpts.resultMode
       : (cfg.resultMode || 'inherit');
+    const isRollUnderMode = effMode === 'rollUnder';
+    const rawForResolve = isRollUnderMode && !customFormula && dieSides <= 0
+      ? raw.replace(/[+-]\s*@stat\b/gi, '').replace(/@stat\b/gi, '').trim() || '1d20'
+      : raw;
+    const usesRollUnderTarget = (isRollUnderMode || (outcome.outcomeRule === 'low' && !/@stat\b/i.test(rawForResolve))) && dieSides <= 0;
+    const resolved = rawForResolve
+      .replace(/\+\s*@stat(?![a-z0-9_])/gi, val >= 0 ? `+${val}` : String(val))
+      .replace(/@stat(?=d\d+)|@stat(?![a-z0-9_])/gi, String(val))
+      .replace(/\+\-/g, '-');
     const effThr = Number(rollOpts?.successThreshold) || cfg.successThreshold || 6;
+    const targetVal = rollOpts?.target !== undefined ? Number(rollOpts.target) : (usesRollUnderTarget ? val : undefined);
     if (rollOpts?.immediate) {
       return this.rollFormula(resolved, tok, label, '', {
         resultMode: effMode,
         successThreshold: effThr,
-        target: usesRollUnderTarget ? val : undefined
+        target: targetVal
       });
     }
     return this.armFormulaToHand(resolved, tok, {
@@ -1083,7 +1100,7 @@ export const SystemServiceMethods = {
       label,
       resultMode: effMode,
       successThreshold: effThr,
-      target: usesRollUnderTarget ? val : undefined
+      target: targetVal
     });
   },
 

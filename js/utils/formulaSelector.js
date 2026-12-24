@@ -298,6 +298,29 @@ export const FormulaSelectorMethods = {
     return this.evaluateArithmeticExpr(expr);
   },
 
+  getTokenBlockCheckRank(tok, rawBlk) {
+    const blk = this.normalizeSheetBlock(rawBlk);
+    if (!tok || !blk || !blk.hasCheck) return 0;
+    const maxRanks = Number(blk.checkRanks) === 2 ? 2 : 1;
+    const raw = tok.blockChecks?.[blk.key];
+    if (raw === true) return 1;
+    if (typeof raw === 'number' && Number.isFinite(raw)) {
+      return Math.max(0, Math.min(maxRanks, Math.trunc(raw)));
+    }
+    return 0;
+  },
+
+  resolveTokenBlockCheckBonus(state, tok, rawBlk) {
+    const blk = this.normalizeSheetBlock(rawBlk);
+    const rank = this.getTokenBlockCheckRank(tok, blk);
+    if (!tok || !blk || rank <= 0) return 0;
+    const expr = String(blk.checkFormula || '').trim();
+    const unit = expr
+      ? this.evaluateTokenFormula(state, tok, expr, blk.key || blk.id || '')
+      : (Number(blk.checkBonus) || 0);
+    return unit * rank;
+  },
+
   resolveTokenBlockValue(state, tok, rawBlk, visited = new Set()) {
     const blk = this.normalizeSheetBlock(rawBlk);
     if (!tok || !blk) return 0;
@@ -323,6 +346,16 @@ export const FormulaSelectorMethods = {
     }
     const selfKey = String(blk.key || blk.id || '');
     return this.evaluateTokenFormula(state, tok, blk.calcFormula || '0', selfKey, visited);
+  },
+
+  resolveContainerMaxSlots(state, tok, rawBlk) {
+    const blk = this.normalizeSheetBlock(rawBlk);
+    if (!blk || blk.kind !== 'container') return 0;
+    const expr = String(blk.maxSlotsFormula || '').trim();
+    if (expr && tok) {
+      return Math.max(0, Math.min(999, Math.trunc(this.evaluateTokenFormula(state, tok, expr, `slots:${blk.id || blk.key || ''}`))));
+    }
+    return Math.max(0, Math.min(999, Math.trunc(Number(blk.maxSlots) || 0)));
   },
 
   resolveResourceMax(state, tok, rawBlk, resObj = null) {

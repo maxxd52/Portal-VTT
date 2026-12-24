@@ -2,8 +2,8 @@
    SHEET SCHEMA SELECTOR: PURE STAT, TAB, BLOCK, STATUS & ITEM NORMALIZATION
    ========================================================================== */
 
-import { DEFAULT_SHEET_SCHEMA, DEFAULT_STATUS_DEFS } from '../core/model.js?v=20261224c1';
-import { BAND_LAYOUT_SPANS, normalizeBandLayout } from './sheetLayoutModel.js?v=20261224c1';
+import { DEFAULT_SHEET_SCHEMA, DEFAULT_STATUS_DEFS } from '../core/model.js?v=20261224c2';
+import { BAND_LAYOUT_SPANS, normalizeBandLayout } from './sheetLayoutModel.js?v=20261224c2';
 
 export const SheetSchemaSelectorMethods = {
   normalizeStatKey(raw) {
@@ -242,6 +242,8 @@ export const SheetSchemaSelectorMethods = {
         suffix: String(blk.suffix || ''),
         hasCheck: Boolean(blk.hasCheck),
         checkBonus: Number(blk.checkBonus) || 0,
+        checkFormula: String(blk.checkFormula || '').trim(),
+        checkRanks: Number(blk.checkRanks) === 2 ? 2 : 1,
         resultMode: blk.resultMode || 'inherit',
         successThreshold: Number(blk.successThreshold) || 6,
         isInitiative: Boolean(blk.isInitiative),
@@ -254,7 +256,7 @@ export const SheetSchemaSelectorMethods = {
         : (Number(blk.max) || 0) === 0
           ? 'free'
           : 'fixed';
-      const resStyle = ['auto', 'bar', 'pips', 'counter'].includes(blk.resStyle) ? blk.resStyle : 'auto';
+      const resStyle = ['auto', 'bar', 'pips', 'counter', 'clock'].includes(blk.resStyle) ? blk.resStyle : 'auto';
       return {
         ...blk,
         ...bandMeta,
@@ -262,6 +264,8 @@ export const SheetSchemaSelectorMethods = {
         maxFormula: String(blk.maxFormula || ''),
         editableMax: blk.editableMax !== undefined ? Boolean(blk.editableMax) : blk.key === 'hp',
         resStyle,
+        hasTemp: Boolean(blk.hasTemp),
+        startEmpty: Boolean(blk.startEmpty),
         rollMode: blk.rollMode === 'custom' ? 'custom' : 'none',
         formula: String(blk.formula || ''),
         resultMode: blk.resultMode || 'inherit',
@@ -277,7 +281,9 @@ export const SheetSchemaSelectorMethods = {
         kind: 'container',
         collapsible: blk.collapsible !== false,
         compact: Boolean(blk.compact),
-        placeholder: String(blk.placeholder || '')
+        placeholder: String(blk.placeholder || ''),
+        maxSlots: Math.max(0, Math.min(999, Math.trunc(Number(blk.maxSlots) || 0))),
+        maxSlotsFormula: String(blk.maxSlotsFormula || '').trim()
       };
     }
     const textMode = ['input', 'fixed', 'select', 'tags'].includes(blk.textMode) ? blk.textMode : 'input';

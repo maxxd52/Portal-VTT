@@ -19,15 +19,15 @@ globalThis.localStorage = globalThis.localStorage || {
   }
 };
 
-const { Selector } = await import('../js/core/selector.js?v=20261224c1');
-const { Service } = await import('../js/core/service.js?v=20261224c1');
+const { Selector } = await import('../js/core/selector.js?v=20261224c2');
+const { Service } = await import('../js/core/service.js?v=20261224c2');
 const {
   buildZoneRows,
   materializeZoneRows,
   moveZoneRowOrder,
   setZoneRowLayout,
   updateZoneRowMeta
-} = await import('../js/utils/sheetLayoutModel.js?v=20261224c1');
+} = await import('../js/utils/sheetLayoutModel.js?v=20261224c2');
 
 test('normalizeSheetBlock normalizes container blocks with collapsible=true, compact=false, placeholder="" and 1/1 size', () => {
   const norm = Selector.normalizeSheetBlock({
@@ -200,8 +200,8 @@ test('SystemService creates/updates container blocks without mutating id/key on 
 
 test('S2-RED: renderSheetBlocksInto renders container blocks, collapsible rows, compact items, and >=7 item filter', async () => {
   const fs = await import('node:fs');
-  const { SheetBlocksViewMethods } = await import('../js/ui/sheetBlocksView.js?v=20261224c1');
-  const { SheetInventoryViewMethods } = await import('../js/ui/sheetInventoryView.js?v=20261224c1');
+  const { SheetBlocksViewMethods } = await import('../js/ui/sheetBlocksView.js?v=20261224c2');
+  const { SheetInventoryViewMethods } = await import('../js/ui/sheetInventoryView.js?v=20261224c2');
 
   assert.equal(typeof SheetInventoryViewMethods.renderItemCollectionInto, 'function');
 
@@ -284,8 +284,8 @@ test('S2-RED: renderSheetBlocksInto renders container blocks, collapsible rows, 
 
 test('S3-RED: BlockInspector & SystemBlockBuilder expose container block UI and row title/collapsible controls', async () => {
   const fs = await import('node:fs');
-  const { BLOCK_BADGES, BlockInspectorViewMethods } = await import('../js/ui/blockInspectorView.js?v=20261224c1');
-  const { SystemBlockBuilderViewMethods } = await import('../js/ui/systemBlockBuilderView.js?v=20261224c1');
+  const { BLOCK_BADGES, BlockInspectorViewMethods } = await import('../js/ui/blockInspectorView.js?v=20261224c2');
+  const { SystemBlockBuilderViewMethods } = await import('../js/ui/systemBlockBuilderView.js?v=20261224c2');
 
   assert.equal(BLOCK_BADGES.container?.name, 'Contenedor');
   assert.match(BLOCK_BADGES.container?.icon || '', /<svg /);

@@ -21,10 +21,10 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261224c1');
-const { Selector } = await import('../js/core/selector.js?v=20261224c1');
-const { Service } = await import('../js/core/service.js?v=20261224c1');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261224c1');
+const { createInitialState } = await import('../js/core/model.js?v=20261224c2');
+const { Selector } = await import('../js/core/selector.js?v=20261224c2');
+const { Service } = await import('../js/core/service.js?v=20261224c2');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261224c2');
 
 test('S3: all side drawers start collapsed by default for both GM and Player roles and syncPlayerRoleState keeps sheet collapsed', () => {
   globalThis.window.location.search = '';

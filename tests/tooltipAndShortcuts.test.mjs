@@ -22,11 +22,11 @@ globalThis.localStorage = globalThis.localStorage || {
 };
 
 const { parseTooltipSpec, computeTooltipPosition, resolveContextualHint } = await import(
-  '../js/utils/tooltipModel.js?v=20261224c1'
+  '../js/utils/tooltipModel.js?v=20261224c2'
 );
-const { createInitialState } = await import('../js/core/model.js?v=20261224c1');
-const { Service } = await import('../js/core/service.js?v=20261224c1');
-const { HudOverlayViewMethods } = await import('../js/ui/hudOverlayView.js?v=20261224c1');
+const { createInitialState } = await import('../js/core/model.js?v=20261224c2');
+const { Service } = await import('../js/core/service.js?v=20261224c2');
+const { HudOverlayViewMethods } = await import('../js/ui/hudOverlayView.js?v=20261224c2');
 
 test('parseTooltipSpec extracts label and trailing shortcut cleanly', () => {
   assert.deepEqual(parseTooltipSpec('Personajes y Fichas [C]'), {

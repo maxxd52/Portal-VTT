@@ -20,9 +20,9 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261224c1');
-const { Service } = await import('../js/core/service.js?v=20261224c1');
-const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261224c1');
+const { createInitialState } = await import('../js/core/model.js?v=20261224c2');
+const { Service } = await import('../js/core/service.js?v=20261224c2');
+const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261224c2');
 
 function resetState(role = 'gm', isHostGm = role === 'gm') {
   Service.cancelAllTokenGlides();
@@ -40,7 +40,7 @@ const {
   groupTacticalTemplatesByOwner,
   getZoneVirtualWallSegments,
   getZoneVirtualLight
-} = await import('../js/utils/mapZoneModel.js?v=20261224c1');
+} = await import('../js/utils/mapZoneModel.js?v=20261224c2');
 
 test('S1: normalizeMapZone preserves backward compatibility and defaults tactical/vision fields', () => {
   const legacy = normalizeMapZone({ id: 'z1', x: 100, y: 120, w: 200, h: 150, tone: 'amber', fx: 'sparks' }, 'bastion');

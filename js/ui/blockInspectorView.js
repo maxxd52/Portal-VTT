@@ -2,8 +2,13 @@
    BLOCK INSPECTOR VIEW: EDITOR POLIMÓRFICO Y DE FÓRMULAS DE BLOQUES
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224c1';
-import { Service } from '../core/service.js?v=20261224c1';
+import { Selector } from '../core/selector.js?v=20261224c2';
+import { Service } from '../core/service.js?v=20261224c2';
+import {
+  getBlockArchetypes,
+  inferBlockArchetype,
+  buildArchetypePatch
+} from '../utils/blockArchetypeModel.js?v=20261224c2';
 
 export const SVG_ICONS = {
   number: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg>',
@@ -146,15 +151,18 @@ export const BlockInspectorViewMethods = {
       ['max', 'Máx (Ventaja)'],
       ['min', 'Mín (Desventaja)'],
       ['each', 'c/u (Individual)'],
-      ['success', 'Éxitos (≥ N)']
+      ['success', 'Éxitos (≥ N)'],
+      ['rollUnder', 'Éxito (≤ valor)']
     ];
+    const showThreshold = rMode === 'success' || (rMode === 'rollUnder' && blk.kind !== 'number');
+    const thrSymbol = rMode === 'rollUnder' ? '≤' : '≥';
     return `
       <div class="flex flex-wrap items-center gap-2">
         <div class="flex items-center gap-1.5 flex-1 min-w-[160px]">
           <select data-blk-edit="resultMode" class="portal-input px-2 py-1 text-[10.5px] flex-1 min-w-0 cursor-pointer">
             ${modeOpts.map(([k, lbl]) => `<option value="${k}" ${rMode === k ? 'selected' : ''}>${lbl}</option>`).join('')}
           </select>
-          ${rMode === 'success' ? `<span class="text-[10px] opacity-65">≥</span><input type="number" data-blk-edit="successThreshold" value="${rThr}" min="1" max="100" class="portal-num-input w-12 py-1 text-center text-[10.5px]" title="Umbral de éxito" />` : ''}
+          ${showThreshold ? `<span class="text-[10px] opacity-65">${thrSymbol}</span><input type="number" data-blk-edit="successThreshold" value="${rThr}" min="1" max="100" class="portal-num-input w-12 py-1 text-center text-[10.5px]" title="Umbral de éxito" />` : ''}
         </div>
         ${
           showInit
@@ -173,6 +181,13 @@ export const BlockInspectorViewMethods = {
     if (!blk) return '';
     const esc = (s) => this.escapeHtml(s);
     const info = BLOCK_BADGES[blk.kind] || BLOCK_BADGES.number;
+    const archetypes = getBlockArchetypes(blk.kind);
+    const inferredArchetype = inferBlockArchetype(blk);
+    const advMap = this.sysInspectorAdvState || {};
+    const hasContainerSlots = blk.kind === 'container' && (Number(blk.maxSlots) > 0 || Boolean(blk.maxSlotsFormula));
+    const isAdvOpen = Object.prototype.hasOwnProperty.call(advMap, blk.id)
+      ? Boolean(advMap[blk.id])
+      : (inferredArchetype === 'custom' || hasContainerSlots);
     const renderSegGroup = (label, colsCls, items, activeVal, attrName) => `
       <div class="flex flex-col gap-1">
         <span class="text-[10.5px] opacity-70">${label}</span>
@@ -183,81 +198,120 @@ export const BlockInspectorViewMethods = {
         </div>
       </div>
     `;
-    let specificHtml = '';
+    const renderArchetypeBar = () => {
+      if (!archetypes.length) return '';
+      const colsCls = archetypes.length === 5 ? 'grid-cols-2 sm:grid-cols-5' : archetypes.length === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3';
+      return `
+        <div class="flex flex-col gap-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10.5px] opacity-70">Arquetipo</span>
+            ${inferredArchetype === 'custom' ? '<span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-semibold" style="background: var(--accent-soft); color: var(--accent-primary);">Personalizado</span>' : ''}
+          </div>
+          <div class="portal-seg grid ${colsCls} gap-0.5 text-[10.5px]">
+            ${archetypes
+              .map((a) => `<button type="button" data-blk-archetype="${esc(a.id)}" class="portal-seg-btn py-1 px-1.5 truncate ${inferredArchetype === a.id ? 'is-active' : ''}" title="${esc(a.hint)}">${esc(a.label)}</button>`)
+              .join('')}
+          </div>
+        </div>
+      `;
+    };
+    const renderAdvSection = (advBodyHtml) => {
+      if (!advBodyHtml) return '';
+      return `
+        <div class="flex flex-col gap-2 pt-1 border-t" style="border-color: var(--hairline);">
+          <button type="button" data-blk-toggle-adv="${esc(blk.id)}" class="flex items-center justify-between text-[10.5px] font-medium opacity-75 hover:opacity-100 py-0.5 cursor-pointer select-none">
+            <span>Opciones avanzadas</span>
+            <span class="text-[10px] opacity-70">${isAdvOpen ? '▾' : '▸'}</span>
+          </button>
+          ${isAdvOpen ? `<div class="flex flex-col gap-2">${advBodyHtml}</div>` : ''}
+        </div>
+      `;
+    };
+    let essentialHtml = '';
+    let advancedHtml = '';
 
     if (blk.kind === 'number') {
       const rm = blk.rollMode || 'base';
       const vm = blk.valueMode || 'manual';
-      specificHtml = `
-        <div class="flex flex-col gap-2">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 items-end">
-            ${renderSegGroup('Valor en la ficha', 'grid-cols-4', [['manual', 'Editable'], ['score', 'Base→Bono'], ['calc', 'Calc (fx)'], ['die', 'Dado']], vm, 'data-blk-valuemode')}
-            <label class="flex flex-col gap-1">
-              <span class="text-[10.5px] opacity-70">Al hacer clic</span>
-              <select data-blk-edit-rollmode="${esc(blk.id)}" class="portal-input px-2.5 py-1.5 text-[11px]">
-                <option value="base" ${rm === 'base' ? 'selected' : ''}>${vm === 'die' ? 'Tira su dado' : 'Tira dado base'}</option>
-                <option value="none" ${rm === 'none' ? 'selected' : ''}>Solo dato (no tira)</option>
-                <option value="custom" ${rm === 'custom' ? 'selected' : ''}>Fórmula propia</option>
-              </select>
-            </label>
-          </div>
-          <div class="portal-subpanel rounded-xl px-2.5 py-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[10.5px]">
-            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-              <input type="checkbox" data-blk-flag="hideValue" ${blk.hideValue ? 'checked' : ''} class="accent-violet-500 cursor-pointer" />
-              <span>Ocultar valor</span>
-            </label>
-            ${
-              !blk.hideValue && vm !== 'die'
-                ? `<label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-                    <input type="checkbox" data-blk-flag="showSign" ${blk.showSign ? 'checked' : ''} class="accent-violet-500 cursor-pointer" />
-                    <span>Signo (+)</span>
-                  </label>`
-                : ''
-            }
-            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-              <input type="checkbox" data-blk-flag="hasCheck" ${blk.hasCheck ? 'checked' : ''} class="accent-violet-500 cursor-pointer" />
-              <span>Marca / Check</span>
-            </label>
-            ${
-              blk.hasCheck
-                ? `<label class="inline-flex items-center gap-1">
-                    <span class="opacity-65">Bono</span>
-                    <input type="number" data-blk-edit="checkBonus" value="${Number(blk.checkBonus) || 0}" min="-99" max="99" class="portal-num-input w-11 py-0.5 text-center text-[10.5px]" />
-                  </label>`
-                : ''
-            }
-            ${
-              !blk.hideValue && vm !== 'die'
-                ? `<label class="inline-flex items-center gap-1 ml-auto">
-                    <span class="opacity-65">Sufijo</span>
-                    <input type="text" data-blk-edit="suffix" maxlength="6" value="${esc(blk.suffix || '')}" placeholder="%, m, ft" class="portal-input w-14 px-1.5 py-0.5 text-[10.5px] text-center" />
-                  </label>`
-                : ''
-            }
-          </div>
-          ${
-            vm === 'score'
+      essentialHtml = `
+        ${
+          blk.hasCheck
+            ? `<div class="portal-subpanel rounded-xl px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
+                <label class="inline-flex items-center gap-1.5">
+                  <span class="opacity-75">Bono de marca</span>
+                  <input type="text" data-blk-edit="checkBonusExpr" value="${esc(blk.checkFormula || String(Number(blk.checkBonus) || 0))}" placeholder="+2 o @prof" class="portal-input w-24 px-2 py-0.5 text-center text-[10.5px] font-mono-tech" title="Número fijo (ej. 2) o fórmula (ej. @prof)" />
+                </label>
+                <div class="inline-flex items-center gap-1.5">
+                  <span class="opacity-65">Niveles</span>
+                  <div class="portal-seg grid grid-cols-2 gap-0.5 text-[10px]">
+                    <button type="button" data-blk-check-ranks="1" class="portal-seg-btn px-2 py-0.5 ${Number(blk.checkRanks) !== 2 ? 'is-active' : ''}" title="1 marca (●)">1 · ●</button>
+                    <button type="button" data-blk-check-ranks="2" class="portal-seg-btn px-2 py-0.5 ${Number(blk.checkRanks) === 2 ? 'is-active' : ''}" title="2 niveles: Competencia (●) y Pericia ×2 (◎)">2 · ◎</button>
+                  </div>
+                </div>
+              </div>`
+            : ''
+        }
+        ${
+          vm === 'score'
+            ? this.renderCalcFormulaEditor(state, {
+                fieldName: 'calcFormula',
+                formulaVal: blk.calcFormula || 'floor((@valor-10)/2)',
+                selfKey: blk.key,
+                titleText: 'Fórmula del bono (usa @valor)',
+                placeholderText: 'Ej: floor((@valor-10)/2)',
+                includeValorChip: true
+              })
+            : vm === 'calc'
               ? this.renderCalcFormulaEditor(state, {
                   fieldName: 'calcFormula',
-                  formulaVal: blk.calcFormula || 'floor((@valor-10)/2)',
+                  formulaVal: blk.calcFormula ?? '',
                   selfKey: blk.key,
-                  titleText: 'Fórmula del bono (usa @valor)',
-                  placeholderText: 'Ej: floor((@valor-10)/2)',
-                  includeValorChip: true
+                  titleText: 'Fórmula de cálculo (solo lectura en ficha)',
+                  placeholderText: 'Ej: 10+@des o floor((@fue-10)/2)'
                 })
-              : vm === 'calc'
-                ? this.renderCalcFormulaEditor(state, {
-                    fieldName: 'calcFormula',
-                    formulaVal: blk.calcFormula ?? '',
-                    selfKey: blk.key,
-                    titleText: 'Fórmula de cálculo (solo lectura en ficha)',
-                    placeholderText: 'Ej: 10+@des o floor((@fue-10)/2)'
-                  })
-                : ''
-          }
-          ${rm === 'custom' ? this.renderFormulaEditor(state, blk, 'Fórmula propia de tirada', `Ej: 2d6+@${blk.key}`, '') : ''}
-          ${rm !== 'none' ? this.renderRollResultOptions(blk, { showInit: true }) : ''}
+              : ''
+        }
+        ${rm === 'custom' ? this.renderFormulaEditor(state, blk, 'Fórmula propia de tirada', `Ej: 2d6+@${blk.key}`, '') : ''}
+      `;
+      advancedHtml = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 items-end">
+          ${renderSegGroup('Valor en la ficha', 'grid-cols-4', [['manual', 'Editable'], ['score', 'Base→Bono'], ['calc', 'Calc (fx)'], ['die', 'Dado']], vm, 'data-blk-valuemode')}
+          <label class="flex flex-col gap-1">
+            <span class="text-[10.5px] opacity-70">Al hacer clic</span>
+            <select data-blk-edit-rollmode="${esc(blk.id)}" class="portal-input px-2.5 py-1.5 text-[11px]">
+              <option value="base" ${rm === 'base' ? 'selected' : ''}>${vm === 'die' ? 'Tira su dado' : 'Tira dado base'}</option>
+              <option value="none" ${rm === 'none' ? 'selected' : ''}>Solo dato (no tira)</option>
+              <option value="custom" ${rm === 'custom' ? 'selected' : ''}>Fórmula propia</option>
+            </select>
+          </label>
         </div>
+        <div class="portal-subpanel rounded-xl px-2.5 py-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[10.5px]">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+            <input type="checkbox" data-blk-flag="hideValue" ${blk.hideValue ? 'checked' : ''} class="accent-violet-500 cursor-pointer" />
+            <span>Ocultar valor</span>
+          </label>
+          ${
+            !blk.hideValue && vm !== 'die'
+              ? `<label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                  <input type="checkbox" data-blk-flag="showSign" ${blk.showSign ? 'checked' : ''} class="accent-violet-500 cursor-pointer" />
+                  <span>Signo (+)</span>
+                </label>`
+              : ''
+          }
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+            <input type="checkbox" data-blk-flag="hasCheck" ${blk.hasCheck ? 'checked' : ''} class="accent-violet-500 cursor-pointer" />
+            <span>Marca / Check</span>
+          </label>
+          ${
+            !blk.hideValue && vm !== 'die'
+              ? `<label class="inline-flex items-center gap-1 ml-auto">
+                  <span class="opacity-65">Sufijo</span>
+                  <input type="text" data-blk-edit="suffix" maxlength="6" value="${esc(blk.suffix || '')}" placeholder="%, m, ft" class="portal-input w-14 px-1.5 py-0.5 text-[10.5px] text-center" />
+                </label>`
+              : ''
+          }
+        </div>
+        ${rm !== 'none' ? this.renderRollResultOptions(blk, { showInit: true }) : ''}
       `;
     } else if (blk.kind === 'resource') {
       const rs = blk.resStyle || 'auto';
@@ -269,72 +323,87 @@ export const BlockInspectorViewMethods = {
       const showsPips = maxMode !== 'free' && effMaxPreview > 0 && effMaxPreview <= maxPipsLim && (rs === 'pips' || (rs === 'auto' && blk.key !== 'hp' && effMaxPreview <= 6));
       const pipShape = blk.pipShape || 'circle';
       const pipStates = [1, 2, 3].includes(Number(blk.pipStates)) ? Number(blk.pipStates) : 1;
-      specificHtml = `
-        <div class="flex flex-col gap-2">
-          ${renderSegGroup('Tope máximo', 'grid-cols-3', [['fixed', 'Fijo'], ['calc', 'Calculado (fx)'], ['free', 'Libre (sin tope)']], maxMode, 'data-blk-maxmode')}
-          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 items-end">
-            ${
-              maxMode === 'fixed'
-                ? `<div class="flex flex-col gap-1">
-                    <span class="text-[10.5px] opacity-70">Máximo</span>
-                    <div class="flex items-center gap-1.5">
-                      <input type="number" data-blk-edit="max" min="1" max="999" value="${Math.max(1, maxVal)}" class="portal-input w-16 px-2 py-1.5 text-[11px] text-center tabular-nums" />
-                      <label class="inline-flex items-center gap-1 text-[10px] opacity-75 cursor-pointer select-none" title="Cada personaje puede ajustar su propio máximo en la ficha">
-                        <input type="checkbox" data-blk-flag="editableMax" ${blk.editableMax ? 'checked' : ''} class="accent-violet-500 cursor-pointer" />
-                        <span>Editable</span>
-                      </label>
-                    </div>
-                  </div>`
-                : ''
-            }
-            <label class="flex flex-col gap-1">
-              <span class="text-[10.5px] opacity-70">Visual</span>
-              <select data-blk-edit="resStyle" class="portal-input px-2 py-1.5 text-[11px]">
-                <option value="auto" ${rs === 'auto' ? 'selected' : ''}>Auto</option>
-                <option value="pips" ${rs === 'pips' ? 'selected' : ''}>Casillas ●</option>
-                <option value="bar" ${rs === 'bar' ? 'selected' : ''}>Barra</option>
-                <option value="counter" ${rs === 'counter' ? 'selected' : ''}>Contador (−/+)</option>
-              </select>
-            </label>
-            <label class="flex items-center justify-between portal-input px-2.5 py-1.5 rounded-lg cursor-pointer">
-              <span class="text-[10.5px] opacity-75">Color</span>
-              <input type="color" data-blk-edit="color" value="${esc(blk.color || '#8b5cf6')}" class="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0" />
-            </label>
-          </div>
+      essentialHtml = `
+        <div class="flex flex-wrap items-end justify-between gap-2">
           ${
-            maxMode === 'calc'
-              ? this.renderCalcFormulaEditor(state, {
-                  fieldName: 'maxFormula',
-                  formulaVal: blk.maxFormula ?? '',
-                  selfKey: blk.key,
-                  titleText: 'Fórmula de máximo (fx)',
-                  placeholderText: 'Ej: 10+@con*2'
-                })
-              : ''
-          }
-          ${
-            showsPips
-              ? `<div class="grid grid-cols-2 gap-2 items-end">
-                  ${renderSegGroup('Forma', 'grid-cols-3', [['circle', '●', 'Círculo'], ['square', '■', 'Cuadrado'], ['diamond', '◆', 'Rombo']], pipShape, 'data-blk-pip-shape')}
-                  ${renderSegGroup('Niveles por casilla', 'grid-cols-3 text-[10px]', [[1, '1 · ●', 'Vacío o lleno'], [2, '2 · ◐', 'Vacío, mitad diagonal o lleno'], [3, '3 · ✕', 'Vacío, /, ✕ o lleno']], pipStates, 'data-blk-pip-states')}
+            maxMode === 'fixed'
+              ? `<div class="flex flex-col gap-1">
+                  <span class="text-[10.5px] opacity-70">Máximo</span>
+                  <div class="flex items-center gap-1.5">
+                    <input type="number" data-blk-edit="max" min="1" max="999" value="${Math.max(1, maxVal)}" class="portal-input w-16 px-2 py-1.5 text-[11px] text-center tabular-nums" />
+                    <label class="inline-flex items-center gap-1 text-[10px] opacity-75 cursor-pointer select-none" title="Cada personaje puede ajustar su propio máximo en la ficha">
+                      <input type="checkbox" data-blk-flag="editableMax" ${blk.editableMax ? 'checked' : ''} class="accent-violet-500 cursor-pointer" />
+                      <span>Editable</span>
+                    </label>
+                  </div>
                 </div>`
-              : ''
+              : maxMode === 'calc'
+                ? '<span class="text-[10.5px] opacity-60">Tope calculado (fx)</span>'
+                : '<span class="text-[10.5px] opacity-60">Sin tope fijo</span>'
           }
-          ${renderSegGroup('Al hacer clic en el nombre', 'grid-cols-2', [['none', 'Solo recurso'], ['custom', 'Tirar fórmula']], blk.rollMode === 'custom' ? 'custom' : 'none', 'data-blk-res-rollmode')}
-          ${
-            blk.rollMode === 'custom'
-              ? `${this.renderFormulaEditor(state, blk, 'Fórmula de tirada', `Ej: @${blk.key}d6 o 1d8`, '')}
-                 ${this.renderRollResultOptions(blk, { showInit: false })}
-                 <label class="inline-flex items-center gap-1.5 text-[10.5px] opacity-80 cursor-pointer select-none">
-                   <input type="checkbox" data-blk-flag="consumeOnRoll" ${blk.consumeOnRoll ? 'checked' : ''} class="accent-violet-500 cursor-pointer" />
-                   <span>Gastar 1 del recurso al tirar</span>
-                 </label>`
-              : ''
-          }
+          <label class="flex items-center gap-2 portal-input px-2.5 py-1.5 rounded-lg cursor-pointer shrink-0">
+            <span class="text-[10.5px] opacity-75">Color</span>
+            <input type="color" data-blk-edit="color" value="${esc(blk.color || '#8b5cf6')}" class="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0" />
+          </label>
         </div>
+        ${
+          maxMode === 'calc'
+            ? this.renderCalcFormulaEditor(state, {
+                fieldName: 'maxFormula',
+                formulaVal: blk.maxFormula ?? '',
+                selfKey: blk.key,
+                titleText: 'Fórmula de máximo (fx)',
+                placeholderText: 'Ej: 10+@con*2'
+              })
+            : ''
+        }
+      `;
+      advancedHtml = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 items-end">
+          ${renderSegGroup('Tope máximo', 'grid-cols-3', [['fixed', 'Fijo'], ['calc', 'Calculado (fx)'], ['free', 'Libre']], maxMode, 'data-blk-maxmode')}
+          <label class="flex flex-col gap-1">
+            <span class="text-[10.5px] opacity-70">Visual</span>
+            <select data-blk-edit="resStyle" class="portal-input px-2 py-1.5 text-[11px]">
+              <option value="auto" ${rs === 'auto' ? 'selected' : ''}>Auto</option>
+              <option value="pips" ${rs === 'pips' ? 'selected' : ''}>Casillas ●</option>
+              <option value="bar" ${rs === 'bar' ? 'selected' : ''}>Barra</option>
+              <option value="counter" ${rs === 'counter' ? 'selected' : ''}>Contador (−/+)</option>
+              <option value="clock" ${rs === 'clock' ? 'selected' : ''}>Reloj ◔</option>
+            </select>
+          </label>
+        </div>
+        <div class="portal-subpanel rounded-xl px-2.5 py-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[10.5px]">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+            <input type="checkbox" data-blk-flag="hasTemp" ${blk.hasTemp ? 'checked' : ''} class="accent-violet-500 cursor-pointer" />
+            <span>Escudo / Temporal (+Temp)</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+            <input type="checkbox" data-blk-flag="startEmpty" ${blk.startEmpty ? 'checked' : ''} class="accent-violet-500 cursor-pointer" />
+            <span>Empieza vacío (0 → Máx)</span>
+          </label>
+        </div>
+        ${
+          showsPips
+            ? `<div class="grid grid-cols-2 gap-2 items-end">
+                ${renderSegGroup('Forma', 'grid-cols-3', [['circle', '●', 'Círculo'], ['square', '■', 'Cuadrado'], ['diamond', '◆', 'Rombo']], pipShape, 'data-blk-pip-shape')}
+                ${renderSegGroup('Niveles por casilla', 'grid-cols-3 text-[10px]', [[1, '1 · ●', 'Vacío o lleno'], [2, '2 · ◐', 'Vacío, mitad diagonal o lleno'], [3, '3 · ✕', 'Vacío, /, ✕ o lleno']], pipStates, 'data-blk-pip-states')}
+              </div>`
+            : ''
+        }
+        ${renderSegGroup('Al hacer clic en el nombre', 'grid-cols-2', [['none', 'Solo recurso'], ['custom', 'Tirar fórmula']], blk.rollMode === 'custom' ? 'custom' : 'none', 'data-blk-res-rollmode')}
+        ${
+          blk.rollMode === 'custom'
+            ? `${this.renderFormulaEditor(state, blk, 'Fórmula de tirada', `Ej: @${blk.key}d6 o 1d8`, '')}
+               ${this.renderRollResultOptions(blk, { showInit: false })}
+               <label class="inline-flex items-center gap-1.5 text-[10.5px] opacity-80 cursor-pointer select-none">
+                 <input type="checkbox" data-blk-flag="consumeOnRoll" ${blk.consumeOnRoll ? 'checked' : ''} class="accent-violet-500 cursor-pointer" />
+                 <span>Gastar 1 del recurso al tirar</span>
+               </label>`
+            : ''
+        }
       `;
     } else if (blk.kind === 'container') {
-      specificHtml = `
+      essentialHtml = `
         <div class="flex flex-col gap-2">
           <div class="portal-subpanel rounded-xl px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
             <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
@@ -349,11 +418,22 @@ export const BlockInspectorViewMethods = {
           </label>
         </div>
       `;
+      advancedHtml = `
+        <label class="flex flex-col gap-1">
+          <span class="text-[10.5px] opacity-70">Límite de ranuras (opcional · fijo o fórmula)</span>
+          <input type="text" data-blk-edit="maxSlotsExpr" value="${esc(blk.maxSlotsFormula || (blk.maxSlots > 0 ? String(blk.maxSlots) : ''))}" placeholder="Sin límite · ej. 10 o @fue" class="portal-input px-2.5 py-1.5 text-[11px] font-mono-tech" />
+        </label>
+      `;
     } else {
       const curSize = Selector.resolveBlockSize(blk);
       const textRows = Number(blk.textRows) || 1;
       const tm = blk.textMode || 'input';
       const ca = blk.clickAction || 'none';
+      const fixedInputHtml = `
+        <label class="flex flex-col gap-1">
+          <span class="text-[10.5px] opacity-70">Texto fijo / subtítulo (opcional)</span>
+          <input type="text" data-blk-edit="fixedText" value="${esc(blk.fixedText || '')}" placeholder="Vacío = solo título (botón o separador)" class="portal-input px-2.5 py-1.5 text-[11px]" />
+        </label>`;
       let modeFieldHtml = '';
       if (tm === 'input') {
         modeFieldHtml = `
@@ -364,39 +444,40 @@ export const BlockInspectorViewMethods = {
             </label>
             ${curSize === '1/1' ? renderSegGroup('Altura en fila completa', 'grid-cols-3', [[1, '1 línea'], [3, '3 líneas'], [5, '5 líneas']], textRows, 'data-blk-text-rows') : ''}
           </div>`;
-      } else if (tm === 'fixed') {
-        modeFieldHtml = `
-          <label class="flex flex-col gap-1">
-            <span class="text-[10.5px] opacity-70">Texto fijo / subtítulo (opcional)</span>
-            <input type="text" data-blk-edit="fixedText" value="${esc(blk.fixedText || '')}" placeholder="Vacío = solo título (botón o separador)" class="portal-input px-2.5 py-1.5 text-[11px]" />
-          </label>`;
+      } else if (tm === 'fixed' && ca !== 'roll') {
+        modeFieldHtml = fixedInputHtml;
       } else if (tm === 'select') {
         modeFieldHtml = `
           <label class="flex flex-col gap-1">
             <span class="text-[10.5px] opacity-70">Opciones (separadas por coma)</span>
             <input type="text" data-blk-edit="optionsText" value="${esc((blk.options || []).join(', '))}" placeholder="Ej: Defensiva, Normal, Agresiva" class="portal-input px-2.5 py-1.5 text-[11px]" />
           </label>`;
-      } else {
+      } else if (tm === 'tags') {
         modeFieldHtml = `
           <label class="flex flex-col gap-1">
             <span class="text-[10.5px] opacity-70">Texto guía al añadir etiqueta</span>
             <input type="text" data-blk-edit="placeholder" value="${esc(blk.placeholder || '')}" placeholder="Ej: Añadir aspecto o rasgo..." class="portal-input px-2.5 py-1.5 text-[11px]" />
           </label>`;
       }
-      specificHtml = `
-        <div class="flex flex-col gap-2">
-          ${renderSegGroup('Modo del bloque', 'grid-cols-4', [['input', 'Editable'], ['fixed', 'Fijo / Botón'], ['select', 'Selector'], ['tags', 'Etiquetas']], tm, 'data-blk-textmode')}
-          ${modeFieldHtml}
-          ${renderSegGroup('Al hacer clic', 'grid-cols-3', [['none', 'Sin acción'], ['roll', 'Tirar fórmula'], ['announce', 'Anunciar']], ca, 'data-blk-clickaction')}
-          ${
-            ca === 'roll'
-              ? `${this.renderFormulaEditor(state, blk, 'Fórmula (toca dados o atributos para sumar)', 'Ej: 1d20+@agi', '1d20')}
-                 ${this.renderRollResultOptions(blk, { showInit: true })}`
-              : ''
-          }
-        </div>
+      essentialHtml = `
+        ${modeFieldHtml}
+        ${ca === 'roll' ? this.renderFormulaEditor(state, blk, 'Fórmula (toca dados o atributos para sumar)', 'Ej: 1d20+@agi', '1d20') : ''}
+      `;
+      advancedHtml = `
+        ${renderSegGroup('Modo del bloque', 'grid-cols-4', [['input', 'Editable'], ['fixed', 'Fijo / Botón'], ['select', 'Selector'], ['tags', 'Etiquetas']], tm, 'data-blk-textmode')}
+        ${tm === 'fixed' && ca === 'roll' ? fixedInputHtml : ''}
+        ${renderSegGroup('Al hacer clic', 'grid-cols-3', [['none', 'Sin acción'], ['roll', 'Tirar fórmula'], ['announce', 'Anunciar']], ca, 'data-blk-clickaction')}
+        ${ca === 'roll' ? this.renderRollResultOptions(blk, { showInit: true }) : ''}
       `;
     }
+
+    const specificHtml = `
+      <div class="flex flex-col gap-2">
+        ${renderArchetypeBar()}
+        ${essentialHtml}
+        ${renderAdvSection(advancedHtml)}
+      </div>
+    `;
 
     return `
       <div data-blk-inspector="${esc(blk.id)}" class="portal-inspector-card flex flex-col gap-2.5">
@@ -439,8 +520,28 @@ export const BlockInspectorViewMethods = {
       this.selectedSysBlockId = null;
       Service.removeSystemBlock(blkId);
     });
+    insp.querySelectorAll('[data-blk-archetype]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const curBlk = Selector.getSystemSheetBlocks(Service.state, Service.getActiveEditSheetTypeId()).find((b) => b.id === blkId);
+        if (!curBlk) return;
+        const patch = buildArchetypePatch(curBlk, btn.dataset.blkArchetype, Service.state.systemConfig?.rollFormula || '1d20');
+        if (this.sysInspectorAdvState) delete this.sysInspectorAdvState[blkId];
+        Service.updateSystemBlock(blkId, patch);
+      });
+    });
+    insp.querySelector('[data-blk-toggle-adv]')?.addEventListener('click', () => {
+      const curBlk = Selector.getSystemSheetBlocks(Service.state, Service.getActiveEditSheetTypeId()).find((b) => b.id === blkId);
+      const inferred = curBlk ? inferBlockArchetype(curBlk) : null;
+      this.sysInspectorAdvState = this.sysInspectorAdvState || {};
+      const wasOpen = Object.prototype.hasOwnProperty.call(this.sysInspectorAdvState, blkId)
+        ? Boolean(this.sysInspectorAdvState[blkId])
+        : inferred === 'custom';
+      this.sysInspectorAdvState[blkId] = !wasOpen;
+      this.renderSystemModal(Service.state);
+    });
     [
       ['[data-blk-compact]', (el) => Service.updateSystemBlock(blkId, { compact: el.dataset.blkCompact === '1' })],
+      ['[data-blk-check-ranks]', (el) => Service.updateSystemBlock(blkId, { checkRanks: Number(el.dataset.blkCheckRanks) === 2 ? 2 : 1 })],
       ['[data-blk-text-rows]', (el) => Service.updateSystemBlock(blkId, { textRows: Number(el.dataset.blkTextRows) || 1 })],
       ['[data-blk-pip-shape]', (el) => Service.updateSystemBlock(blkId, { pipShape: el.dataset.blkPipShape })],
       ['[data-blk-pip-states]', (el) => Service.updateSystemBlock(blkId, { pipStates: Number(el.dataset.blkPipStates) || 1 })],
@@ -524,6 +625,24 @@ export const BlockInspectorViewMethods = {
     insp.querySelectorAll('[data-blk-edit]').forEach((el) => {
       el.addEventListener('change', () => {
         const field = el.dataset.blkEdit;
+        if (field === 'checkBonusExpr') {
+          const raw = String(el.value || '').trim();
+          if (!raw || /^[+-]?\d+$/.test(raw)) {
+            Service.updateSystemBlock(blkId, { checkBonus: Math.trunc(Number(raw) || 0), checkFormula: '' });
+          } else {
+            Service.updateSystemBlock(blkId, { checkFormula: raw, checkBonus: 0 });
+          }
+          return;
+        }
+        if (field === 'maxSlotsExpr') {
+          const raw = String(el.value || '').trim();
+          if (!raw || /^\d+$/.test(raw)) {
+            Service.updateSystemBlock(blkId, { maxSlots: Math.max(0, Math.min(999, Math.trunc(Number(raw) || 0))), maxSlotsFormula: '' });
+          } else {
+            Service.updateSystemBlock(blkId, { maxSlotsFormula: raw, maxSlots: 0 });
+          }
+          return;
+        }
         const val = field === 'max'
           ? Math.max(1, Number(el.value) || 1)
           : field === 'checkBonus'

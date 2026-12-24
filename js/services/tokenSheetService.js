@@ -2,8 +2,8 @@
    TOKEN SHEET SERVICE: INVENTORY, PASSIVE BONUSES & SHEET RESOURCES
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224c1';
-import { normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261224c1';
+import { Selector } from '../core/selector.js?v=20261224c2';
+import { normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261224c2';
 
 export const TokenSheetServiceMethods = {
   _resolveItemMaxUses(tok, item) {
@@ -552,7 +552,16 @@ export const TokenSheetServiceMethods = {
     );
     const effMax = resBlk ? Selector.resolveResourceMax(this.state, tok, resBlk, res) : (Number(res.max) || 0);
     const maxLim = effMax > 0 ? effMax : 999;
-    res.cur = Math.max(0, Math.min(maxLim, (Number(res.cur) || 0) + d));
+    if (d < 0 && (Number(res.temp) || 0) > 0) {
+      const dmg = Math.abs(d);
+      const curTemp = Math.max(0, Math.trunc(Number(res.temp) || 0));
+      const absorbed = Math.min(curTemp, dmg);
+      res.temp = curTemp - absorbed;
+      const rem = dmg - absorbed;
+      res.cur = Math.max(0, Math.min(maxLim, (Number(res.cur) || 0) - rem));
+    } else {
+      res.cur = Math.max(0, Math.min(maxLim, (Number(res.cur) || 0) + d));
+    }
     this.notify();
     return res.cur;
   },
@@ -577,7 +586,7 @@ export const TokenSheetServiceMethods = {
       res = {
         id: blk.id,
         name: blk.label,
-        cur: effMax > 0 ? effMax : 0,
+        cur: blk.startEmpty ? 0 : (effMax > 0 ? effMax : 0),
         max: effMax,
         color: blk.color || '#8b5cf6',
         kind: blk.resStyle === 'pips' || blk.resStyle === 'bar' ? blk.resStyle : effMax > 0 && effMax <= 6 ? 'pips' : 'bar'
@@ -599,6 +608,36 @@ export const TokenSheetServiceMethods = {
     const maxLim = effMax > 0 ? effMax : 999;
     res.cur = Math.max(0, Math.min(maxLim, Math.trunc(Number(val) || 0)));
     this.notify();
+  },
+
+  setTokenResourceTemp(tokenId, resIdOrHp, val) {
+    const tok = this.state.tokens.find((t) => t.id === tokenId);
+    if (!tok) return 0;
+    const clamped = Math.max(0, Math.min(999, Math.trunc(Number(val) || 0)));
+    if (resIdOrHp === 'hp') {
+      tok.tempHp = clamped;
+      this.notify();
+      return clamped;
+    }
+    if (!Array.isArray(tok.resources)) tok.resources = [];
+    let res = tok.resources.find((r) => r.id === resIdOrHp);
+    if (!res) {
+      const blk = Selector.getSystemSheetBlocks(this.state, tok).find((b) => b.kind === 'resource' && b.id === resIdOrHp);
+      if (!blk) return 0;
+      const effMax = Selector.resolveResourceMax(this.state, tok, blk);
+      res = {
+        id: blk.id,
+        name: blk.label,
+        cur: blk.startEmpty ? 0 : (effMax > 0 ? effMax : 0),
+        max: effMax,
+        color: blk.color || '#8b5cf6',
+        kind: blk.resStyle === 'pips' || blk.resStyle === 'bar' ? blk.resStyle : effMax > 0 && effMax <= 6 ? 'pips' : 'bar'
+      };
+      tok.resources.push(res);
+    }
+    res.temp = clamped;
+    this.notify();
+    return clamped;
   },
 
   cycleTokenResourcePip(tokenId, resId, pipIdx, maxStates = 1, maxPips = 0) {

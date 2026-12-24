@@ -20,11 +20,11 @@ globalThis.localStorage = globalThis.localStorage || {
   }
 };
 
-const { Selector } = await import('../js/core/selector.js?v=20261224c1');
-const { Service } = await import('../js/core/service.js?v=20261224c1');
-const { SystemBlockBuilderViewMethods } = await import('../js/ui/systemBlockBuilderView.js?v=20261224c1');
-const { SheetInventoryViewMethods } = await import('../js/ui/sheetInventoryView.js?v=20261224c1');
-const { SheetBlocksViewMethods } = await import('../js/ui/sheetBlocksView.js?v=20261224c1');
+const { Selector } = await import('../js/core/selector.js?v=20261224c2');
+const { Service } = await import('../js/core/service.js?v=20261224c2');
+const { SystemBlockBuilderViewMethods } = await import('../js/ui/systemBlockBuilderView.js?v=20261224c2');
+const { SheetInventoryViewMethods } = await import('../js/ui/sheetInventoryView.js?v=20261224c2');
+const { SheetBlocksViewMethods } = await import('../js/ui/sheetBlocksView.js?v=20261224c2');
 
 test('M1-RED: Service.rechargeTokenContainerItems recharges only charged items in target container', () => {
   Service.applySystemPreset('free');

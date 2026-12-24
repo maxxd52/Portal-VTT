@@ -19,9 +19,9 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261224c1');
-const { Selector } = await import('../js/core/selector.js?v=20261224c1');
-const { Service } = await import('../js/core/service.js?v=20261224c1');
+const { createInitialState } = await import('../js/core/model.js?v=20261224c2');
+const { Selector } = await import('../js/core/selector.js?v=20261224c2');
+const { Service } = await import('../js/core/service.js?v=20261224c2');
 
 test('Selector.getSystemSheetTypes provides backward-compatible default and resolves per-token layouts', () => {
   const state = createInitialState();
