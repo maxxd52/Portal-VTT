@@ -97,7 +97,7 @@ export const SheetInventoryViewMethods = {
             <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5L5.5 8 10 12.5"/></svg>
             <span>Lista</span>
           </button>
-          <button type="button" data-inv-toggle-active class="portal-btn h-6 px-2 rounded-full text-[10px] font-semibold ${isActive ? 'portal-btn-accent' : 'opacity-70'}" title="Activar o desactivar complemento">
+          <button type="button" data-inv-toggle-active aria-pressed="${isActive ? 'true' : 'false'}" class="portal-btn h-6 px-2 rounded-full text-[10px] font-semibold ${isActive ? 'portal-btn-accent' : 'opacity-70'}" title="Activar o desactivar complemento">
             ${isActive ? 'Activo' : 'Inactivo'}
           </button>
         </div>
@@ -169,7 +169,7 @@ export const SheetInventoryViewMethods = {
     });
   },
 
-  renderItemCollectionInto(box, tok, categoryId, { compact = false, filterQuery = '', activeOnly = false, groupByBadge = false, compactEmpty = false, placeholder = '', onReRender = null } = {}) {
+  renderItemCollectionInto(box, tok, categoryId, { compact = false, filterQuery = '', activeOnly = false, groupByBadge = false, compactEmpty = false, allowInlineFilter = true, placeholder = '', onReRender = null } = {}) {
     if (!box || !tok) return;
     if (this.inspectingInvTokenId !== tok.id) {
       this.inspectingInvTokenId = tok.id;
@@ -194,10 +194,14 @@ export const SheetInventoryViewMethods = {
       this.inspectingInvCategoryId = null;
     }
 
-    const q = String(filterQuery || '').trim().toLowerCase();
+    this._invInlineFilters = this._invInlineFilters || {};
+    const inlineKey = `${tok.id}:${categoryId}`;
+    const inlineQuery = !filterQuery ? String(this._invInlineFilters[inlineKey] || '') : '';
+    const q = String(filterQuery || inlineQuery || '').trim().toLowerCase();
     const activeFiltered = activeOnly
       ? visibleInv.filter((item) => item.active !== false)
       : visibleInv;
+    const showInlineFilter = allowInlineFilter && !filterQuery && (activeFiltered.length > 8 || Boolean(inlineQuery));
     const filteredInv = q
       ? activeFiltered.filter((item) =>
           String(item.name || '').toLowerCase().includes(q) ||
@@ -237,7 +241,7 @@ export const SheetInventoryViewMethods = {
               ${usagePill}
               ${inactivePill}
             </div>
-            <button type="button" data-inv-menu="${item.uid}" class="portal-btn w-5 h-5 p-0 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity shrink-0" title="Opciones">
+            <button type="button" data-inv-menu="${item.uid}" aria-label="Opciones" class="portal-btn w-5 h-5 p-0 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity shrink-0" title="Opciones">
               <span class="text-xs leading-none">⋯</span>
             </button>
           </div>
@@ -259,7 +263,7 @@ export const SheetInventoryViewMethods = {
               <div class="text-[10px] opacity-65 truncate">${this.escapeHtml(item.badge || '')}</div>
             </div>
             <div class="flex items-center gap-1.5 flex-shrink-0">
-              <button type="button" data-inv-menu="${item.uid}" class="portal-btn w-5 h-5 p-0 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity" title="Opciones">
+              <button type="button" data-inv-menu="${item.uid}" aria-label="Opciones" class="portal-btn w-5 h-5 p-0 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity" title="Opciones">
                 <span class="text-xs leading-none">⋯</span>
               </button>
               ${this.renderItemIconBadge(item, { interactive: true })}
@@ -281,9 +285,31 @@ export const SheetInventoryViewMethods = {
         .join('');
     };
 
-    box.innerHTML = filteredInv.length
-      ? renderListHtml()
-      : `<div class="${compactEmpty ? 'text-[10px] opacity-45 text-center py-1.5 px-2' : 'text-[10.5px] opacity-55 text-center py-3 px-2'}">${this.escapeHtml(emptyText)}</div>`;
+    const inlineFilterHtml = showInlineFilter
+      ? `<div class="pb-1 shrink-0"><input type="search" data-inv-inline-filter="${this.escapeHtml(inlineKey)}" value="${this.escapeHtml(inlineQuery)}" aria-label="Filtrar lista" placeholder="Filtrar (${activeFiltered.length})..." class="portal-input px-2 py-1 text-[10.5px]" /></div>`
+      : '';
+
+    box.innerHTML = `${inlineFilterHtml}${
+      filteredInv.length
+        ? renderListHtml()
+        : `<div class="${compactEmpty ? 'text-[10px] opacity-45 text-center py-1.5 px-2' : 'text-[10.5px] opacity-55 text-center py-3 px-2'}">${this.escapeHtml(emptyText)}</div>`
+    }`;
+
+    const inlineFilterEl = box.querySelector?.('[data-inv-inline-filter]');
+    if (inlineFilterEl) {
+      inlineFilterEl.addEventListener('input', () => {
+        const key = inlineFilterEl.dataset.invInlineFilter;
+        const pos = inlineFilterEl.selectionStart;
+        this._invInlineFilters[key] = inlineFilterEl.value;
+        reRender();
+        const searchRoot = box.isConnected ? box : document;
+        const nextInput = searchRoot?.querySelector?.(`[data-inv-inline-filter="${CSS.escape(key)}"]`);
+        if (nextInput) {
+          nextInput.focus();
+          if (typeof pos === 'number') nextInput.setSelectionRange(pos, pos);
+        }
+      });
+    }
 
     const openInvMenu = (uid, cx, cy) => {
       const item = visibleInv.find((x) => x.uid === uid);

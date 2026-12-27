@@ -2,6 +2,8 @@
    FORMULA SELECTOR: PURE DICE FORMULAS, ARITHMETIC, RESOURCES & ROLL EVAL
    ========================================================================== */
 
+import { getTokenPassiveBonusBreakdown } from './sheetSchemaSelector.js?v=20261224c2';
+
 export const FormulaSelectorMethods = {
   appendDiceToFormula(formula, sides, op = '+') {
     const cur = String(formula || '').trim();
@@ -479,5 +481,11 @@ export const FormulaSelectorMethods = {
     if (Number.isFinite(Number(fullReq.tieredHigh))) wire.tieredHigh = Number(fullReq.tieredHigh);
     if (Number.isFinite(Number(fullReq.tieredMid))) wire.tieredMid = Number(fullReq.tieredMid);
     return wire;
+  },
+
+  getTokenPassiveBonusBreakdown(state, tok, targetKey) {
+    return getTokenPassiveBonusBreakdown(tok, targetKey, (expr) =>
+      this.evaluateTokenFormula(state, tok, expr, String(targetKey || ''))
+    );
   }
 };

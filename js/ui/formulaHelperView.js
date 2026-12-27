@@ -95,6 +95,7 @@ export const FormulaHelperViewMethods = {
     if (field === 'radius') return String(blk.radiusFormula || String(blk.radiusCells || 2));
     if (field === 'amount') return String(blk.amountFormula || (blk.amount ? String(blk.amount) : ''));
     if (field === 'passive') return String(blk.passiveFormula || (blk.passiveValue !== undefined ? String(blk.passiveValue) : ''));
+    if (field === 'pbonus') return String(blk.passiveBonusFormula || '');
     return '';
   },
 
@@ -152,6 +153,8 @@ export const FormulaHelperViewMethods = {
         blk.passiveFormula = val;
         blk.passiveValue = 0;
       }
+    } else if (field === 'pbonus') {
+      blk.passiveBonusFormula = val;
     }
   },
 

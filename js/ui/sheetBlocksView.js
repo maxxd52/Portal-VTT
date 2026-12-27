@@ -5,6 +5,8 @@
 import { Selector } from '../core/selector.js?v=20261224c2';
 import { Service } from '../core/service.js?v=20261224c2';
 import { buildZoneRows } from '../utils/sheetLayoutModel.js?v=20261224c2';
+import { formatPassiveBreakdownTooltip } from '../utils/sheetSchemaSelector.js?v=20261224c2';
+import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261224c2';
 
 function renderClockSvg(cur, max, color) {
   const segs = Math.max(2, Math.min(12, Math.trunc(Number(max) || 4)));
@@ -80,7 +82,7 @@ export const SheetBlocksViewMethods = {
     const renderTextHeaderBtn = (blk, cls, extraTitle = '') => {
       const ca = blk.clickAction || 'none';
       if (ca === 'roll') {
-        return `<button type="button" data-blk-roll-btn="${esc(blk.id)}" class="${cls} hover:opacity-80" title="Tirar ${esc(blk.label)} (${esc(blk.formula || '1d20')})">🎲 ${esc(blk.label)}</button>`;
+        return `<button type="button" data-blk-roll-btn="${esc(blk.id)}" class="${cls} inline-flex items-center gap-1 hover:opacity-80" title="Tirar ${esc(blk.label)} (${esc(blk.formula || '1d20')})">${renderUiLineIcon('dice', 'w-3 h-3 shrink-0 opacity-75')}<span>${esc(blk.label)}</span></button>`;
       }
       if (ca === 'announce') {
         return `<button type="button" data-blk-announce="${esc(blk.id)}" class="${cls} hover:opacity-80" title="${esc(extraTitle || 'Anunciar en mesa')}">${esc(blk.label)}</button>`;
@@ -119,10 +121,15 @@ export const SheetBlocksViewMethods = {
         const checkBadgeHtml = checkRank > 0 && checkBonus !== 0
           ? `<span class="text-[9.5px] font-mono-tech text-violet-300 font-semibold shrink-0">${checkBonus >= 0 ? `+${checkBonus}` : checkBonus}</span>`
           : '';
+        const passiveBreakdown = Selector.getTokenPassiveBonusBreakdown(evalState, tok, blk.key);
+        const passiveTip = formatPassiveBreakdownTooltip(passiveBreakdown);
+        const passiveBadgeHtml = passiveTip
+          ? `<span class="text-[8.5px] font-mono-tech text-emerald-300/85 font-semibold shrink-0" title="Bonos pasivos: ${esc(passiveTip)}">${passiveBreakdown.total >= 0 ? `+${passiveBreakdown.total}` : passiveBreakdown.total}</span>`
+          : '';
 
         if (isHidden) {
           const innerLbl = canRoll
-            ? `<button type="button" data-blk-roll-num="${esc(blk.id)}" class="flex-1 min-w-0 flex items-center justify-center gap-1.5 hover:opacity-80 text-[11px] font-semibold" title="Tirar ${esc(blk.label)} (${esc(rollHint)})"><span class="inline-flex items-center gap-1 min-w-0 truncate"><span class="text-[10px] opacity-70 shrink-0">🎲</span><span class="truncate">${esc(blk.label)}</span></span>${showFormulaHint ? `<span class="text-[9.5px] font-mono-tech opacity-50 shrink-0">${esc(rollHint)}</span>` : ''}</button>`
+            ? `<button type="button" data-blk-roll-num="${esc(blk.id)}" class="flex-1 min-w-0 flex items-center justify-center gap-1.5 hover:opacity-80 text-[11px] font-semibold" title="Tirar ${esc(blk.label)} (${esc(rollHint)})"><span class="inline-flex items-center gap-1 min-w-0 truncate">${renderUiLineIcon('dice', 'w-3 h-3 shrink-0 opacity-75')}<span class="truncate">${esc(blk.label)}</span></span>${showFormulaHint ? `<span class="text-[9.5px] font-mono-tech opacity-50 shrink-0">${esc(rollHint)}</span>` : ''}</button>`
             : `<span class="flex-1 min-w-0 text-[11px] font-semibold opacity-80 truncate text-center">${esc(blk.label)}</span>`;
           return `
             <div data-blk-id="${esc(blk.id)}" data-blk-compact="${isCompact ? '1' : '0'}" style="${spanStyle}" class="portal-subpanel rounded-xl px-2.5 ${isCompact ? 'py-0.5' : 'py-1.5'} flex items-center justify-between gap-1.5 min-w-0">
@@ -196,6 +203,7 @@ export const SheetBlocksViewMethods = {
             <div data-blk-id="${esc(blk.id)}" data-blk-compact="${isCompact ? '1' : '0'}" style="${spanStyle}" class="portal-subpanel rounded-lg px-2 py-0.5 flex items-center justify-between gap-1 min-w-0">
               ${checkDotHtml}
               ${compactLbl}
+              ${passiveBadgeHtml}
               ${checkBadgeHtml}
               ${compactInp}
             </div>
@@ -207,6 +215,7 @@ export const SheetBlocksViewMethods = {
             <div class="flex items-center justify-center gap-1 w-full min-w-0">
               ${checkDotHtml}
               ${lblHtml}
+              ${passiveBadgeHtml}
             </div>
             <div class="flex items-center justify-center gap-1 w-full">
               ${numDisplay}
@@ -325,7 +334,7 @@ export const SheetBlocksViewMethods = {
 
         const canRollRes = blk.rollMode === 'custom' && blk.formula;
         const resNameHtml = canRollRes
-          ? `<button type="button" data-blk-roll-res="${esc(blk.id)}" class="text-[10px] font-medium truncate hover:opacity-80 text-left" title="Tirar ${esc(blk.label)} (${esc(blk.formula)})">🎲 ${esc(blk.label)}</button>`
+          ? `<button type="button" data-blk-roll-res="${esc(blk.id)}" class="text-[10px] font-medium inline-flex items-center gap-1 min-w-0 truncate hover:opacity-80 text-left" title="Tirar ${esc(blk.label)} (${esc(blk.formula)})">${renderUiLineIcon('dice', 'w-3 h-3 shrink-0 opacity-75')}<span class="truncate">${esc(blk.label)}</span></button>`
           : `<span class="text-[10px] font-medium truncate" title="${esc(blk.label)} · @${esc(blk.key)}">${esc(blk.label)}</span>`;
 
         if (singleLineRes) {
@@ -369,7 +378,7 @@ export const SheetBlocksViewMethods = {
           return `
             <button type="button" data-blk-id="${esc(blk.id)}" data-blk-compact="${isCompact ? '1' : '0'}" data-blk-roll-btn="${esc(blk.id)}" style="${spanStyle}" class="portal-btn portal-subpanel ${isCompact ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1.5 text-[10.5px]'} rounded-xl flex items-center ${showFormulaText ? 'justify-between' : 'justify-center'} gap-1.5 min-w-0 text-left" title="Tirar ${esc(blk.label)} (${esc(blk.formula || '1d20')})">
               <span class="min-w-0 flex ${isCompact ? 'items-center gap-1.5' : 'flex-col'}">
-                <span class="font-semibold truncate">🎲 ${esc(blk.label)}</span>
+                <span class="font-semibold inline-flex items-center gap-1 min-w-0 truncate">${renderUiLineIcon('dice', 'w-3 h-3 shrink-0 opacity-75')}<span class="truncate">${esc(blk.label)}</span></span>
                 ${fixedSub ? `<span class="text-[9px] opacity-65 truncate font-normal">${esc(fixedSub)}</span>` : ''}
               </span>
               ${showFormulaText ? `<span class="portal-roll-hint text-[9.5px] font-mono-tech opacity-65 shrink-0">${esc(blk.formula)}</span>` : ''}
@@ -784,6 +793,7 @@ export const SheetBlocksViewMethods = {
           activeOnly: this.sheetContainerActiveOnly.has(blk.id),
           groupByBadge: this.sheetContainerGrouped.has(blk.id),
           compactEmpty: true,
+          allowInlineFilter: !blk.showSearch,
           placeholder: blk.placeholder || 'Arrastra complementos desde el Baúl.',
           onReRender: () => this.renderCharacterSheet(Service.state)
         });
@@ -856,6 +866,7 @@ export const SheetBlocksViewMethods = {
               activeOnly: this.sheetContainerActiveOnly.has(blk.id),
               groupByBadge: this.sheetContainerGrouped.has(blk.id),
               compactEmpty: true,
+              allowInlineFilter: !blk.showSearch,
               placeholder: blk.placeholder || 'Arrastra complementos desde el Baúl.',
               onReRender: () => this.renderCharacterSheet(Service.state)
             });

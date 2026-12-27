@@ -363,6 +363,7 @@ export const ViewEventsMethods = {
     this.bindPresenceEvents();
     this.bindDiceEvents();
     this.bindModalEvents();
+    this.bindModalA11yFocusTrap?.();
     this.bindTokenEditorEvents();
     this.bindTokenInspectEvents?.();
     this.bindJournalEvents?.();

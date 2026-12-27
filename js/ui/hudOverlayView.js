@@ -12,6 +12,33 @@ import {
   resolveMobileActiveTab
 } from '../utils/mobileShellModel.js?v=20261224c2';
 import { normalizeWallKind } from '../utils/wallGeometry.js?v=20261224c2';
+import { computeNextFocusIndex } from '../utils/a11yModel.js?v=20261224c2';
+
+const MODAL_PRIORITY_IDS = [
+  'journalShareModal',
+  'journalPresentationModal',
+  'handoutModal',
+  'tokenInspectModal',
+  'noteEditorModal',
+  'mapGridModal',
+  'tokenEditorModal',
+  'compendiumEditorModal',
+  'journalEditorModal',
+  'sheetNotesModal',
+  'systemModal',
+  'roomModal',
+  'syncModal',
+  'netTelemetryModal'
+];
+
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])'
+].join(', ');
 
 export const HudOverlayViewMethods = {
   renderHudControls(state) {
@@ -762,5 +789,90 @@ export const HudOverlayViewMethods = {
       active.blur();
     }
     return Service.toggleDrawersMinimize();
+  },
+
+  /**
+   * Return the highest-priority currently open modal element, or null.
+   */
+  getTopmostOpenModalEl() {
+    const els = this.els || {};
+    for (const id of MODAL_PRIORITY_IDS) {
+      const el = els[id];
+      if (el && el.classList?.contains('is-open')) return el;
+    }
+    return null;
+  },
+
+  /**
+   * Bind dialog semantics, focus trapping on Tab, and focus restoration on close.
+   */
+  bindModalA11yFocusTrap() {
+    if (this._modalA11yTrapBound || typeof document === 'undefined') return;
+    this._modalA11yTrapBound = true;
+
+    const els = this.els || {};
+    const getVisibleFocusables = (root) =>
+      Array.from(root.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+        (el) => el.offsetParent !== null || el.getClientRects().length > 0
+      );
+
+    let lastOpenModal = this.getTopmostOpenModalEl();
+    let returnFocusEl = null;
+
+    const syncActiveModal = () => {
+      const currentModal = this.getTopmostOpenModalEl();
+      if (currentModal === lastOpenModal) return;
+
+      if (currentModal && !lastOpenModal) {
+        const active = document.activeElement;
+        returnFocusEl = active && active !== document.body && !currentModal.contains(active) ? active : null;
+      }
+
+      if (currentModal && currentModal !== lastOpenModal) {
+        if (!currentModal.hasAttribute('tabindex')) currentModal.setAttribute('tabindex', '-1');
+        requestAnimationFrame(() => {
+          if (!currentModal.classList.contains('is-open')) return;
+          if (currentModal.contains(document.activeElement)) return;
+          const focusables = getVisibleFocusables(currentModal);
+          const target = focusables[0] || currentModal;
+          target?.focus?.({ preventScroll: true });
+        });
+      } else if (!currentModal && lastOpenModal) {
+        const target = returnFocusEl;
+        returnFocusEl = null;
+        if (target && target.isConnected && typeof target.focus === 'function') {
+          requestAnimationFrame(() => target.focus({ preventScroll: true }));
+        }
+      }
+
+      lastOpenModal = currentModal;
+    };
+
+    const observer = typeof MutationObserver !== 'undefined' ? new MutationObserver(syncActiveModal) : null;
+    for (const id of MODAL_PRIORITY_IDS) {
+      const modalEl = els[id];
+      if (!modalEl) continue;
+      if (!modalEl.hasAttribute('role')) modalEl.setAttribute('role', 'dialog');
+      if (!modalEl.hasAttribute('aria-modal')) modalEl.setAttribute('aria-modal', 'true');
+      observer?.observe(modalEl, { attributes: true, attributeFilter: ['class'] });
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab') return;
+      const modalEl = this.getTopmostOpenModalEl?.();
+      if (!modalEl) return;
+      const focusables = getVisibleFocusables(modalEl);
+      if (focusables.length === 0) {
+        e.preventDefault();
+        modalEl.focus?.({ preventScroll: true });
+        return;
+      }
+      const curIdx = focusables.indexOf(document.activeElement);
+      const nextIdx = computeNextFocusIndex(curIdx, focusables.length, e.shiftKey ? 'prev' : 'next');
+      if (nextIdx >= 0 && focusables[nextIdx]) {
+        e.preventDefault();
+        focusables[nextIdx].focus({ preventScroll: true });
+      }
+    });
   }
 };

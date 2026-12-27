@@ -440,3 +440,62 @@ test('Polish RED: applyRollAlertCompose selects exact alertIdx and compendiumVie
   assert.match(compSrc, /destObj\?\.mode === 'container'/);
   assert.match(seqSrc, /data-roll-alert-idx/);
 });
+
+test('Slice 2 RED: removeRollAlertCompose and toggleRollAlertCompose reverse bonus dice/modifier without consuming uses', () => {
+  const prevState = Service.state;
+  const prevNotify = Service.notify;
+  Service.notify = () => {};
+  try {
+    Service.state = createInitialState();
+    const tok = {
+      id: 'tok-rev',
+      name: 'Rogue',
+      stats: { des: 3 },
+      inventory: [
+        {
+          uid: 'inv-sneak-rev',
+          name: 'Ataque Furtivo',
+          active: true,
+          usageMode: 'charges',
+          uses: 2,
+          maxUses: 2,
+          passives: [
+            { mode: 'alert', scope: 'all', note: 'Con ventaja', bonusFormula: '2d6+1' }
+          ]
+        }
+      ]
+    };
+    Service.state.tokens = [tok];
+    Service.armFormulaToHand('1d20+3', tok, { source: 'stat', statKey: 'des', label: 'Destreza' });
+    assert.deepEqual(Service.state.dice.hand, [20]);
+    assert.equal(Service.state.dice.modifier, 3);
+
+    const t1 = Service.toggleRollAlertCompose('tok-rev', 'inv-sneak-rev', 0);
+    assert.deepEqual(t1, { applied: true, removed: false });
+    assert.deepEqual(Service.state.dice.hand, [20, 6, 6]);
+    assert.equal(Service.state.dice.modifier, 4);
+    assert.equal(Service.state.dice.armedRoll.combinedItems.length, 1);
+    assert.deepEqual(Service.state.dice.armedRoll.combinedItems[0].addedDice, [6, 6]);
+    assert.equal(Service.state.dice.armedRoll.combinedItems[0].addedModifier, 1);
+    assert.equal(tok.inventory[0].uses, 2);
+
+    const t2 = Service.toggleRollAlertCompose('tok-rev', 'inv-sneak-rev', 0);
+    assert.deepEqual(t2, { applied: false, removed: true });
+    assert.deepEqual(Service.state.dice.hand, [20]);
+    assert.equal(Service.state.dice.modifier, 3);
+    assert.equal(Service.state.dice.armedRoll.combinedItems.length, 0);
+    assert.equal(tok.inventory[0].uses, 2);
+
+    const t3 = Service.toggleRollAlertCompose('tok-rev', 'inv-sneak-rev', 0);
+    assert.deepEqual(t3, { applied: true, removed: false });
+    assert.deepEqual(Service.state.dice.hand, [20, 6, 6]);
+    assert.equal(Service.state.dice.modifier, 4);
+
+    assert.equal(Service.removeRollAlertCompose('tok-rev', 'inv-missing'), false);
+    assert.deepEqual(Service.state.dice.hand, [20, 6, 6]);
+    assert.equal(Service.state.dice.modifier, 4);
+  } finally {
+    Service.state = prevState;
+    Service.notify = prevNotify;
+  }
+});

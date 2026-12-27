@@ -230,19 +230,24 @@ export const DiceServiceMethods = {
 
     if (!Array.isArray(this.state.dice.hand)) this.state.dice.hand = [];
     let curPhysical = this.getHandPhysicalCount(this.state.dice.hand);
+    const addedDice = [];
     for (const side of parsed.hand) {
       const cost = Number(side) === 100 ? 2 : 1;
       if (curPhysical + cost > 20) break;
       this.state.dice.hand.push(side);
+      addedDice.push(side);
       curPhysical += cost;
     }
-    this.state.dice.modifier = (Number(this.state.dice.modifier) || 0) + (Number(parsed.modifier) || 0);
+    const addedModifier = Number(parsed.modifier) || 0;
+    this.state.dice.modifier = (Number(this.state.dice.modifier) || 0) + addedModifier;
 
     const entry = {
       tokenId: meta.tokenId || tok?.id || '',
       invUid: meta.invUid || '',
       itemName: String(meta.itemName || 'Complemento'),
       preview: String(meta.preview || ''),
+      addedDice,
+      addedModifier,
       lightMeters: Boolean(meta.lightMeters),
       deferConsume: Boolean(meta.deferConsume),
       consumed: false
@@ -302,6 +307,52 @@ export const DiceServiceMethods = {
       deferConsume: alert.compose.usageMode !== 'permanent'
     });
     return Boolean(res?.added);
+  },
+
+  removeRollAlertCompose(tokenId, invUid) {
+    const armed = this.state.dice?.armedRoll;
+    if (!armed || !invUid) return false;
+    const armedList = Array.isArray(armed.combinedItems) ? armed.combinedItems : [];
+    const seqList = Array.isArray(this.state.activeSequence?.combinedItems)
+      ? this.state.activeSequence.combinedItems
+      : [];
+    const entry = armedList.find((c) => c?.invUid === invUid && !c.consumed)
+      || seqList.find((c) => c?.invUid === invUid && !c.consumed);
+    if (!entry) return false;
+
+    if (Array.isArray(this.state.dice.hand)) {
+      for (const side of [...(entry.addedDice || [])].reverse()) {
+        const idx = this.state.dice.hand.lastIndexOf(side);
+        if (idx >= 0) this.state.dice.hand.splice(idx, 1);
+      }
+    }
+    this.state.dice.modifier = (Number(this.state.dice.modifier) || 0) - (Number(entry.addedModifier) || 0);
+
+    if (Array.isArray(armed.combinedItems)) {
+      armed.combinedItems = armed.combinedItems.filter((c) => c?.invUid !== invUid);
+    }
+    if (Array.isArray(this.state.activeSequence?.combinedItems)) {
+      this.state.activeSequence.combinedItems = this.state.activeSequence.combinedItems.filter(
+        (c) => c?.invUid !== invUid
+      );
+    }
+
+    this.notify({ skipVaultSave: true });
+    return true;
+  },
+
+  toggleRollAlertCompose(tokenId, invUid, alertIdx = -1) {
+    const armed = this.state.dice?.armedRoll;
+    if (!armed || !invUid) return { applied: false, removed: false };
+    const alreadyInArmed = Array.isArray(armed.combinedItems) && armed.combinedItems.some((c) => c?.invUid === invUid);
+    const alreadyInSeq = Array.isArray(this.state.activeSequence?.combinedItems)
+      && this.state.activeSequence.combinedItems.some((c) => c?.invUid === invUid);
+    if (alreadyInArmed || alreadyInSeq) {
+      const removed = this.removeRollAlertCompose(tokenId, invUid);
+      return { applied: false, removed };
+    }
+    const applied = this.applyRollAlertCompose(tokenId, invUid, alertIdx);
+    return { applied, removed: false };
   },
 
   _consumeCombinedEntries(entries) {

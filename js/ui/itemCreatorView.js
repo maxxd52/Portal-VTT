@@ -205,20 +205,29 @@ export const ItemCreatorViewMethods = {
         const passiveHelperKey = `block:${idx}:passive`;
         const pBadge = `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-semibold uppercase tracking-wider shrink-0" style="background: var(--accent-soft); color: var(--accent-primary);">${CREATOR_ICONS.passive}<span>Pasivo</span></span>`;
         const pModeSeg = `<span class="portal-seg p-0.5 inline-flex shrink-0 ml-auto">
-          <button type="button" data-b-pmode="${idx}:stat" class="portal-seg-btn px-1.5 py-0.5 text-[9.5px] font-semibold ${pMode === 'stat' ? 'is-active' : ''}">Bono</button>
-          <button type="button" data-b-pmode="${idx}:alert" class="portal-seg-btn px-1.5 py-0.5 text-[9.5px] font-semibold ${pMode === 'alert' ? 'is-active' : ''}">Aviso</button>
+          <button type="button" data-b-pmode="${idx}:stat" aria-pressed="${pMode === 'stat' ? 'true' : 'false'}" class="portal-seg-btn px-1.5 py-0.5 text-[9.5px] font-semibold ${pMode === 'stat' ? 'is-active' : ''}">Bono</button>
+          <button type="button" data-b-pmode="${idx}:alert" aria-pressed="${pMode === 'alert' ? 'true' : 'false'}" class="portal-seg-btn px-1.5 py-0.5 text-[9.5px] font-semibold ${pMode === 'alert' ? 'is-active' : ''}">Aviso</button>
         </span>`;
-        const pDel = `<button type="button" data-b-del="${idx}" class="portal-btn w-5 h-5 p-0 rounded-full hover:bg-rose-500/20 text-rose-400 flex items-center justify-center shrink-0" title="Quitar">${CREATOR_ICONS.close}</button>`;
+        const pDel = `<button type="button" data-b-del="${idx}" aria-label="Quitar" class="portal-btn w-5 h-5 p-0 rounded-full hover:bg-rose-500/20 text-rose-400 flex items-center justify-center shrink-0" title="Quitar">${CREATOR_ICONS.close}</button>`;
         const pRow2 = pMode === 'alert'
-          ? `<div class="flex flex-col gap-1">
-              <select data-b-pscope="${idx}" class="portal-input px-1.5 py-0.5 text-[10px] font-semibold w-full cursor-pointer">
-                ${alertScopeOptions.map((o) => `<option value="${esc(o.key)}" ${pScope === o.key ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
-              </select>
-              <div class="flex items-center gap-1">
-                <input type="text" data-b-pnote="${idx}" value="${esc(s.passiveNote || '')}" placeholder="Ej. Ventaja vs veneno / Si hay aliado..." class="portal-input flex-1 min-w-0 px-2 py-1 text-[10.5px]" />
-                <input type="text" data-b-pbonus="${idx}" value="${esc(s.passiveBonusFormula || '')}" placeholder="+2d6" title="Bono rápido opcional al pulsar (ej. 2d6 o +2)" class="portal-input w-20 px-1.5 py-1 text-center text-[10.5px] font-mono-tech shrink-0" />
+          ? (() => {
+              const alertBonusHelperKey = `block:${idx}:pbonus`;
+              const noteText = String(s.passiveNote || '').trim();
+              const bonusText = String(s.passiveBonusFormula || '').trim();
+              const itemTitle = String(this.els?.inpCustomItemName?.value || '').trim() || 'Complemento';
+              const previewInner = noteText
+                ? `<span class="min-w-0 flex-1 truncate"><strong class="font-semibold">${esc(itemTitle)}:</strong> <span class="opacity-85">${esc(noteText)}</span></span>${bonusText ? `<span class="px-1.5 py-0.5 rounded-full font-mono-tech text-[9px] font-semibold shrink-0" style="background: var(--accent-soft); color: var(--accent-primary);">${esc(bonusText)}</span>` : ''}`
+                : `<span class="opacity-45 italic">Vista previa del aviso al armar tirada…</span>`;
+              return `<div class="flex flex-col gap-1.5">
+              <div class="flex flex-col gap-0.5"><label for="ic-pscope-${idx}" class="text-[9.5px] font-semibold opacity-70">Cuándo</label><select id="ic-pscope-${idx}" data-b-pscope="${idx}" class="portal-input px-1.5 py-0.5 text-[10px] font-semibold w-full cursor-pointer">${alertScopeOptions.map((o) => `<option value="${esc(o.key)}" ${pScope === o.key ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select></div>
+              <div class="flex items-end gap-1">
+                <div class="flex-1 min-w-0 flex flex-col gap-0.5"><label for="ic-pnote-${idx}" class="text-[9.5px] font-semibold opacity-70">Recordatorio</label><input id="ic-pnote-${idx}" type="text" data-b-pnote="${idx}" value="${esc(s.passiveNote || '')}" placeholder="Ej. Ventaja vs veneno / Si hay aliado..." class="portal-input w-full px-2 py-1 text-[10.5px]" /></div>
+                <div class="flex flex-col gap-0.5 shrink-0"><label for="ic-pbonus-${idx}" class="text-[9.5px] font-semibold opacity-70">Bono opcional</label><div class="flex items-center gap-1"><input id="ic-pbonus-${idx}" type="text" data-b-pbonus="${idx}" value="${esc(s.passiveBonusFormula || '')}" placeholder="+2d6" title="Bono rápido opcional al pulsar (ej. 2d6 o +2)" class="portal-input w-16 px-1.5 py-1 text-center text-[10.5px] font-mono-tech shrink-0" />${this.renderFormulaHelperToggle(alertBonusHelperKey)}</div></div>
               </div>
-            </div>`
+              ${this.renderFormulaHelperBar(alertBonusHelperKey, stats)}
+              <div data-b-alert-preview="${idx}" class="portal-subpanel rounded-lg px-2 py-1 flex items-center justify-between gap-2 text-[9.5px]">${previewInner}</div>
+            </div>`;
+            })()
           : `<div class="flex items-center gap-1">
               <input type="text" data-b-pval="${idx}" value="${esc(pDisplay)}" placeholder="+1 o @des" class="portal-input w-16 px-1.5 py-0.5 text-center text-[10.5px] font-mono-tech font-semibold shrink-0" title="Bono fijo o fórmula al equipar (ej. @des)" />
               ${this.renderFormulaHelperToggle(passiveHelperKey)}
@@ -242,9 +251,9 @@ export const ItemCreatorViewMethods = {
 
         const controls = `
           <div class="flex items-center gap-0.5 shrink-0">
-            ${activePos > 0 ? `<button type="button" data-b-up="${idx}" class="portal-btn w-5 h-5 p-0 rounded hover:bg-white/10 flex items-center justify-center" title="Subir">${CREATOR_ICONS.up}</button>` : ''}
-            ${activePos < activeIndices.length - 1 ? `<button type="button" data-b-down="${idx}" class="portal-btn w-5 h-5 p-0 rounded hover:bg-white/10 flex items-center justify-center" title="Bajar">${CREATOR_ICONS.down}</button>` : ''}
-            <button type="button" data-b-del="${idx}" class="portal-btn w-5 h-5 p-0 rounded-full hover:bg-rose-500/20 text-rose-400 flex items-center justify-center" title="Quitar">${CREATOR_ICONS.close}</button>
+            ${activePos > 0 ? `<button type="button" data-b-up="${idx}" aria-label="Subir" class="portal-btn w-5 h-5 p-0 rounded hover:bg-white/10 flex items-center justify-center" title="Subir">${CREATOR_ICONS.up}</button>` : ''}
+            ${activePos < activeIndices.length - 1 ? `<button type="button" data-b-down="${idx}" aria-label="Bajar" class="portal-btn w-5 h-5 p-0 rounded hover:bg-white/10 flex items-center justify-center" title="Bajar">${CREATOR_ICONS.down}</button>` : ''}
+            <button type="button" data-b-del="${idx}" aria-label="Quitar" class="portal-btn w-5 h-5 p-0 rounded-full hover:bg-rose-500/20 text-rose-400 flex items-center justify-center" title="Quitar">${CREATOR_ICONS.close}</button>
           </div>`;
 
         const stepNoteInput = `<input type="text" data-b-msg="${idx}" value="${esc(s.message)}" placeholder="Nota de este paso (opcional)..." class="portal-input px-2 py-0.5 text-[10px] opacity-85" />`;
@@ -615,9 +624,19 @@ export const ItemCreatorViewMethods = {
     });
     on('[data-b-ptarget]', 'change', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bPtarget)]; if (blk) blk.passiveTarget = el.value; });
     on('[data-b-pmode]', 'click', (btn) => { const [iRaw, mode] = String(btn.dataset.bPmode || '').split(':'); const blk = this.creatorBlocks[Number(iRaw)]; if (!blk) return; blk.passiveMode = mode === 'alert' ? 'alert' : 'stat'; this.renderCreatorBlocks(); });
+    const updateAlertPreview = (idx, blk) => {
+      const previewEl = box.querySelector(`[data-b-alert-preview="${idx}"]`);
+      if (!previewEl || !blk) return;
+      const noteText = String(blk.passiveNote || '').trim();
+      const bonusText = String(blk.passiveBonusFormula || '').trim();
+      const itemTitle = String(this.els?.inpCustomItemName?.value || '').trim() || 'Complemento';
+      previewEl.innerHTML = noteText
+        ? `<span class="min-w-0 flex-1 truncate"><strong class="font-semibold">${this.escapeHtml(itemTitle)}:</strong> <span class="opacity-85">${this.escapeHtml(noteText)}</span></span>${bonusText ? `<span class="px-1.5 py-0.5 rounded-full font-mono-tech text-[9px] font-semibold shrink-0" style="background: var(--accent-soft); color: var(--accent-primary);">${this.escapeHtml(bonusText)}</span>` : ''}`
+        : `<span class="opacity-45 italic">Vista previa del aviso al armar tirada…</span>`;
+    };
     on('[data-b-pscope]', 'change', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bPscope)]; if (blk) { blk.passiveScope = el.value; this.updateCreatorFlowSummary(); } });
-    on('[data-b-pnote]', 'input', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bPnote)]; if (blk) { blk.passiveNote = el.value; this.updateCreatorFlowSummary(); } });
-    on('[data-b-pbonus]', 'input', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bPbonus)]; if (blk) { blk.passiveBonusFormula = el.value; this.updateCreatorFlowSummary(); } });
+    on('[data-b-pnote]', 'input', (el) => { const idx = Number(el.dataset.bPnote); const blk = this.creatorBlocks[idx]; if (blk) { blk.passiveNote = el.value; updateAlertPreview(idx, blk); this.updateCreatorFlowSummary(); } });
+    on('[data-b-pbonus]', 'input', (el) => { const idx = Number(el.dataset.bPbonus); const blk = this.creatorBlocks[idx]; if (blk) { blk.passiveBonusFormula = el.value; updateAlertPreview(idx, blk); this.updateCreatorFlowSummary(); } });
     on('[data-b-adv]', 'click', (el) => { const i = Number(el.dataset.bAdv); this.activeAdvBlockIdx = this.activeAdvBlockIdx === i ? null : i; this.renderCreatorBlocks(); });
     on('[data-b-tmode]', 'click', (btn) => {
       const [iRaw, mode] = btn.dataset.bTmode.split(':');

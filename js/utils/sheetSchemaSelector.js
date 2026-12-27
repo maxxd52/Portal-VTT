@@ -43,6 +43,50 @@ export function sanitizeItemPassives(rawPassives) {
     .filter(Boolean);
 }
 
+/**
+ * Compute passive bonus breakdown for a token's target stat/key from active inventory items.
+ * @param {object} tok
+ * @param {string} targetKey
+ * @param {((expr: string) => number) | null} [evalFormula]
+ * @returns {{ total: number, sources: Array<{ name: string, value: number }> }}
+ */
+export function getTokenPassiveBonusBreakdown(tok, targetKey, evalFormula = null) {
+  const key = String(targetKey || '').trim();
+  if (!tok || !key || !Array.isArray(tok.inventory)) return { total: 0, sources: [] };
+  let total = 0;
+  const sources = [];
+  for (const inv of tok.inventory) {
+    if (!inv || inv.active === false) continue;
+    const passives = SheetSchemaSelectorMethods.normalizeItemSchema(inv).passives;
+    let itemSum = 0;
+    for (const p of passives) {
+      if (!p || p.mode === 'alert' || p.target !== key) continue;
+      const val = p.formula && typeof evalFormula === 'function'
+        ? (Number(evalFormula(p.formula)) || 0)
+        : (Number(p.value) || 0);
+      itemSum += val;
+    }
+    if (itemSum !== 0) {
+      total += itemSum;
+      sources.push({ name: String(inv.name || 'Complemento').trim() || 'Complemento', value: itemSum });
+    }
+  }
+  return { total, sources };
+}
+
+/**
+ * Format a passive bonus breakdown into a compact tooltip string.
+ * @param {{ total?: number, sources?: Array<{ name: string, value: number }> }} breakdown
+ * @returns {string}
+ */
+export function formatPassiveBreakdownTooltip(breakdown) {
+  const sources = Array.isArray(breakdown?.sources) ? breakdown.sources : [];
+  if (sources.length === 0) return '';
+  return sources
+    .map((s) => `${s.name} (${s.value >= 0 ? `+${s.value}` : s.value})`)
+    .join(', ');
+}
+
 export const SheetSchemaSelectorMethods = {
   normalizeStatKey(raw) {
     return String(raw || '')

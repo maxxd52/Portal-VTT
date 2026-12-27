@@ -3882,3 +3882,41 @@ html[data-rails-swapped="true"] .portal-drawer-right:not(.is-open) {
   animation: portalContainerPulse 650ms var(--ease-mac);
 }
 
+/* ==========================================================================
+   ACCESSIBILITY: GLOBAL KEYBOARD FOCUS RING & TOUCH ERGONOMICS
+   ========================================================================== */
+:where(button, a, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.portal-input:focus-visible,
+.portal-num-input:focus-visible,
+.portal-slider:focus-visible,
+.combat-order-init-input:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 1px;
+}
+
+@media (hover: none) {
+  .group [data-inv-menu],
+  .group [data-skill-menu],
+  .group [data-trait-menu],
+  .group [data-folder-menu] {
+    opacity: 0.78 !important;
+  }
+}
+
+@media (pointer: coarse) {
+  .portal-btn.w-5,
+  .portal-btn.w-6,
+  [data-blk-res-delta],
+  [data-inv-menu],
+  [data-skill-menu],
+  [data-trait-menu],
+  [data-folder-menu] {
+    min-width: 24px;
+    min-height: 24px;
+  }
+}
+

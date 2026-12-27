@@ -12,6 +12,7 @@ import {
   resolveTokenLightMeters
 } from '../utils/lightingModel.js?v=20261224c2';
 import { clampTokenSize } from '../utils/tokenTemplateSync.js?v=20261224c2';
+import { computeNextFocusIndex } from '../utils/a11yModel.js?v=20261224c2';
 
 export const SheetViewMethods = {
   bindSheetEvents() {
@@ -187,6 +188,24 @@ export const SheetViewMethods = {
         if (!btn) return;
         this.activeSheetTab = btn.dataset.sheetTab;
         this.renderCharacterSheet(Service.state);
+      });
+      this.els.sheetTopTabs.addEventListener('keydown', (e) => {
+        const dirMap = { ArrowRight: 'next', ArrowLeft: 'prev', Home: 'home', End: 'end' };
+        const dir = dirMap[e.key];
+        if (!dir) return;
+        const tabs = Array.from(this.els.sheetTopTabs.querySelectorAll('[data-sheet-tab]'));
+        if (tabs.length === 0) return;
+        const curBtn = e.target.closest('[data-sheet-tab]');
+        const curIdx = curBtn ? tabs.indexOf(curBtn) : tabs.findIndex((b) => b.classList.contains('is-active'));
+        const nextIdx = computeNextFocusIndex(curIdx, tabs.length, dir);
+        const nextTab = tabs[nextIdx];
+        if (!nextTab) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.activeSheetTab = nextTab.dataset.sheetTab;
+        this.renderCharacterSheet(Service.state);
+        const updatedBtn = this.els.sheetTopTabs.querySelector(`[data-sheet-tab="${CSS.escape(this.activeSheetTab)}"]`);
+        updatedBtn?.focus?.();
       });
     }
     const bindInlineFormToggle = (btn, form, focusEl) => {
@@ -593,7 +612,7 @@ export const SheetViewMethods = {
       this.els.sheetTopTabs.innerHTML = tabList
         .map(
           (t) =>
-            `<button type="button" data-sheet-tab="${this.escapeHtml(t.id)}" class="portal-seg-btn ${t.id === sheetTab ? 'is-active' : ''} truncate">${this.escapeHtml(t.label)}</button>`
+            `<button type="button" role="tab" aria-selected="${t.id === sheetTab ? 'true' : 'false'}" tabindex="${t.id === sheetTab ? '0' : '-1'}" data-sheet-tab="${this.escapeHtml(t.id)}" class="portal-seg-btn ${t.id === sheetTab ? 'is-active' : ''} truncate">${this.escapeHtml(t.label)}</button>`
         )
         .join('');
     }

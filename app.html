@@ -759,13 +759,13 @@
     </div>
 
     <!-- Selector Único de 6 Secciones (3x2 estilo Apple) -->
-    <div id="sheetTopTabs" class="portal-seg grid-cols-3 gap-0.5 text-[10px]">
-      <button type="button" data-sheet-tab="attrs" class="portal-seg-btn is-active">Atributos</button>
-      <button type="button" data-sheet-tab="skills" class="portal-seg-btn">Habilidades</button>
-      <button type="button" data-sheet-tab="traits" class="portal-seg-btn">Rasgos</button>
-      <button type="button" data-sheet-tab="equipment" class="portal-seg-btn">Equipo</button>
-      <button type="button" data-sheet-tab="consumable" class="portal-seg-btn">Consum.</button>
-      <button type="button" data-sheet-tab="ability" class="portal-seg-btn">Capac.</button>
+    <div id="sheetTopTabs" role="tablist" aria-label="Secciones de la ficha" class="portal-seg grid-cols-3 gap-0.5 text-[10px]">
+      <button type="button" role="tab" aria-selected="true" tabindex="0" data-sheet-tab="attrs" class="portal-seg-btn is-active">Atributos</button>
+      <button type="button" role="tab" aria-selected="false" tabindex="-1" data-sheet-tab="skills" class="portal-seg-btn">Habilidades</button>
+      <button type="button" role="tab" aria-selected="false" tabindex="-1" data-sheet-tab="traits" class="portal-seg-btn">Rasgos</button>
+      <button type="button" role="tab" aria-selected="false" tabindex="-1" data-sheet-tab="equipment" class="portal-seg-btn">Equipo</button>
+      <button type="button" role="tab" aria-selected="false" tabindex="-1" data-sheet-tab="consumable" class="portal-seg-btn">Consum.</button>
+      <button type="button" role="tab" aria-selected="false" tabindex="-1" data-sheet-tab="ability" class="portal-seg-btn">Capac.</button>
     </div>
 
     <!-- 4. Vista de la Pestaña elegida -->
@@ -971,6 +971,8 @@
     <!-- Visor Numérico Flotante de Tirada (Dynamic HUD de tamaño estándar) -->
     <div
       id="dice3dOverlay"
+      role="region"
+      aria-label="Visor de tirada"
       class="portal-panel portal-pop portal-roll-card overflow-hidden rounded-2xl px-4 pt-3 pb-3 flex flex-col items-center justify-center text-center gap-1.5 pointer-events-auto"
     >
       <div id="sequenceWatermark" class="hidden absolute inset-0 items-center justify-center pointer-events-none select-none z-0" aria-hidden="true"></div>
@@ -980,14 +982,14 @@
         <span id="lblDiceFormula" class="portal-roll-pill font-mono-tech truncate max-w-[180px]">1d20 + 0</span>
         <span id="lblDiceBadge" class="portal-roll-pill hidden shrink-0"></span>
       </div>
-      <div id="lblDiceTotal" class="text-4xl font-bold leading-none tracking-tight tabular-nums py-0.5" style="color: var(--accent-primary);">20</div>
+      <div id="lblDiceTotal" aria-live="polite" aria-atomic="true" class="text-4xl font-bold leading-none tracking-tight tabular-nums py-0.5" style="color: var(--accent-primary);">20</div>
       <div id="diceRollChips" class="portal-roll-scroll hidden flex-wrap items-center justify-center gap-1.5 py-0.5 px-1 w-full max-h-[72px] overflow-y-auto"></div>
       <p id="lblDiceMessage" class="portal-roll-scroll hidden text-[11px] leading-snug opacity-85 w-full max-h-[64px] overflow-y-auto px-1.5 text-center" style="overflow-wrap: anywhere;"></p>
       <div id="lblDiceDetail" class="text-[11px] font-medium opacity-70 tabular-nums truncate max-w-full px-2">Natural: 20</div>
       <div id="diceDeckActions" class="hidden items-center justify-center gap-1.5 pt-1">
         <button type="button" id="btnDiceShuffleDeck" class="portal-btn portal-subpanel px-3 py-1 rounded-full text-[10.5px] font-semibold hover:opacity-100" title="Mezclar todas las cartas de la baraja">🔀 Barajar (54/54)</button>
       </div>
-      <div id="sequenceBodySlot" class="hidden flex-col gap-1.5 w-full pt-1"></div>
+      <div id="sequenceBodySlot" aria-live="polite" aria-atomic="false" class="hidden flex-col gap-1.5 w-full pt-1"></div>
       <div id="sequenceStepActions" class="hidden flex-wrap items-center justify-center gap-1.5 pt-1.5 mt-0.5 border-t w-full" style="border-color: var(--hairline);"></div>
     </div>
 

@@ -5,6 +5,7 @@
 import { Selector } from '../core/selector.js?v=20261224c2';
 import { Service } from '../core/service.js?v=20261224c2';
 import { formatArmedHandSummary } from '../utils/armedRollModel.js?v=20261224c2';
+import { pickContrastInk } from '../utils/a11yModel.js?v=20261224c2';
 
 const SEQ_STEP_SVGS = {
   info: '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>',
@@ -138,7 +139,9 @@ export const SequenceViewMethods = {
 
     const p = state.pendingSequenceCompose;
     if (!p) return chipsHtml;
-    const accentStyle = `background: ${esc(p.itemColor || '#8b5cf6')}; color: #fff; border-color: transparent;`;
+    const bgHex = p.itemColor || '#8b5cf6';
+    const inkHex = pickContrastInk(bgHex);
+    const accentStyle = `background: ${esc(bgHex)}; color: ${esc(inkHex)}; border-color: transparent;`;
     const promptHtml = `
       <div class="portal-subpanel rounded-xl px-2 py-1.5 flex items-center justify-center gap-1.5 flex-wrap w-full">
         <button type="button" data-seq-compose-confirm="1" class="portal-btn px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold gap-1" style="${accentStyle}">
@@ -146,7 +149,7 @@ export const SequenceViewMethods = {
           ${p.preview ? `<span class="font-mono-tech opacity-90">(${esc(p.preview)})</span>` : ''}
         </button>
         <button type="button" data-seq-compose-replace="1" class="portal-btn portal-subpanel px-2.5 py-0.5 rounded-full text-[10px] font-semibold">Reemplazar</button>
-        <button type="button" data-seq-compose-dismiss="1" class="portal-btn w-5 h-5 p-0 rounded-full text-[10px] opacity-70 hover:opacity-100" title="Cancelar">×</button>
+        <button type="button" data-seq-compose-dismiss="1" class="portal-btn w-5 h-5 p-0 rounded-full text-[10px] opacity-70 hover:opacity-100" title="Cancelar" aria-label="Cancelar">×</button>
       </div>`;
     return `${chipsHtml}${promptHtml}`;
   },
@@ -186,10 +189,12 @@ export const SequenceViewMethods = {
         }
         const c = a.compose;
         const isApplied = Boolean(c?.invUid && appliedUids.has(c.invUid));
+        const btnBg = c?.itemColor || '#8b5cf6';
+        const btnInk = pickContrastInk(btnBg);
         const actionHtml = c
           ? (isApplied
-              ? `<span class="font-mono-tech text-[9.5px] font-semibold text-emerald-400 shrink-0">✓ ${esc(c.preview)}</span>`
-              : `<button type="button" data-roll-alert-compose="${esc(c.tokenId)}:${esc(c.invUid)}" data-roll-alert-idx="${idx}" class="portal-btn px-2 py-0.5 rounded-full text-[9.5px] font-semibold font-mono-tech shrink-0" style="background:${esc(c.itemColor || '#8b5cf6')};color:#fff;border-color:transparent;">${esc(c.preview)}</button>`)
+              ? `<button type="button" data-roll-alert-compose="${esc(c.tokenId)}:${esc(c.invUid)}" data-roll-alert-idx="${idx}" aria-pressed="true" title="Quitar bono (${esc(c.preview)})" class="portal-btn px-2 py-0.5 rounded-full text-[9.5px] font-semibold font-mono-tech shrink-0 border border-emerald-400/40 bg-emerald-500/20 text-emerald-300">✓ ${esc(c.preview)}</button>`
+              : `<button type="button" data-roll-alert-compose="${esc(c.tokenId)}:${esc(c.invUid)}" data-roll-alert-idx="${idx}" aria-pressed="false" title="Sumar bono (${esc(c.preview)})" class="portal-btn px-2 py-0.5 rounded-full text-[9.5px] font-semibold font-mono-tech shrink-0" style="background:${esc(btnBg)};color:${esc(btnInk)};border-color:transparent;">${esc(c.preview)}</button>`)
           : '';
         return `<div class="portal-subpanel rounded-xl px-2 py-1 flex items-center justify-between gap-2 w-full text-left">
           <div class="min-w-0 flex-1 text-[10px] leading-snug">
@@ -200,7 +205,8 @@ export const SequenceViewMethods = {
         </div>`;
       })
       .join('');
-    return `<div class="flex flex-col items-center gap-1 w-full">${itemsHtml}</div>`;
+    const scrollCls = alerts.length > 3 ? ' max-h-[124px] overflow-y-auto portal-roll-scroll pr-0.5' : '';
+    return `<div class="flex flex-col items-center gap-1 w-full${scrollCls}">${itemsHtml}</div>`;
   },
 
   renderSequenceBodySlot(state) {
@@ -228,7 +234,7 @@ export const SequenceViewMethods = {
         : formatArmedHandSummary(handList, state.dice?.modifier || 0);
       const itemColor = seq?.itemColor || '';
       const throwBtnStyle = itemColor
-        ? `style="background:${esc(itemColor)};color:#fff;border-color:transparent;box-shadow:0 4px 12px color-mix(in srgb, ${esc(itemColor)} 38%, transparent);"`
+        ? `style="background:${esc(itemColor)};color:${esc(pickContrastInk(itemColor))};border-color:transparent;box-shadow:0 4px 12px color-mix(in srgb, ${esc(itemColor)} 38%, transparent);"`
         : '';
       const throwBtnCls = itemColor ? 'portal-btn' : 'portal-btn portal-btn-accent';
       const primaryBtn = isEmptySeqHand
@@ -240,9 +246,19 @@ export const SequenceViewMethods = {
              <span>Lanzar</span>
            </button>`;
       const alertsHtml = this._renderRollAlertsHtml(state, esc);
+      const combinedList = Array.isArray(seq?.combinedItems) && seq.combinedItems.length > 0
+        ? seq.combinedItems
+        : (Array.isArray(armed?.combinedItems) ? armed.combinedItems : []);
+      const baseSummary = armed?.baseHand
+        ? formatArmedHandSummary(armed.baseHand, armed.baseModifier || 0)
+        : '';
+      const breakdownHtml = combinedList.length > 0 && baseSummary
+        ? `<div class="text-[9.5px] font-mono-tech opacity-65 truncate max-w-full px-2">Base: ${esc(baseSummary)} · ${combinedList.map((c) => esc(c.preview || c.itemName || '')).filter(Boolean).join(' ')}</div>`
+        : '';
       slot.innerHTML = `
         <div class="flex flex-col items-center gap-1.5 w-full">
           <div class="font-mono-tech font-bold text-sm tracking-tight">${esc(summaryTxt)}</div>
+          ${breakdownHtml}
           ${alertsHtml}
           ${composeHtml}
           <div class="flex items-center justify-center gap-1.5 flex-wrap">
@@ -255,7 +271,7 @@ export const SequenceViewMethods = {
       slot.querySelectorAll('[data-roll-alert-compose]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const [tokId, invUid] = String(btn.dataset.rollAlertCompose || '').split(':');
-          Service.applyRollAlertCompose(tokId, invUid, Number(btn.dataset.rollAlertIdx));
+          Service.toggleRollAlertCompose(tokId, invUid, Number(btn.dataset.rollAlertIdx));
         });
       });
       slot.querySelector('[data-armed-throw]')?.addEventListener('click', () => {
