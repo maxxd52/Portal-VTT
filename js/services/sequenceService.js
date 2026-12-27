@@ -4,6 +4,7 @@
 
 import { Selector } from '../core/selector.js?v=20261224c2';
 import { RealtimeBridge } from './realtimeBridge.js?v=20261224c2';
+import { normalizeTagList } from '../utils/rollAlertsModel.js?v=20261224c2';
 import { parseBarPayloadFormula } from '../utils/sequenceSummaryModel.js?v=20261224c2';
 import { formatArmedHandSummary } from '../utils/armedRollModel.js?v=20261224c2';
 import {
@@ -157,7 +158,8 @@ export const SequenceServiceMethods = {
         formula,
         dc: resolvedDc,
         targetTokenIds: targetIds,
-        damageTotal: seq.lastDamageTotal || 0
+        damageTotal: seq.lastDamageTotal || 0,
+        requestTags: normalizeTagList([...(seq.itemTags || []), ...(step?.tags || [])])
       });
       return;
     }
@@ -443,7 +445,8 @@ export const SequenceServiceMethods = {
         casterTotal,
         casterName: caster ? caster.name : '',
         resultMode: step?.resultMode && step.resultMode !== 'inherit' ? step.resultMode : '',
-        poolThreshold: Number(step?.successThreshold) || 0
+        poolThreshold: Number(step?.successThreshold) || 0,
+        requestTags: normalizeTagList([...(seq.itemTags || []), ...(step?.tags || [])])
       });
       return;
     }
@@ -801,6 +804,7 @@ export const SequenceServiceMethods = {
     damageTotal = 0,
     evalMode = '',
     secretDc = false,
+    requestTags = [],
     lowScale = 1,
     difficultyMod = 0,
     poolThreshold = 0,
@@ -833,7 +837,8 @@ export const SequenceServiceMethods = {
       opposed: Boolean(opposed),
       casterTotal: Number(casterTotal) || 0,
       casterName: String(casterName || ''),
-      targets
+      targets,
+      ...(normalizeTagList(requestTags).length > 0 ? { requestTags: normalizeTagList(requestTags) } : {})
     };
 
     this.state.activeRollRequest = {
@@ -884,7 +889,8 @@ export const SequenceServiceMethods = {
           casterTotal: req.secretDc ? 0 : (Number(req.casterTotal ?? req.dc) || 0),
           casterName: String(req.casterName || ''),
           resultMode: req.resultMode || '',
-          successThreshold: Number(req.successThreshold) || 0
+          successThreshold: Number(req.successThreshold) || 0,
+          requestTags: Array.isArray(req.requestTags) ? [...req.requestTags] : []
         });
       }
     });
@@ -940,6 +946,7 @@ export const SequenceServiceMethods = {
       source: 'request',
       label: `${item.tokenName} · ${item.label}`,
       statKey: item.statKey || '',
+      stepTags: item.requestTags || [],
       isSave: true,
       resultMode: item.resultMode || 'inherit',
       successThreshold: item.successThreshold || undefined,

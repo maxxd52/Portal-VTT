@@ -640,3 +640,63 @@ test('Slice 2 Tags UI RED: saveCustomItem, updateTokenInventoryItem, and buildSe
     Service.notify = prevNotify;
   }
 });
+
+test('Save-request tags RED: buildWireRollRequest and respondToRollRequest propagate requestTags to defender alerts', () => {
+  const prevState = Service.state;
+  const prevNotify = Service.notify;
+  Service.notify = () => {};
+  try {
+    Service.state = createInitialState();
+    const wire = Selector.buildWireRollRequest({
+      id: 'req-w',
+      label: 'Salvación',
+      statKey: 'con',
+      formula: '1d20',
+      dc: 14,
+      requestTags: ['veneno']
+    });
+    assert.deepEqual(wire.requestTags, ['veneno']);
+
+    const caster = { id: 'tok-c', name: 'Mago', stats: { int: 4 }, inventory: [] };
+    const defender = {
+      id: 'tok-d',
+      name: 'Enano',
+      stats: { con: 3 },
+      inventory: [
+        {
+          uid: 'inv-res-veneno',
+          name: 'Resistencia Enana',
+          kind: 'ability',
+          active: true,
+          passives: [
+            { mode: 'alert', scope: 'saves', requireTags: ['veneno'], note: 'Ventaja vs veneno', bonusFormula: '+2' },
+            { mode: 'alert', scope: 'saves', requireTags: ['fuego'], note: 'Ventaja vs fuego' }
+          ]
+        }
+      ]
+    };
+    Service.state.tokens = [caster, defender];
+
+    Service.sendRollRequest({
+      label: 'Nube Tóxica',
+      statKey: 'con',
+      formula: '1d20+@con',
+      dc: 14,
+      targetTokenIds: ['tok-d'],
+      requestTags: ['Veneno']
+    });
+    const reqId = Service.state.activeRollRequest?.requestId;
+    assert.ok(reqId);
+    assert.deepEqual(Service.state.activeRollRequest.requestTags, ['veneno']);
+
+    const wireReq = Selector.buildWireRollRequest(Service.state.activeRollRequest);
+    Service.receiveRollRequest({ ...wireReq, senderId: 'gm-other' });
+    Service.respondToRollRequest(reqId, 'tok-d');
+    const alerts = Service.state.dice.armedRoll?.alerts || [];
+    assert.equal(alerts.some((a) => a.sourceName === 'Resistencia Enana' && a.note === 'Ventaja vs veneno'), true);
+    assert.equal(alerts.some((a) => a.note === 'Ventaja vs fuego'), false);
+  } finally {
+    Service.state = prevState;
+    Service.notify = prevNotify;
+  }
+});

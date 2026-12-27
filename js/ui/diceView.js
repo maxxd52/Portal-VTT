@@ -633,8 +633,8 @@ export const DiceViewMethods = {
       this._lastRollAtArm = state.dice?.lastRoll || null;
       this.els.lblDiceFormula.textContent = armed.label || 'Tirada';
       if (this.els.lblDiceBadge) {
-        this.els.lblDiceBadge.className = 'portal-roll-pill shrink-0';
-        this.els.lblDiceBadge.textContent = 'En mano';
+        this.els.lblDiceBadge.className = 'portal-roll-pill hidden shrink-0';
+        this.els.lblDiceBadge.textContent = '';
       }
       this.els.lblDiceTotal.classList.add('hidden');
       this.els.lblDiceDetail.classList.add('hidden');

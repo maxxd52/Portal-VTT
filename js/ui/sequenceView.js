@@ -125,14 +125,17 @@ export const SequenceViewMethods = {
     });
   },
 
-  _renderComposeBannerHtml(state, esc) {
+  _renderComposeBannerHtml(state, esc, { excludeAlertUids = null } = {}) {
     const seq = state.activeSequence;
     const armed = state.dice?.armedRoll || null;
-    const combined = Array.isArray(seq?.combinedItems) && seq.combinedItems.length > 0
+    const combinedRaw = Array.isArray(seq?.combinedItems) && seq.combinedItems.length > 0
       ? seq.combinedItems
       : (Array.isArray(armed?.combinedItems) && armed.combinedItems.length > 0
           ? armed.combinedItems
           : (Array.isArray(state.dice?.pendingCombinedUses) ? state.dice.pendingCombinedUses : []));
+    const combined = excludeAlertUids && excludeAlertUids.size > 0
+      ? combinedRaw.filter((c) => !c?.invUid || !excludeAlertUids.has(c.invUid))
+      : combinedRaw;
     const chipsHtml = combined.length > 0
       ? `<div class="flex items-center justify-center gap-1 flex-wrap">${combined.map((c) => `<span class="portal-subpanel px-2 py-0.5 rounded-full text-[9.5px] font-semibold">+ ${esc(c.itemName || 'Complemento')} <span class="opacity-75 font-mono-tech">${esc(c.preview || '')}</span></span>`).join('')}</div>`
       : '';
@@ -178,35 +181,42 @@ export const SequenceViewMethods = {
     ];
     const appliedUids = new Set(combined.map((c) => c?.invUid).filter(Boolean));
 
-    const itemsHtml = alerts
-      .map((a, idx) => {
-        if (a.kind === 'status') {
-          const noteHtml = a.note ? ` <span class="opacity-80 font-normal">· ${esc(a.note)}</span>` : '';
-          return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-semibold border" style="background: color-mix(in srgb, ${esc(a.color)} 18%, transparent); border-color: color-mix(in srgb, ${esc(a.color)} 45%, transparent);">
-            <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${esc(a.color)};"></span>
-            <span>${esc(a.label)}${noteHtml}</span>
-          </span>`;
-        }
-        const c = a.compose;
-        const isApplied = Boolean(c?.invUid && appliedUids.has(c.invUid));
-        const btnBg = c?.itemColor || '#8b5cf6';
-        const btnInk = pickContrastInk(btnBg);
-        const actionHtml = c
-          ? (isApplied
-              ? `<button type="button" data-roll-alert-compose="${esc(c.tokenId)}:${esc(c.invUid)}" data-roll-alert-idx="${idx}" aria-pressed="true" title="Quitar bono (${esc(c.preview)})" class="portal-btn px-2 py-0.5 rounded-full text-[9.5px] font-semibold font-mono-tech shrink-0 border border-emerald-400/40 bg-emerald-500/20 text-emerald-300">✓ ${esc(c.preview)}</button>`
-              : `<button type="button" data-roll-alert-compose="${esc(c.tokenId)}:${esc(c.invUid)}" data-roll-alert-idx="${idx}" aria-pressed="false" title="Sumar bono (${esc(c.preview)})" class="portal-btn px-2 py-0.5 rounded-full text-[9.5px] font-semibold font-mono-tech shrink-0" style="background:${esc(btnBg)};color:${esc(btnInk)};border-color:transparent;">${esc(c.preview)}</button>`)
-          : '';
-        return `<div class="portal-subpanel rounded-xl px-2 py-1 flex items-center justify-between gap-2 w-full text-left">
-          <div class="min-w-0 flex-1 text-[10px] leading-snug">
-            <span class="font-semibold">${esc(a.sourceName)}:</span>
-            <span class="opacity-80">${esc(a.note)}</span>
-          </div>
-          ${actionHtml}
-        </div>`;
-      })
-      .join('');
-    const scrollCls = alerts.length > 3 ? ' max-h-[124px] overflow-y-auto portal-roll-scroll pr-0.5' : '';
-    return `<div class="flex flex-col items-center gap-1 w-full${scrollCls}">${itemsHtml}</div>`;
+    const statusPills = [];
+    const passiveRows = [];
+    alerts.forEach((a, idx) => {
+      if (a.kind === 'status') {
+        const noteHtml = a.note ? ` <span class="opacity-80 font-normal">· ${esc(a.note)}</span>` : '';
+        statusPills.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-semibold border" style="background: color-mix(in srgb, ${esc(a.color)} 18%, transparent); border-color: color-mix(in srgb, ${esc(a.color)} 45%, transparent);">
+          <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${esc(a.color)};"></span>
+          <span>${esc(a.label)}${noteHtml}</span>
+        </span>`);
+        return;
+      }
+      const c = a.compose;
+      const isApplied = Boolean(c?.invUid && appliedUids.has(c.invUid));
+      const btnBg = c?.itemColor || '#8b5cf6';
+      const btnInk = pickContrastInk(btnBg);
+      const actionHtml = c
+        ? (isApplied
+            ? `<button type="button" data-roll-alert-compose="${esc(c.tokenId)}:${esc(c.invUid)}" data-roll-alert-idx="${idx}" aria-pressed="true" title="Quitar bono (${esc(c.preview)})" class="portal-btn px-2 py-0.5 rounded-full text-[9.5px] font-semibold font-mono-tech shrink-0 border border-emerald-400/40 bg-emerald-500/20 text-emerald-300">✓ ${esc(c.preview)}</button>`
+            : `<button type="button" data-roll-alert-compose="${esc(c.tokenId)}:${esc(c.invUid)}" data-roll-alert-idx="${idx}" aria-pressed="false" title="Sumar bono (${esc(c.preview)})" class="portal-btn px-2 py-0.5 rounded-full text-[9.5px] font-semibold font-mono-tech shrink-0" style="background:${esc(btnBg)};color:${esc(btnInk)};border-color:transparent;">${esc(c.preview)}</button>`)
+        : '';
+      passiveRows.push(`<div class="portal-subpanel rounded-xl px-2 py-1 flex items-center justify-between gap-2 w-full text-left">
+        <div class="min-w-0 flex-1 text-[10px] leading-snug">
+          <span class="font-semibold">${esc(a.sourceName)}:</span>
+          <span class="opacity-80">${esc(a.note)}</span>
+        </div>
+        ${actionHtml}
+      </div>`);
+    });
+    const statusRowHtml = statusPills.length > 0
+      ? `<div class="flex flex-wrap items-center justify-center gap-1 w-full">${statusPills.join('')}</div>`
+      : '';
+    const scrollCls = passiveRows.length > 3 ? ' max-h-[124px] overflow-y-auto portal-roll-scroll pr-0.5' : '';
+    const passiveHtml = passiveRows.length > 0
+      ? `<div class="flex flex-col items-center gap-1 w-full${scrollCls}">${passiveRows.join('')}</div>`
+      : '';
+    return `${statusRowHtml}${passiveHtml}`;
   },
 
   renderSequenceBodySlot(state) {
@@ -246,6 +256,12 @@ export const SequenceViewMethods = {
              <span>Lanzar</span>
            </button>`;
       const alertsHtml = this._renderRollAlertsHtml(state, esc);
+      const alertComposeUids = new Set(
+        (Array.isArray(armed?.alerts) ? armed.alerts : [])
+          .map((a) => a?.compose?.invUid)
+          .filter(Boolean)
+      );
+      const armedComposeHtml = this._renderComposeBannerHtml(state, esc, { excludeAlertUids: alertComposeUids });
       const combinedList = Array.isArray(seq?.combinedItems) && seq.combinedItems.length > 0
         ? seq.combinedItems
         : (Array.isArray(armed?.combinedItems) ? armed.combinedItems : []);
@@ -253,17 +269,19 @@ export const SequenceViewMethods = {
         ? formatArmedHandSummary(armed.baseHand, armed.baseModifier || 0)
         : '';
       const breakdownHtml = combinedList.length > 0 && baseSummary
-        ? `<div class="text-[9.5px] font-mono-tech opacity-65 truncate max-w-full px-2">Base: ${esc(baseSummary)} · ${combinedList.map((c) => esc(c.preview || c.itemName || '')).filter(Boolean).join(' ')}</div>`
+        ? `<div class="text-[9.5px] font-mono-tech opacity-65 truncate">Base: ${esc(baseSummary)} · ${combinedList.map((c) => esc(c.preview || c.itemName || '')).filter(Boolean).join(' ')}</div>`
         : '';
       slot.innerHTML = `
         <div class="flex flex-col items-center gap-1.5 w-full">
-          <div class="font-mono-tech font-bold text-sm tracking-tight">${esc(summaryTxt)}</div>
-          ${breakdownHtml}
-          ${alertsHtml}
-          ${composeHtml}
-          <div class="flex items-center justify-center gap-1.5 flex-wrap">
-            ${primaryBtn}
+          <div class="flex items-center justify-between gap-2 w-full px-1">
+            <div class="min-w-0 text-left">
+              <div class="font-mono-tech font-bold text-sm tracking-tight truncate">${esc(summaryTxt)}</div>
+              ${breakdownHtml}
+            </div>
+            <div class="shrink-0">${primaryBtn}</div>
           </div>
+          ${alertsHtml}
+          ${armedComposeHtml}
         </div>`;
       slot.classList.remove('hidden');
       slot.classList.add('flex');

@@ -480,6 +480,9 @@ export const FormulaSelectorMethods = {
     if (Number(fullReq.requiredSuccesses) > 0) wire.requiredSuccesses = Number(fullReq.requiredSuccesses);
     if (Number.isFinite(Number(fullReq.tieredHigh))) wire.tieredHigh = Number(fullReq.tieredHigh);
     if (Number.isFinite(Number(fullReq.tieredMid))) wire.tieredMid = Number(fullReq.tieredMid);
+    if (Array.isArray(fullReq.requestTags) && fullReq.requestTags.length > 0) {
+      wire.requestTags = [...fullReq.requestTags];
+    }
     return wire;
   },
 
