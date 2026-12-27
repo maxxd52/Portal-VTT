@@ -46,6 +46,7 @@ export const SequenceServiceMethods = {
     this.state.activeSequence = {
       id: `seq-${Date.now().toString(36)}`,
       tokenId,
+      invUid: opts.invUid || invItem.uid || '',
       casterName: caster ? caster.name : '',
       itemName: invItem.name || 'Complemento',
       itemKind: invItem.kind || 'equipment',
@@ -169,8 +170,10 @@ export const SequenceServiceMethods = {
       const payload = { stepIndex, rollKind: 'opposed', step };
       const res = this.armFormulaToHand(casterFormula, caster, {
         source: 'sequence',
+        itemKind: seq.itemKind || '',
         label: `${casterPrefix}${step.label || seq.itemName}`,
         message: stepMsg,
+        activeInvUid: seq.invUid || '',
         resultMode: rollOpts.resultMode,
         successThreshold: rollOpts.successThreshold,
         payload
@@ -188,8 +191,10 @@ export const SequenceServiceMethods = {
       const payload = { stepIndex, rollKind: 'roll', step };
       const res = this.armFormulaToHand(step.formula || '1d20', caster, {
         source: 'sequence',
+        itemKind: seq.itemKind || '',
         label: `${casterPrefix}${step.label || seq.itemName}`,
         message: stepMsg,
+        activeInvUid: seq.invUid || '',
         resultMode: step.resultMode || 'inherit',
         successThreshold: Number(step.successThreshold) || 6,
         payload
@@ -326,8 +331,10 @@ export const SequenceServiceMethods = {
           const payload = { stepIndex, rollKind: 'modify_amount', step };
           const res = this.armFormulaToHand(step.amountFormula, caster, {
             source: 'sequence',
+            itemKind: seq.itemKind || '',
             label: `${casterPrefix}${step.label || seq.itemName}`,
             message: stepMsg,
+            activeInvUid: seq.invUid || '',
             payload
           });
           if (res.armed) {
@@ -921,6 +928,8 @@ export const SequenceServiceMethods = {
     const res = this.armFormulaToHand(item.formula, tok, {
       source: 'request',
       label: `${item.tokenName} · ${item.label}`,
+      statKey: item.statKey || '',
+      isSave: true,
       resultMode: item.resultMode || 'inherit',
       successThreshold: item.successThreshold || undefined,
       payload: { requestId, tokenId, item }

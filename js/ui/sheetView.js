@@ -283,7 +283,9 @@ export const SheetViewMethods = {
     containerEl.querySelectorAll('[data-roll-stat]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const [lbl, val] = btn.dataset.rollStat.split(':');
-        Service.rollSheetCheck(tok, `${tok.name} · ${lbl}`, Number(val) || 0);
+        Service.rollSheetCheck(tok, `${tok.name} · ${lbl}`, Number(val) || 0, '', {
+          statKey: Selector.normalizeStatKey(lbl)
+        });
       });
     });
     containerEl.querySelectorAll('[data-score-key]').forEach((inp) => {
@@ -302,7 +304,10 @@ export const SheetViewMethods = {
     containerEl.querySelectorAll('[data-roll-save]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const [lbl, val] = btn.dataset.rollSave.split(':');
-        Service.rollSheetCheck(tok, `${tok.name} · Salv. ${lbl}`, Number(val) || 0);
+        Service.rollSheetCheck(tok, `${tok.name} · Salv. ${lbl}`, Number(val) || 0, '', {
+          statKey: Selector.normalizeStatKey(lbl),
+          isSave: true
+        });
       });
     });
   },
@@ -743,7 +748,9 @@ export const SheetViewMethods = {
         btn.addEventListener('click', () => {
           const sk = (tok.skills || []).find((x) => x.id === btn.dataset.rollSkill);
           if (!sk) return;
-          Service.rollSheetCheck(tok, `${tok.name} · ${sk.name}`, getSkillTotal(sk));
+          Service.rollSheetCheck(tok, `${tok.name} · ${sk.name}`, getSkillTotal(sk), '', {
+            statKey: sk.stat || ''
+          });
         });
       });
 
@@ -756,7 +763,9 @@ export const SheetViewMethods = {
             icon: 'dice',
             label: `Tirar ${sysCfg.rollFormula || '1d20+@stat'} (${tot >= 0 ? `+${tot}` : tot})`,
             onClick: () => {
-              Service.rollSheetCheck(tok, `${tok.name} · ${sk.name}`, tot);
+              Service.rollSheetCheck(tok, `${tok.name} · ${sk.name}`, tot, '', {
+                statKey: sk.stat || ''
+              });
             }
           },
           {

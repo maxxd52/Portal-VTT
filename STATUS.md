@@ -1,15 +1,15 @@
 # Project Status — RattleVTT
 - **Goal:** Client-side minimalist 2.5D hybrid VTT ("Shake the fate.") ready for Stage 1 Open Beta (`https://portal-vtt.pages.dev`, `?v=20261224c2`, deployed on `main`).
 - **Completed:**
-  - **P0/P1 Launch, `armedRoll`, Linear Sequences & Faceted UI:** System Packages, static Tailwind CSS in `dist/`, fast guest join, mobile 3D dice, P2P auto-reconnect, unified `"En mano → Lanzar en mesa"` flow, linear item sequences (`sequenceComposeModel.js`), and 45° chamfered UI.
-  - **Visual Sheet Builder + `Container` Block:** Explicit `sheetRows`, `.portal-slot-box` drop targets, `Base→Bono`, `container` block (hybrid tabs, `Compacto`, `>=7` filter, `Activos`/`Agrupar`, recharge, global auto-routing by `item.kind`, `consumeResourceKey`).
-  - **Progressive Block Archetypes & Advanced Sheet Mechanics:** Non-destructive 1-click Archetypes (`blockArchetypeModel.js`), collapsible `Opciones avanzadas ▸`, formula `checkBonus` (`@prof`/`@nivel`) + 2-rank mastery (`○/●/◎`), per-block `rollUnder` (`≤ valor`), resource `+Temp` shield absorption + `startEmpty` + radial SVG `Reloj ◔`, container `maxSlots`/`maxSlotsFormula`, and zero-301 local dev server (`npm run dev`).
-  - **Verified:** **672/672** unit tests passing (`node --test tests/*.test.mjs`), `npm run build` OK (`dist/`), real browser check clean (`0` console errors).
+  - **Core Launch, Sequences & Visual Sheet Builder:** System Packages, static Tailwind CSS in `dist/`, fast guest join, mobile 3D dice, P2P auto-reconnect, unified `"En mano → Lanzar en mesa"`, linear sequences (`sequenceComposeModel.js`), `container` blocks, Archetypes, mastery ranks, `rollUnder`, `+Temp`, radial `Reloj ◔`, and `npm run dev`.
+  - **System Package/Baúl Fixes & Roll Alerts (`rollAlertsModel.js`):** Safe Baúl search (`matchesCompendiumSearch`), imported system header (`resolveSystemDisplayLabel`), passive `Bono | Aviso` mode with 1-click `+ Bono rápido` (`bonusFormula` / `applyRollAlertCompose`), and optional `note` on `statusesSchema` shown in armed roll card.
+  - **Item Types & Multi-Kind Containers:** System-editable `itemTypesSchema` (`DEFAULT_ITEM_TYPES`), multi-kind container routing (`acceptedKinds[]` in `resolveItemTabId`), and `kind:<type>` alert scopes.
+  - **Verified:** **689/689** unit tests passing (`node --test tests/*.test.mjs`), `npm run build` OK (`dist/`), real browser check clean (`0` console errors).
 - **Closed Decisions:**
   - 3-Stage Roadmap: Stage 1 Open Beta (free P2P Core), Stage 2 Paid Pro (System Builder + AFX/VFX + charges/exploding/kh/rollable tables), Stage 3 Subscription (Voice/Music TURN + R2 Cloud).
-  - Keep only the 4 primitives (`Número`, `Recurso`, `Texto`, `Contenedor`) in the palette; advanced options stay collapsed behind `Opciones avanzadas ▸` (auto-expanded for `Personalizado` blocks) with 100% `.portal`/`.rattle-system.json` backward compat.
+  - Keep only the 4 primitives (`Número`, `Recurso`, `Texto`, `Contenedor`) in palette; keep 100% `.portal`/`.rattle-system.json` backward compat.
+  - **Assistive Roll Alerts over Rule Engines:** Use contextual alerts with 1-click `+ Sumar` and decoupled `itemTypesSchema` + `acceptedKinds[]` instead of branching automation or per-item-type schema builders.
 - **Open Risks / Gotchas:**
-  - 2 remaining VTT integration bugs from 13th Age stress-test (unpatched): `compendiumView.js:412` throws if item omits `badge`; System modal header stays `"Sistema Genérico"` after `.rattle-system.json` import.
   - Public `0.peerjs.com` broker (~50-200 tables); `workers/vtt-turn/worker.js` needs manual `wrangler deploy`; never set `display: none` on `#dice3dOverlay:not(.is-open)`.
 - **Next Step:**
-  - Fix the 2 remaining System Package/Baúl edge cases (`compendiumView.js:412`, System modal header).
+  - Open Beta feedback & Stage 2 prep (System Builder polish / AFX-VFX / rollable tables).

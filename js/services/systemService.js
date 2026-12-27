@@ -4,6 +4,7 @@
 
 import { DEFAULT_STATUS_DEFS, SYSTEM_PRESETS } from '../core/model.js?v=20261224c2';
 import { Selector } from '../core/selector.js?v=20261224c2';
+import { DEFAULT_ITEM_TYPES } from '../utils/sheetSchemaSelector.js?v=20261224c2';
 import { createDefaultGmScreen } from '../data/gmScreenPresets.js?v=20261224c2';
 import { DEFAULT_VISION_CONFIG, normalizeVisionConfig } from '../utils/lightingModel.js?v=20261224c2';
 import { buildSystemPackage, parseSystemPackage } from '../utils/systemPackageModel.js?v=20261224c2';
@@ -618,6 +619,11 @@ export const SystemServiceMethods = {
     }
 
     const updated = { ...target, ...patch, key: nextKey };
+    if (patch.acceptedKinds !== undefined) {
+      updated.acceptedKinds = Array.isArray(patch.acceptedKinds)
+        ? [...new Set(patch.acceptedKinds.map((k) => String(k || '').trim()).filter(Boolean))]
+        : [];
+    }
     if (patch.tabId !== undefined && patch.tabId !== (target.tabId || 'attrs')) {
       delete updated.bandId;
       delete updated.bandLayout;
@@ -967,14 +973,20 @@ export const SystemServiceMethods = {
     this.updateSystemConfig({ fixedRolls });
   },
 
-  addSystemStatusDef({ label = '', color = '#8b5cf6', icon = 'mark' } = {}) {
+  addSystemStatusDef({ label = '', color = '#8b5cf6', icon = 'mark', note = '' } = {}) {
     if (this.isSystemLocked()) return null;
     const cleanLabel = String(label || '').trim();
     const key = Selector.normalizeStatKey(cleanLabel);
     if (!cleanLabel || !key) return null;
     const current = Selector.getSystemStatuses(this.state).map((s) => ({ ...s }));
     if (current.some((s) => s.key === key)) return null;
-    const created = { key, label: cleanLabel, color: String(color || '#8b5cf6'), icon: String(icon || 'mark') };
+    const created = {
+      key,
+      label: cleanLabel,
+      color: String(color || '#8b5cf6'),
+      icon: String(icon || 'mark'),
+      note: String(note || '').trim()
+    };
     current.push(created);
     this.updateSystemConfig({ statusesSchema: current });
     return created;
@@ -998,6 +1010,39 @@ export const SystemServiceMethods = {
   resetSystemStatuses() {
     if (this.isSystemLocked()) return;
     this.updateSystemConfig({ statusesSchema: DEFAULT_STATUS_DEFS.map((d) => ({ ...d })) });
+  },
+
+  addSystemItemType({ label = '', icon = 'shield' } = {}) {
+    if (this.isSystemLocked()) return null;
+    const cleanLabel = String(label || '').trim();
+    const key = Selector.normalizeStatKey(cleanLabel);
+    if (!cleanLabel || !key) return null;
+    const current = Selector.getSystemItemTypes(this.state).map((t) => ({ ...t }));
+    if (current.some((t) => t.key === key)) return null;
+    const created = { key, label: cleanLabel, icon: String(icon || 'shield') };
+    current.push(created);
+    this.updateSystemConfig({ itemTypesSchema: current });
+    return created;
+  },
+
+  updateSystemItemType(key, patch = {}) {
+    if (this.isSystemLocked()) return;
+    const current = Selector.getSystemItemTypes(this.state).map((t) => (t.key === key ? { ...t, ...patch } : { ...t }));
+    this.updateSystemConfig({ itemTypesSchema: current });
+  },
+
+  removeSystemItemType(key) {
+    if (this.isSystemLocked()) return false;
+    const current = Selector.getSystemItemTypes(this.state).map((t) => ({ ...t }));
+    if (current.length <= 1) return false;
+    const next = current.filter((t) => t.key !== key);
+    this.updateSystemConfig({ itemTypesSchema: next });
+    return true;
+  },
+
+  resetSystemItemTypes() {
+    if (this.isSystemLocked()) return;
+    this.updateSystemConfig({ itemTypesSchema: DEFAULT_ITEM_TYPES.map((t) => ({ ...t })) });
   },
 
   toggleSystemTrayTool(toolKey) {
@@ -1098,6 +1143,9 @@ export const SystemServiceMethods = {
     return this.armFormulaToHand(resolved, tok, {
       source: 'sheet',
       label,
+      statKey: rollOpts?.statKey || '',
+      isSave: Boolean(rollOpts?.isSave),
+      rawFormula: customFormula || '',
       resultMode: effMode,
       successThreshold: effThr,
       target: targetVal
@@ -1170,12 +1218,14 @@ export const SystemServiceMethods = {
         fixedRolls: [],
         resourceSchema: [],
         statusesSchema: null,
+        itemTypesSchema: null,
         vision: normalizeVisionConfig({})
       };
       this.state.systemConfig = baseCfg;
       this.updateSystemConfig({
         ...pkg.systemConfig,
         statusesSchema: pkg.systemConfig.statusesSchema ?? null,
+        itemTypesSchema: pkg.systemConfig.itemTypesSchema ?? null,
         locked: Boolean(pkg.locked),
         packageMeta: {
           id: pkg.id,

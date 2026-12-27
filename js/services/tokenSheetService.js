@@ -3,6 +3,7 @@
    ========================================================================== */
 
 import { Selector } from '../core/selector.js?v=20261224c2';
+import { sanitizeItemPassives } from '../utils/sheetSchemaSelector.js?v=20261224c2';
 import { normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261224c2';
 
 export const TokenSheetServiceMethods = {
@@ -20,7 +21,9 @@ export const TokenSheetServiceMethods = {
     const { passives } = Selector.normalizeItemSchema(item);
     const entries = sign < 0 && Array.isArray(item._appliedPassives) ? item._appliedPassives : passives;
     const applied = [];
-    entries.forEach(({ target, value, formula }) => {
+    entries.forEach((entry) => {
+      if (!entry || entry.mode === 'alert') return;
+      const { target, value, formula } = entry;
       const baseVal = sign > 0 && formula
         ? this.resolveNumericFormula(formula, tok, { fallback: Number(value) || 0, min: -99, max: 99, rollDice: false }).value
         : (Number(value) || 0);
@@ -287,8 +290,10 @@ export const TokenSheetServiceMethods = {
       };
       const res = this.armFormulaToHand(inv.formula, tok, {
         source: 'item',
+        itemKind: inv.kind || '',
         label: `${tok.name} · ${inv.name}`,
         message: inv.message,
+        activeInvUid: inv.uid || '',
         payload
       });
       if (!res.armed) {
@@ -382,6 +387,9 @@ export const TokenSheetServiceMethods = {
     if (tpl?.formula) return String(tpl.formula).trim();
     if (passives.length > 0) {
       const p = passives[0];
+      if (p.mode === 'alert') {
+        return p.bonusFormula ? `Aviso +${p.bonusFormula.replace(/^\+/, '')}` : 'Aviso';
+      }
       const lbl = targetLabels[p.target] || String(p.target || '').toUpperCase();
       if (p.formula) return `${p.formula} ${lbl}`;
       return `${p.value >= 0 ? '+' : ''}${p.value} ${lbl}`;
@@ -411,18 +419,7 @@ export const TokenSheetServiceMethods = {
     const kind = patch.kind !== undefined ? (patch.kind || 'equipment') : (inv.kind || 'equipment');
     const name = patch.name !== undefined ? (String(patch.name || '').trim() || inv.name || 'Complemento') : (inv.name || 'Complemento');
     const rawPassives = patch.passives !== undefined ? patch.passives : inv.passives;
-    const passives = Array.isArray(rawPassives)
-      ? rawPassives
-          .filter((p) => p && p.target && (String(p.formula || '').trim() || (Number(p.value) || 0) !== 0))
-          .map((p) => {
-            const rawF = String(p.formula || '').trim();
-            return {
-              target: String(p.target),
-              value: rawF ? 0 : (Number(p.value) || 0),
-              ...(rawF ? { formula: rawF } : {})
-            };
-          })
-      : [];
+    const passives = sanitizeItemPassives(rawPassives);
     const steps = patch.steps !== undefined
       ? (Array.isArray(patch.steps) ? JSON.parse(JSON.stringify(patch.steps)) : [])
       : (Array.isArray(inv.steps) ? JSON.parse(JSON.stringify(inv.steps)) : []);
@@ -440,13 +437,13 @@ export const TokenSheetServiceMethods = {
     const { usageMode, maxUses, maxUsesFormula } = this._resolveItemMaxUses(tok, candidateUsage);
 
     const hasPassivesPatch = patch.passives !== undefined;
-    const firstPassive = passives[0];
+    const firstStatPassive = passives.find((p) => p.mode !== 'alert') || null;
     const acBonus = patch.acBonus !== undefined
       ? (Number(patch.acBonus) || 0)
-      : (hasPassivesPatch && !firstPassive ? 0 : (Number(inv.acBonus) || 0));
-    const statTarget = firstPassive ? firstPassive.target : String(patch.statTarget || inv.statTarget || 'ac');
-    const statBonus = firstPassive
-      ? firstPassive.value
+      : (hasPassivesPatch && !firstStatPassive ? 0 : (Number(inv.acBonus) || 0));
+    const statTarget = firstStatPassive ? firstStatPassive.target : String(patch.statTarget || inv.statTarget || 'ac');
+    const statBonus = firstStatPassive
+      ? firstStatPassive.value
       : (hasPassivesPatch ? 0 : (Number(patch.statBonus !== undefined ? patch.statBonus : (inv.statBonus ?? acBonus)) || 0));
     const heal = patch.heal !== undefined ? (Number(patch.heal) || 0) : (Number(inv.heal) || 0);
     const formula = patch.formula !== undefined ? String(patch.formula || '').trim() : String(inv.formula || '').trim();

@@ -6,6 +6,7 @@ import { DEFAULT_STATUS_DEFS, SYSTEM_PRESETS } from '../core/model.js?v=20261224
 import { Selector } from '../core/selector.js?v=20261224c2';
 import { Service } from '../core/service.js?v=20261224c2';
 import { displayValueToMeters, formatDistance, metersToDisplayValue } from '../utils/lightingModel.js?v=20261224c2';
+import { resolveSystemDisplayLabel } from '../utils/systemPackageModel.js?v=20261224c2';
 import { SVG_ICONS, SystemBlockBuilderViewMethods } from './systemBlockBuilderView.js?v=20261224c2';
 import { SystemPackageViewMethods } from './systemPackageView.js?v=20261224c2';
 
@@ -28,6 +29,7 @@ export const SystemOptionsViewMethods = {
     let cfg = state.systemConfig || SYSTEM_PRESETS.free;
     const presetKey = 'free';
     const presetInfo = SYSTEM_PRESETS.free;
+    const systemLabel = resolveSystemDisplayLabel(cfg, presetInfo.label);
     const isGeneric = true;
     if (!Array.isArray(cfg.sheetBlocks) || !Array.isArray(cfg.sheetTabs)) {
       Service.ensureGenericBlocksInitialized(true);
@@ -37,7 +39,7 @@ export const SystemOptionsViewMethods = {
     const activeSection = ['rules', 'sheet', 'statuses', 'gmscreen'].includes(this.sysModalSection) ? this.sysModalSection : 'rules';
 
     if (this.els.lblSystemModalTitle) {
-      this.els.lblSystemModalTitle.textContent = `${state.room?.moduleTitle || state.room?.code || 'Portal'} · ${presetInfo.label}`;
+      this.els.lblSystemModalTitle.textContent = `${state.room?.moduleTitle || state.room?.code || 'Portal'} · ${systemLabel}`;
     }
     const modalPanel = this.els.systemModalPanel || body.parentElement;
     if (modalPanel?.classList) {
@@ -66,7 +68,7 @@ export const SystemOptionsViewMethods = {
       <div class="portal-settings-group">
         <div class="portal-settings-row">
           <div class="flex flex-col min-w-0">
-            <span class="text-xs font-semibold leading-tight">${esc(presetInfo.label)}</span>
+            <span class="text-xs font-semibold leading-tight">${esc(systemLabel)}</span>
             <span class="text-[10.5px] opacity-60 truncate mt-0.5">${
               isGeneric
                 ? `Constructor modular · Dado base: <code class="font-mono-tech">${esc(cfg.rollFormula || '1d20+@stat')}</code>`
@@ -176,6 +178,7 @@ export const SystemOptionsViewMethods = {
 
     const baseOp = this.sysBaseFormulaOp === '-' ? '-' : '+';
     const statuses = Selector.getSystemStatuses(state);
+    const itemTypes = Selector.getSystemItemTypes(state);
     const iconKeys = DEFAULT_STATUS_DEFS.map((d) => d.icon);
 
     const lockCls = cfg.locked ? ' pointer-events-none opacity-65' : '';
@@ -374,13 +377,16 @@ export const SystemOptionsViewMethods = {
               ${statuses
                 .map(
                   (st) => `
-                <div class="portal-panel rounded-xl px-2.5 py-1.5 flex items-center gap-2 text-[11px]">
-                  <button type="button" data-sys-cycle-status-icon="${esc(st.key)}" class="w-6 h-6 rounded-md flex items-center justify-center shrink-0 text-white hover:opacity-85" style="background:${esc(st.color)};" title="Cambiar ícono">
-                    ${this.renderStatusSymbolSvg(st.icon, 'w-3.5 h-3.5', state)}
-                  </button>
-                  <input type="text" data-sys-status-label="${esc(st.key)}" value="${esc(st.label)}" class="portal-input flex-1 min-w-0 px-2 py-0.5 text-[11px] font-medium" />
-                  <input type="color" data-sys-status-color="${esc(st.key)}" value="${esc(st.color)}" class="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0 shrink-0" title="Color" />
-                  ${statuses.length > 1 ? `<button type="button" data-sys-del-status="${esc(st.key)}" class="portal-btn w-5 h-5 p-0 rounded-full text-rose-400 opacity-70 hover:opacity-100 shrink-0" title="Quitar">${SVG_ICONS.close}</button>` : ''}
+                <div class="portal-panel rounded-xl px-2.5 py-1.5 flex flex-col gap-1 text-[11px]">
+                  <div class="flex items-center gap-2">
+                    <button type="button" data-sys-cycle-status-icon="${esc(st.key)}" class="w-6 h-6 rounded-md flex items-center justify-center shrink-0 text-white hover:opacity-85" style="background:${esc(st.color)};" title="Cambiar ícono">
+                      ${this.renderStatusSymbolSvg(st.icon, 'w-3.5 h-3.5', state)}
+                    </button>
+                    <input type="text" data-sys-status-label="${esc(st.key)}" value="${esc(st.label)}" class="portal-input flex-1 min-w-0 px-2 py-0.5 text-[11px] font-medium" />
+                    <input type="color" data-sys-status-color="${esc(st.key)}" value="${esc(st.color)}" class="w-5 h-5 rounded cursor-pointer bg-transparent border-0 p-0 shrink-0" title="Color" />
+                    ${statuses.length > 1 ? `<button type="button" data-sys-del-status="${esc(st.key)}" class="portal-btn w-5 h-5 p-0 rounded-full text-rose-400 opacity-70 hover:opacity-100 shrink-0" title="Quitar">${SVG_ICONS.close}</button>` : ''}
+                  </div>
+                  <input type="text" data-sys-status-note="${esc(st.key)}" value="${esc(st.note || '')}" placeholder="Aviso en tirada (opcional, ej. Desventaja en ataques)" class="portal-input w-full px-2 py-0.5 text-[10px] opacity-85" />
                 </div>`
                 )
                 .join('')}
@@ -394,6 +400,32 @@ export const SystemOptionsViewMethods = {
               </select>
               <input type="color" id="inpSysStatusColor" value="#ef4444" class="w-6 h-6 rounded cursor-pointer bg-transparent border-0 p-0 shrink-0" title="Color" />
               <button type="submit" class="portal-btn portal-btn-accent px-3 py-1.5 rounded-xl text-[11px] font-semibold shrink-0">+ Estado</button>
+            </div>
+            <input type="text" id="inpSysStatusNote" placeholder="Aviso en tirada (opcional)" class="portal-input w-full px-2.5 py-1 text-[10.5px]" />
+          </form>
+        </div>
+        <div class="flex items-center justify-between px-1 pt-2">
+          <span class="portal-settings-label !px-0">Tipos de complemento (${itemTypes.length})</span>
+          <button type="button" id="btnSysResetItemTypes" class="portal-btn portal-panel px-2 py-0.5 rounded-lg text-[10.5px]">Restaurar base</button>
+        </div>
+        <div class="portal-settings-group">
+          <div class="portal-settings-col">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              ${itemTypes
+                .map(
+                  (it) => `
+                <div class="portal-panel rounded-xl px-2.5 py-1.5 flex items-center gap-2 text-[11px]">
+                  <input type="text" data-sys-item-type-label="${esc(it.key)}" value="${esc(it.label)}" class="portal-input flex-1 min-w-0 px-2 py-0.5 text-[11px] font-medium" />
+                  ${itemTypes.length > 1 ? `<button type="button" data-sys-del-item-type="${esc(it.key)}" class="portal-btn w-5 h-5 p-0 rounded-full text-rose-400 opacity-70 hover:opacity-100 shrink-0" title="Quitar">${SVG_ICONS.close}</button>` : ''}
+                </div>`
+                )
+                .join('')}
+            </div>
+          </div>
+          <form id="sysAddItemTypeForm" class="portal-settings-col">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <input type="text" id="inpSysItemTypeLabel" placeholder="Nuevo tipo (ej. Arma sutil, Implante...)" required class="portal-input flex-1 min-w-[160px] px-2.5 py-1.5 text-[11px]" />
+              <button type="submit" class="portal-btn portal-btn-accent px-3 py-1.5 rounded-xl text-[11px] font-semibold shrink-0">+ Tipo</button>
             </div>
           </form>
         </div>
@@ -646,6 +678,9 @@ export const SystemOptionsViewMethods = {
     body.querySelectorAll('[data-sys-status-color]').forEach((inp) => {
       inp.addEventListener('change', () => Service.updateSystemStatusDef(inp.dataset.sysStatusColor, { color: inp.value }));
     });
+    body.querySelectorAll('[data-sys-status-note]').forEach((inp) => {
+      inp.addEventListener('change', () => Service.updateSystemStatusDef(inp.dataset.sysStatusNote, { note: inp.value.trim() }));
+    });
     body.querySelectorAll('[data-sys-del-status]').forEach((btn) => {
       btn.addEventListener('click', () => Service.removeSystemStatusDef(btn.dataset.sysDelStatus));
     });
@@ -655,8 +690,25 @@ export const SystemOptionsViewMethods = {
       const label = body.querySelector('#inpSysStatusLabel')?.value.trim();
       const icon = body.querySelector('#selSysStatusIcon')?.value || 'mark';
       const color = body.querySelector('#inpSysStatusColor')?.value || '#ef4444';
-      if (label && !Service.addSystemStatusDef({ label, icon, color })) {
+      const note = body.querySelector('#inpSysStatusNote')?.value.trim() || '';
+      if (label && !Service.addSystemStatusDef({ label, icon, color, note })) {
         this.showActionToast('Ya existe un estado con ese nombre.');
+      }
+    });
+    body.querySelectorAll('[data-sys-item-type-label]').forEach((inp) => {
+      inp.addEventListener('change', () => {
+        if (inp.value.trim()) Service.updateSystemItemType(inp.dataset.sysItemTypeLabel, { label: inp.value.trim() });
+      });
+    });
+    body.querySelectorAll('[data-sys-del-item-type]').forEach((btn) => {
+      btn.addEventListener('click', () => Service.removeSystemItemType(btn.dataset.sysDelItemType));
+    });
+    body.querySelector('#btnSysResetItemTypes')?.addEventListener('click', () => Service.resetSystemItemTypes());
+    body.querySelector('#sysAddItemTypeForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const label = body.querySelector('#inpSysItemTypeLabel')?.value.trim();
+      if (label && !Service.addSystemItemType({ label })) {
+        this.showActionToast('Ya existe un tipo con ese nombre.');
       }
     });
 

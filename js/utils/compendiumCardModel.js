@@ -52,3 +52,12 @@ export function resolveMapCardDescriptor(map, activeSceneKey = '') {
     presetId: key
   };
 }
+
+export function matchesCompendiumSearch(entry, query, secondaryField = '') {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return true;
+  if (!entry || typeof entry !== 'object') return false;
+  const primary = String(entry.name || '').toLowerCase();
+  const secondary = secondaryField ? String(entry[secondaryField] || '').toLowerCase() : '';
+  return primary.includes(q) || secondary.includes(q);
+}

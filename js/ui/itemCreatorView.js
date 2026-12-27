@@ -52,13 +52,9 @@ export const ItemCreatorViewMethods = {
     this.activeAdvBlockIdx = null;
     const norm = Selector.normalizeItemSchema(item);
     const passiveBlocks = norm.passives.map((p) => ({
-      type: 'modify',
-      label: 'Pasivo',
-      effectMode: 'passive',
-      passiveTarget: p.target || 'ac',
-      passiveValue: Number(p.value) || 0,
-      passiveFormula: p.formula || '',
-      message: ''
+      type: 'modify', label: 'Pasivo', effectMode: 'passive',
+      passiveMode: p.mode === 'alert' ? 'alert' : 'stat', passiveScope: p.scope || 'all', passiveNote: p.note || '', passiveBonusFormula: p.bonusFormula || '',
+      passiveTarget: p.target || 'ac', passiveValue: Number(p.value) || 0, passiveFormula: p.formula || '', message: ''
     }));
     this.creatorBlocks = [
       ...passiveBlocks,
@@ -110,10 +106,7 @@ export const ItemCreatorViewMethods = {
         targetScope: 'targets',
         resourceKey: 'hp',
         amount: 0,
-        conditionKey: firstCond,
-        passiveTarget: 'ac',
-        passiveValue: 1,
-        message: ''
+        conditionKey: firstCond, passiveMode: 'stat', passiveScope: 'all', passiveNote: '', passiveBonusFormula: '', passiveTarget: 'ac', passiveValue: 1, message: ''
       });
     }
     this.renderCreatorBlocks();
@@ -127,12 +120,14 @@ export const ItemCreatorViewMethods = {
     const steps = [];
     this.creatorBlocks.forEach((b) => {
       if (b.type === 'modify' && b.effectMode === 'passive') {
+        if (b.passiveMode === 'alert') {
+          const note = String(b.passiveNote || '').trim();
+          const bonusFormula = String(b.passiveBonusFormula || '').trim();
+          if (note) passives.push({ mode: 'alert', scope: String(b.passiveScope || 'all').trim() || 'all', note, ...(bonusFormula ? { bonusFormula } : {}) });
+          return;
+        }
         const rawFormula = String(b.passiveFormula || '').trim();
-        passives.push({
-          target: String(b.passiveTarget || 'ac'),
-          value: rawFormula ? 0 : (Number(b.passiveValue) || 0),
-          ...(rawFormula ? { formula: rawFormula } : {})
-        });
+        passives.push({ target: String(b.passiveTarget || 'ac'), value: rawFormula ? 0 : (Number(b.passiveValue) || 0), ...(rawFormula ? { formula: rawFormula } : {}) });
       } else {
         steps.push({ ...b });
       }
@@ -183,11 +178,9 @@ export const ItemCreatorViewMethods = {
           .map((blk) => ({ key: blk.key, label: blk.label }))
       : stats.map((st) => ({ key: st.key, label: st.label }));
 
-    const passiveOptions = [
-      { key: 'ac', label: 'CA / Defensa' },
-      { key: 'maxHp', label: 'HP Máx' },
-      ...statOptions
-    ];
+    const passiveOptions = [{ key: 'ac', label: 'CA / Defensa' }, { key: 'maxHp', label: 'HP Máx' }, ...statOptions];
+    const itemTypeScopeOptions = Selector.getSystemItemTypes(Service.state).map((t) => ({ key: `kind:${t.key}`, label: `Tipo: ${t.label}` }));
+    const alertScopeOptions = [{ key: 'all', label: 'Todas las tiradas' }, { key: 'saves', label: 'Salvaciones / Pedidas' }, { key: 'init', label: 'Iniciativa' }, ...itemTypeScopeOptions, ...statOptions];
 
     const extraResources = sysBlocks.filter((blk) => blk.kind === 'resource' && blk.key !== 'hp');
     const resourceOptions = [
@@ -205,21 +198,36 @@ export const ItemCreatorViewMethods = {
 
     const passivesHtml = passiveEntries
       .map(({ s, idx }) => {
+        const pMode = s.passiveMode === 'alert' ? 'alert' : 'stat';
         const pTarget = s.passiveTarget || 'ac';
+        const pScope = s.passiveScope || 'all';
         const pDisplay = String(s.passiveFormula || '').trim() || String(Number(s.passiveValue) || 0);
         const passiveHelperKey = `block:${idx}:passive`;
         const pBadge = `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-semibold uppercase tracking-wider shrink-0" style="background: var(--accent-soft); color: var(--accent-primary);">${CREATOR_ICONS.passive}<span>Pasivo</span></span>`;
+        const pModeSeg = `<span class="portal-seg p-0.5 inline-flex shrink-0 ml-auto">
+          <button type="button" data-b-pmode="${idx}:stat" class="portal-seg-btn px-1.5 py-0.5 text-[9.5px] font-semibold ${pMode === 'stat' ? 'is-active' : ''}">Bono</button>
+          <button type="button" data-b-pmode="${idx}:alert" class="portal-seg-btn px-1.5 py-0.5 text-[9.5px] font-semibold ${pMode === 'alert' ? 'is-active' : ''}">Aviso</button>
+        </span>`;
         const pDel = `<button type="button" data-b-del="${idx}" class="portal-btn w-5 h-5 p-0 rounded-full hover:bg-rose-500/20 text-rose-400 flex items-center justify-center shrink-0" title="Quitar">${CREATOR_ICONS.close}</button>`;
-        const pRow2 = `
-          <div class="flex items-center gap-1">
-            <input type="text" data-b-pval="${idx}" value="${esc(pDisplay)}" placeholder="+1 o @des" class="portal-input w-16 px-1.5 py-0.5 text-center text-[10.5px] font-mono-tech font-semibold shrink-0" title="Bono fijo o fórmula al equipar (ej. @des)" />
-            ${this.renderFormulaHelperToggle(passiveHelperKey)}
-            <select data-b-ptarget="${idx}" class="portal-input px-1.5 py-0.5 text-[10px] font-semibold flex-1 min-w-0 cursor-pointer">
-              ${passiveOptions.map((o) => `<option value="${esc(o.key)}" ${pTarget === o.key ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
-            </select>
-          </div>
-          ${this.renderFormulaHelperBar(passiveHelperKey, stats)}`;
-        return this.renderCreatorCardShell(pBadge, '<span class="text-[9.5px] opacity-60 flex-1 truncate text-right">Al equipar</span>', pDel, pRow2);
+        const pRow2 = pMode === 'alert'
+          ? `<div class="flex flex-col gap-1">
+              <select data-b-pscope="${idx}" class="portal-input px-1.5 py-0.5 text-[10px] font-semibold w-full cursor-pointer">
+                ${alertScopeOptions.map((o) => `<option value="${esc(o.key)}" ${pScope === o.key ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
+              </select>
+              <div class="flex items-center gap-1">
+                <input type="text" data-b-pnote="${idx}" value="${esc(s.passiveNote || '')}" placeholder="Ej. Ventaja vs veneno / Si hay aliado..." class="portal-input flex-1 min-w-0 px-2 py-1 text-[10.5px]" />
+                <input type="text" data-b-pbonus="${idx}" value="${esc(s.passiveBonusFormula || '')}" placeholder="+2d6" title="Bono rápido opcional al pulsar (ej. 2d6 o +2)" class="portal-input w-20 px-1.5 py-1 text-center text-[10.5px] font-mono-tech shrink-0" />
+              </div>
+            </div>`
+          : `<div class="flex items-center gap-1">
+              <input type="text" data-b-pval="${idx}" value="${esc(pDisplay)}" placeholder="+1 o @des" class="portal-input w-16 px-1.5 py-0.5 text-center text-[10.5px] font-mono-tech font-semibold shrink-0" title="Bono fijo o fórmula al equipar (ej. @des)" />
+              ${this.renderFormulaHelperToggle(passiveHelperKey)}
+              <select data-b-ptarget="${idx}" class="portal-input px-1.5 py-0.5 text-[10px] font-semibold flex-1 min-w-0 cursor-pointer">
+                ${passiveOptions.map((o) => `<option value="${esc(o.key)}" ${pTarget === o.key ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
+              </select>
+            </div>
+            ${this.renderFormulaHelperBar(passiveHelperKey, stats)}`;
+        return this.renderCreatorCardShell(pBadge, pModeSeg, pDel, pRow2);
       })
       .join('');
 
@@ -606,6 +614,10 @@ export const ItemCreatorViewMethods = {
       else { blk.passiveFormula = raw; blk.passiveValue = 0; }
     });
     on('[data-b-ptarget]', 'change', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bPtarget)]; if (blk) blk.passiveTarget = el.value; });
+    on('[data-b-pmode]', 'click', (btn) => { const [iRaw, mode] = String(btn.dataset.bPmode || '').split(':'); const blk = this.creatorBlocks[Number(iRaw)]; if (!blk) return; blk.passiveMode = mode === 'alert' ? 'alert' : 'stat'; this.renderCreatorBlocks(); });
+    on('[data-b-pscope]', 'change', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bPscope)]; if (blk) { blk.passiveScope = el.value; this.updateCreatorFlowSummary(); } });
+    on('[data-b-pnote]', 'input', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bPnote)]; if (blk) { blk.passiveNote = el.value; this.updateCreatorFlowSummary(); } });
+    on('[data-b-pbonus]', 'input', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bPbonus)]; if (blk) { blk.passiveBonusFormula = el.value; this.updateCreatorFlowSummary(); } });
     on('[data-b-adv]', 'click', (el) => { const i = Number(el.dataset.bAdv); this.activeAdvBlockIdx = this.activeAdvBlockIdx === i ? null : i; this.renderCreatorBlocks(); });
     on('[data-b-tmode]', 'click', (btn) => {
       const [iRaw, mode] = btn.dataset.bTmode.split(':');

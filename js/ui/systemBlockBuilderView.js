@@ -4,6 +4,7 @@
 
 import { Selector } from '../core/selector.js?v=20261224c2';
 import { Service } from '../core/service.js?v=20261224c2';
+import { resolveSystemDisplayLabel } from '../utils/systemPackageModel.js?v=20261224c2';
 import {
   BLOCK_BADGES,
   BlockInspectorViewMethods,
@@ -220,7 +221,7 @@ export const SystemBlockBuilderViewMethods = {
               <div class="w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center text-xs font-bold text-white shrink-0">${esc(previewInitials)}</div>
               <div class="min-w-0">
                 <div class="text-xs font-bold leading-tight truncate">${esc(previewTitle)}</div>
-                <div class="text-[10.5px] opacity-60 truncate">${esc(state.room?.moduleTitle || 'Sistema Genérico')}</div>
+                <div class="text-[10.5px] opacity-60 truncate">${esc(resolveSystemDisplayLabel(state.systemConfig, state.room?.moduleTitle || 'Sistema Genérico'))}</div>
               </div>
             </div>
             <span class="text-[10px] opacity-55 shrink-0">Toca un bloque para editar · Arrastra entre casillas</span>

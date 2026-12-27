@@ -124,6 +124,8 @@ export const View = {
   },
 
   getDefaultItemIcon(kind) {
+    const typeIcon = Selector.getItemTypeDef(Service.state, kind)?.icon;
+    if (typeIcon && ITEM_ICON_DEFS[typeIcon]) return typeIcon;
     const cat = this.getItemCategory(kind);
     return cat === 'consumable' ? 'potion' : cat === 'ability' ? 'sparkle' : 'shield';
   },

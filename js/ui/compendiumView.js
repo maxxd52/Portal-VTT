@@ -12,7 +12,10 @@ import {
   normalizeSceneLighting
 } from '../utils/lightingModel.js?v=20261224c2';
 import { clampTokenSize, normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261224c2';
-import { resolveMapCardDescriptor } from '../utils/compendiumCardModel.js?v=20261224c2';
+import {
+  matchesCompendiumSearch,
+  resolveMapCardDescriptor
+} from '../utils/compendiumCardModel.js?v=20261224c2';
 import { resolveEntryFolder } from '../utils/compendiumDragModel.js?v=20261224c2';
 import { groupPropsByPackKey } from '../utils/mapTileModel.js?v=20261224c2';
 import { drawPresetMapBackground } from './canvasView.js?v=20261224c2';
@@ -51,26 +54,7 @@ export const CompendiumViewMethods = {
     const q = (state.compendiumSearch || '').toLowerCase().trim();
     if (!this.collapsedFolders) this.collapsedFolders = new Set();
 
-    if (this.els.selCustomItemKind) {
-      const itemTabs = Selector.getSystemItemTabs(state);
-      const allTabs = Selector.getSystemSheetTabs(state);
-      const tabLabelById = new Map(allTabs.map((t) => [t.id, t.label]));
-      const labelCounts = new Map();
-      itemTabs.forEach((it) => labelCounts.set(it.label, (labelCounts.get(it.label) || 0) + 1));
-      const prevVal = this.els.selCustomItemKind.value;
-      this.els.selCustomItemKind.innerHTML = itemTabs
-        .map((it) => {
-          const dup = (labelCounts.get(it.label) || 0) > 1 && it.tabId;
-          const displayLabel = dup ? `${it.label} (${tabLabelById.get(it.tabId) || it.tabId})` : it.label;
-          return `<option value="${this.escapeHtml(it.id)}">${this.escapeHtml(displayLabel)}</option>`;
-        })
-        .join('');
-      if (itemTabs.some((it) => it.id === prevVal)) {
-        this.els.selCustomItemKind.value = prevVal;
-      } else if (itemTabs[0]) {
-        this.els.selCustomItemKind.value = itemTabs[0].id;
-      }
-    }
+    this._syncCustomItemKindOptions(state);
     if (this.els.selCustomItemConsumeRes) {
       const resBlocks = Selector.getSystemSheetBlocks(state).filter((b) => b && b.kind === 'resource');
       const prevRes = this.els.selCustomItemConsumeRes.value;
@@ -314,7 +298,7 @@ export const CompendiumViewMethods = {
 
     if (tab === 'actors') {
       const allActors = [...(state.customActors || []), ...COMPENDIUM_ACTORS];
-      const list = allActors.filter((a) => a.name.toLowerCase().includes(q) || a.role.toLowerCase().includes(q));
+      const list = allActors.filter((a) => matchesCompendiumSearch(a, q, 'role'));
       renderWithFolders(
         list,
         (a) => {
@@ -349,7 +333,7 @@ export const CompendiumViewMethods = {
           >
             <div class="flex items-center gap-3 min-w-0">
               <span class="w-11 h-11 ${a.imageUrl ? '' : 'rounded-full overflow-hidden'} flex items-center justify-center font-bold text-xs text-white flex-shrink-0" style="background:${a.imageUrl ? 'transparent' : a.color};">
-                ${a.imageUrl ? `<img src="${this.escapeHtml(a.imageUrl)}" alt="${this.escapeHtml(a.name)}" draggable="false" class="w-full h-full object-contain pointer-events-none select-none drop-shadow-[0_2px_4px_rgba(0,0,0,0.45)]" />` : this.escapeHtml(a.name.slice(0, 2).toUpperCase())}
+                ${a.imageUrl ? `<img src="${this.escapeHtml(a.imageUrl)}" alt="${this.escapeHtml(a.name)}" draggable="false" class="w-full h-full object-contain pointer-events-none select-none drop-shadow-[0_2px_4px_rgba(0,0,0,0.45)]" />` : this.escapeHtml(String(a.name || '?').slice(0, 2).toUpperCase())}
               </span>
               <div class="min-w-0">
                 <div class="font-semibold text-xs truncate">${this.escapeHtml(a.name)}</div>
@@ -415,7 +399,7 @@ export const CompendiumViewMethods = {
       });
     } else if (tab === 'items') {
       const allItems = [...(state.customItems || []), ...COMPENDIUM_ITEMS];
-      const list = allItems.filter((i) => i.name.toLowerCase().includes(q) || i.badge.toLowerCase().includes(q));
+      const list = allItems.filter((i) => matchesCompendiumSearch(i, q, 'badge'));
       renderWithFolders(
         list,
         (it) => `
@@ -446,7 +430,10 @@ export const CompendiumViewMethods = {
             icon: 'package',
             label: 'Equipar en ficha seleccionada',
             onClick: () => {
-              this.activeSheetTab = this.getItemCategory(it.kind);
+              const targetTok = (Service.state.tokens || []).find((t) => t.id === Service.state.selectedTokenId) || null;
+              const destId = this.getItemCategory(it.kind, targetTok);
+              const destObj = Selector.getSystemItemTabs(Service.state, targetTok).find((x) => x.id === destId);
+              this.activeSheetTab = destObj?.mode === 'container' ? (destObj.tabId || 'attrs') : destId;
               const res = Service.equipItemToToken(Service.state.selectedTokenId, it);
               if (res) this.showActionToast(`${it.name} equipado en ${res.token.name}.`);
             }
@@ -720,11 +707,39 @@ export const CompendiumViewMethods = {
     });
   },
 
+  _syncCustomItemKindOptions(state = Service.state) {
+    if (!this.els.selCustomItemKind) return;
+    const esc = typeof this.escapeHtml === 'function'
+      ? (v) => this.escapeHtml(v)
+      : (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const itemTypes = Selector.getSystemItemTypes(state);
+    const typeKeys = new Set(itemTypes.map((t) => t.key));
+    const itemTabs = Selector.getSystemItemTabs(state);
+    const extraTabs = itemTabs.filter((it) => !typeKeys.has(it.id));
+    const prevVal = this.els.selCustomItemKind.value;
+    const options = [
+      ...itemTypes.map((t) => `<option value="${esc(t.key)}">${esc(t.label)}</option>`),
+      ...extraTabs.map((it) => `<option value="${esc(it.id)}">${esc(it.label)}</option>`)
+    ];
+    this.els.selCustomItemKind.innerHTML = options.join('');
+    const allKeys = new Set([...typeKeys, ...extraTabs.map((it) => it.id)]);
+    if (allKeys.has(prevVal)) {
+      this.els.selCustomItemKind.value = prevVal;
+    } else if (itemTypes[0]) {
+      this.els.selCustomItemKind.value = itemTypes[0].key;
+    }
+  },
+
   _populateCustomItemForm(it, { title = 'Editar complemento', hideFolder = false } = {}) {
     if (!it) return;
+    this._syncCustomItemKindOptions(Service.state);
     if (this.els.lblCustomItemFormTitle) this.els.lblCustomItemFormTitle.textContent = title;
     if (this.els.inpCustomItemName) this.els.inpCustomItemName.value = it.name || '';
-    if (this.els.selCustomItemKind) this.els.selCustomItemKind.value = this.getItemCategory(it.kind);
+    if (this.els.selCustomItemKind) {
+      const rawKind = String(it.kind || '').trim();
+      const hasOpt = Array.from(this.els.selCustomItemKind.options || []).some((o) => o.value === rawKind);
+      this.els.selCustomItemKind.value = hasOpt ? rawKind : this.getItemCategory(it.kind);
+    }
     const normUsage = normalizeItemUsage(it);
     this.selectedItemUsageMode = normUsage.usageMode;
     if (this.els.inpCustomItemMaxUses) {
@@ -755,7 +770,12 @@ export const CompendiumViewMethods = {
     this.compendiumTab = 'items';
     this.openCompendiumForm?.(this.els.customItemForm, this.els.btnToggleCustomToken, this.els.inpCustomItemName, true);
     if (this.els.lblCustomItemFormTitle) this.els.lblCustomItemFormTitle.textContent = `Nuevo complemento (${tok.name})`;
-    if (this.els.selCustomItemKind) this.els.selCustomItemKind.value = containerId;
+    this._syncCustomItemKindOptions(Service.state);
+    if (this.els.selCustomItemKind) {
+      const blk = Selector.getSystemSheetBlocks(Service.state, tok).find((b) => b.id === containerId);
+      const firstAccepted = Array.isArray(blk?.acceptedKinds) && blk.acceptedKinds.length > 0 ? blk.acceptedKinds[0] : '';
+      this.els.selCustomItemKind.value = firstAccepted || containerId;
+    }
     if (this.els.inpCustomItemFolder) {
       this.els.inpCustomItemFolder.value = '';
       this.els.inpCustomItemFolder.classList.add('hidden');

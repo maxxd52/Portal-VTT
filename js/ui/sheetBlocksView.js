@@ -628,6 +628,8 @@ export const SheetBlocksViewMethods = {
           (isDie ? 0 : val) + checkExtra,
           blk.rollMode === 'custom' ? blk.formula : '',
           {
+            statKey: blk.key || '',
+            isSave: Boolean(blk.isSave),
             dieSides: isDie && blk.rollMode !== 'custom' ? val : 0,
             resultMode: blk.resultMode,
             successThreshold: blk.successThreshold
@@ -645,6 +647,8 @@ export const SheetBlocksViewMethods = {
         const isInit = Boolean(blk.isInitiative || blk.key === 'init');
         const usedFormula = isInit && !blk.formula ? Service.getSystemInitiativeFormula() : (blk.formula || '1d20');
         const roll = Service.rollSheetCheck(tok, `${tok.name} · ${blk.label}`, 0, usedFormula, {
+          statKey: blk.key || '',
+          isSave: Boolean(blk.isSave),
           resultMode: blk.resultMode,
           successThreshold: blk.successThreshold,
           target: blk.resultMode === 'rollUnder' ? (Number(blk.successThreshold) || 10) : undefined
@@ -706,6 +710,7 @@ export const SheetBlocksViewMethods = {
         const resObj = isHp ? null : ensureTokRes(blk);
         const cur = isHp ? Math.max(0, Number(tok.hp) || 0) : Math.max(0, Number(resObj?.cur) || 0);
         Service.rollSheetCheck(tok, `${tok.name} · ${blk.label}`, cur, blk.formula, {
+          statKey: blk.key || '',
           resultMode: blk.resultMode,
           successThreshold: blk.successThreshold
         });

@@ -24,6 +24,10 @@ export const SheetInventoryViewMethods = {
     const passiveBlocks = norm.passives.map((p) => ({
       type: 'modify',
       effectMode: 'passive',
+      passiveMode: p.mode === 'alert' ? 'alert' : 'stat',
+      passiveScope: p.scope || 'all',
+      passiveNote: p.note || '',
+      passiveBonusFormula: p.bonusFormula || '',
       passiveTarget: p.target,
       passiveValue: p.value,
       passiveFormula: p.formula || ''

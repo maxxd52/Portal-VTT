@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 
 globalThis.window = {
   location: { search: '' },
@@ -28,7 +30,8 @@ const {
   SYSTEM_PACKAGE_SCHEMA_VERSION,
   buildSystemPackage,
   makeSystemPackageFilename,
-  parseSystemPackage
+  parseSystemPackage,
+  resolveSystemDisplayLabel
 } = await import('../js/utils/systemPackageModel.js?v=20261224c2');
 
 test('buildSystemPackage exports rules/gmScreen without campaign data and toggles compendium inclusion', () => {
@@ -458,4 +461,35 @@ test('FIX: @nivel/@level resolves in rollFormula for tpl-d20-scaling and dice.re
     Service.notify = prevNotify;
     Service.syncWorldToPeers = prevSync;
   }
+});
+
+test('resolveSystemDisplayLabel shows imported packageMeta.name in System modal and falls back to Sistema Genérico', () => {
+  assert.equal(resolveSystemDisplayLabel({}), 'Sistema Genérico');
+  assert.equal(resolveSystemDisplayLabel({ packageMeta: { name: '   ' } }), 'Sistema Genérico');
+  assert.equal(resolveSystemDisplayLabel({ packageMeta: { name: '13th Age' } }), '13th Age');
+
+  const prevState = Service.state;
+  const prevNotify = Service.notify;
+  const prevSync = Service.syncWorldToPeers;
+  try {
+    Service.state = createInitialState();
+    Service.state.role = 'gm';
+    Service.notify = () => {};
+    Service.syncWorldToPeers = () => {};
+
+    const pkg = buildSystemPackage(Service.state, { name: '13th Age' });
+    const res = Service.importSystemPackage(JSON.stringify(pkg));
+    assert.equal(res.ok, true);
+    assert.equal(resolveSystemDisplayLabel(Service.state.systemConfig), '13th Age');
+  } finally {
+    Service.state = prevState;
+    Service.notify = prevNotify;
+    Service.syncWorldToPeers = prevSync;
+  }
+
+  const root = path.resolve(import.meta.dirname, '..');
+  const sysOptsSrc = fs.readFileSync(path.join(root, 'js/ui/systemOptionsView.js'), 'utf8');
+  const sysBuilderSrc = fs.readFileSync(path.join(root, 'js/ui/systemBlockBuilderView.js'), 'utf8');
+  assert.match(sysOptsSrc, /resolveSystemDisplayLabel/);
+  assert.match(sysBuilderSrc, /resolveSystemDisplayLabel/);
 });

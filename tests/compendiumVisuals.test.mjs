@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import {
+  matchesCompendiumSearch,
   resolveItemBadgeStyle,
   resolveMapCardDescriptor
 } from '../js/utils/compendiumCardModel.js?v=20261224c2';
@@ -69,4 +70,20 @@ test('CompendiumView uses size:"lg" and portal-map-card while Sheet & GM Screen 
   assert.match(compendiumSrc, /portal-map-card/);
   assert.doesNotMatch(sheetInvSrc, /size:\s*'lg'/);
   assert.doesNotMatch(gmScreenSrc, /size:\s*'lg'/);
+});
+
+test('matchesCompendiumSearch safely handles missing badge, role, or name and compendiumView uses it', () => {
+  assert.equal(matchesCompendiumSearch({ name: 'Espada' }, '', 'badge'), true);
+  assert.equal(matchesCompendiumSearch({ name: 'Espada' }, 'esp', 'badge'), true);
+  assert.equal(matchesCompendiumSearch({ name: 'Espada' }, 'arma', 'badge'), false);
+  assert.equal(matchesCompendiumSearch({ name: 'Escudo', badge: 'Armadura' }, 'armad', 'badge'), true);
+  assert.equal(matchesCompendiumSearch({ name: 'Goblin' }, 'orc', 'role'), false);
+  assert.equal(matchesCompendiumSearch({ name: 'Goblin', role: 'Acechador' }, 'acech', 'role'), true);
+  assert.equal(matchesCompendiumSearch({}, 'algo', 'badge'), false);
+  assert.equal(matchesCompendiumSearch(null, 'algo', 'badge'), false);
+
+  const compendiumSrc = read('js/ui/compendiumView.js');
+  assert.match(compendiumSrc, /matchesCompendiumSearch/);
+  assert.doesNotMatch(compendiumSrc, /\b[ia]\.badge\.toLowerCase\(\)/);
+  assert.doesNotMatch(compendiumSrc, /\ba\.role\.toLowerCase\(\)/);
 });

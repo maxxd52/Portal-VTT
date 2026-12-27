@@ -5,6 +5,44 @@
 import { DEFAULT_SHEET_SCHEMA, DEFAULT_STATUS_DEFS } from '../core/model.js?v=20261224c2';
 import { BAND_LAYOUT_SPANS, normalizeBandLayout } from './sheetLayoutModel.js?v=20261224c2';
 
+export const DEFAULT_ITEM_TYPES = [
+  { key: 'weapon', label: 'Arma', icon: 'sword' },
+  { key: 'armor', label: 'Armadura', icon: 'shield' },
+  { key: 'equipment', label: 'Equipo', icon: 'backpack' },
+  { key: 'spell', label: 'Conjuro', icon: 'wand' },
+  { key: 'ability', label: 'Rasgo', icon: 'sparkle' },
+  { key: 'consumable', label: 'Consumible', icon: 'potion' }
+];
+
+export function sanitizeItemPassives(rawPassives) {
+  if (!Array.isArray(rawPassives)) return [];
+  return rawPassives
+    .map((p) => {
+      if (!p || typeof p !== 'object') return null;
+      if (p.mode === 'alert') {
+        const note = String(p.note || '').trim();
+        if (!note) return null;
+        const bonusFormula = String(p.bonusFormula || '').trim();
+        return {
+          mode: 'alert',
+          scope: String(p.scope || 'all').trim() || 'all',
+          note,
+          ...(bonusFormula ? { bonusFormula } : {})
+        };
+      }
+      const target = String(p.target || '').trim();
+      const rawF = String(p.formula || '').trim();
+      const val = Number(p.value) || 0;
+      if (!target || (!rawF && val === 0)) return null;
+      return {
+        target,
+        value: rawF ? 0 : val,
+        ...(rawF ? { formula: rawF } : {})
+      };
+    })
+    .filter(Boolean);
+}
+
 export const SheetSchemaSelectorMethods = {
   normalizeStatKey(raw) {
     return String(raw || '')
@@ -187,7 +225,8 @@ export const SheetSchemaSelectorMethods = {
           label: b.label || 'Contenedor',
           mode: 'container',
           tabId: b.tabId || 'attrs',
-          blockId: b.id
+          blockId: b.id,
+          ...(Array.isArray(b.acceptedKinds) && b.acceptedKinds.length > 0 ? { acceptedKinds: b.acceptedKinds } : {})
         };
       });
     return [...legacyTabs, ...containers];
@@ -197,6 +236,10 @@ export const SheetSchemaSelectorMethods = {
     const itemTabs = this.getSystemItemTabs(state, tokOrId);
     if (!itemTabs.length) return 'equipment';
     const k = String(rawKind || '').trim();
+    if (k) {
+      const byAccepted = itemTabs.find((t) => Array.isArray(t.acceptedKinds) && t.acceptedKinds.includes(k));
+      if (byAccepted) return byAccepted.id;
+    }
     if (itemTabs.some((t) => t.id === k)) return k;
     const legacy = k === 'consumable' ? 'consumable' : k === 'ability' || k === 'spell' ? 'ability' : 'equipment';
     if (itemTabs.some((t) => t.id === legacy)) return legacy;
@@ -282,6 +325,9 @@ export const SheetSchemaSelectorMethods = {
         collapsible: blk.collapsible !== false,
         compact: Boolean(blk.compact),
         placeholder: String(blk.placeholder || ''),
+        acceptedKinds: Array.isArray(blk.acceptedKinds)
+          ? [...new Set(blk.acceptedKinds.map((k) => String(k || '').trim()).filter(Boolean))]
+          : [],
         maxSlots: Math.max(0, Math.min(999, Math.trunc(Number(blk.maxSlots) || 0))),
         maxSlotsFormula: String(blk.maxSlotsFormula || '').trim()
       };
@@ -366,14 +412,16 @@ export const SheetSchemaSelectorMethods = {
             key,
             label: String(s?.label || key).trim() || key,
             color: String(s?.color || '#8b5cf6'),
-            icon: String(s?.icon || 'mark')
+            icon: String(s?.icon || 'mark'),
+            note: String(s?.note || '').trim()
           };
         })
         .filter(Boolean);
     }
     return DEFAULT_STATUS_DEFS.map((d) => ({
       ...d,
-      label: legacy[d.key] ? String(legacy[d.key]) : d.label
+      label: legacy[d.key] ? String(legacy[d.key]) : d.label,
+      note: String(d.note || '').trim()
     }));
   },
 
@@ -389,23 +437,70 @@ export const SheetSchemaSelectorMethods = {
       key: cleanKey || 'mark',
       label: legacyLabel || cleanKey || 'Estado',
       color: '#8b5cf6',
-      icon: 'mark'
+      icon: 'mark',
+      note: ''
+    };
+  },
+
+  getSystemItemTypes(state) {
+    const custom = state?.systemConfig?.itemTypesSchema;
+    if (Array.isArray(custom) && custom.length > 0) {
+      return custom
+        .map((t) => {
+          const key = this.normalizeStatKey(t?.key || t?.label);
+          if (!key) return null;
+          return {
+            key,
+            label: String(t?.label || key).trim() || key,
+            icon: String(t?.icon || 'shield')
+          };
+        })
+        .filter(Boolean);
+    }
+    return DEFAULT_ITEM_TYPES.map((t) => ({ ...t }));
+  },
+
+  getItemTypeDef(state, key) {
+    const cleanKey = String(key || '').trim();
+    const list = this.getSystemItemTypes(state);
+    const found = list.find((t) => t.key === cleanKey);
+    if (found) return found;
+    const fallback = DEFAULT_ITEM_TYPES.find((t) => t.key === cleanKey);
+    if (fallback) return { ...fallback };
+    return {
+      key: cleanKey || 'equipment',
+      label: cleanKey || 'Equipo',
+      icon: 'shield'
     };
   },
 
   normalizeItemSchema(item) {
     if (!item || typeof item !== 'object') return { passives: [], message: '', steps: [] };
     const passives = Array.isArray(item.passives)
-      ? item.passives.map((p) => {
-          const rawFormula = typeof p.formula === 'string' && p.formula.trim()
-            ? p.formula.trim()
-            : (typeof p.value === 'string' && p.value.trim() && !/^-?\d+$/.test(p.value.trim()) ? p.value.trim() : '');
-          return {
-            target: String(p.target || 'ac'),
-            value: rawFormula ? 0 : (Number(p.value) || 0),
-            ...(rawFormula ? { formula: rawFormula } : {})
-          };
-        })
+      ? item.passives
+          .map((p) => {
+            if (!p || typeof p !== 'object') return null;
+            if (p.mode === 'alert') {
+              const note = String(p.note || '').trim();
+              if (!note) return null;
+              const bonusFormula = String(p.bonusFormula || '').trim();
+              return {
+                mode: 'alert',
+                scope: String(p.scope || 'all').trim() || 'all',
+                note,
+                ...(bonusFormula ? { bonusFormula } : {})
+              };
+            }
+            const rawFormula = typeof p.formula === 'string' && p.formula.trim()
+              ? p.formula.trim()
+              : (typeof p.value === 'string' && p.value.trim() && !/^-?\d+$/.test(p.value.trim()) ? p.value.trim() : '');
+            return {
+              target: String(p.target || 'ac'),
+              value: rawFormula ? 0 : (Number(p.value) || 0),
+              ...(rawFormula ? { formula: rawFormula } : {})
+            };
+          })
+          .filter(Boolean)
       : [];
     if (!Array.isArray(item.passives)) {
       const legacyTarget = item.statTarget || (item.acBonus ? 'ac' : '');
@@ -476,6 +571,15 @@ export const SheetSchemaSelectorMethods = {
         }
         if (s.type === 'apply_hp' || s.type === 'modify') {
           if (s.effectMode === 'passive') {
+            if (s.passiveMode === 'alert') {
+              const scope = String(s.passiveScope || 'all').trim() || 'all';
+              const note = String(s.passiveNote || '').trim();
+              const bonusFormula = String(s.passiveBonusFormula || '').trim();
+              if (note && !passives.some((p) => p.mode === 'alert' && p.scope === scope && p.note === note)) {
+                passives.push({ mode: 'alert', scope, note, ...(bonusFormula ? { bonusFormula } : {}) });
+              }
+              return;
+            }
             const target = String(s.passiveTarget || s.target || 'ac');
             const rawFormula = typeof s.passiveFormula === 'string' && s.passiveFormula.trim()
               ? s.passiveFormula.trim()

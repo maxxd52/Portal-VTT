@@ -2,7 +2,9 @@ import { Dice3DEngine } from './dice3dEngine.js?v=20261224c2';
 import { DiceFormulaServiceMethods } from './diceFormulaService.js?v=20261224c2';
 import { RealtimeBridge } from './realtimeBridge.js?v=20261224c2';
 import { DEFAULT_DICE_STYLE } from '../core/model.js?v=20261224c2';
-import { parseFormulaToHand } from '../utils/armedRollModel.js?v=20261224c2';
+import { Selector } from '../core/selector.js?v=20261224c2';
+import { formatArmedHandSummary, parseFormulaToHand } from '../utils/armedRollModel.js?v=20261224c2';
+import { collectRollAlerts } from '../utils/rollAlertsModel.js?v=20261224c2';
 
 /**
  * Dice hand, style, rolling & private/public visibility methods mixed into Service.
@@ -174,9 +176,32 @@ export const DiceServiceMethods = {
       this.state.dice.successThreshold = Math.max(1, Math.min(100, Math.round(Number(meta.successThreshold))));
     }
 
+    const alerts = tok
+      ? collectRollAlerts(
+          {
+            tok,
+            statusDefs: Selector.getSystemStatuses(this.state),
+            normalizeItem: (it) => Selector.normalizeItemSchema(it),
+            resolveFormula: (f) => this.resolveFormulaExpression(f, tok),
+            formatHandSummary: formatArmedHandSummary,
+            parseFormula: parseFormulaToHand
+          },
+          {
+            source: meta.source || 'generic',
+            itemKind: meta.itemKind || '',
+            statKey: meta.statKey || '',
+            isSave: Boolean(meta.isSave),
+            formula: meta.rawFormula || formulaStr,
+            label: meta.label || '',
+            activeInvUid: meta.activeInvUid || meta.payload?.invUid || ''
+          }
+        )
+      : [];
+
     const armedRoll = {
       id: `arm-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
       source: meta.source || 'generic',
+      tokenId: tok?.id || '',
       label: String(meta.label || formulaStr || 'Tirada'),
       message: String(meta.message || '').trim(),
       formula: String(formulaStr || ''),
@@ -189,6 +214,7 @@ export const DiceServiceMethods = {
       resultMode: meta.resultMode || 'inherit',
       successThreshold: Number(meta.successThreshold) || 0,
       target: meta.target,
+      alerts,
       payload: meta.payload || null
     };
     this.state.dice.armedRoll = armedRoll;
@@ -244,6 +270,38 @@ export const DiceServiceMethods = {
     Dice3DEngine.playPickup?.(this.state.dice.hand.length);
     this.notify({ skipVaultSave: true });
     return { added: true, parsed, resolved };
+  },
+
+  applyRollAlertCompose(tokenId, invUid, alertIdx = -1) {
+    const armed = this.state.dice?.armedRoll;
+    if (!armed || !invUid) return false;
+    const alerts = Array.isArray(armed.alerts) ? armed.alerts : [];
+    const byIdx = Number.isInteger(alertIdx) && alertIdx >= 0 ? alerts[alertIdx] : null;
+    const alert = (byIdx && byIdx.kind === 'passive' && byIdx.compose && byIdx.compose.invUid === invUid)
+      ? byIdx
+      : alerts.find((a) => a && a.kind === 'passive' && a.compose && a.compose.invUid === invUid);
+    if (!alert) return false;
+
+    const alreadyInArmed = Array.isArray(armed.combinedItems) && armed.combinedItems.some((c) => c?.invUid === invUid);
+    const alreadyInSeq = Array.isArray(this.state.activeSequence?.combinedItems)
+      && this.state.activeSequence.combinedItems.some((c) => c?.invUid === invUid);
+    if (alreadyInArmed || alreadyInSeq) return false;
+
+    const targetTokId = tokenId || alert.compose.tokenId || armed.tokenId;
+    const tok = (this.state.tokens || []).find((t) => t.id === targetTokId);
+    const inv = tok && Array.isArray(tok.inventory) ? tok.inventory.find((i) => i.uid === invUid) : null;
+    if (!tok || !inv || inv.active === false) return false;
+    if (alert.compose.usageMode !== 'permanent' && (Number(inv.uses) || 0) <= 0) return false;
+
+    const res = this.addFormulaToArmedHand(alert.compose.formula, tok, {
+      tokenId: tok.id,
+      invUid: inv.uid,
+      itemName: inv.name,
+      preview: alert.compose.preview,
+      lightMeters: Boolean(inv.lightMeters),
+      deferConsume: alert.compose.usageMode !== 'permanent'
+    });
+    return Boolean(res?.added);
   },
 
   _consumeCombinedEntries(entries) {

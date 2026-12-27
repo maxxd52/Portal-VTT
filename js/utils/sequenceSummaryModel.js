@@ -45,6 +45,12 @@ export function buildSequenceFlowSummary(blocks, opts = {}) {
     if (!b || typeof b !== 'object') continue;
 
     if (b.type === 'modify' && b.effectMode === 'passive') {
+      if (b.passiveMode === 'alert') {
+        const note = String(b.passiveNote || '').trim();
+        const bonus = String(b.passiveBonusFormula || '').trim();
+        if (note) passives.push(bonus ? `Aviso: ${note} (+${bonus.replace(/^\+/, '')})` : `Aviso: ${note}`);
+        continue;
+      }
       const formula = String(b.passiveFormula || '').trim();
       const numVal = Number(b.passiveValue) || 0;
       const valTxt = formula || (numVal > 0 ? `+${numVal}` : String(numVal));

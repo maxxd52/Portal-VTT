@@ -1,0 +1,144 @@
+/* ==========================================================================
+   ROLL ALERTS MODEL: PURE PASSIVE & STATUS REMINDERS FOR ARMED ROLLS
+   Zero DOM access, zero side effects — safe for Node unit tests.
+   ========================================================================== */
+
+import {
+  findCompatibleComposeCandidate,
+  formatComposePreview
+} from './sequenceComposeModel.js?v=20261224c2';
+import { normalizeItemUsage } from './tokenTemplateSync.js?v=20261224c2';
+
+function escapeRegex(str) {
+  return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Determine whether an alert passive scope matches the current roll context.
+ * @param {string} scope
+ * @param {{ source?: string, statKey?: string, isSave?: boolean, formula?: string, label?: string }} [context]
+ * @returns {boolean}
+ */
+export function matchesAlertScope(scope, context = {}) {
+  const cleanScope = String(scope || 'all').trim().toLowerCase() || 'all';
+  if (cleanScope === 'all') return true;
+  if (cleanScope.startsWith('kind:')) {
+    const wantKind = cleanScope.slice(5).trim();
+    return Boolean(wantKind && String(context?.itemKind || '').trim().toLowerCase() === wantKind);
+  }
+
+  const source = String(context?.source || '').trim().toLowerCase();
+  const label = String(context?.label || '');
+  if (cleanScope === 'init') {
+    return source === 'initiative' || /\biniciativa\b/i.test(label);
+  }
+  if (cleanScope === 'saves') {
+    return Boolean(context?.isSave) || source === 'request' || /\bsalv/i.test(label);
+  }
+
+  const statKey = String(context?.statKey || '').trim().toLowerCase();
+  if (statKey && statKey === cleanScope) return true;
+
+  const formula = String(context?.formula || '');
+  if (!formula) return false;
+  const re = new RegExp(`@${escapeRegex(cleanScope)}(?![a-z0-9_])`, 'i');
+  return re.test(formula);
+}
+
+/**
+ * Collect status and passive alert reminders for a token's armed roll.
+ * @param {{
+ *   tok: object,
+ *   statusDefs?: Array<object>,
+ *   normalizeItem: (item: object) => object,
+ *   resolveFormula?: (formula: string) => string,
+ *   formatHandSummary?: (hand: Array, mod?: number) => string,
+ *   parseFormula?: (resolved: string) => { hand: Array, modifier: number, hasDice: boolean }
+ * }} deps
+ * @param {{ source?: string, statKey?: string, isSave?: boolean, formula?: string, label?: string, activeInvUid?: string }} [context]
+ * @returns {Array<object>}
+ */
+export function collectRollAlerts(deps = {}, context = {}) {
+  const tok = deps?.tok;
+  if (!tok || typeof tok !== 'object') return [];
+
+  const alerts = [];
+  const statusDefs = Array.isArray(deps.statusDefs) ? deps.statusDefs : [];
+  const statusMap = new Map(statusDefs.map((s) => [String(s?.key || '').trim(), s]));
+
+  const conditions = Array.isArray(tok.conditions) ? tok.conditions : [];
+  for (const rawKey of conditions) {
+    const key = String(rawKey || '').trim();
+    if (!key) continue;
+    const def = statusMap.get(key) || { key, label: key, color: '#8b5cf6', icon: 'mark', note: '' };
+    alerts.push({
+      kind: 'status',
+      key,
+      label: String(def.label || key).trim() || key,
+      color: String(def.color || '#8b5cf6'),
+      icon: String(def.icon || 'mark'),
+      note: String(def.note || '').trim()
+    });
+  }
+
+  const normalizeItem = typeof deps.normalizeItem === 'function'
+    ? deps.normalizeItem
+    : (it) => ({ passives: Array.isArray(it?.passives) ? it.passives : [], steps: Array.isArray(it?.steps) ? it.steps : [] });
+  const activeInvUid = String(context?.activeInvUid || '').trim();
+  const inventory = Array.isArray(tok.inventory) ? tok.inventory : [];
+
+  for (const inv of inventory) {
+    if (!inv || inv.active === false) continue;
+    const invUid = String(inv.uid || '').trim();
+    if (activeInvUid && invUid && invUid === activeInvUid) continue;
+
+    const norm = normalizeItem(inv);
+    const matchingPassives = (norm.passives || []).filter(
+      (p) => p && p.mode === 'alert' && String(p.note || '').trim() && matchesAlertScope(p.scope, context)
+    );
+    if (matchingPassives.length === 0) continue;
+
+    const match = findCompatibleComposeCandidate({ mode: 'roll_armed', hasDiceInHand: true }, inv, norm);
+    const { usageMode } = normalizeItemUsage(inv);
+    const hasUses = usageMode === 'permanent' || (Number(inv.uses) || 0) > 0;
+    const buildCompose = (formulaStr) => {
+      if (!formulaStr || !hasUses) return null;
+      let previewText = '';
+      if (typeof deps.resolveFormula === 'function') {
+        const resolved = deps.resolveFormula(formulaStr);
+        if (typeof deps.parseFormula === 'function' && typeof deps.formatHandSummary === 'function') {
+          const parsed = deps.parseFormula(resolved);
+          if (parsed?.hasDice) previewText = deps.formatHandSummary(parsed.hand, parsed.modifier);
+          else if (resolved) previewText = resolved;
+        } else if (resolved) {
+          previewText = resolved;
+        }
+      }
+      return {
+        tokenId: String(tok.id || ''),
+        invUid,
+        itemName: String(inv.name || 'Complemento').trim() || 'Complemento',
+        itemColor: String(inv.color || '#8b5cf6').trim() || '#8b5cf6',
+        formula: formulaStr,
+        preview: formatComposePreview({ kind: 'roll', formula: formulaStr }, previewText),
+        usageMode,
+        lightMeters: Boolean(inv.lightMeters)
+      };
+    };
+
+    for (const p of matchingPassives) {
+      const bonusFormula = String(p.bonusFormula || '').trim() || (match?.kind === 'roll' ? match.formula : '');
+      alerts.push({
+        kind: 'passive',
+        invUid,
+        sourceName: String(inv.name || 'Pasivo').trim() || 'Pasivo',
+        note: String(p.note || '').trim(),
+        scope: String(p.scope || 'all').trim() || 'all',
+        color: String(inv.color || '#8b5cf6').trim() || '#8b5cf6',
+        compose: buildCompose(bonusFormula)
+      });
+    }
+  }
+
+  return alerts;
+}

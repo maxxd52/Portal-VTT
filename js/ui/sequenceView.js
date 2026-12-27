@@ -164,6 +164,45 @@ export const SequenceViewMethods = {
     });
   },
 
+  _renderRollAlertsHtml(state, esc) {
+    const armed = state.dice?.armedRoll || null;
+    const alerts = Array.isArray(armed?.alerts) ? armed.alerts : [];
+    if (alerts.length === 0) return '';
+    const seq = state.activeSequence;
+    const combined = [
+      ...(Array.isArray(seq?.combinedItems) ? seq.combinedItems : []),
+      ...(Array.isArray(armed?.combinedItems) ? armed.combinedItems : [])
+    ];
+    const appliedUids = new Set(combined.map((c) => c?.invUid).filter(Boolean));
+
+    const itemsHtml = alerts
+      .map((a, idx) => {
+        if (a.kind === 'status') {
+          const noteHtml = a.note ? ` <span class="opacity-80 font-normal">· ${esc(a.note)}</span>` : '';
+          return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-semibold border" style="background: color-mix(in srgb, ${esc(a.color)} 18%, transparent); border-color: color-mix(in srgb, ${esc(a.color)} 45%, transparent);">
+            <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${esc(a.color)};"></span>
+            <span>${esc(a.label)}${noteHtml}</span>
+          </span>`;
+        }
+        const c = a.compose;
+        const isApplied = Boolean(c?.invUid && appliedUids.has(c.invUid));
+        const actionHtml = c
+          ? (isApplied
+              ? `<span class="font-mono-tech text-[9.5px] font-semibold text-emerald-400 shrink-0">✓ ${esc(c.preview)}</span>`
+              : `<button type="button" data-roll-alert-compose="${esc(c.tokenId)}:${esc(c.invUid)}" data-roll-alert-idx="${idx}" class="portal-btn px-2 py-0.5 rounded-full text-[9.5px] font-semibold font-mono-tech shrink-0" style="background:${esc(c.itemColor || '#8b5cf6')};color:#fff;border-color:transparent;">${esc(c.preview)}</button>`)
+          : '';
+        return `<div class="portal-subpanel rounded-xl px-2 py-1 flex items-center justify-between gap-2 w-full text-left">
+          <div class="min-w-0 flex-1 text-[10px] leading-snug">
+            <span class="font-semibold">${esc(a.sourceName)}:</span>
+            <span class="opacity-80">${esc(a.note)}</span>
+          </div>
+          ${actionHtml}
+        </div>`;
+      })
+      .join('');
+    return `<div class="flex flex-col items-center gap-1 w-full">${itemsHtml}</div>`;
+  },
+
   renderSequenceBodySlot(state) {
     const slot = this.els.sequenceBodySlot;
     if (!slot) return;
@@ -200,9 +239,11 @@ export const SequenceViewMethods = {
              ${SEQ_STEP_SVGS.roll}
              <span>Lanzar</span>
            </button>`;
+      const alertsHtml = this._renderRollAlertsHtml(state, esc);
       slot.innerHTML = `
         <div class="flex flex-col items-center gap-1.5 w-full">
           <div class="font-mono-tech font-bold text-sm tracking-tight">${esc(summaryTxt)}</div>
+          ${alertsHtml}
           ${composeHtml}
           <div class="flex items-center justify-center gap-1.5 flex-wrap">
             ${primaryBtn}
@@ -211,6 +252,12 @@ export const SequenceViewMethods = {
       slot.classList.remove('hidden');
       slot.classList.add('flex');
       this._bindComposeBannerEvents(slot);
+      slot.querySelectorAll('[data-roll-alert-compose]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const [tokId, invUid] = String(btn.dataset.rollAlertCompose || '').split(':');
+          Service.applyRollAlertCompose(tokId, invUid, Number(btn.dataset.rollAlertIdx));
+        });
+      });
       slot.querySelector('[data-armed-throw]')?.addEventListener('click', () => {
         Service.throwDiceHand();
       });

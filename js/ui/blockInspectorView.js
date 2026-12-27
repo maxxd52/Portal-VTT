@@ -403,8 +403,18 @@ export const BlockInspectorViewMethods = {
         }
       `;
     } else if (blk.kind === 'container') {
+      const itemTypes = Selector.getSystemItemTypes(Service.state);
+      const accepted = new Set(Array.isArray(blk.acceptedKinds) ? blk.acceptedKinds : []);
       essentialHtml = `
         <div class="flex flex-col gap-2">
+          <div class="flex flex-col gap-1">
+            <span class="text-[10.5px] opacity-70">Tipos que acepta (vacío = automático)</span>
+            <div class="flex flex-wrap gap-1">
+              ${itemTypes
+                .map((t) => `<button type="button" data-blk-accept-kind="${esc(t.key)}" class="portal-btn px-2 py-0.5 rounded-full text-[10px] font-semibold ${accepted.has(t.key) ? 'portal-btn-accent' : 'portal-subpanel'}">${esc(t.label)}</button>`)
+                .join('')}
+            </div>
+          </div>
           <div class="portal-subpanel rounded-xl px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
             <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
               <input type="checkbox" data-blk-flag="collapsible" ${blk.collapsible !== false ? 'checked' : ''} class="accent-violet-500 cursor-pointer" />
@@ -615,6 +625,15 @@ export const BlockInspectorViewMethods = {
     });
     insp.querySelector('[data-blk-formula-clear]')?.addEventListener('click', () => {
       Service.updateSystemBlock(blkId, { formula: '' });
+    });
+
+    insp.querySelectorAll('[data-blk-accept-kind]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const k = btn.dataset.blkAcceptKind;
+        const cur = Array.isArray(blk.acceptedKinds) ? [...blk.acceptedKinds] : [];
+        const next = cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k];
+        Service.updateSystemBlock(blkId, { acceptedKinds: next });
+      });
     });
 
     insp.querySelectorAll('[data-blk-flag]').forEach((chk) => {

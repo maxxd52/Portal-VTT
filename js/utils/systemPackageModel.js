@@ -164,3 +164,8 @@ export function parseSystemPackage(raw) {
     }
   };
 }
+
+export function resolveSystemDisplayLabel(systemConfig, fallback = 'Sistema Genérico') {
+  const pkgName = String(systemConfig?.packageMeta?.name || '').trim();
+  return pkgName || fallback;
+}

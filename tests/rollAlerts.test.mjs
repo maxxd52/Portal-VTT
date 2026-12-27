@@ -1,0 +1,442 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+globalThis.window = {
+  location: { search: '' },
+  innerWidth: 1280,
+  innerHeight: 720
+};
+globalThis.localStorage = {
+  _store: new Map(),
+  getItem(k) {
+    return this._store.has(k) ? this._store.get(k) : null;
+  },
+  setItem(k, v) {
+    this._store.set(k, String(v));
+  },
+  removeItem(k) {
+    this._store.delete(k);
+  }
+};
+
+const { createInitialState } = await import('../js/core/model.js?v=20261224c2');
+const { Selector } = await import('../js/core/selector.js?v=20261224c2');
+const { Service } = await import('../js/core/service.js?v=20261224c2');
+const { buildSequenceFlowSummary } = await import('../js/utils/sequenceSummaryModel.js?v=20261224c2');
+const { collectRollAlerts, matchesAlertScope } = await import('../js/utils/rollAlertsModel.js?v=20261224c2');
+
+test('normalizeItemSchema preserves numeric passives and normalizes alert passives', () => {
+  const norm = Selector.normalizeItemSchema({
+    name: 'Ataque Furtivo',
+    passives: [
+      { target: 'ac', value: 2 },
+      { mode: 'alert', scope: 'dex', note: 'Con ventaja o aliado' },
+      { mode: 'alert', scope: '', note: 'Siempre activo' },
+      { mode: 'alert', scope: 'str', note: '   ' }
+    ],
+    steps: [
+      { type: 'modify', effectMode: 'passive', passiveMode: 'alert', passiveScope: 'saves', passiveNote: 'Ventaja vs veneno' },
+      { type: 'modify', effectMode: 'bonus', amountFormula: '2d6' }
+    ]
+  });
+
+  assert.equal(norm.passives.length, 4);
+  assert.deepEqual(norm.passives[0], { target: 'ac', value: 2 });
+  assert.deepEqual(norm.passives[1], { mode: 'alert', scope: 'dex', note: 'Con ventaja o aliado' });
+  assert.deepEqual(norm.passives[2], { mode: 'alert', scope: 'all', note: 'Siempre activo' });
+  assert.deepEqual(norm.passives[3], { mode: 'alert', scope: 'saves', note: 'Ventaja vs veneno' });
+  assert.equal(norm.steps.length, 1);
+  assert.equal(norm.steps[0].effectMode, 'bonus');
+});
+
+test('Selector.getSystemStatuses and getStatusDef preserve optional note', () => {
+  const state = createInitialState();
+  state.systemConfig.statusesSchema = [
+    { key: 'poisoned', label: 'Envenenado', color: '#22c55e', icon: 'skull', note: 'Desventaja en ataques' }
+  ];
+  const list = Selector.getSystemStatuses(state);
+  assert.equal(list[0].note, 'Desventaja en ataques');
+  assert.equal(Selector.getStatusDef(state, 'poisoned').note, 'Desventaja en ataques');
+  assert.equal(Selector.getStatusDef(state, 'unknown_status').note, '');
+});
+
+test('buildSequenceFlowSummary formats alert passives cleanly without 0 CA', () => {
+  const summary = buildSequenceFlowSummary([
+    { type: 'modify', effectMode: 'passive', passiveMode: 'alert', passiveScope: 'dex', passiveNote: 'Con ventaja o aliado' },
+    { type: 'modify', effectMode: 'bonus', amountFormula: '2d6' }
+  ]);
+  assert.deepEqual(summary.passives, ['Aviso: Con ventaja o aliado']);
+  assert.doesNotMatch(summary.passives[0], /\bCA\b/);
+});
+
+test('applyTokenPassiveBonus skips alert passives without mutating token stats', () => {
+  const prevState = Service.state;
+  try {
+    Service.state = createInitialState();
+    const tok = { id: 't1', name: 'Pícaro', ac: 14, hp: 12, maxHp: 12, stats: { dex: 3 } };
+    const item = {
+      name: 'Ataque Furtivo',
+      passives: [
+        { mode: 'alert', scope: 'dex', note: 'Si hay ventaja' },
+        { target: 'ac', value: 1 }
+      ]
+    };
+    Service.applyTokenPassiveBonus(tok, item, 1);
+    assert.equal(tok.ac, 15);
+    assert.equal(tok.stats.dex, 3);
+    Service.applyTokenPassiveBonus(tok, item, -1);
+    assert.equal(tok.ac, 14);
+  } finally {
+    Service.state = prevState;
+  }
+});
+
+test('matchesAlertScope and collectRollAlerts match scopes, exclude inactive/self, and attach compose', () => {
+  assert.equal(matchesAlertScope('all', { source: 'sheet' }), true);
+  assert.equal(matchesAlertScope('init', { source: 'initiative', label: 'Iniciativa' }), true);
+  assert.equal(matchesAlertScope('init', { source: 'sheet', label: 'Fuerza' }), false);
+  assert.equal(matchesAlertScope('saves', { source: 'request', label: 'Salvación' }), true);
+  assert.equal(matchesAlertScope('saves', { source: 'sheet', isSave: true, label: 'Salv. DES' }), true);
+  assert.equal(matchesAlertScope('des', { source: 'item', formula: '1d4+@des', label: 'Daga' }), true);
+  assert.equal(matchesAlertScope('des', { source: 'item', formula: '1d4+@des2', label: 'Daga' }), false);
+  assert.equal(matchesAlertScope('dex', { source: 'sheet', statKey: 'dex', label: 'Destreza' }), true);
+
+  const tok = {
+    id: 'tok-rogue',
+    name: 'Lira',
+    conditions: ['poisoned'],
+    stats: { des: 4 },
+    inventory: [
+      {
+        uid: 'inv-sneak',
+        name: 'Ataque Furtivo',
+        active: true,
+        color: '#f59e0b',
+        passives: [{ mode: 'alert', scope: 'des', note: 'Con ventaja o aliado adyacente' }],
+        steps: [{ type: 'modify', effectMode: 'bonus', amountFormula: '2d6' }]
+      },
+      {
+        uid: 'inv-inactive',
+        name: 'Capa Oculta',
+        active: false,
+        passives: [{ mode: 'alert', scope: 'all', note: 'No debe salir' }]
+      },
+      {
+        uid: 'inv-dagger',
+        name: 'Daga',
+        active: true,
+        passives: [{ mode: 'alert', scope: 'all', note: 'No debe salir en su propia tirada' }]
+      },
+      {
+        uid: 'inv-empty-uses',
+        name: 'Golpe Limitado',
+        active: true,
+        usageMode: 'charges',
+        uses: 0,
+        maxUses: 1,
+        passives: [{ mode: 'alert', scope: 'all', note: 'Sin usos' }],
+        steps: [{ type: 'modify', effectMode: 'bonus', amountFormula: '1d8' }]
+      }
+    ]
+  };
+
+  const alerts = collectRollAlerts(
+    {
+      tok,
+      statusDefs: [{ key: 'poisoned', label: 'Envenenado', color: '#22c55e', icon: 'skull', note: 'Desventaja en ataques' }],
+      normalizeItem: (it) => Selector.normalizeItemSchema(it)
+    },
+    { source: 'item', formula: '1d4+@des', label: 'Lira · Daga', activeInvUid: 'inv-dagger' }
+  );
+
+  assert.equal(alerts.length, 3);
+  assert.equal(alerts[0].kind, 'status');
+  assert.equal(alerts[0].label, 'Envenenado');
+  assert.equal(alerts[0].note, 'Desventaja en ataques');
+
+  const sneak = alerts.find((a) => a.invUid === 'inv-sneak');
+  assert.ok(sneak);
+  assert.equal(sneak.kind, 'passive');
+  assert.equal(sneak.sourceName, 'Ataque Furtivo');
+  assert.ok(sneak.compose);
+  assert.equal(sneak.compose.formula, '2d6');
+  assert.equal(sneak.compose.preview, '+2d6');
+
+  const noUses = alerts.find((a) => a.invUid === 'inv-empty-uses');
+  assert.ok(noUses);
+  assert.equal(noUses.compose, null);
+  assert.equal(alerts.some((a) => a.invUid === 'inv-inactive' || a.invUid === 'inv-dagger'), false);
+});
+
+test('Service.armFormulaToHand attaches alerts and applyRollAlertCompose adds bonus once with deferConsume', () => {
+  const prevState = Service.state;
+  const prevNotify = Service.notify;
+  try {
+    Service.state = createInitialState();
+    Service.notify = () => {};
+    const tok = {
+      id: 'tok-1',
+      name: 'Lira',
+      hp: 16,
+      maxHp: 16,
+      ac: 14,
+      conditions: ['marked'],
+      stats: { des: 4 },
+      inventory: [
+        {
+          uid: 'inv-sneak',
+          name: 'Ataque Furtivo',
+          active: true,
+          usageMode: 'charges',
+          uses: 2,
+          maxUses: 2,
+          color: '#f59e0b',
+          passives: [{ mode: 'alert', scope: 'des', note: 'Con ventaja o aliado' }],
+          steps: [{ type: 'modify', effectMode: 'bonus', amountFormula: '2d6' }]
+        }
+      ]
+    };
+    Service.state.tokens = [tok];
+
+    const armedRes = Service.armFormulaToHand('1d4+@des', tok, {
+      source: 'item',
+      label: 'Lira · Daga',
+      rawFormula: '1d4+@des'
+    });
+    assert.equal(armedRes.armed, true);
+    assert.equal(Service.state.dice.armedRoll.tokenId, 'tok-1');
+    assert.equal(Service.state.dice.armedRoll.alerts.length, 2);
+    assert.deepEqual(Service.state.dice.hand, [4]);
+
+    const appliedFirst = Service.applyRollAlertCompose('tok-1', 'inv-sneak');
+    assert.equal(appliedFirst, true);
+    assert.deepEqual(Service.state.dice.hand, [4, 6, 6]);
+    assert.equal(Service.state.dice.armedRoll.combinedItems.length, 1);
+    assert.equal(Service.state.dice.armedRoll.combinedItems[0].deferConsume, true);
+
+    const appliedSecond = Service.applyRollAlertCompose('tok-1', 'inv-sneak');
+    assert.equal(appliedSecond, false);
+    assert.deepEqual(Service.state.dice.hand, [4, 6, 6]);
+  } finally {
+    Service.state = prevState;
+    Service.notify = prevNotify;
+  }
+});
+
+test('Slice 2 RED: addSystemStatusDef and updateSystemStatusDef persist note, and UIs wire alert authoring', () => {
+  const prevState = Service.state;
+  const prevNotify = Service.notify;
+  const prevSync = Service.syncWorldToPeers;
+  try {
+    Service.state = createInitialState();
+    Service.state.role = 'gm';
+    Service.notify = () => {};
+    Service.syncWorldToPeers = () => {};
+
+    const created = Service.addSystemStatusDef({
+      label: 'Frenesí',
+      color: '#ef4444',
+      icon: 'flame',
+      note: '+2 daño cuerpo a cuerpo'
+    });
+    assert.ok(created);
+    assert.equal(created.note, '+2 daño cuerpo a cuerpo');
+    assert.equal(Selector.getStatusDef(Service.state, created.key).note, '+2 daño cuerpo a cuerpo');
+
+    Service.updateSystemStatusDef(created.key, { note: 'Ventaja en FUE' });
+    assert.equal(Selector.getStatusDef(Service.state, created.key).note, 'Ventaja en FUE');
+  } finally {
+    Service.state = prevState;
+    Service.notify = prevNotify;
+    Service.syncWorldToPeers = prevSync;
+  }
+
+  const root = path.resolve(import.meta.dirname, '..');
+  const creatorSrc = fs.readFileSync(path.join(root, 'js/ui/itemCreatorView.js'), 'utf8');
+  const sysOptsSrc = fs.readFileSync(path.join(root, 'js/ui/systemOptionsView.js'), 'utf8');
+
+  assert.match(creatorSrc, /data-b-pmode/);
+  assert.match(creatorSrc, /data-b-pscope/);
+  assert.match(creatorSrc, /data-b-pnote/);
+  assert.match(creatorSrc, /passiveMode\s*===\s*'alert'/);
+  assert.match(sysOptsSrc, /data-sys-status-note/);
+  assert.match(sysOptsSrc, /#inpSysStatusNote/);
+});
+
+test('Revision fixes RED: startItemSequence excludes self invUid, revalidates uses, normalizes default status note, and supports direct bonusFormula', () => {
+  const defaultStatuses = Selector.getSystemStatuses(createInitialState());
+  assert.ok(defaultStatuses.length > 0);
+  assert.equal(defaultStatuses.every((s) => s.note === ''), true);
+
+  const norm = Selector.normalizeItemSchema({
+    name: 'Ataque Furtivo',
+    passives: [{ mode: 'alert', scope: 'kind:weapon', note: 'Con ventaja o aliado', bonusFormula: '2d6' }]
+  });
+  assert.deepEqual(norm.passives[0], {
+    mode: 'alert',
+    scope: 'kind:weapon',
+    note: 'Con ventaja o aliado',
+    bonusFormula: '2d6'
+  });
+
+  const prevState = Service.state;
+  const prevNotify = Service.notify;
+  const prevRecord = Service.recordEvent;
+  try {
+    Service.state = createInitialState();
+    Service.notify = () => {};
+    Service.recordEvent = () => {};
+
+    const tok = {
+      id: 'tok-seq',
+      name: 'Lira',
+      hp: 16,
+      maxHp: 16,
+      ac: 14,
+      stats: { des: 4 },
+      inventory: [
+        {
+          uid: 'inv-dagger',
+          name: 'Daga Venenosa',
+          kind: 'weapon',
+          active: true,
+          passives: [{ mode: 'alert', scope: 'all', note: 'No debe auto-avisarse' }],
+          steps: [{ type: 'roll', label: 'Ataque', formula: '1d4+@des' }]
+        },
+        {
+          uid: 'inv-sneak',
+          name: 'Ataque Furtivo',
+          kind: 'ability',
+          active: true,
+          usageMode: 'charges',
+          uses: 1,
+          maxUses: 1,
+          passives: [{ mode: 'alert', scope: 'kind:weapon', note: 'Con ventaja o aliado', bonusFormula: '2d6' }]
+        }
+      ]
+    };
+    Service.state.tokens = [tok];
+
+    const started = Service.startItemSequence('tok-seq', tok.inventory[0]);
+    assert.equal(started, true);
+    assert.equal(Service.state.activeSequence.invUid, 'inv-dagger');
+    const alerts = Service.state.dice.armedRoll.alerts;
+    assert.equal(alerts.some((a) => a.invUid === 'inv-dagger'), false);
+    const sneakAlert = alerts.find((a) => a.invUid === 'inv-sneak');
+    assert.ok(sneakAlert?.compose);
+    assert.equal(sneakAlert.compose.formula, '2d6');
+
+    // Simulate losing last charge before clicking compose button
+    tok.inventory[1].uses = 0;
+    assert.equal(Service.applyRollAlertCompose('tok-seq', 'inv-sneak'), false);
+  } finally {
+    Service.state = prevState;
+    Service.notify = prevNotify;
+    Service.recordEvent = prevRecord;
+  }
+
+  const root = path.resolve(import.meta.dirname, '..');
+  const creatorSrc = fs.readFileSync(path.join(root, 'js/ui/itemCreatorView.js'), 'utf8');
+  assert.match(creatorSrc, /data-b-pbonus/);
+  assert.ok(creatorSrc.split('\n').length <= 660);
+});
+
+test('Service.saveCustomItem and updateTokenInventoryItem persist alert passives and derive clean badge', () => {
+  const prevState = Service.state;
+  const prevNotify = Service.notify;
+  const prevRecord = Service.recordEvent;
+  try {
+    Service.state = createInitialState();
+    Service.state.role = 'gm';
+    Service.notify = () => {};
+    Service.recordEvent = () => {};
+
+    const saved = Service.saveCustomItem({
+      name: 'Ataque Furtivo',
+      kind: 'ability',
+      passives: [{ mode: 'alert', scope: 'kind:weapon', note: 'Con ventaja o aliado', bonusFormula: '2d6' }]
+    });
+    assert.ok(saved);
+    assert.equal(saved.passives.length, 1);
+    assert.deepEqual(saved.passives[0], {
+      mode: 'alert',
+      scope: 'kind:weapon',
+      note: 'Con ventaja o aliado',
+      bonusFormula: '2d6'
+    });
+    assert.equal(saved.badge, 'Aviso +2d6');
+
+    const tok = { id: 'tok-save', name: 'Lira', hp: 16, maxHp: 16, ac: 14, stats: { des: 4 }, inventory: [] };
+    Service.state.tokens = [tok];
+    const eq = Service.equipItemToToken(tok.id, saved);
+    assert.ok(eq);
+    const invUid = tok.inventory[0]?.uid;
+    assert.ok(invUid);
+
+    const updated = Service.updateTokenInventoryItem(tok.id, invUid, {
+      passives: [{ mode: 'alert', scope: 'all', note: 'Actualizado', bonusFormula: '3d6' }]
+    });
+    assert.ok(updated);
+    assert.equal(updated.passives.length, 1);
+    assert.deepEqual(updated.passives[0], {
+      mode: 'alert',
+      scope: 'all',
+      note: 'Actualizado',
+      bonusFormula: '3d6'
+    });
+    assert.equal(updated.badge, 'Aviso +3d6');
+    assert.equal(tok.ac, 14);
+  } finally {
+    Service.state = prevState;
+    Service.notify = prevNotify;
+    Service.recordEvent = prevRecord;
+  }
+});
+
+test('Polish RED: applyRollAlertCompose selects exact alertIdx and compendiumView syncs kind options and container tab', () => {
+  const prevState = Service.state;
+  const prevNotify = Service.notify;
+  try {
+    Service.state = createInitialState();
+    Service.notify = () => {};
+    const tok = {
+      id: 'tok-multi',
+      name: 'Lira',
+      hp: 16,
+      maxHp: 16,
+      ac: 14,
+      stats: { des: 4 },
+      inventory: [
+        {
+          uid: 'inv-dual',
+          name: 'Estilo Dual',
+          kind: 'ability',
+          active: true,
+          passives: [
+            { mode: 'alert', scope: 'kind:weapon', note: 'Golpe ligero', bonusFormula: '1d6' },
+            { mode: 'alert', scope: 'kind:weapon', note: 'Golpe preciso', bonusFormula: '2d6' }
+          ]
+        }
+      ]
+    };
+    Service.state.tokens = [tok];
+    Service.armFormulaToHand('1d4+@des', tok, { source: 'item', itemKind: 'weapon', label: 'Daga' });
+    assert.equal(Service.state.dice.armedRoll.alerts.length, 2);
+
+    const ok = Service.applyRollAlertCompose('tok-multi', 'inv-dual', 1);
+    assert.equal(ok, true);
+    assert.deepEqual(Service.state.dice.hand, [4, 6, 6]);
+  } finally {
+    Service.state = prevState;
+    Service.notify = prevNotify;
+  }
+
+  const root = path.resolve(import.meta.dirname, '..');
+  const compSrc = fs.readFileSync(path.join(root, 'js/ui/compendiumView.js'), 'utf8');
+  const seqSrc = fs.readFileSync(path.join(root, 'js/ui/sequenceView.js'), 'utf8');
+  assert.match(compSrc, /_syncCustomItemKindOptions/);
+  assert.match(compSrc, /destObj\?\.mode === 'container'/);
+  assert.match(seqSrc, /data-roll-alert-idx/);
+});
