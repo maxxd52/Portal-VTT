@@ -189,6 +189,9 @@ export const DiceServiceMethods = {
           {
             source: meta.source || 'generic',
             itemKind: meta.itemKind || '',
+            itemTags: meta.itemTags || [],
+            stepTags: meta.stepTags || [],
+            stepPhase: meta.stepPhase || '',
             statKey: meta.statKey || '',
             isSave: Boolean(meta.isSave),
             formula: meta.rawFormula || formulaStr,

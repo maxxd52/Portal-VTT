@@ -308,6 +308,7 @@ export function collectViewElements() {
     customItemIconGrid: byId('customItemIconGrid'),
     itemBlockPalette: byId('itemBlockPalette'),
     inpCustomItemMsg: byId('inpCustomItemMsg'),
+    inpCustomItemTags: byId('inpCustomItemTags'),
     customItemPassivesSection: byId('customItemPassivesSection'),
     customItemPassivesList: byId('customItemPassivesList'),
     customItemBlocksSection: byId('customItemBlocksSection'),

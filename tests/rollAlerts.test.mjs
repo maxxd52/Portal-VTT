@@ -25,7 +25,14 @@ const { createInitialState } = await import('../js/core/model.js?v=20261224c2');
 const { Selector } = await import('../js/core/selector.js?v=20261224c2');
 const { Service } = await import('../js/core/service.js?v=20261224c2');
 const { buildSequenceFlowSummary } = await import('../js/utils/sequenceSummaryModel.js?v=20261224c2');
-const { collectRollAlerts, matchesAlertScope } = await import('../js/utils/rollAlertsModel.js?v=20261224c2');
+const {
+  collectRollAlerts,
+  matchesAlertScope,
+  normalizeTagKey,
+  normalizeTagList,
+  collectActiveRollTags,
+  matchesAlertPassive
+} = await import('../js/utils/rollAlertsModel.js?v=20261224c2');
 
 test('normalizeItemSchema preserves numeric passives and normalizes alert passives', () => {
   const norm = Selector.normalizeItemSchema({
@@ -494,6 +501,140 @@ test('Slice 2 RED: removeRollAlertCompose and toggleRollAlertCompose reverse bon
     assert.equal(Service.removeRollAlertCompose('tok-rev', 'inv-missing'), false);
     assert.deepEqual(Service.state.dice.hand, [20, 6, 6]);
     assert.equal(Service.state.dice.modifier, 4);
+  } finally {
+    Service.state = prevState;
+    Service.notify = prevNotify;
+  }
+});
+
+test('Tags Engine RED: normalizeTagKey, collectActiveRollTags, matchesAlertPassive, and schema tags preservation', () => {
+  assert.equal(normalizeTagKey(' #Daño '), 'damage');
+  assert.equal(normalizeTagKey('Ataque'), 'attack');
+  assert.equal(normalizeTagKey('Cuerpo a cuerpo'), 'cuerpo-a-cuerpo');
+  assert.deepEqual(normalizeTagList('melee, #Fuego, melee, '), ['melee', 'fuego']);
+
+  const tags = collectActiveRollTags({
+    stepPhase: 'damage',
+    itemKind: 'weapon',
+    formula: '1d8+@fue',
+    itemTags: ['Melee', '#Fuego'],
+    stepTags: ['cortante']
+  });
+  assert.ok(tags.has('damage'));
+  assert.ok(tags.has('weapon'));
+  assert.ok(tags.has('kind:weapon'));
+  assert.ok(tags.has('fue'));
+  assert.ok(tags.has('melee'));
+  assert.ok(tags.has('fuego'));
+  assert.ok(tags.has('cortante'));
+
+  assert.equal(matchesAlertScope('phase:damage', { stepPhase: 'damage' }), true);
+  assert.equal(matchesAlertScope('phase:damage', { stepPhase: 'attack' }), false);
+  assert.equal(matchesAlertScope('phase:attack', { stepPhase: 'attack' }), true);
+  assert.equal(matchesAlertScope('tag:fuego', { stepTags: ['Fuego'] }), true);
+
+  const sneakPassive = { mode: 'alert', scope: 'phase:damage', requireTags: ['melee', 'weapon'], note: 'Furtivo' };
+  assert.equal(matchesAlertPassive(sneakPassive, { stepPhase: 'attack', itemKind: 'weapon', itemTags: ['melee'] }), false);
+  assert.equal(matchesAlertPassive(sneakPassive, { stepPhase: 'damage', itemKind: 'weapon', itemTags: ['melee'] }), true);
+  assert.equal(matchesAlertPassive(sneakPassive, { stepPhase: 'damage', itemKind: 'spell', itemTags: ['melee'] }), false);
+
+  const norm = Selector.normalizeItemSchema({
+    name: 'Espada',
+    tags: ['#Melee', 'Fuego'],
+    passives: [{ mode: 'alert', scope: 'phase:damage', requireTags: ['melee'], note: 'Extra' }],
+    steps: [{ type: 'roll', label: 'Impacto', formula: '1d20', tags: ['Ataque'] }]
+  });
+  assert.deepEqual(norm.tags, ['melee', 'fuego']);
+  assert.deepEqual(norm.passives[0].requireTags, ['melee']);
+  assert.deepEqual(norm.steps[0].tags, ['attack']);
+});
+
+test('Tags Engine RED: 2-step Weapon sequence isolates phase:damage + requireTags alerts from Attack step', () => {
+  const prevState = Service.state;
+  const prevNotify = Service.notify;
+  Service.notify = () => {};
+  try {
+    Service.state = createInitialState();
+    const tok = {
+      id: 'tok-tags-seq',
+      name: 'Lyra',
+      hp: 20,
+      maxHp: 20,
+      stats: { fue: 3 },
+      inventory: [
+        {
+          uid: 'inv-sword',
+          name: 'Espada Corta',
+          kind: 'weapon',
+          tags: ['melee'],
+          active: true,
+          steps: [
+            { type: 'roll', label: 'Impactar', formula: '1d20+@fue', isDamage: false, allowHpAction: false },
+            { type: 'roll', label: 'Daño', formula: '1d6+@fue', isDamage: true, allowHpAction: true }
+          ]
+        },
+        {
+          uid: 'inv-sneak-tag',
+          name: 'Ataque Furtivo',
+          kind: 'ability',
+          active: true,
+          passives: [
+            { mode: 'alert', scope: 'phase:damage', requireTags: ['melee'], note: 'Con ventaja', bonusFormula: '2d6' }
+          ]
+        }
+      ]
+    };
+    Service.state.tokens = [tok];
+
+    Service.startItemSequence('tok-tags-seq', tok.inventory[0], { invUid: 'inv-sword' });
+    const step0Alerts = Service.state.dice.armedRoll?.alerts || [];
+    assert.equal(step0Alerts.some((a) => a.sourceName === 'Ataque Furtivo'), false);
+
+    // Advance to Step 1 (Damage)
+    Service.executeSequenceStep(1);
+    const step1Alerts = Service.state.dice.armedRoll?.alerts || [];
+    assert.equal(step1Alerts.some((a) => a.sourceName === 'Ataque Furtivo'), true);
+  } finally {
+    Service.state = prevState;
+    Service.notify = prevNotify;
+  }
+});
+
+test('Slice 2 Tags UI RED: saveCustomItem, updateTokenInventoryItem, and buildSequenceFlowSummary preserve tags and requireTags', () => {
+  const prevState = Service.state;
+  const prevNotify = Service.notify;
+  Service.notify = () => {};
+  try {
+    Service.state = createInitialState();
+    const saved = Service.saveCustomItem({
+      name: 'Hoja Ígnea',
+      kind: 'weapon',
+      tags: ['Melee', '#Fuego'],
+      passives: [{ mode: 'alert', scope: 'phase:damage', requireTags: ['melee'], note: 'Arde', bonusFormula: '1d4' }],
+      steps: [{ type: 'roll', label: 'Daño', formula: '1d8', tags: ['Cortante'] }]
+    });
+    assert.deepEqual(saved.tags, ['melee', 'fuego']);
+    assert.deepEqual(saved.passives[0].requireTags, ['melee']);
+    assert.deepEqual(saved.steps[0].tags, ['cortante']);
+
+    const tok = { id: 'tok-upd', name: 'Hero', inventory: [{ uid: 'inv-1', name: 'Hoja', kind: 'weapon', active: true }] };
+    Service.state.tokens = [tok];
+    const equipped = Service.equipItemToToken('tok-upd', saved);
+    assert.deepEqual(equipped.item.tags, ['melee', 'fuego']);
+
+    Service.updateTokenInventoryItem('tok-upd', 'inv-1', {
+      name: 'Hoja +1',
+      kind: 'weapon',
+      tags: ['Sutil'],
+      passives: [{ mode: 'alert', scope: 'phase:damage', requireTags: ['sutil'], note: 'Furtivo' }]
+    });
+    assert.deepEqual(tok.inventory[0].tags, ['sutil']);
+    assert.deepEqual(tok.inventory[0].passives[0].requireTags, ['sutil']);
+
+    const summary = buildSequenceFlowSummary([
+      { type: 'modify', effectMode: 'passive', passiveMode: 'alert', passiveScope: 'phase:damage', passiveRequireTags: ['melee'], passiveNote: 'Arde', passiveBonusFormula: '1d4' }
+    ]);
+    assert.ok(summary.passives[0].includes('#melee'));
   } finally {
     Service.state = prevState;
     Service.notify = prevNotify;

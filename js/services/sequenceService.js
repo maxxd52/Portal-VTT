@@ -50,6 +50,7 @@ export const SequenceServiceMethods = {
       casterName: caster ? caster.name : '',
       itemName: invItem.name || 'Complemento',
       itemKind: invItem.kind || 'equipment',
+      itemTags: Array.isArray(invItem.tags) ? [...invItem.tags] : [],
       itemIcon: String(invItem.icon || '').trim(),
       itemColor: String(invItem.color || '#8b5cf6').trim(),
       itemMessage,
@@ -171,6 +172,9 @@ export const SequenceServiceMethods = {
       const res = this.armFormulaToHand(casterFormula, caster, {
         source: 'sequence',
         itemKind: seq.itemKind || '',
+        itemTags: seq.itemTags || [],
+        stepTags: step.tags || [],
+        stepPhase: 'attack',
         label: `${casterPrefix}${step.label || seq.itemName}`,
         message: stepMsg,
         activeInvUid: seq.invUid || '',
@@ -189,9 +193,13 @@ export const SequenceServiceMethods = {
 
     if (step.type === 'roll') {
       const payload = { stepIndex, rollKind: 'roll', step };
+      const isDamageStep = Boolean(step.isDamage === true || step.allowHpAction === true);
       const res = this.armFormulaToHand(step.formula || '1d20', caster, {
         source: 'sequence',
         itemKind: seq.itemKind || '',
+        itemTags: seq.itemTags || [],
+        stepTags: step.tags || [],
+        stepPhase: isDamageStep ? 'damage' : 'attack',
         label: `${casterPrefix}${step.label || seq.itemName}`,
         message: stepMsg,
         activeInvUid: seq.invUid || '',
@@ -332,6 +340,9 @@ export const SequenceServiceMethods = {
           const res = this.armFormulaToHand(step.amountFormula, caster, {
             source: 'sequence',
             itemKind: seq.itemKind || '',
+            itemTags: seq.itemTags || [],
+            stepTags: step.tags || [],
+            stepPhase: step.effectMode === 'heal' ? 'heal' : 'damage',
             label: `${casterPrefix}${step.label || seq.itemName}`,
             message: stepMsg,
             activeInvUid: seq.invUid || '',

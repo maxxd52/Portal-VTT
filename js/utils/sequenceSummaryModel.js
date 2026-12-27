@@ -2,6 +2,8 @@
    SEQUENCE SUMMARY MODEL: RESUMEN LEGIBLE EN VIVO DE PASOS Y PASIVOS
    ========================================================================== */
 
+import { normalizeTagList } from './rollAlertsModel.js?v=20261224c2';
+
 const SHAPE_LABELS = {
   circle: 'Círculo',
   cube: 'Cubo',
@@ -48,7 +50,9 @@ export function buildSequenceFlowSummary(blocks, opts = {}) {
       if (b.passiveMode === 'alert') {
         const note = String(b.passiveNote || '').trim();
         const bonus = String(b.passiveBonusFormula || '').trim();
-        if (note) passives.push(bonus ? `Aviso: ${note} (+${bonus.replace(/^\+/, '')})` : `Aviso: ${note}`);
+        const reqTags = normalizeTagList(b.passiveRequireTags ?? b.requireTags);
+        const tagSuffix = reqTags.length > 0 ? ` [${reqTags.map((t) => `#${t}`).join(' ')}]` : '';
+        if (note) passives.push((bonus ? `Aviso: ${note} (+${bonus.replace(/^\+/, '')})` : `Aviso: ${note}`) + tagSuffix);
         continue;
       }
       const formula = String(b.passiveFormula || '').trim();

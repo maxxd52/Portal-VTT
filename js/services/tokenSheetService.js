@@ -4,6 +4,7 @@
 
 import { Selector } from '../core/selector.js?v=20261224c2';
 import { sanitizeItemPassives } from '../utils/sheetSchemaSelector.js?v=20261224c2';
+import { normalizeTagList } from '../utils/rollAlertsModel.js?v=20261224c2';
 import { normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261224c2';
 
 export const TokenSheetServiceMethods = {
@@ -56,6 +57,7 @@ export const TokenSheetServiceMethods = {
     if (!Array.isArray(tok.inventory)) tok.inventory = [];
     const { usageMode, maxUses, maxUsesFormula } = this._resolveItemMaxUses(tok, itemTpl);
     const consumeResourceKey = String(itemTpl.consumeResourceKey || '').trim();
+    const tags = normalizeTagList(itemTpl.tags);
     const invEntry = {
       uid: `inv-${Date.now().toString().slice(-6)}-${Math.floor(Math.random() * 99)}`,
       key: itemTpl.key || 'custom_item',
@@ -80,6 +82,7 @@ export const TokenSheetServiceMethods = {
       lightRadius: Number(itemTpl.lightRadius) || 0,
       passives: Array.isArray(itemTpl.passives) ? JSON.parse(JSON.stringify(itemTpl.passives)) : undefined,
       steps: Array.isArray(itemTpl.steps) ? JSON.parse(JSON.stringify(itemTpl.steps)) : undefined,
+      ...(tags.length > 0 ? { tags } : {}),
       icon: String(itemTpl.icon || '').trim(),
       color: itemTpl.color || '#8b5cf6'
     };
@@ -483,6 +486,11 @@ export const TokenSheetServiceMethods = {
     else delete inv.passives;
     if (steps.length > 0) inv.steps = steps;
     else delete inv.steps;
+    if (patch.tags !== undefined) {
+      const nextTags = normalizeTagList(patch.tags);
+      if (nextTags.length > 0) inv.tags = nextTags;
+      else delete inv.tags;
+    }
     if (patch.icon !== undefined) inv.icon = String(patch.icon || '').trim();
     if (patch.color !== undefined) inv.color = patch.color || '#8b5cf6';
 

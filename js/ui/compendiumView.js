@@ -801,7 +801,7 @@ export const CompendiumViewMethods = {
     if (!name) return;
     const kind = this.els.selCustomItemKind.value;
     const { usageMode, maxUses, maxUsesFormula } = this.parseMaxUsesInput();
-    const { passives, steps } = this.getCreatorPayload();
+    const { passives, steps, tags } = this.getCreatorPayload();
     const firstRoll = steps.find((s) => s.type === 'roll' && s.rollKind !== 'request');
     const consumeResourceKey = this.els.selCustomItemConsumeRes?.value?.trim() || '';
     const itemPayload = {
@@ -813,6 +813,7 @@ export const CompendiumViewMethods = {
       ...(consumeResourceKey ? { consumeResourceKey } : {}),
       formula: firstRoll ? firstRoll.formula : '',
       message: this.els.inpCustomItemMsg ? this.els.inpCustomItemMsg.value.trim() : '',
+      tags,
       passives,
       steps,
       icon: this.selectedItemIcon,

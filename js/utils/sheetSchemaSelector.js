@@ -4,6 +4,7 @@
 
 import { DEFAULT_SHEET_SCHEMA, DEFAULT_STATUS_DEFS } from '../core/model.js?v=20261224c2';
 import { BAND_LAYOUT_SPANS, normalizeBandLayout } from './sheetLayoutModel.js?v=20261224c2';
+import { normalizeTagList } from './rollAlertsModel.js?v=20261224c2';
 
 export const DEFAULT_ITEM_TYPES = [
   { key: 'weapon', label: 'Arma', icon: 'sword' },
@@ -23,11 +24,13 @@ export function sanitizeItemPassives(rawPassives) {
         const note = String(p.note || '').trim();
         if (!note) return null;
         const bonusFormula = String(p.bonusFormula || '').trim();
+        const requireTags = normalizeTagList(p.requireTags);
         return {
           mode: 'alert',
           scope: String(p.scope || 'all').trim() || 'all',
           note,
-          ...(bonusFormula ? { bonusFormula } : {})
+          ...(bonusFormula ? { bonusFormula } : {}),
+          ...(requireTags.length > 0 ? { requireTags } : {})
         };
       }
       const target = String(p.target || '').trim();
@@ -519,7 +522,8 @@ export const SheetSchemaSelectorMethods = {
   },
 
   normalizeItemSchema(item) {
-    if (!item || typeof item !== 'object') return { passives: [], message: '', steps: [] };
+    if (!item || typeof item !== 'object') return { passives: [], message: '', steps: [], tags: [] };
+    const itemTags = normalizeTagList(item.tags);
     const passives = Array.isArray(item.passives)
       ? item.passives
           .map((p) => {
@@ -528,11 +532,13 @@ export const SheetSchemaSelectorMethods = {
               const note = String(p.note || '').trim();
               if (!note) return null;
               const bonusFormula = String(p.bonusFormula || '').trim();
+              const requireTags = normalizeTagList(p.requireTags);
               return {
                 mode: 'alert',
                 scope: String(p.scope || 'all').trim() || 'all',
                 note,
-                ...(bonusFormula ? { bonusFormula } : {})
+                ...(bonusFormula ? { bonusFormula } : {}),
+                ...(requireTags.length > 0 ? { requireTags } : {})
               };
             }
             const rawFormula = typeof p.formula === 'string' && p.formula.trim()
@@ -619,8 +625,15 @@ export const SheetSchemaSelectorMethods = {
               const scope = String(s.passiveScope || 'all').trim() || 'all';
               const note = String(s.passiveNote || '').trim();
               const bonusFormula = String(s.passiveBonusFormula || '').trim();
+              const requireTags = normalizeTagList(s.passiveRequireTags ?? s.requireTags);
               if (note && !passives.some((p) => p.mode === 'alert' && p.scope === scope && p.note === note)) {
-                passives.push({ mode: 'alert', scope, note, ...(bonusFormula ? { bonusFormula } : {}) });
+                passives.push({
+                  mode: 'alert',
+                  scope,
+                  note,
+                  ...(bonusFormula ? { bonusFormula } : {}),
+                  ...(requireTags.length > 0 ? { requireTags } : {})
+                });
               }
               return;
             }
@@ -663,9 +676,12 @@ export const SheetSchemaSelectorMethods = {
         const out = { ...step };
         delete out.when;
         delete out.branch;
+        const stepTags = normalizeTagList(out.tags);
+        if (stepTags.length > 0) out.tags = stepTags;
+        else delete out.tags;
         return out;
       });
-      return { passives, message, steps: finalSteps };
+      return { passives, message, steps: finalSteps, tags: itemTags };
     }
 
     const steps = [];
@@ -696,6 +712,6 @@ export const SheetSchemaSelectorMethods = {
         isHeal: item.kind === 'consumable' && heal > 0
       });
     }
-    return { passives, message, steps };
+    return { passives, message, steps, tags: itemTags };
   }
 };

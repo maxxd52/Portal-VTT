@@ -13,15 +13,122 @@ function escapeRegex(str) {
   return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+const TAG_CANONICAL_ALIASES = {
+  dano: 'damage',
+  damage: 'damage',
+  ataque: 'attack',
+  attack: 'attack',
+  curacion: 'heal',
+  cura: 'heal',
+  heal: 'heal',
+  salvacion: 'saves',
+  salvaciones: 'saves',
+  save: 'saves',
+  saves: 'saves',
+  iniciativa: 'init',
+  init: 'init'
+};
+
+/**
+ * Normalize a single mechanical tag key (lowercase, no `#`, no diacritics, canonical aliases).
+ * @param {string} raw
+ * @returns {string}
+ */
+export function normalizeTagKey(raw) {
+  const cleaned = String(raw || '')
+    .trim()
+    .replace(/^#+/, '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, '-')
+    .replace(/[^a-z0-9:_-]/g, '');
+  if (!cleaned) return '';
+  return TAG_CANONICAL_ALIASES[cleaned] || cleaned;
+}
+
+/**
+ * Normalize an array or comma/semicolon-separated string of mechanical tags.
+ * @param {Array<string>|string} raw
+ * @returns {Array<string>}
+ */
+export function normalizeTagList(raw) {
+  const items = Array.isArray(raw)
+    ? raw
+    : typeof raw === 'string'
+      ? raw.split(/[,;]+/)
+      : [];
+  const out = [];
+  const seen = new Set();
+  for (const item of items) {
+    const key = normalizeTagKey(item);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(key);
+  }
+  return out;
+}
+
+/**
+ * Collect all active mechanical tags for a roll context (auto + item + step).
+ * @param {object} [context]
+ * @returns {Set<string>}
+ */
+export function collectActiveRollTags(context = {}) {
+  const tags = new Set();
+  const phase = normalizeTagKey(context?.stepPhase || '');
+  if (phase) tags.add(phase);
+
+  const kind = normalizeTagKey(context?.itemKind || '');
+  if (kind) {
+    tags.add(kind);
+    tags.add(`kind:${kind}`);
+  }
+
+  const source = String(context?.source || '').trim().toLowerCase();
+  const label = String(context?.label || '');
+  if (source === 'initiative' || /\biniciativa\b/i.test(label)) {
+    tags.add('init');
+  }
+  if (Boolean(context?.isSave) || source === 'request' || /\bsalv/i.test(label)) {
+    tags.add('saves');
+  }
+
+  const statKey = normalizeTagKey(context?.statKey || '');
+  if (statKey) tags.add(statKey);
+
+  const formula = String(context?.formula || '');
+  if (formula) {
+    for (const m of formula.matchAll(/@([a-z0-9_]+)/gi)) {
+      const k = normalizeTagKey(m[1]);
+      if (k) tags.add(k);
+    }
+  }
+
+  for (const t of normalizeTagList(context?.itemTags)) tags.add(t);
+  for (const t of normalizeTagList(context?.stepTags)) tags.add(t);
+  return tags;
+}
+
 /**
  * Determine whether an alert passive scope matches the current roll context.
  * @param {string} scope
- * @param {{ source?: string, statKey?: string, isSave?: boolean, formula?: string, label?: string }} [context]
+ * @param {{ source?: string, statKey?: string, isSave?: boolean, formula?: string, label?: string, stepPhase?: string, itemTags?: Array<string>, stepTags?: Array<string> }} [context]
  * @returns {boolean}
  */
 export function matchesAlertScope(scope, context = {}) {
   const cleanScope = String(scope || 'all').trim().toLowerCase() || 'all';
   if (cleanScope === 'all') return true;
+  if (cleanScope.startsWith('phase:')) {
+    const wantPhase = normalizeTagKey(cleanScope.slice(6));
+    if (!wantPhase) return false;
+    return collectActiveRollTags(context).has(wantPhase);
+  }
+  if (cleanScope.startsWith('tag:')) {
+    const wantTag = normalizeTagKey(cleanScope.slice(4));
+    if (!wantTag) return false;
+    return collectActiveRollTags(context).has(wantTag);
+  }
   if (cleanScope.startsWith('kind:')) {
     const wantKind = cleanScope.slice(5).trim();
     return Boolean(wantKind && String(context?.itemKind || '').trim().toLowerCase() === wantKind);
@@ -43,6 +150,21 @@ export function matchesAlertScope(scope, context = {}) {
   if (!formula) return false;
   const re = new RegExp(`@${escapeRegex(cleanScope)}(?![a-z0-9_])`, 'i');
   return re.test(formula);
+}
+
+/**
+ * Match an alert passive against scope AND optional requireTags (AND semantics).
+ * @param {object} passive
+ * @param {object} [context]
+ * @returns {boolean}
+ */
+export function matchesAlertPassive(passive, context = {}) {
+  if (!passive || passive.mode !== 'alert') return false;
+  if (!matchesAlertScope(passive.scope, context)) return false;
+  const reqTags = normalizeTagList(passive.requireTags);
+  if (reqTags.length === 0) return true;
+  const activeTags = collectActiveRollTags(context);
+  return reqTags.every((t) => activeTags.has(t));
 }
 
 /**
@@ -94,7 +216,7 @@ export function collectRollAlerts(deps = {}, context = {}) {
 
     const norm = normalizeItem(inv);
     const matchingPassives = (norm.passives || []).filter(
-      (p) => p && p.mode === 'alert' && String(p.note || '').trim() && matchesAlertScope(p.scope, context)
+      (p) => p && p.mode === 'alert' && String(p.note || '').trim() && matchesAlertPassive(p, context)
     );
     if (matchingPassives.length === 0) continue;
 

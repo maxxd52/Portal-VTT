@@ -26,6 +26,7 @@ export const SheetInventoryViewMethods = {
       effectMode: 'passive',
       passiveMode: p.mode === 'alert' ? 'alert' : 'stat',
       passiveScope: p.scope || 'all',
+      passiveRequireTags: p.requireTags || [],
       passiveNote: p.note || '',
       passiveBonusFormula: p.bonusFormula || '',
       passiveTarget: p.target,
@@ -42,7 +43,7 @@ export const SheetInventoryViewMethods = {
     if (Number(item.heal) > 0) {
       flow.steps.push(`Cura +${item.heal} HP`);
     }
-    return { ...flow, message: norm.message || '' };
+    return { ...flow, message: norm.message || '', tags: norm.tags || [] };
   },
 
   renderSheetInventoryReadView(tok, item, sheetTab, isInvTab, { box = this.els.sheetInventoryList, onReRender = null } = {}) {
@@ -78,8 +79,11 @@ export const SheetInventoryViewMethods = {
       const rb = Selector.getSystemSheetBlocks(Service.state, tok).find((b) => b && b.kind === 'resource' && b.key === rk);
       return `<span class="portal-subpanel px-1.5 py-0.5 rounded-full text-[9.5px] font-medium">Gasta 1 · ${esc(rb?.label || rk)}</span>`;
     })();
-    const passivesHtml = summary.passives.length || resCostPill
-      ? `<div class="flex flex-wrap gap-1">${resCostPill}${summary.passives.map((p) => `<span class="portal-subpanel px-1.5 py-0.5 rounded-full text-[9.5px] font-medium">${esc(p)}</span>`).join('')}</div>`
+    const tagsHtml = summary.tags.length
+      ? summary.tags.map((t) => `<span class="px-1.5 py-0.5 rounded-full text-[9px] font-mono-tech opacity-75 border border-white/10">#${esc(t)}</span>`).join('')
+      : '';
+    const passivesHtml = summary.passives.length || resCostPill || tagsHtml
+      ? `<div class="flex flex-wrap gap-1">${resCostPill}${summary.passives.map((p) => `<span class="portal-subpanel px-1.5 py-0.5 rounded-full text-[9.5px] font-medium">${esc(p)}</span>`).join('')}${tagsHtml}</div>`
       : '';
 
     const stepsHtml = summary.steps.length

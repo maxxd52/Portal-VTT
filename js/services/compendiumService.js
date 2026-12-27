@@ -1,6 +1,7 @@
 import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS } from '../data/compendium.js?v=20261224c2';
 import { Selector } from '../core/selector.js?v=20261224c2';
 import { sanitizeItemPassives } from '../utils/sheetSchemaSelector.js?v=20261224c2';
+import { normalizeTagList } from '../utils/rollAlertsModel.js?v=20261224c2';
 import { BrowserVault } from './browserVault.js?v=20261224c2';
 import { CartridgePacker } from './cartridgePacker.js?v=20261224c2';
 import { RealtimeBridge } from './realtimeBridge.js?v=20261224c2';
@@ -161,7 +162,16 @@ export const CompendiumServiceMethods = {
     const lightMeters = kind === 'light' ? (Number(tpl.lightMeters) || (Number(tpl.lightRadius) >= 300 ? 12 : 6)) : 0;
     const lightRadius = 0;
     const passives = sanitizeItemPassives(tpl.passives);
-    const steps = Array.isArray(tpl.steps) ? JSON.parse(JSON.stringify(tpl.steps)) : [];
+    const tags = normalizeTagList(tpl.tags);
+    const steps = Array.isArray(tpl.steps)
+      ? JSON.parse(JSON.stringify(tpl.steps)).map((s) => {
+          if (!s || typeof s !== 'object') return s;
+          const st = normalizeTagList(s.tags);
+          if (st.length > 0) s.tags = st;
+          else delete s.tags;
+          return s;
+        })
+      : [];
     const firstPassive = passives[0];
     const firstStatPassive = passives.find((p) => p.mode !== 'alert') || null;
     const statTarget = firstStatPassive ? firstStatPassive.target : String(tpl.statTarget || (acBonus > 0 ? 'ac' : 'ac'));
@@ -214,6 +224,7 @@ export const CompendiumServiceMethods = {
       lightRadius: 0,
       passives: passives.length > 0 ? passives : undefined,
       steps: steps.length > 0 ? steps : undefined,
+      ...(tags.length > 0 ? { tags } : {}),
       icon: String(tpl.icon || '').trim(),
       color: tpl.color || '#8b5cf6'
     };
