@@ -580,7 +580,7 @@ export const PresenceViewMethods = {
           data-seat-roll-card="${esc(seatKey)}"
           class="seat-roll-card is-compact ${isMultiEach || (allCoins && diceList.length > 1) ? 'is-grid' : ''} ${toneClass}"
           style="--seat-accent:${seatColor};"
-          title="${esc(formulaTxt)}: ${esc(summary.headline)}${tagTxt ? ' · ' + esc(tagTxt) : ''} (clic para ver detalle)"
+          title="${esc(formulaTxt)}: ${esc(summary.headline)}${tagTxt ? ' · ' + esc(tagTxt) : ''}${roll.tableOutcome?.text ? ' — ' + esc(roll.tableOutcome.text) : ''} (clic para ver detalle)"
         >
           ${lockBadge}
           ${closeBtn}
@@ -624,6 +624,7 @@ export const PresenceViewMethods = {
           ${tagTxt ? `<div class="seat-roll-outcome-tag">${esc(tagTxt)}</div>` : ''}
           ${expandedMultiChipsHtml}
           ${natDetail ? `<div class="seat-roll-nat-chip font-mono-tech">${esc(natDetail)}${modTxt}</div>` : ''}
+          ${roll.tableOutcome?.text ? `<div class="text-[10.5px] font-medium leading-snug break-words" style="color: var(--accent-primary);">${roll.tableOutcome.rangeLabel ? `[${esc(roll.tableOutcome.rangeLabel)}] ` : ''}${esc(roll.tableOutcome.text)}</div>` : ''}
           ${roll.message ? `<div class="text-[10px] opacity-85 italic break-words leading-snug">${esc(roll.message)}</div>` : ''}
           ${showHpActions ? `
             <div class="flex items-center gap-1 pt-1">

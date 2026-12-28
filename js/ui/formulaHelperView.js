@@ -6,6 +6,7 @@ import { Selector } from '../core/selector.js?v=20261227a1';
 import { Service } from '../core/service.js?v=20261227a1';
 import { appendTagToCsv, collectSystemTagSuggestions, findEmptyAlertBlockIndices, normalizeTagList } from '../utils/rollAlertsModel.js?v=20261227a1';
 import { humanizeFormula, parseStepExpr, replaceOrAppendStepExpr, formatFormulaTestSummary } from '../utils/formulaHumanizerModel.js?v=20261227a1';
+import { resolveRollTableOutcome } from '../utils/rollTableModel.js?v=20261227a1';
 
 export const FormulaHelperViewMethods = {
   activeFormulaHelperKey: null,
@@ -14,6 +15,10 @@ export const FormulaHelperViewMethods = {
 
   syncTagSuggestionsUi() {
     if (typeof document === 'undefined') return;
+    const caps = Selector.getSystemCapabilities(Service.state);
+    const hasTags = Boolean(String(this.els?.inpCustomItemTags?.value || '').trim());
+    const showTags = caps.tagsAndAlerts || hasTags;
+    if (this.els?.inpCustomItemTags) this.els.inpCustomItemTags.classList.toggle('hidden', !showTags);
     const suggestions = collectSystemTagSuggestions(Service.state);
     const datalist = document.getElementById('portalTagSuggestionsList');
     if (datalist) {
@@ -21,6 +26,8 @@ export const FormulaHelperViewMethods = {
     }
     const chipsBox = document.getElementById('customItemTagSuggestions');
     if (!chipsBox) return;
+    chipsBox.classList.toggle('hidden', !showTags);
+    if (!showTags) return;
     const currentSet = new Set(normalizeTagList(this.els?.inpCustomItemTags?.value || ''));
     const available = suggestions.filter((t) => !currentSet.has(t)).slice(0, 8);
     chipsBox.innerHTML = available
@@ -41,6 +48,45 @@ export const FormulaHelperViewMethods = {
     return `<div class="grid grid-cols-2 gap-1.5 text-[10px]">
       <label class="flex items-center gap-1 opacity-85"><span class="shrink-0">Crít ≥/≤</span><input type="number" data-b-crit="${idx}" value="${critVal}" min="1" max="100" placeholder="Auto" class="portal-num-input w-full py-0.5 text-center text-[10px]" title="Umbral opcional de crítico" /></label>
       <label class="flex items-center gap-1 opacity-85"><span class="shrink-0">Pifia</span><input type="number" data-b-fumble="${idx}" value="${fumbleVal}" min="1" max="100" placeholder="Auto" class="portal-num-input w-full py-0.5 text-center text-[10px]" title="Umbral opcional de pifia" /></label>
+    </div>`;
+  },
+
+  renderRollTargetInputHtml(idx, step) {
+    const esc = (v) => this.escapeHtml(v || '');
+    const val = String(step?.targetFormula || '');
+    return `<span class="text-[10px] opacity-65">≤</span><input type="text" data-b-rtarget="${idx}" value="${esc(val)}" placeholder="@hab o 65" class="portal-input w-20 px-1.5 py-0.5 text-center text-[10px] font-mono-tech" title="Objetivo fijo (ej. 65) o atributo (ej. @espadas)" />`;
+  },
+
+  renderRollTableInputHtml(idx, step) {
+    const esc = (v) => this.escapeHtml(v || '');
+    const val = String(step?.resultTable || '');
+    return `<div class="flex flex-col gap-1">
+      <span class="text-[9.5px] opacity-70">Tabla de resultados (opcional · 1 línea por rango)</span>
+      <textarea data-b-rtable="${idx}" rows="3" placeholder="1-2: Mordisco (2d6)&#10;3-4: Coletazo&#10;5-6: Aliento" class="portal-input px-2 py-1 text-[10px] font-mono-tech leading-snug resize-y">${esc(val)}</textarea>
+    </div>`;
+  },
+
+  renderModifyConditionAdvHtml(idx, step) {
+    if (step?.conditionAction === 'remove') return '';
+    const roundsVal = Number(step?.conditionRounds) > 0 ? Number(step.conditionRounds) : '';
+    const stacksVal = Number(step?.conditionStacks) > 0 ? Number(step.conditionStacks) : '';
+    return `<div class="grid grid-cols-2 gap-1.5 text-[10px]">
+      <label class="flex items-center gap-1 opacity-85"><span class="shrink-0">Rondas</span><input type="number" data-b-crounds="${idx}" value="${roundsVal}" min="0" max="999" placeholder="0" class="portal-num-input w-full py-0.5 text-center text-[10px]" title="Duración inicial en rondas (0 = sin límite)" /></label>
+      <label class="flex items-center gap-1 opacity-85"><span class="shrink-0">Cargas</span><input type="number" data-b-cstacks="${idx}" value="${stacksVal}" min="0" max="999" placeholder="0" class="portal-num-input w-full py-0.5 text-center text-[10px]" title="Cargas o intensidad inicial (0 = ninguna)" /></label>
+    </div>`;
+  },
+
+  renderPassiveBonusInputHtml(idx, s) {
+    const esc = (v) => this.escapeHtml(v || '');
+    const rawF = String(s?.passiveFormula || '').trim();
+    const isNeg = rawF ? rawF.startsWith('-') : Number(s?.passiveValue) < 0;
+    const absDisplay = rawF
+      ? (isNeg ? rawF.slice(1).trim() : rawF)
+      : String(Math.abs(Number(s?.passiveValue) || 0));
+    const pSignSwitch = `<button type="button" data-b-psign="${idx}" class="w-6 self-stretch flex items-center justify-center text-xs font-bold shrink-0 border-r hover:bg-white/10 transition-colors ${isNeg ? 'text-rose-400' : 'text-emerald-400'}" style="border-color: var(--hairline);" title="${isNeg ? 'Restar bono · clic para cambiar a Sumar' : 'Sumar bono · clic para cambiar a Restar'}">${isNeg ? '−' : '+'}</button>`;
+    return `<div class="portal-input flex items-center p-0 overflow-hidden w-28 shrink-0">
+      ${pSignSwitch}
+      <input type="text" data-b-pval="${idx}" value="${esc(absDisplay)}" placeholder="1 o @des" class="bg-transparent border-0 outline-none px-1.5 py-0.5 text-center text-[10.5px] font-mono-tech font-semibold flex-1 min-w-0 w-full" title="Bono fijo o fórmula al equipar (ej. @des)" />
     </div>`;
   },
 
@@ -344,7 +390,14 @@ export const FormulaHelperViewMethods = {
         if (!outEl || !raw) return;
         const tok = Selector.getSelectedToken?.(Service.state) || null;
         const res = Service.rollFormula(raw, tok, '', '', { silent: true, ignoreTray: true });
-        outEl.textContent = formatFormulaTestSummary(res);
+        let txt = formatFormulaTestSummary(res);
+        const parts = String(key || '').split(':');
+        const blk = parts[0] === 'block' ? this.creatorBlocks?.[Number(parts[1])] : null;
+        if (blk?.resultTable && String(blk.resultTable).trim()) {
+          const outcome = resolveRollTableOutcome(blk.resultTable, { rollTotal: res.total });
+          if (outcome?.text) txt += ` → ${outcome.text}`;
+        }
+        outEl.textContent = txt;
       });
     });
     rootEl.querySelectorAll('[data-step-stat]').forEach((el) => el.addEventListener('change', () => { if (this._stepDraft) this._stepDraft.statKey = el.value; }));

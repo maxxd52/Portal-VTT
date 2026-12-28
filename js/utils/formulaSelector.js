@@ -3,6 +3,7 @@
    ========================================================================== */
 
 import { getTokenPassiveBonusBreakdown } from './sheetSchemaSelector.js?v=20261227a1';
+import { getEnabledResultModeOptions, resolveSystemCapabilities } from './systemCapabilitiesModel.js?v=20261227a1';
 
 export const FormulaSelectorMethods = {
   appendDiceToFormula(formula, sides, op = '+') {
@@ -123,6 +124,14 @@ export const FormulaSelectorMethods = {
       if (list.length > 0) return list;
     }
     return [...ALL_MODES];
+  },
+
+  getSystemCapabilities(state) {
+    return resolveSystemCapabilities(state);
+  },
+
+  getEnabledResultModeOptions(state, opts = {}) {
+    return getEnabledResultModeOptions(state, opts);
   },
 
   getSystemDiceRoles(state) {

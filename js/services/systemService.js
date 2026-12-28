@@ -3,6 +3,7 @@
    ========================================================================== */
 
 import { DEFAULT_STATUS_DEFS, SYSTEM_PRESETS } from '../core/model.js?v=20261227a1';
+import { DEFAULT_SYSTEM_CAPABILITIES, SYSTEM_ARCHETYPES } from '../utils/systemCapabilitiesModel.js?v=20261227a1';
 import { Selector } from '../core/selector.js?v=20261227a1';
 import { DEFAULT_ITEM_TYPES } from '../utils/sheetSchemaSelector.js?v=20261227a1';
 import { normalizeTagList } from '../utils/rollAlertsModel.js?v=20261227a1';
@@ -1101,6 +1102,35 @@ export const SystemServiceMethods = {
     if (this.state.dice && !next.includes(this.state.dice.resultMode)) {
       this.state.dice.resultMode = next[0];
     }
+    return true;
+  },
+
+  updateSystemCapabilities(patch = {}) {
+    if (this.isSystemLocked()) return false;
+    const cur = this.state.systemConfig?.capabilities || {};
+    this.updateSystemConfig({
+      capabilities: {
+        ...DEFAULT_SYSTEM_CAPABILITIES,
+        ...cur,
+        ...(patch && typeof patch === 'object' ? patch : {})
+      }
+    });
+    return true;
+  },
+
+  applySystemArchetype(archetypeId) {
+    if (this.isSystemLocked()) return false;
+    const arch = SYSTEM_ARCHETYPES.find((a) => a.id === archetypeId);
+    if (!arch) return false;
+    const patch = JSON.parse(JSON.stringify(arch.patch || {}));
+    const capabilities = { ...DEFAULT_SYSTEM_CAPABILITIES, ...(arch.capabilities || {}) };
+    if (this.state.dice && patch.resultMode) {
+      this.state.dice.resultMode = patch.resultMode;
+      if (Number(patch.successThreshold) > 0) {
+        this.state.dice.successThreshold = Number(patch.successThreshold);
+      }
+    }
+    this.updateSystemConfig({ ...patch, archetypeId: arch.id, capabilities });
     return true;
   },
 

@@ -2,6 +2,7 @@ import { Dice3DEngine } from './dice3dEngine.js?v=20261227a1';
 import { DEFAULT_DICE_STYLE } from '../core/model.js?v=20261227a1';
 import { Selector } from '../core/selector.js?v=20261227a1';
 import { DICE_TERM_RE, evaluateDiceTerm, parseDiceTerm } from '../utils/diceTermModel.js?v=20261227a1';
+import { resolveRollTableOutcome } from '../utils/rollTableModel.js?v=20261227a1';
 
 /**
  * Deck management, arithmetic & formula evaluation, and roll summary methods mixed into DiceServiceMethods.
@@ -565,6 +566,8 @@ export const DiceFormulaServiceMethods = {
       }
       const extraLabel = extra.usedSides.length > 0 ? ` + ${this.formatHandFormula(extra.usedSides)}` : '';
       const firstKeptDie = diceResults.find((d) => !d.dropped) || diceResults[0];
+      const rawTable = String(opts.resultTable || '').trim();
+      const tableOutcome = rawTable ? resolveRollTableOutcome(rawTable, { rollTotal: summary.total }) : null;
       const roll = this.recordRoll({
         sides: firstKeptDie.sides,
         chosen: firstKeptDie.chosen,
@@ -575,6 +578,7 @@ export const DiceFormulaServiceMethods = {
         target: opts.target,
         ...(critThr > 0 ? { critThreshold: critThr } : {}),
         ...(fumbleThr > 0 ? { fumbleThreshold: fumbleThr } : {}),
+        ...(tableOutcome ? { tableOutcome } : {}),
         isCrit: summary.isCrit,
         isFumble: summary.isFumble,
         label: `${label || formulaStr}${extraLabel}`,
@@ -591,7 +595,8 @@ export const DiceFormulaServiceMethods = {
       }
       this.broadcastRoll(roll);
       const isPrivate = (this.state.dice?.visibility || 'public') === 'private';
-      this.recordEvent('TIRADA_FORMULA', `${label || formulaStr}: ${summary.headline || total}`, { broadcast: !isPrivate });
+      const tableEventSuffix = tableOutcome?.text ? ` — ${tableOutcome.text}` : '';
+      this.recordEvent('TIRADA_FORMULA', `${label || formulaStr}: ${summary.headline || total}${tableEventSuffix}`, { broadcast: !isPrivate });
       this.notify();
       if (can3D) {
         this.playSeatDiceFlight(
@@ -600,7 +605,7 @@ export const DiceFormulaServiceMethods = {
           { style }
         );
       }
-      return { total, headline: summary.headline, isDeckRoll, dice: diceResults };
+      return { total, headline: summary.headline, isDeckRoll, dice: diceResults, ...(tableOutcome ? { tableOutcome } : {}) };
     }
     if (opts.silent) {
       return { total, headline: String(total), isDeckRoll: false, dice: [] };

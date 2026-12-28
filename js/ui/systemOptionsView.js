@@ -7,6 +7,7 @@ import { Selector } from '../core/selector.js?v=20261227a1';
 import { Service } from '../core/service.js?v=20261227a1';
 import { displayValueToMeters, formatDistance, metersToDisplayValue } from '../utils/lightingModel.js?v=20261227a1';
 import { STARTER_TEMPLATE_OPTIONS } from '../utils/sheetSchemaSelector.js?v=20261227a1';
+import { CAPABILITY_DEFS, SYSTEM_ARCHETYPES } from '../utils/systemCapabilitiesModel.js?v=20261227a1';
 import { resolveSystemDisplayLabel } from '../utils/systemPackageModel.js?v=20261227a1';
 import { SVG_ICONS, SystemBlockBuilderViewMethods } from './systemBlockBuilderView.js?v=20261227a1';
 import { SystemPackageViewMethods } from './systemPackageView.js?v=20261227a1';
@@ -222,11 +223,7 @@ export const SystemOptionsViewMethods = {
                   </div>
                   <div class="flex items-center gap-1.5">
                     <select id="selSysResultMode" class="portal-input flex-1 px-2.5 py-1.5 text-xs">
-                      <option value="sum" ${(cfg.resultMode || 'sum') === 'sum' ? 'selected' : ''}>Total (suma)</option>
-                      <option value="success" ${cfg.resultMode === 'success' ? 'selected' : ''}>Contar Éxitos</option>
-                      <option value="each" ${cfg.resultMode === 'each' ? 'selected' : ''}>Cada dado (c/u)</option>
-                      <option value="max" ${cfg.resultMode === 'max' ? 'selected' : ''}>Dado Mayor</option>
-                      <option value="min" ${cfg.resultMode === 'min' ? 'selected' : ''}>Dado Menor</option>
+                      ${Selector.getEnabledResultModeOptions(state, { currentMode: cfg.resultMode || 'sum' }).map(([k, lbl]) => `<option value="${k}" ${(cfg.resultMode || 'sum') === k ? 'selected' : ''}>${lbl}</option>`).join('')}
                     </select>
                     ${
                       cfg.resultMode === 'success'
@@ -364,65 +361,107 @@ export const SystemOptionsViewMethods = {
                 </div>`;
               })()}
             </div>
+          </div>
           </div>`
         : '';
 
-      return `
-        ${renderPresetHeader()}
-        ${poolSection}
-        ${renderTrayToolsSection()}
-        ${genericRollAndOutcome}
-        ${renderInitiativeSection()}
-        ${(() => {
-          const v = Selector.getSystemVisionConfig(state);
-          const u = v.distanceUnit;
-          const isFt = u === 'ft';
-          const nightDisp = metersToDisplayValue(v.nightDetectionMeters, u);
-          return `
-            <div class="flex flex-col gap-1.5">
-              <span class="portal-settings-label">Visión e Iluminación</span>
-              <div class="portal-settings-group">
-                <div class="portal-settings-row">
-                  <div class="flex flex-col min-w-0">
-                    <span class="text-xs font-medium">Unidad de distancia</span>
-                    <span class="text-[10.5px] opacity-60">Aplica a reglas, detección nocturna y luces</span>
-                  </div>
-                  <div class="portal-seg inline-grid grid-cols-2 gap-0.5 text-[10.5px] shrink-0">
-                    <button type="button" data-sys-dist-unit="m" class="portal-seg-btn px-2.5 py-1 font-medium ${!isFt ? 'is-active' : ''}">Metros (m)</button>
-                    <button type="button" data-sys-dist-unit="ft" class="portal-seg-btn px-2.5 py-1 font-medium ${isFt ? 'is-active' : ''}">Pies (ft)</button>
-                  </div>
-                </div>
-                <div class="portal-settings-col">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="text-xs font-medium">Detección en modo Noche</span>
-                    <span id="lblSysNightDetection" class="text-[11px] font-semibold font-mono-tech tabular-nums">${esc(formatDistance(v.nightDetectionMeters, u))}</span>
-                  </div>
-                  <input type="range" id="rngSysNightDetection" min="0" max="${isFt ? 120 : 36}" step="${isFt ? 5 : 0.5}" value="${nightDisp}" class="portal-slider" />
-                  <span class="text-[10px] opacity-55">Distancia a la que se detectan enemigos en modo Noche sin luz ni visión oscura (0 = solo con luz).</span>
-                </div>
-                <div class="portal-settings-row">
-                  <div class="flex flex-col min-w-0">
-                    <span class="text-xs font-medium">Visión de jugadores</span>
-                    <span class="text-[10.5px] opacity-60">Individual limita la vista a los tokens asignados a cada jugador.</span>
-                  </div>
-                  <div class="portal-seg inline-grid grid-cols-2 gap-0.5 text-[10.5px] shrink-0">
-                    <button type="button" data-sys-vision-mode="shared" class="portal-seg-btn px-2.5 py-1 font-medium ${v.visionMode !== 'individual' ? 'is-active' : ''}">Compartida</button>
-                    <button type="button" data-sys-vision-mode="individual" class="portal-seg-btn px-2.5 py-1 font-medium ${v.visionMode === 'individual' ? 'is-active' : ''}">Individual</button>
-                  </div>
-                </div>
-                <label class="portal-settings-row cursor-pointer select-none">
-                  <span class="flex flex-col min-w-0">
-                    <span class="text-xs font-medium leading-tight">Recordar área explorada por defecto</span>
-                    <span class="text-[10.5px] opacity-60 leading-snug mt-0.5">Conserva en penumbra las zonas ya visitadas de cada escenario</span>
-                  </span>
-                  ${renderSwitch('id="chkSysRememberExplored"', v.rememberExplored !== false)}
-                </label>
+      const rulesSubTab = ['profile', 'dice', 'table'].includes(this.sysRulesSubTab) ? this.sysRulesSubTab : 'profile';
+      const caps = Selector.getSystemCapabilities(state);
+      const v = Selector.getSystemVisionConfig(state);
+      const u = v.distanceUnit;
+      const isFt = u === 'ft';
+      const nightDisp = metersToDisplayValue(v.nightDetectionMeters, u);
+
+      const archetypesHtml = `
+        <div class="flex flex-col gap-1.5">
+          <span class="portal-settings-label">Arquetipo de sistema (1 clic)</span>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            ${SYSTEM_ARCHETYPES.map((a) => {
+              const active = cfg.archetypeId === a.id;
+              return `<button type="button" data-sys-archetype="${a.id}" class="portal-subpanel rounded-xl px-2.5 py-2 text-left flex flex-col gap-0.5 border transition-colors ${active ? 'ring-1 ring-violet-400' : 'opacity-85 hover:opacity-100'}" style="border-color: ${active ? 'var(--accent-primary)' : 'var(--hairline)'};">
+                <span class="text-xs font-semibold leading-tight">${esc(a.label)}</span>
+                <span class="text-[10px] opacity-65 leading-snug">${esc(a.hint)}</span>
+              </button>`;
+            }).join('')}
+          </div>
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <span class="portal-settings-label">Capacidades visibles en creadores</span>
+          <div class="portal-settings-group">
+            ${CAPABILITY_DEFS.map((c) => `
+              <label class="portal-settings-row cursor-pointer select-none">
+                <span class="flex flex-col min-w-0">
+                  <span class="text-xs font-medium leading-tight">${esc(c.label)}</span>
+                  <span class="text-[10.5px] opacity-60 leading-snug mt-0.5">${esc(c.hint)}</span>
+                </span>
+                ${renderSwitch(`data-sys-cap="${c.key}"`, Boolean(caps[c.key]))}
+              </label>
+            `).join('')}
+          </div>
+        </div>`;
+
+      const visionHtml = `
+        <div class="flex flex-col gap-1.5">
+          <span class="portal-settings-label">Visión e Iluminación</span>
+          <div class="portal-settings-group">
+            <div class="portal-settings-row">
+              <div class="flex flex-col min-w-0">
+                <span class="text-xs font-medium">Unidad de distancia</span>
+                <span class="text-[10.5px] opacity-60">Aplica a reglas, detección nocturna y luces</span>
+              </div>
+              <div class="portal-seg inline-grid grid-cols-2 gap-0.5 text-[10.5px] shrink-0">
+                <button type="button" data-sys-dist-unit="m" class="portal-seg-btn px-2.5 py-1 font-medium ${!isFt ? 'is-active' : ''}">Metros (m)</button>
+                <button type="button" data-sys-dist-unit="ft" class="portal-seg-btn px-2.5 py-1 font-medium ${isFt ? 'is-active' : ''}">Pies (ft)</button>
               </div>
             </div>
+            <div class="portal-settings-col">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-medium">Detección en modo Noche</span>
+                <span id="lblSysNightDetection" class="text-[11px] font-semibold font-mono-tech tabular-nums">${esc(formatDistance(v.nightDetectionMeters, u))}</span>
+              </div>
+              <input type="range" id="rngSysNightDetection" min="0" max="${isFt ? 120 : 36}" step="${isFt ? 5 : 0.5}" value="${nightDisp}" class="portal-slider" />
+              <span class="text-[10px] opacity-55">Distancia a la que se detectan enemigos en modo Noche sin luz ni visión oscura (0 = solo con luz).</span>
             </div>
-            ${this.renderSystemPackageCard(state)}
-          `;
-        })()}
+            <div class="portal-settings-row">
+              <div class="flex flex-col min-w-0">
+                <span class="text-xs font-medium">Visión de jugadores</span>
+                <span class="text-[10.5px] opacity-60">Individual limita la vista a los tokens asignados a cada jugador.</span>
+              </div>
+              <div class="portal-seg inline-grid grid-cols-2 gap-0.5 text-[10.5px] shrink-0">
+                <button type="button" data-sys-vision-mode="shared" class="portal-seg-btn px-2.5 py-1 font-medium ${v.visionMode !== 'individual' ? 'is-active' : ''}">Compartida</button>
+                <button type="button" data-sys-vision-mode="individual" class="portal-seg-btn px-2.5 py-1 font-medium ${v.visionMode === 'individual' ? 'is-active' : ''}">Individual</button>
+              </div>
+            </div>
+            <label class="portal-settings-row cursor-pointer select-none">
+              <span class="flex flex-col min-w-0">
+                <span class="text-xs font-medium leading-tight">Recordar área explorada por defecto</span>
+                <span class="text-[10.5px] opacity-60 leading-snug mt-0.5">Conserva en penumbra las zonas ya visitadas de cada escenario</span>
+              </span>
+              ${renderSwitch('id="chkSysRememberExplored"', v.rememberExplored !== false)}
+            </label>
+          </div>
+        </div>`;
+
+      return `
+        <div class="portal-seg grid grid-cols-3 gap-0.5 text-[11px]">
+          <button type="button" data-sys-rules-subtab="profile" class="portal-seg-btn py-1.5 font-semibold ${rulesSubTab === 'profile' ? 'is-active' : ''}">Arquetipo y Capacidades</button>
+          <button type="button" data-sys-rules-subtab="dice" class="portal-seg-btn py-1.5 font-semibold ${rulesSubTab === 'dice' ? 'is-active' : ''}">Dados y Resolución</button>
+          <button type="button" data-sys-rules-subtab="table" class="portal-seg-btn py-1.5 font-semibold ${rulesSubTab === 'table' ? 'is-active' : ''}">Combate y Mapa</button>
+        </div>
+        <div data-sys-rules-panel="profile" class="${rulesSubTab === 'profile' ? 'flex' : 'hidden'} flex-col gap-3">
+          ${renderPresetHeader()}
+          ${archetypesHtml}
+          ${this.renderSystemPackageCard(state)}
+        </div>
+        <div data-sys-rules-panel="dice" class="${rulesSubTab === 'dice' ? 'flex' : 'hidden'} flex-col gap-3">
+          ${poolSection}
+          ${renderTrayToolsSection()}
+          ${genericRollAndOutcome}
+        </div>
+        <div data-sys-rules-panel="table" class="${rulesSubTab === 'table' ? 'flex' : 'hidden'} flex-col gap-3">
+          ${renderInitiativeSection()}
+          ${visionHtml}
+        </div>
       `;
     };
 
@@ -719,6 +758,22 @@ export const SystemOptionsViewMethods = {
 
     body.querySelectorAll('[data-sys-result-mode-toggle]').forEach((btn) => {
       btn.addEventListener('click', () => Service.toggleSystemResultMode(btn.dataset.sysResultModeToggle));
+    });
+    body.querySelectorAll('[data-sys-rules-subtab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.sysRulesSubTab = btn.dataset.sysRulesSubtab;
+        this.renderSystemModal(Service.state);
+      });
+    });
+    body.querySelectorAll('[data-sys-archetype]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        Service.applySystemArchetype(btn.dataset.sysArchetype);
+      });
+    });
+    body.querySelectorAll('[data-sys-cap]').forEach((chk) => {
+      chk.addEventListener('change', () => {
+        Service.updateSystemCapabilities({ [chk.dataset.sysCap]: Boolean(chk.checked) });
+      });
     });
     body.querySelector('#selSysOutcomeRule')?.addEventListener('change', (e) => {
       Service.updateSystemOutcome({ outcomeRule: e.target.value });

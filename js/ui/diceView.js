@@ -835,13 +835,23 @@ export const DiceViewMethods = {
     const modTxt = roll.mod === 0 ? '' : roll.mod > 0 ? ` + ${roll.mod}` : ` − ${Math.abs(roll.mod)}`;
     this.els.lblDiceFormula.textContent = `${roll.label || '1d' + roll.sides}${modTxt}`;
     if (this.els.lblDiceMessage) {
-      const msgText = String(roll.message || '').trim();
+      const tableText = roll.tableOutcome?.text
+        ? `${roll.tableOutcome.rangeLabel ? `[${roll.tableOutcome.rangeLabel}] ` : ''}${roll.tableOutcome.text}`
+        : '';
+      const rawMsg = String(roll.message || '').trim();
+      const msgText = [tableText, rawMsg].filter(Boolean).join(' · ');
       this.els.lblDiceMessage.textContent = msgText;
       this.els.lblDiceMessage.classList.toggle('hidden', !msgText);
     }
 
     if (this.els.lblDiceBadge) {
-      const modeNames = { each: 'c/u', max: 'Mayor', min: 'Menor', success: `Éxitos ≥${rollThr}` };
+      const modeNames = {
+        each: 'c/u',
+        max: 'Mayor',
+        min: 'Menor',
+        success: `Éxitos ≥${rollThr}`,
+        ...(roll.target !== undefined ? { rollUnder: `≤ ${roll.target}` } : {})
+      };
       let badgeText = '';
       let badgeClass = 'portal-roll-pill';
       if (summary.isCrit) {

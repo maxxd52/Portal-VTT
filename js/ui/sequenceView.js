@@ -544,7 +544,9 @@ export const SequenceViewMethods = {
           let actionHtml = '';
           if (effectMode === 'condition') {
             const hasCond = Array.isArray(t.conditions) && t.conditions.includes(condKey);
-            actionHtml = `<button type="button" data-seq-cond="${esc(t.id)}:${esc(condKey)}" class="portal-btn px-2 py-0.5 rounded-full text-[9.5px] font-semibold ${hasCond ? 'portal-btn-accent' : 'portal-subpanel'}">${hasCond ? `✓ ${esc(condName)}` : `+ ${esc(condName)}`}</button>`;
+            const isRemoveCond = curStep?.conditionAction === 'remove';
+            const btnLabel = isRemoveCond ? `− ${esc(condName)}` : (hasCond ? `✓ ${esc(condName)}` : `+ ${esc(condName)}`);
+            actionHtml = `<button type="button" data-seq-cond="${esc(t.id)}:${esc(condKey)}" class="portal-btn px-2 py-0.5 rounded-full text-[9.5px] font-semibold ${hasCond && !isRemoveCond ? 'portal-btn-accent' : 'portal-subpanel'}">${btnLabel}</button>`;
           } else if (effectMode === 'heal') {
             actionHtml = amt > 0
               ? `<button type="button" data-req-dmg="${esc(t.id)}:${amt}:heal" class="portal-btn portal-subpanel px-2 py-0.5 rounded-full text-[9.5px] font-semibold text-emerald-400">+${amt}</button>`
@@ -575,12 +577,14 @@ export const SequenceViewMethods = {
           saveBtns.push(`<button type="button" data-seq-by-save="half" class="portal-btn portal-btn-accent px-2.5 py-0.5 rounded-full text-[9.5px] font-semibold">Salvación: ✗ −${amt} · ✓ ½</button>`);
           saveBtns.push(`<button type="button" data-seq-by-save="none" class="portal-btn portal-subpanel px-2 py-0.5 rounded-full text-[9.5px] font-semibold">Solo ✗ −${amt}</button>`);
         } else if (hasSaves && effectMode === 'condition') {
-          saveBtns.push(`<button type="button" data-seq-cond-failed="${esc(condKey)}" class="portal-btn portal-btn-accent px-2.5 py-0.5 rounded-full text-[9.5px] font-semibold">Solo ✗: ${esc(condName)}</button>`);
+          const isRemoveCond = curStep?.conditionAction === 'remove';
+          saveBtns.push(`<button type="button" data-seq-cond-failed="${esc(condKey)}" class="portal-btn portal-btn-accent px-2.5 py-0.5 rounded-full text-[9.5px] font-semibold">Solo ✗: ${isRemoveCond ? '− ' : ''}${esc(condName)}</button>`);
         }
         let allBtns = '';
         if (targets.length > 1) {
           if (effectMode === 'condition') {
-            allBtns = `<button type="button" data-seq-all-cond="${esc(condKey)}" class="portal-btn portal-subpanel px-2.5 py-0.5 rounded-full text-[9.5px] font-semibold">Todos: ${esc(condName)}</button>`;
+            const isRemoveCond = curStep?.conditionAction === 'remove';
+            allBtns = `<button type="button" data-seq-all-cond="${esc(condKey)}" class="portal-btn portal-subpanel px-2.5 py-0.5 rounded-full text-[9.5px] font-semibold">Todos: ${isRemoveCond ? '− ' : ''}${esc(condName)}</button>`;
           } else if (effectMode === 'heal' && amt > 0) {
             allBtns = `<button type="button" data-seq-all-dmg="${amt}:heal" class="portal-btn portal-subpanel px-2.5 py-0.5 rounded-full text-[9.5px] font-semibold text-emerald-400">Todos +${amt}</button>`;
           } else if (effectMode === 'damage' && amt > 0) {
@@ -599,7 +603,7 @@ export const SequenceViewMethods = {
         ? `<div class="flex items-center justify-end gap-1 flex-wrap pb-0.5">${seq.combinedConditions.map((ck) => {
             const stDef = Selector.getSystemStatuses(state).find((s) => s.key === ck);
             const cLabel = stDef ? stDef.label : ck;
-            return `<button type="button" data-seq-all-cond="${esc(ck)}" class="portal-btn portal-subpanel px-2.5 py-0.5 rounded-full text-[9.5px] font-semibold">+ ${esc(cLabel)}</button>`;
+            return `<button type="button" data-seq-all-cond="${esc(ck)}" data-seq-comb="1" class="portal-btn portal-subpanel px-2.5 py-0.5 rounded-full text-[9.5px] font-semibold">+ ${esc(cLabel)}</button>`;
           }).join('')}</div>`
         : '';
 
@@ -622,8 +626,13 @@ export const SequenceViewMethods = {
           Service.applySequenceBySave(targetIdList, resourceKey, amt, btn.dataset.seqBySave);
         });
       });
+      const condOpts = {
+        action: curStep?.conditionAction === 'remove' ? 'remove' : 'apply',
+        rounds: Number(curStep?.conditionRounds) || 0,
+        stacks: Number(curStep?.conditionStacks) || 0
+      };
       slot.querySelector('[data-seq-cond-failed]')?.addEventListener('click', (e) => {
-        Service.applySequenceConditionToFailed(targetIdList, e.currentTarget.dataset.seqCondFailed);
+        Service.applySequenceConditionToFailed(targetIdList, e.currentTarget.dataset.seqCondFailed, condOpts);
       });
       slot.querySelectorAll('[data-seq-all-dmg]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -633,7 +642,9 @@ export const SequenceViewMethods = {
       });
       slot.querySelectorAll('[data-seq-all-cond]').forEach((btn) => {
         btn.addEventListener('click', (e) => {
-          Service.applySequenceConditionToAll(targetIdList, e.currentTarget.dataset.seqAllCond);
+          const el = e.currentTarget;
+          if (el.dataset.seqComb) Service.applySequenceConditionToAll(targetIdList, el.dataset.seqAllCond);
+          else Service.applySequenceConditionToAll(targetIdList, el.dataset.seqAllCond, condOpts);
         });
       });
 
@@ -649,7 +660,7 @@ export const SequenceViewMethods = {
       slot.querySelectorAll('[data-seq-cond]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const [tokId, key] = btn.dataset.seqCond.split(':');
-          Service.applySequenceConditionToToken(tokId, key);
+          Service.applySequenceConditionToToken(tokId, key, condOpts);
         });
       });
       return;

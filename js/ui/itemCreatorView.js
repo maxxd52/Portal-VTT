@@ -187,6 +187,7 @@ export const ItemCreatorViewMethods = {
       ...extraResources.map((r) => ({ key: r.key, label: r.label }))
     ];
     const statusDefs = Selector.getSystemStatuses(Service.state);
+    const caps = Selector.getSystemCapabilities(Service.state);
 
     const passiveEntries = [];
     const activeIndices = [];
@@ -221,7 +222,7 @@ export const ItemCreatorViewMethods = {
               <div data-b-alert-preview="${idx}" class="portal-subpanel rounded-lg px-2 py-1 flex items-center justify-between gap-2 text-[9.5px]">${alertPreviewInner}</div>
             </div>`
           : `<div class="flex items-center gap-1">
-              <input type="text" data-b-pval="${idx}" value="${esc(pDisplay)}" placeholder="+1 o @des" class="portal-input w-24 px-1.5 py-0.5 text-center text-[10.5px] font-mono-tech font-semibold shrink-0" title="Bono fijo o fórmula al equipar (ej. @des)" />
+              ${this.renderPassiveBonusInputHtml?.(idx, s) || `<input type="text" data-b-pval="${idx}" value="${esc(pDisplay)}" placeholder="+1 o @des" class="portal-input w-24 px-1.5 py-0.5 text-center text-[10.5px] font-mono-tech font-semibold shrink-0" />`}
               ${this.renderFormulaHelperToggle(passiveHelperKey)}
               <select data-b-ptarget="${idx}" class="portal-input px-1.5 py-0.5 text-[10px] font-semibold flex-1 min-w-0 cursor-pointer">
                 ${passiveOptions.map((o) => `<option value="${esc(o.key)}" ${pTarget === o.key ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
@@ -248,7 +249,9 @@ export const ItemCreatorViewMethods = {
             <button type="button" data-b-del="${idx}" aria-label="Quitar" class="portal-btn w-6 h-6 p-0 rounded-full hover:bg-rose-500/20 text-rose-400 flex items-center justify-center" title="Quitar">${CREATOR_ICONS.close}</button>
           </div>`;
 
-        const stepNoteInput = `<input type="text" data-b-msg="${idx}" value="${esc(s.message)}" placeholder="Nota de este paso (opcional)..." class="portal-input px-2 py-0.5 text-[10px] opacity-85" /><input type="text" list="portalTagSuggestionsList" data-b-stags="${idx}" value="${esc(Array.isArray(s.tags) ? s.tags.join(', ') : (s.tags || ''))}" placeholder="Etiquetas del paso (ej. fuego, sutil)..." class="portal-input px-2 py-0.5 text-[10px] opacity-85" />`;
+        const rawStepTags = Array.isArray(s.tags) ? s.tags.join(', ') : (s.tags || '');
+        const showStepTags = caps.tagsAndAlerts || Boolean(String(rawStepTags).trim());
+        const stepNoteInput = `<input type="text" data-b-msg="${idx}" value="${esc(s.message)}" placeholder="Nota de este paso (opcional)..." class="portal-input px-2 py-0.5 text-[10px] opacity-85" />${showStepTags ? `<input type="text" list="portalTagSuggestionsList" data-b-stags="${idx}" value="${esc(rawStepTags)}" placeholder="Etiquetas del paso (ej. fuego, sutil)..." class="portal-input px-2 py-0.5 text-[10px] opacity-85" />` : ''}`;
 
         if (s.type === 'roll') {
           const isRequest = s.rollKind === 'request';
@@ -262,7 +265,7 @@ export const ItemCreatorViewMethods = {
             </div>`;
           const rMode = s.resultMode || 'inherit';
           const feedsModify = s.isDamage !== false && s.allowHpAction !== false;
-          const hasCustomAdv = Boolean(String(s.message || '').trim() || Number(s.critThreshold) > 0 || Number(s.fumbleThreshold) > 0 || (!isRequest && !isOpposed && !feedsModify) || (isRequest ? String(s.formula || '').trim() : rMode !== 'inherit') || (isOpposed && (s.opposedStatKey || String(s.opposedFormula || '').trim())));
+          const hasCustomAdv = Boolean(String(s.message || '').trim() || String(s.resultTable || '').trim() || Number(s.critThreshold) > 0 || Number(s.fumbleThreshold) > 0 || (!isRequest && !isOpposed && !feedsModify) || (isRequest ? String(s.formula || '').trim() : rMode !== 'inherit') || (isOpposed && (s.opposedStatKey || String(s.opposedFormula || '').trim())));
 
           let row2Html = '';
           if (isRequest) {
@@ -297,17 +300,12 @@ export const ItemCreatorViewMethods = {
             const reqFormulaKey = `block:${idx}:formula`;
             const oppFormulaKey = `block:${idx}:oppFormula`;
             const rThr = Number(s.successThreshold) || 6;
-            const modeOpts = [
-              ['inherit', 'Modo: Según barra'],
-              ['sum', 'Total (Suma)'],
-              ['max', 'Máx (Ventaja)'],
-              ['min', 'Mín (Desventaja)'],
-              ['each', 'c/u (Individual)'],
-              ['success', 'Éxitos (≥ N)']
-            ];
+            const modeOpts = Selector.getEnabledResultModeOptions(Service.state, { includeInherit: true, currentMode: rMode });
             const thrInput = rMode === 'success'
               ? `<span class="text-[10px] opacity-65">≥</span><input type="number" data-b-thr="${idx}" value="${rThr}" min="1" max="100" class="portal-num-input w-10 py-0.5 text-center text-[10px]" title="Umbral de éxito" />`
-              : '';
+              : rMode === 'rollUnder'
+                ? (this.renderRollTargetInputHtml?.(idx, s) || '')
+                : '';
             const oppStatKey = s.opposedStatKey ?? '';
             const midAdv = isRequest
               ? `<div class="flex items-center gap-1">
@@ -343,6 +341,7 @@ export const ItemCreatorViewMethods = {
                 <input type="text" data-b-label="${idx}" value="${esc(s.label)}" placeholder="${isRequest ? 'Etiqueta (ej. Salvación de DES)' : 'Etiqueta (ej. Ataque)'}" class="portal-input px-2 py-0.5 text-[10px]" />
                 ${midAdv}
                 ${!isRequest ? (this.renderRollCritInputsHtml?.(idx, s) || '') : ''}
+                ${!isRequest && !isOpposed && (caps.resultTables || String(s.resultTable || '').trim()) ? (this.renderRollTableInputHtml?.(idx, s) || '') : ''}
                 ${oppAdv}
                 ${feedsCheckbox}
                 ${stepNoteInput}
@@ -367,7 +366,7 @@ export const ItemCreatorViewMethods = {
           const tgtDisplay = String(s.targetFormula || '').trim() || String(Math.max(1, Math.round(Number(s.maxTargets ?? s.radiusCells) || 1)));
           const val = Number(s.radiusCells) || 2;
           const tgtHelperKey = `block:${idx}:targets`;
-          const hasCustomAdv = Boolean(String(s.message || '').trim());
+          const hasCustomAdv = Boolean(String(s.message || '').trim() || Number(s.conditionRounds) > 0 || Number(s.conditionStacks) > 0);
 
           let row2Html = '';
           if (isTargets) {
@@ -401,7 +400,8 @@ export const ItemCreatorViewMethods = {
               ${this.renderFormulaHelperBar(radHelperKey, stats)}`;
           }
 
-          const advHtml = isAdvOpen ? `<div class="pt-1.5 border-t flex flex-col gap-1.5" style="border-color: var(--hairline);">${stepNoteInput}</div>` : '';
+          const showCondMeta = caps.conditionMeta || Number(s.conditionRounds) > 0 || Number(s.conditionStacks) > 0;
+          const advHtml = isAdvOpen ? `<div class="pt-1.5 border-t flex flex-col gap-1.5" style="border-color: var(--hairline);">${mCat === 'condition' && showCondMeta ? (this.renderModifyConditionAdvHtml?.(idx, s) || '') : ''}${stepNoteInput}</div>` : '';
 
           return this.renderCreatorCardShell(stepBadge, modeSwitch, controls, row2Html, advHtml);
         }
@@ -414,7 +414,7 @@ export const ItemCreatorViewMethods = {
           const curCond = s.conditionKey || statusDefs[0]?.key || 'confused';
           const isAdvOpen = this.activeAdvBlockIdx === idx;
           const resKey = s.resourceKey || 'hp';
-          const hasCustomAdv = Boolean(String(s.message || '').trim());
+          const hasCustomAdv = Boolean(String(s.message || '').trim() || Number(s.conditionRounds) > 0 || Number(s.conditionStacks) > 0);
 
           const catSwitch = `
             <div class="portal-seg grid grid-cols-3 gap-0.5 text-[9.5px] flex-1 min-w-0">
@@ -426,11 +426,17 @@ export const ItemCreatorViewMethods = {
 
           let row2Html = '';
           if (mCat === 'condition') {
+            const isRemC = s.conditionAction === 'remove';
+            const nextCAct = isRemC ? 'apply' : 'remove';
+            const cSwitch = `<button type="button" data-b-caction="${idx}:${nextCAct}" class="w-6 self-stretch flex items-center justify-center text-xs font-bold shrink-0 border-r hover:bg-white/10 transition-colors ${isRemC ? 'text-rose-400' : 'text-emerald-400'}" style="border-color: var(--hairline);" title="${isRemC ? 'Quitar estado · clic para cambiar a Aplicar' : 'Aplicar estado · clic para cambiar a Quitar'}">${isRemC ? '−' : '+'}</button>`;
             row2Html = `
               <div class="flex items-center gap-1">
-                <select data-b-cond="${idx}" class="portal-input px-1.5 py-0.5 text-[10px] font-semibold flex-1 min-w-0 cursor-pointer">
-                  ${statusDefs.map((st) => `<option value="${esc(st.key)}" ${curCond === st.key ? 'selected' : ''}>${esc(st.label)}</option>`).join('')}
-                </select>
+                <div class="portal-input flex items-center p-0 overflow-hidden flex-1 min-w-0">
+                  ${cSwitch}
+                  <select data-b-cond="${idx}" class="bg-transparent border-0 outline-none px-1.5 py-0.5 text-[10px] font-semibold flex-1 min-w-0 cursor-pointer">
+                    ${statusDefs.map((st) => `<option value="${esc(st.key)}" ${curCond === st.key ? 'selected' : ''}>${esc(st.label)}</option>`).join('')}
+                  </select>
+                </div>
                 ${scopePill}
                 ${this.renderAdvToggle(idx, hasCustomAdv)}
               </div>`;
@@ -475,7 +481,8 @@ export const ItemCreatorViewMethods = {
               ${this.renderFormulaHelperBar(amtHelperKey, stats)}`;
           }
 
-          const advHtml = isAdvOpen ? `<div class="pt-1.5 border-t flex flex-col gap-1.5" style="border-color: var(--hairline);">${stepNoteInput}</div>` : '';
+          const showCondMeta = caps.conditionMeta || Number(s.conditionRounds) > 0 || Number(s.conditionStacks) > 0;
+          const advHtml = isAdvOpen ? `<div class="pt-1.5 border-t flex flex-col gap-1.5" style="border-color: var(--hairline);">${mCat === 'condition' && showCondMeta ? (this.renderModifyConditionAdvHtml?.(idx, s) || '') : ''}${stepNoteInput}</div>` : '';
 
           return this.renderCreatorCardShell(stepBadge, catSwitch, controls, row2Html, advHtml);
         }
@@ -530,6 +537,8 @@ export const ItemCreatorViewMethods = {
     on('[data-b-opp-formula]', 'input', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bOppFormula)]; if (blk) { blk.opposedFormula = el.value; syncFb(); } });
     this.bindFormulaHelperEvents(box);
     on('[data-b-rmode]', 'change', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bRmode)]; if (blk) { blk.resultMode = el.value; this.renderCreatorBlocks(); } });
+    on('[data-b-rtarget]', 'input', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bRtarget)]; if (blk) blk.targetFormula = el.value; });
+    on('[data-b-rtable]', 'input', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bRtable)]; if (blk) blk.resultTable = el.value; });
     on('[data-b-feeds]', 'change', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bFeeds)]; if (blk) { blk.allowHpAction = Boolean(el.checked); blk.isDamage = Boolean(el.checked); } });
     on('[data-b-thr]', 'change', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bThr)]; if (blk) blk.successThreshold = Math.max(1, Math.min(100, Math.round(Number(el.value) || 6))); });
     on('[data-b-crit]', 'change', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bCrit)]; if (blk) blk.critThreshold = Math.max(0, Math.min(100, Math.round(Number(el.value) || 0))); });
@@ -546,23 +555,8 @@ export const ItemCreatorViewMethods = {
         this.renderCreatorBlocks();
       }
     });
-    on('[data-b-dc]', 'input', (el) => {
-      const blk = this.creatorBlocks[Number(el.dataset.bDc)];
-      if (!blk) return;
-      const raw = String(el.value || '').trim();
-      if (/^\d+$/.test(raw)) { blk.dc = Math.max(0, Math.min(99, Number(raw))); blk.dcFormula = ''; }
-      else { blk.dcFormula = raw; blk.dc = 0; }
-      this.updateCreatorFlowSummary();
-      syncFb();
-    });
-    on('[data-b-shape]', 'change', (el) => {
-      const blk = this.creatorBlocks[Number(el.dataset.bShape)];
-      if (!blk) return;
-      blk.shape = el.value;
-      blk.label = el.value === 'self' ? 'A sí mismo' : el.value === 'targets' ? 'Objetivos' : 'Área';
-      if (el.value === 'targets') blk.maxTargets = Math.max(1, Math.round(Number(blk.maxTargets ?? blk.radiusCells) || 1));
-      this.renderCreatorBlocks();
-    });
+    on('[data-b-dc]', 'input', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bDc)]; if (!blk) return; const raw = String(el.value || '').trim(); if (/^\d+$/.test(raw)) { blk.dc = Math.max(0, Math.min(99, Number(raw))); blk.dcFormula = ''; } else { blk.dcFormula = raw; blk.dc = 0; } this.updateCreatorFlowSummary(); syncFb(); });
+    on('[data-b-shape]', 'change', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bShape)]; if (!blk) return; blk.shape = el.value; blk.label = el.value === 'self' ? 'A sí mismo' : el.value === 'targets' ? 'Objetivos' : 'Área'; if (el.value === 'targets') blk.maxTargets = Math.max(1, Math.round(Number(blk.maxTargets ?? blk.radiusCells) || 1)); this.renderCreatorBlocks(); });
     on('[data-b-radius]', 'input', (el) => {
       const blk = this.creatorBlocks[Number(el.dataset.bRadius)];
       if (!blk) return;
@@ -615,14 +609,11 @@ export const ItemCreatorViewMethods = {
       syncFb();
     });
     on('[data-b-cond]', 'change', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bCond)]; if (blk) blk.conditionKey = el.value; });
-    on('[data-b-pval]', 'input', (el) => {
-      const blk = this.creatorBlocks[Number(el.dataset.bPval)];
-      if (!blk) return;
-      const raw = String(el.value || '').trim();
-      if (!raw || /^[+-]?\d+$/.test(raw)) { blk.passiveValue = Number(raw) || 0; blk.passiveFormula = ''; }
-      else { blk.passiveFormula = raw; blk.passiveValue = 0; }
-      syncFb();
-    });
+    on('[data-b-caction]', 'click', (btn) => { const [iRaw, act] = btn.dataset.bCaction.split(':'); const blk = this.creatorBlocks[Number(iRaw)]; if (blk) { blk.conditionAction = act === 'remove' ? 'remove' : 'apply'; this.renderCreatorBlocks(); } });
+    on('[data-b-crounds]', 'change', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bCrounds)]; if (blk) blk.conditionRounds = Math.max(0, Math.min(999, Math.round(Number(el.value) || 0))); });
+    on('[data-b-cstacks]', 'change', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bCstacks)]; if (blk) blk.conditionStacks = Math.max(0, Math.min(999, Math.round(Number(el.value) || 0))); });
+    on('[data-b-psign]', 'click', (btn) => { const blk = this.creatorBlocks[Number(btn.dataset.bPsign)]; if (!blk) return; const rawF = String(blk.passiveFormula || '').trim(); if (rawF) blk.passiveFormula = rawF.startsWith('-') ? rawF.slice(1).trim() : `-${rawF}`; else blk.passiveValue = Number(blk.passiveValue) ? -Number(blk.passiveValue) : -1; this.renderCreatorBlocks(); });
+    on('[data-b-pval]', 'input', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bPval)]; if (!blk) return; const raw = String(el.value || '').trim(); const wasNeg = String(blk.passiveFormula || '').trim().startsWith('-') || Number(blk.passiveValue) < 0; const signed = raw && !raw.startsWith('-') && !raw.startsWith('+') && wasNeg ? `-${raw}` : raw; if (!signed || /^[+-]?\d+$/.test(signed)) { blk.passiveValue = Number(signed) || 0; blk.passiveFormula = ''; } else { blk.passiveFormula = signed; blk.passiveValue = 0; } syncFb(); });
     on('[data-b-ptarget]', 'change', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bPtarget)]; if (blk) blk.passiveTarget = el.value; });
     on('[data-b-pmode]', 'click', (btn) => { const [iRaw, mode] = String(btn.dataset.bPmode || '').split(':'); const blk = this.creatorBlocks[Number(iRaw)]; if (!blk) return; blk.passiveMode = mode === 'alert' ? 'alert' : 'stat'; this.renderCreatorBlocks(); });
     const updateAlertPreview = (idx, blk) => {
@@ -645,8 +636,8 @@ export const ItemCreatorViewMethods = {
       else { blk.shape = ['circle', 'cube', 'cone', 'line'].includes(blk.shape) ? blk.shape : 'circle'; blk.label = 'Área'; blk.radiusCells = Number(blk.radiusCells) || 2; }
       this.renderCreatorBlocks();
     });
-    on('[data-b-up]', 'click', (el) => { const i = Number(el.dataset.bUp); let p = i - 1; while (p >= 0 && this.creatorBlocks[p]?.effectMode === 'passive') p -= 1; if (p < 0) return; this.activeFormulaHelperKey = null; this.activeAdvBlockIdx = null; [this.creatorBlocks[p], this.creatorBlocks[i]] = [this.creatorBlocks[i], this.creatorBlocks[p]]; this.renderCreatorBlocks(); });
-    on('[data-b-down]', 'click', (el) => { const i = Number(el.dataset.bDown); let n = i + 1; while (n < this.creatorBlocks.length && this.creatorBlocks[n]?.effectMode === 'passive') n += 1; if (n >= this.creatorBlocks.length) return; this.activeFormulaHelperKey = null; this.activeAdvBlockIdx = null; [this.creatorBlocks[i], this.creatorBlocks[n]] = [this.creatorBlocks[n], this.creatorBlocks[i]]; this.renderCreatorBlocks(); });
+    on('[data-b-up]', 'click', (el) => { const i = Number(el.dataset.bUp); let p = i - 1; while (p >= 0 && this.creatorBlocks[p]?.effectMode === 'passive') p -= 1; if (p >= 0) { this.activeFormulaHelperKey = null; this.activeAdvBlockIdx = null; [this.creatorBlocks[p], this.creatorBlocks[i]] = [this.creatorBlocks[i], this.creatorBlocks[p]]; this.renderCreatorBlocks(); } });
+    on('[data-b-down]', 'click', (el) => { const i = Number(el.dataset.bDown); let n = i + 1; while (n < this.creatorBlocks.length && this.creatorBlocks[n]?.effectMode === 'passive') n += 1; if (n < this.creatorBlocks.length) { this.activeFormulaHelperKey = null; this.activeAdvBlockIdx = null; [this.creatorBlocks[i], this.creatorBlocks[n]] = [this.creatorBlocks[n], this.creatorBlocks[i]]; this.renderCreatorBlocks(); } });
     on('[data-b-del]', 'click', (el) => { this.activeFormulaHelperKey = null; this.activeAdvBlockIdx = null; this.creatorBlocks.splice(Number(el.dataset.bDel), 1); this.renderCreatorBlocks(); });
   }
 };

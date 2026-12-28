@@ -732,6 +732,12 @@ export const SheetSchemaSelectorMethods = {
             next.dcFormula = rawDc;
             next.dc = 0;
           }
+          const rawTable = typeof s.resultTable === 'string' ? s.resultTable.trim() : '';
+          if (rawTable) next.resultTable = rawTable;
+          else delete next.resultTable;
+          const rawTarget = typeof s.targetFormula === 'string' ? s.targetFormula.trim() : '';
+          if (rawTarget) next.targetFormula = rawTarget;
+          else delete next.targetFormula;
           actionSteps.push(next);
           return;
         }
@@ -799,6 +805,14 @@ export const SheetSchemaSelectorMethods = {
             targetScope: s.targetScope === 'self' ? 'self' : 'targets',
             resourceKey: String(s.resourceKey || 'hp')
           };
+          if (s.conditionAction === 'remove') nextMod.conditionAction = 'remove';
+          else delete nextMod.conditionAction;
+          const cRounds = Math.max(0, Math.min(999, Math.round(Number(s.conditionRounds) || 0)));
+          const cStacks = Math.max(0, Math.min(999, Math.round(Number(s.conditionStacks) || 0)));
+          if (cRounds > 0) nextMod.conditionRounds = cRounds;
+          else delete nextMod.conditionRounds;
+          if (cStacks > 0) nextMod.conditionStacks = cStacks;
+          else delete nextMod.conditionStacks;
           if (rawAmt) {
             nextMod.amountFormula = rawAmt;
             nextMod.amount = 0;

@@ -171,6 +171,9 @@ export const SequenceServiceMethods = {
         successThreshold: Number(step.successThreshold) || 6
       };
       const payload = { stepIndex, rollKind: 'opposed', step };
+      const resolvedTarget = rollOpts.resultMode === 'rollUnder'
+        ? this.resolveNumericFormula(step.targetFormula || String(rollOpts.successThreshold || 10), caster, { fallback: 10, min: 1, max: 999, rollDice: false }).value
+        : undefined;
       const res = this.armFormulaToHand(casterFormula, caster, {
         source: 'sequence',
         itemKind: seq.itemKind || '',
@@ -182,6 +185,7 @@ export const SequenceServiceMethods = {
         activeInvUid: seq.invUid || '',
         resultMode: rollOpts.resultMode,
         successThreshold: rollOpts.successThreshold,
+        ...(resolvedTarget !== undefined ? { target: resolvedTarget } : {}),
         critThreshold: Number(step.critThreshold) || 0,
         fumbleThreshold: Number(step.fumbleThreshold) || 0,
         payload
@@ -198,6 +202,10 @@ export const SequenceServiceMethods = {
     if (step.type === 'roll') {
       const payload = { stepIndex, rollKind: 'roll', step };
       const isDamageStep = Boolean(step.isDamage === true || step.allowHpAction === true);
+      const effMode = step.resultMode || 'inherit';
+      const resolvedTarget = effMode === 'rollUnder'
+        ? this.resolveNumericFormula(step.targetFormula || String(Number(step.successThreshold) || 10), caster, { fallback: 10, min: 1, max: 999, rollDice: false }).value
+        : undefined;
       const res = this.armFormulaToHand(step.formula || '1d20', caster, {
         source: 'sequence',
         itemKind: seq.itemKind || '',
@@ -207,10 +215,12 @@ export const SequenceServiceMethods = {
         label: `${casterPrefix}${step.label || seq.itemName}`,
         message: stepMsg,
         activeInvUid: seq.invUid || '',
-        resultMode: step.resultMode || 'inherit',
+        resultMode: effMode,
         successThreshold: Number(step.successThreshold) || 6,
+        ...(resolvedTarget !== undefined ? { target: resolvedTarget } : {}),
         critThreshold: Number(step.critThreshold) || 0,
         fumbleThreshold: Number(step.fumbleThreshold) || 0,
+        resultTable: String(step.resultTable || '').trim(),
         payload
       });
       if (res.armed) {
@@ -1028,9 +1038,32 @@ export const SequenceServiceMethods = {
     this.notify({ skipVaultSave: true });
   },
 
-  applySequenceConditionToToken(tokenId, condKey) {
+  _applyConditionActionToSingleToken(tokenId, condKey, { action = 'apply', rounds = 0, stacks = 0, toggleIfPresent = false } = {}) {
+    const tok = (this.state.tokens || []).find((t) => t.id === tokenId);
+    if (!tok || !condKey) return;
+    const has = Array.isArray(tok.conditions) && tok.conditions.includes(condKey);
+    if (action === 'remove') {
+      if (has) this.toggleTokenCondition(tokenId, condKey);
+      return;
+    }
+    if (toggleIfPresent && has) {
+      this.toggleTokenCondition(tokenId, condKey);
+      return;
+    }
+    if (!has) this.toggleTokenCondition(tokenId, condKey);
+    const r = Math.max(0, Math.round(Number(rounds) || 0));
+    const s = Math.max(0, Math.round(Number(stacks) || 0));
+    if (r > 0 || s > 0) {
+      this.setTokenConditionMeta(tokenId, condKey, { rounds: r, stacks: s });
+    }
+  },
+
+  applySequenceConditionToToken(tokenId, condKey, opts = {}) {
     if (!tokenId || !condKey) return;
-    this.toggleTokenCondition(tokenId, condKey);
+    this._applyConditionActionToSingleToken(tokenId, condKey, {
+      ...opts,
+      toggleIfPresent: opts?.action !== 'remove'
+    });
   },
 
   applySequenceHpToAll(tokenIds, amount, mode = 'full') {
@@ -1070,17 +1103,14 @@ export const SequenceServiceMethods = {
     });
   },
 
-  applySequenceConditionToFailed(tokenIds, condKey) {
+  applySequenceConditionToFailed(tokenIds, condKey, opts = {}) {
     if (!Array.isArray(tokenIds) || !condKey) return;
     const saveResults = this.state.activeSequence?.saveResults || {};
     tokenIds.forEach((tid) => {
       const sv = saveResults[tid];
       const passed = this._didTargetPassSave(sv);
       if (passed !== false) return;
-      const tok = (this.state.tokens || []).find((t) => t.id === tid);
-      if (!tok) return;
-      const has = Array.isArray(tok.conditions) && tok.conditions.includes(condKey);
-      if (!has) this.toggleTokenCondition(tid, condKey);
+      this._applyConditionActionToSingleToken(tid, condKey, opts);
     });
   },
 
@@ -1099,15 +1129,20 @@ export const SequenceServiceMethods = {
     }
   },
 
-  applySequenceConditionToAll(tokenIds, condKey) {
+  applySequenceConditionToAll(tokenIds, condKey, opts = {}) {
     if (!Array.isArray(tokenIds) || !condKey) return;
     const tokens = tokenIds
       .map((id) => (this.state.tokens || []).find((t) => t.id === id))
       .filter(Boolean);
-    const allHave = tokens.length > 0 && tokens.every((t) => Array.isArray(t.conditions) && t.conditions.includes(condKey));
+    if (opts?.action === 'remove') {
+      tokens.forEach((t) => this._applyConditionActionToSingleToken(t.id, condKey, { action: 'remove' }));
+      return;
+    }
+    const hasMeta = Number(opts?.rounds) > 0 || Number(opts?.stacks) > 0;
+    const allHave = !hasMeta && tokens.length > 0 && tokens.every((t) => Array.isArray(t.conditions) && t.conditions.includes(condKey));
     tokens.forEach((t) => {
-      const has = Array.isArray(t.conditions) && t.conditions.includes(condKey);
-      if (allHave || !has) this.toggleTokenCondition(t.id, condKey);
+      if (allHave) this.toggleTokenCondition(t.id, condKey);
+      else this._applyConditionActionToSingleToken(t.id, condKey, opts);
     });
   },
 

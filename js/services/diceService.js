@@ -6,6 +6,7 @@ import { Selector } from '../core/selector.js?v=20261227a1';
 import { formatArmedHandSummary, parseFormulaToHand } from '../utils/armedRollModel.js?v=20261227a1';
 import { evaluateDiceTerm, extractFormulaDiceTerms } from '../utils/diceTermModel.js?v=20261227a1';
 import { collectRollAlerts } from '../utils/rollAlertsModel.js?v=20261227a1';
+import { resolveRollTableOutcome } from '../utils/rollTableModel.js?v=20261227a1';
 
 /**
  * Dice hand, style, rolling & private/public visibility methods mixed into Service.
@@ -142,7 +143,8 @@ export const DiceServiceMethods = {
         successThreshold: meta.successThreshold,
         target: meta.target,
         critThreshold: meta.critThreshold,
-        fumbleThreshold: meta.fumbleThreshold
+        fumbleThreshold: meta.fumbleThreshold,
+        resultTable: meta.resultTable
       });
       return { armed: false, roll };
     }
@@ -224,6 +226,7 @@ export const DiceServiceMethods = {
       target: meta.target,
       critThreshold: Number(meta.critThreshold) > 0 ? Math.round(Number(meta.critThreshold)) : 0,
       fumbleThreshold: Number(meta.fumbleThreshold) > 0 ? Math.round(Number(meta.fumbleThreshold)) : 0,
+      resultTable: String(meta.resultTable || '').trim(),
       alerts,
       payload: meta.payload || null
     };
@@ -572,6 +575,9 @@ export const DiceServiceMethods = {
     const label = armed?.label || this.formatHandFormula(hand);
     const message = armed?.message
       || (isDeckRoll && results.some((r) => r.deckAutoShuffled) ? 'Baraja vacía: mezclada automáticamente' : '');
+    const tableOutcome = armed?.resultTable
+      ? resolveRollTableOutcome(armed.resultTable, { rollTotal: summary.total })
+      : null;
 
     const roll = this.recordRoll({
       sides: results[0].sides,
@@ -583,6 +589,7 @@ export const DiceServiceMethods = {
       target: armed?.target,
       ...(armed?.critThreshold > 0 ? { critThreshold: armed.critThreshold } : {}),
       ...(armed?.fumbleThreshold > 0 ? { fumbleThreshold: armed.fumbleThreshold } : {}),
+      ...(tableOutcome ? { tableOutcome } : {}),
       isCrit: summary.isCrit,
       isFumble: summary.isFumble,
       label,
@@ -603,7 +610,8 @@ export const DiceServiceMethods = {
       Dice3DEngine.prepareFlight();
     }
     this.broadcastRoll(roll);
-    this.recordEvent('TIRADA_DADO', `${label}: ${summary.headline}`, { broadcast: roll.visibility !== 'private' });
+    const tableEventSuffix = tableOutcome?.text ? ` — ${tableOutcome.text}` : '';
+    this.recordEvent('TIRADA_DADO', `${label}: ${summary.headline}${tableEventSuffix}`, { broadcast: roll.visibility !== 'private' });
 
     if (armed?.source === 'sequence') {
       this._completeArmedSequenceRoll?.(armed, roll);

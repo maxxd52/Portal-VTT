@@ -9,7 +9,7 @@ import {
   inferBlockArchetype,
   buildArchetypePatch
 } from '../utils/blockArchetypeModel.js?v=20261227a1';
-import { humanizeFormula } from '../utils/formulaHumanizerModel.js?v=20261227a1';
+import { humanizeFormula, formatFormulaTestSummary } from '../utils/formulaHumanizerModel.js?v=20261227a1';
 
 export const SVG_ICONS = {
   number: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg>',
@@ -37,6 +37,7 @@ export const BLOCK_BADGES = {
 };
 
 export const BlockInspectorViewMethods = {
+  blkFormulaHelperOpen: false,
   renderFormulaChipsBar(state, { opAttr, opVal, dieAttr, statAttr, tokAttr = '', stepAttr = '', includeCard = true, extraStatChipHtml = '', currentFormula = '', resultMode = '' }) {
     const esc = (s) => this.escapeHtml(s);
     const statsDefs = Selector.getSheetStatsDef(state);
@@ -115,21 +116,35 @@ export const BlockInspectorViewMethods = {
     const esc = (s) => this.escapeHtml(s);
     const formulaOp = this.sysFormulaOp === '-' ? '-' : '+';
     const curFormula = blk.formula ?? defaultVal;
+    const isOpen = Boolean(this.blkFormulaHelperOpen);
+    const statsDefs = Selector.getSheetStatsDef(state);
+    const { summary, warnings } = curFormula
+      ? humanizeFormula(curFormula, [...statsDefs, { key: 'stat', alias: 'stat', label: 'Atributo' }], { resultMode: blk.resultMode || '' })
+      : { summary: '', warnings: [] };
     return `
       <div class="flex flex-col gap-1.5">
-        <span class="text-[10.5px] font-medium opacity-70">${labelText}</span>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[10.5px] font-medium opacity-70">${labelText}</span>
+          <div class="flex items-center gap-1">
+            <span data-blk-formula-test-out class="text-[9.5px] font-mono-tech opacity-75"></span>
+            <button type="button" data-blk-formula-test class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[9.5px] font-semibold" title="Probar tirada en silencio">Probar</button>
+          </div>
+        </div>
         <div class="flex items-center gap-1.5">
           <input type="text" data-blk-edit="formula" value="${esc(curFormula)}" placeholder="${esc(placeholderText)}" class="portal-input px-2.5 py-1.5 text-[11px] font-mono-tech flex-1 min-w-0" />
+          <button type="button" data-blk-formula-toggle class="portal-seg-btn portal-panel min-w-7 min-h-7 px-2 py-1 text-[10px] font-mono-tech font-bold shrink-0 ${isOpen ? 'is-active' : ''}" title="Mostrar/ocultar ayudante de fórmulas">fx</button>
           <button type="button" data-blk-formula-clear class="portal-btn portal-subpanel px-2.5 py-1.5 rounded-lg text-[10.5px] opacity-80 hover:opacity-100 shrink-0" title="Vaciar fórmula">Limpiar</button>
         </div>
-        ${this.renderFormulaChipsBar(state, {
+        ${!isOpen && summary ? `<div data-fh-preview class="text-[9.5px] opacity-75 leading-snug"><span class="opacity-60">Lectura:</span> ${esc(summary)}</div>` : ''}
+        ${!isOpen && warnings.length > 0 ? `<div data-fh-warning class="text-[9.5px] text-amber-400 font-medium leading-snug">${warnings.map((w) => esc(w)).join(' · ')}</div>` : ''}
+        ${isOpen ? this.renderFormulaChipsBar(state, {
           opAttr: 'data-blk-formula-op',
           opVal: formulaOp,
           dieAttr: 'data-blk-add-die',
           statAttr: 'data-blk-add-stat',
           includeCard: true,
           currentFormula: curFormula
-        })}
+        }) : ''}
       </div>
     `;
   },
@@ -171,15 +186,11 @@ export const BlockInspectorViewMethods = {
   renderRollResultOptions(blk, { showInit = true } = {}) {
     const rMode = blk.resultMode || 'inherit';
     const rThr = Number(blk.successThreshold) || 6;
-    const modeOpts = [
-      ['inherit', 'Lectura: según sistema'],
-      ['sum', 'Total (Suma)'],
-      ['max', 'Máx (Ventaja)'],
-      ['min', 'Mín (Desventaja)'],
-      ['each', 'c/u (Individual)'],
-      ['success', 'Éxitos (≥ N)'],
-      ['rollUnder', 'Éxito (≤ valor)']
-    ];
+    const modeOpts = Selector.getEnabledResultModeOptions(Service.state, {
+      includeInherit: true,
+      inheritLabel: 'Lectura: según sistema',
+      currentMode: rMode
+    });
     const showThreshold = rMode === 'success' || (rMode === 'rollUnder' && blk.kind !== 'number');
     const thrSymbol = rMode === 'rollUnder' ? '≤' : '≥';
     return `
@@ -207,8 +218,14 @@ export const BlockInspectorViewMethods = {
     if (!blk) return '';
     const esc = (s) => this.escapeHtml(s);
     const info = BLOCK_BADGES[blk.kind] || BLOCK_BADGES.number;
-    const archetypes = getBlockArchetypes(blk.kind);
+    const caps = Selector.getSystemCapabilities(state);
     const inferredArchetype = inferBlockArchetype(blk);
+    const archetypes = getBlockArchetypes(blk.kind).filter((a) => {
+      if (inferredArchetype === a.id) return true;
+      if ((a.id === 'score' || a.id === 'skill') && !caps.sheetScoreAndSkill) return false;
+      if (a.id === 'die' && !caps.sheetDieAndClock) return false;
+      return true;
+    });
     const advMap = this.sysInspectorAdvState || {};
     const hasContainerSlots = blk.kind === 'container' && (Number(blk.maxSlots) > 0 || Boolean(blk.maxSlotsFormula));
     const isAdvOpen = Object.prototype.hasOwnProperty.call(advMap, blk.id)
@@ -394,7 +411,7 @@ export const BlockInspectorViewMethods = {
               <option value="pips" ${rs === 'pips' ? 'selected' : ''}>Casillas ●</option>
               <option value="bar" ${rs === 'bar' ? 'selected' : ''}>Barra</option>
               <option value="counter" ${rs === 'counter' ? 'selected' : ''}>Contador (−/+)</option>
-              <option value="clock" ${rs === 'clock' ? 'selected' : ''}>Reloj ◔</option>
+              ${caps.sheetDieAndClock || rs === 'clock' ? `<option value="clock" ${rs === 'clock' ? 'selected' : ''}>Reloj ◔</option>` : ''}
             </select>
           </label>
         </div>
@@ -648,6 +665,18 @@ export const BlockInspectorViewMethods = {
       btn.addEventListener('click', () => {
         Service.updateSystemBlock(blkId, { formula: Selector.appendStatToFormula(readFormulaVal(), btn.dataset.blkAddStat, op) });
       });
+    });
+    insp.querySelector('[data-blk-formula-toggle]')?.addEventListener('click', () => {
+      this.blkFormulaHelperOpen = !this.blkFormulaHelperOpen;
+      this.renderSystemModal(Service.state);
+    });
+    insp.querySelector('[data-blk-formula-test]')?.addEventListener('click', () => {
+      const raw = readFormulaVal();
+      const outEl = insp.querySelector('[data-blk-formula-test-out]');
+      if (!outEl || !raw) return;
+      const tok = Selector.getSelectedToken?.(Service.state) || null;
+      const res = Service.rollFormula(raw, tok, '', '', { silent: true, ignoreTray: true });
+      outEl.textContent = formatFormulaTestSummary(res);
     });
     insp.querySelector('[data-blk-formula-clear]')?.addEventListener('click', () => {
       Service.updateSystemBlock(blkId, { formula: '' });
