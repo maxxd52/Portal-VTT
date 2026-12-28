@@ -21,12 +21,12 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261224c2');
-const { Selector } = await import('../js/core/selector.js?v=20261224c2');
-const { Service } = await import('../js/core/service.js?v=20261224c2');
-const { DEFAULT_ITEM_TYPES } = await import('../js/utils/sheetSchemaSelector.js?v=20261224c2');
-const { matchesAlertScope } = await import('../js/utils/rollAlertsModel.js?v=20261224c2');
-const { SheetInventoryViewMethods } = await import('../js/ui/sheetInventoryView.js?v=20261224c2');
+const { createInitialState } = await import('../js/core/model.js?v=20261227a1');
+const { Selector } = await import('../js/core/selector.js?v=20261227a1');
+const { Service } = await import('../js/core/service.js?v=20261227a1');
+const { DEFAULT_ITEM_TYPES } = await import('../js/utils/sheetSchemaSelector.js?v=20261227a1');
+const { matchesAlertScope } = await import('../js/utils/rollAlertsModel.js?v=20261227a1');
+const { SheetInventoryViewMethods } = await import('../js/ui/sheetInventoryView.js?v=20261227a1');
 
 test('DEFAULT_ITEM_TYPES, getSystemItemTypes, and getItemTypeDef resolve defaults and custom types', () => {
   assert.equal(Array.isArray(DEFAULT_ITEM_TYPES), true);

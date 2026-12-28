@@ -2,8 +2,8 @@
    COMBAT TRACKER VIEW: POPOVER DE INICIATIVA, TURNOS Y ANILLOS DE HP
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224c2';
-import { Service } from '../core/service.js?v=20261224c2';
+import { Selector } from '../core/selector.js?v=20261227a1';
+import { Service } from '../core/service.js?v=20261227a1';
 
 export const CombatTrackerViewMethods = {
   setCombatPopoverOpen(open) {
@@ -92,9 +92,11 @@ export const CombatTrackerViewMethods = {
         </span>
       `
       : '';
-    const initControlHtml = isGm && !item.entry?.label
+    const isPopcorn = state.combat?.mode === 'popcorn';
+    const initControlHtml = isGm && !isPopcorn && !item.entry?.label
       ? `<input type="text" inputmode="numeric" data-combat-init-entry="${esc(entryId)}" value="${item.pending ? '' : esc(String(item.entry?.init ?? 0))}" placeholder="⏳" class="combat-order-init combat-order-init-input" title="Editar iniciativa (Enter para aplicar)" aria-label="Iniciativa de ${esc(item.label)}" />`
       : `<span class="combat-order-init">${esc(item.initBadge)}</span>`;
+    const actedDimCls = isPopcorn && item.entry?.acted && !item.isTurn ? 'opacity-60' : '';
 
     return `
       <div
@@ -103,7 +105,7 @@ export const CombatTrackerViewMethods = {
         data-combat-tok="${esc(repTok.id)}"
         data-combat-entry-id="${esc(entryId)}"
         data-combat-ids="${esc(entryTokens.map((t) => t.id).join(','))}"
-        class="combat-order-row ${item.isTurn ? 'is-active' : ''} ${hpInfo.defeated ? 'is-defeated' : ''}"
+        class="combat-order-row ${item.isTurn ? 'is-active' : ''} ${hpInfo.defeated ? 'is-defeated' : ''} ${actedDimCls}"
         title="${esc([item.label, ...subParts].join(' · '))}"
       >
         <span
@@ -239,7 +241,9 @@ export const CombatTrackerViewMethods = {
                 tokens: entryTokens,
                 label: entry.groupName || entryTokens[0].name,
                 isGroup: Boolean(entry.isGroup && entryTokens.length > 1),
-                initBadge: entry.pending ? '⏳' : String(entry.label || entry.init),
+                initBadge: c.mode === 'popcorn'
+                  ? (entry.acted ? '✓' : (isTurn ? '▶' : '•'))
+                  : (entry.pending ? '⏳' : String(entry.label || entry.init)),
                 pending: Boolean(entry.pending),
                 isTurn
               },

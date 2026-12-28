@@ -2,14 +2,15 @@
    DICE VIEW: DOCK, HISTORIAL, OVERLAY 3D Y PERSONALIZACIÓN DE DADOS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224c2';
-import { Service } from '../core/service.js?v=20261224c2';
-import { Dice3DEngine } from '../services/dice3dEngine.js?v=20261224c2';
-import { resolveDiceBarContextAction } from '../utils/contextMenuModel.js?v=20261224c2';
+import { Selector } from '../core/selector.js?v=20261227a1';
+import { Service } from '../core/service.js?v=20261227a1';
+import { Dice3DEngine } from '../services/dice3dEngine.js?v=20261227a1';
+import { resolveDiceBarContextAction } from '../utils/contextMenuModel.js?v=20261227a1';
+import { summarizeDiceModifiers } from '../utils/diceTermModel.js?v=20261227a1';
 import {
   computeHorizontalWheelScrollDelta,
   shouldAutoSwitchToMobileDice
-} from '../utils/mobileShellModel.js?v=20261224c2';
+} from '../utils/mobileShellModel.js?v=20261227a1';
 
 export const DiceViewMethods = {
   positionDiceHandCursor(clientX, clientY) {
@@ -812,7 +813,11 @@ export const DiceViewMethods = {
       : [{ sides: roll.sides, chosen: roll.chosen }];
     const rollMode = roll.resultMode || activeMode;
     const rollThr = Number(roll.successThreshold) || Number(state.dice.successThreshold) || 6;
-    const summary = Service.computeRollSummary(diceList, roll.mod, rollMode, rollThr, { target: roll.target });
+    const summary = Service.computeRollSummary(diceList, roll.mod, rollMode, rollThr, {
+      target: roll.target,
+      critThreshold: roll.critThreshold,
+      fumbleThreshold: roll.fumbleThreshold
+    });
     this.currentRollTotal = Math.max(0, Number(summary.total) || 0);
     const deckActionsEl = this.els.diceDeckActions || document.getElementById('diceDeckActions');
     if (deckActionsEl) {
@@ -887,6 +892,8 @@ export const DiceViewMethods = {
     this.els.dice3dOverlay.style.setProperty('--roll-glow', glowColor);
 
     const isEachMulti = rollMode === 'each' && diceList.length > 1;
+    const modMeta = summarizeDiceModifiers(diceList);
+    const showModChips = !isEachMulti && (modMeta.hasDropped || modMeta.hasExploded);
     this.els.lblDiceTotal.classList.toggle('hidden', isEachMulti);
     this.els.lblDiceTotal.textContent = summary.headline;
     this.els.lblDiceTotal.style.color = isPositive
@@ -907,6 +914,30 @@ export const DiceViewMethods = {
             return `<span class="portal-roll-chip is-hero" title="d${d.sides}: ${d.chosen}">${val}</span>`;
           })
           .join('');
+      } else if (showModChips) {
+        this.els.diceRollChips.classList.remove('hidden');
+        this.els.diceRollChips.classList.add('flex');
+        this.els.diceRollChips.innerHTML = diceList
+          .map((d) => {
+            const cls = [
+              'portal-roll-chip',
+              d.dropped ? 'is-dropped' : '',
+              d.exploded || d.isExplosion ? 'is-exploded' : ''
+            ]
+              .filter(Boolean)
+              .join(' ');
+            const text = `${d.isExplosion ? '+' : ''}${d.chosen}${d.exploded ? '💥' : ''}`;
+            const notes = [
+              d.exploded ? 'explotó' : '',
+              d.isExplosion ? 'explosivo' : '',
+              d.dropped ? 'descartado' : ''
+            ]
+              .filter(Boolean)
+              .join(', ');
+            const title = `d${d.sides}: ${d.chosen}${notes ? ` (${notes})` : ''}`;
+            return `<span class="${cls}" title="${title}">${text}</span>`;
+          })
+          .join('');
       } else {
         this.els.diceRollChips.classList.add('hidden');
         this.els.diceRollChips.classList.remove('flex');
@@ -916,6 +947,12 @@ export const DiceViewMethods = {
 
     if (rollMode === 'success') {
       this.els.lblDiceDetail.textContent = summary.detail;
+    } else if (showModChips) {
+      if (modMeta.hasDropped) {
+        this.els.lblDiceDetail.textContent = `Mantenidos: ${modMeta.keptCount}/${modMeta.totalCount}${modMeta.explosionCount ? ` · ${modMeta.explosionCount}💥` : ''}`;
+      } else {
+        this.els.lblDiceDetail.textContent = `Suma de ${modMeta.totalCount} dados · ${modMeta.explosionCount}💥`;
+      }
     } else if (diceList.length === 1) {
       this.els.lblDiceDetail.textContent = roll.mod !== 0
         ? `Natural ${diceList[0].chosen}${modTxt}`

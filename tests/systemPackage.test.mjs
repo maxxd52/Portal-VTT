@@ -21,10 +21,10 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261224c2');
-const { Selector } = await import('../js/core/selector.js?v=20261224c2');
-const { Service } = await import('../js/core/service.js?v=20261224c2');
-const { BUILTIN_SYSTEM_PACKAGES } = await import('../js/data/systemPackages.js?v=20261224c2');
+const { createInitialState } = await import('../js/core/model.js?v=20261227a1');
+const { Selector } = await import('../js/core/selector.js?v=20261227a1');
+const { Service } = await import('../js/core/service.js?v=20261227a1');
+const { BUILTIN_SYSTEM_PACKAGES } = await import('../js/data/systemPackages.js?v=20261227a1');
 const {
   SYSTEM_PACKAGE_FORMAT,
   SYSTEM_PACKAGE_SCHEMA_VERSION,
@@ -32,7 +32,7 @@ const {
   makeSystemPackageFilename,
   parseSystemPackage,
   resolveSystemDisplayLabel
-} = await import('../js/utils/systemPackageModel.js?v=20261224c2');
+} = await import('../js/utils/systemPackageModel.js?v=20261227a1');
 
 test('buildSystemPackage exports rules/gmScreen without campaign data and toggles compendium inclusion', () => {
   const state = createInitialState();

@@ -2,7 +2,7 @@
    SEQUENCE SUMMARY MODEL: RESUMEN LEGIBLE EN VIVO DE PASOS Y PASIVOS
    ========================================================================== */
 
-import { normalizeTagList } from './rollAlertsModel.js?v=20261224c2';
+import { normalizeTagList } from './rollAlertsModel.js?v=20261227a1';
 
 const SHAPE_LABELS = {
   circle: 'Círculo',

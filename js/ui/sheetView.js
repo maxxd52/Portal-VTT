@@ -2,17 +2,17 @@
    SHEET VIEW: FICHA DE PERSONAJE, ATRIBUTOS, HABILIDADES, RASGOS E INVENTARIO
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224c2';
-import { Service } from '../core/service.js?v=20261224c2';
+import { Selector } from '../core/selector.js?v=20261227a1';
+import { Service } from '../core/service.js?v=20261227a1';
 import {
   displayValueToMeters,
   formatDistance,
   hasExplicitTokenVision,
   metersToDisplayValue,
   resolveTokenLightMeters
-} from '../utils/lightingModel.js?v=20261224c2';
-import { clampTokenSize } from '../utils/tokenTemplateSync.js?v=20261224c2';
-import { computeNextFocusIndex } from '../utils/a11yModel.js?v=20261224c2';
+} from '../utils/lightingModel.js?v=20261227a1';
+import { clampTokenSize } from '../utils/tokenTemplateSync.js?v=20261227a1';
+import { computeNextFocusIndex } from '../utils/a11yModel.js?v=20261227a1';
 
 export const SheetViewMethods = {
   bindSheetEvents() {

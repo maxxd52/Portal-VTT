@@ -7,7 +7,7 @@ import {
   contrastRatio,
   pickContrastInk,
   computeNextFocusIndex
-} from '../js/utils/a11yModel.js?v=20261224c2';
+} from '../js/utils/a11yModel.js?v=20261227a1';
 
 test('parseHexColor parses 3-digit and 6-digit hex colors and rejects invalid values', () => {
   assert.deepEqual(parseHexColor('#fff'), { r: 255, g: 255, b: 255 });

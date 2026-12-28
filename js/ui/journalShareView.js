@@ -2,8 +2,8 @@
    JOURNAL SHARE VIEW: MODAL CENTRAL ANTI-SPOILER CON VISTA PREVIA EN VIVO
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224c2';
-import { Service } from '../core/service.js?v=20261224c2';
+import { Selector } from '../core/selector.js?v=20261227a1';
+import { Service } from '../core/service.js?v=20261227a1';
 
 export const JournalShareViewMethods = {
   journalShareNoteId: '',

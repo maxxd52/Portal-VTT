@@ -14,7 +14,7 @@ const {
   normalizeFirebaseConfig,
   normalizePeerJsConfig,
   resolveRuntimeConfig
-} = await import('../js/config/runtimeConfig.js?v=20261224c2');
+} = await import('../js/config/runtimeConfig.js?v=20261227a1');
 
 test('resolveRuntimeConfig({}) returns defaults for local environment', () => {
   const cfg = resolveRuntimeConfig({});

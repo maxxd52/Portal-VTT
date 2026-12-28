@@ -2,7 +2,7 @@
    TILE SERVICE: PLACEABLE MAP TILES / PROPS / OVERHEAD ROOFS (GM-ONLY)
    ========================================================================== */
 
-import { normalizeMapTile, normalizePropPack } from '../utils/mapTileModel.js?v=20261224c2';
+import { normalizeMapTile, normalizePropPack } from '../utils/mapTileModel.js?v=20261227a1';
 
 export const TileServiceMethods = {
   addMapTile(spec = {}, opts = {}) {

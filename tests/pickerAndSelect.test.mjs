@@ -8,7 +8,7 @@ const {
   filterSelectOptionGroups,
   shouldShowSelectSearch,
   computeAnchoredDropdownPosition
-} = await import('../js/utils/pickerModel.js?v=20261224c2');
+} = await import('../js/utils/pickerModel.js?v=20261227a1');
 
 test('groupCompendiumItemsForPicker groups custom folders, Equipo base, and class folders with accent-insensitive search and selection counts', () => {
   const customItems = [

@@ -7,7 +7,7 @@ import {
   matchesCompendiumSearch,
   resolveItemBadgeStyle,
   resolveMapCardDescriptor
-} from '../js/utils/compendiumCardModel.js?v=20261224c2';
+} from '../js/utils/compendiumCardModel.js?v=20261227a1';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');

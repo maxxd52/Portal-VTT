@@ -1505,6 +1505,17 @@ select.portal-input optgroup {
   box-shadow: var(--seg-active-shadow);
 }
 
+.portal-roll-chip.is-dropped {
+  opacity: 0.42;
+  text-decoration: line-through;
+}
+
+.portal-roll-chip.is-exploded {
+  border-color: rgba(245, 158, 11, 0.65);
+  background-color: rgba(245, 158, 11, 0.14);
+  color: #fbbf24;
+}
+
 .portal-btn-accent {
   background-color: var(--accent-primary);
   color: var(--accent-ink, #ffffff);

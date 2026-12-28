@@ -2,27 +2,27 @@
    WORLD LIFECYCLE SERVICE: PORTAL CREATION, OPENING, VAULT RESTORE & HYDRATION
    ========================================================================== */
 
-import { createInitialState, generateRoomCode } from '../core/model.js?v=20261224c2';
-import { Selector } from '../core/selector.js?v=20261224c2';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261224c2';
+import { createInitialState, generateRoomCode } from '../core/model.js?v=20261227a1';
+import { Selector } from '../core/selector.js?v=20261227a1';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261227a1';
 import {
   normalizeAmbientLight,
   normalizeMapLight,
   normalizeSceneLighting,
   normalizeVisionConfig
-} from '../utils/lightingModel.js?v=20261224c2';
-import { normalizeMapZone } from '../utils/mapZoneModel.js?v=20261224c2';
-import { normalizeMapTile } from '../utils/mapTileModel.js?v=20261224c2';
-import { mergeAssignedTokensForScene } from '../utils/scenePartySync.js?v=20261224c2';
-import { normalizeWalls } from '../utils/wallGeometry.js?v=20261224c2';
-import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261224c2';
+} from '../utils/lightingModel.js?v=20261227a1';
+import { normalizeMapZone } from '../utils/mapZoneModel.js?v=20261227a1';
+import { normalizeMapTile } from '../utils/mapTileModel.js?v=20261227a1';
+import { mergeAssignedTokensForScene } from '../utils/scenePartySync.js?v=20261227a1';
+import { normalizeWalls } from '../utils/wallGeometry.js?v=20261227a1';
+import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261227a1';
 import {
   mergeRedactedTokensPreservingGmPrivate,
   normalizeMediaAssets
-} from '../utils/worldRedaction.js?v=20261224c2';
-import { hydrateWorldFromWire } from '../utils/worldSyncDelta.js?v=20261224c2';
-import { BrowserVault } from './browserVault.js?v=20261224c2';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261224c2';
+} from '../utils/worldRedaction.js?v=20261227a1';
+import { hydrateWorldFromWire } from '../utils/worldSyncDelta.js?v=20261227a1';
+import { BrowserVault } from './browserVault.js?v=20261227a1';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261227a1';
 
 export const WorldLifecycleServiceMethods = {
   async restoreFromVault() {
@@ -163,6 +163,9 @@ export const WorldLifecycleServiceMethods = {
         fixedRolls: Array.isArray(world.systemConfig.fixedRolls) ? world.systemConfig.fixedRolls : [],
         resourceSchema: Array.isArray(world.systemConfig.resourceSchema) ? world.systemConfig.resourceSchema : [],
         statusesSchema: Array.isArray(world.systemConfig.statusesSchema) ? world.systemConfig.statusesSchema : null,
+        itemTypesSchema: Array.isArray(world.systemConfig.itemTypesSchema) ? world.systemConfig.itemTypesSchema : null,
+        tagsSchema: Array.isArray(world.systemConfig.tagsSchema) ? world.systemConfig.tagsSchema : [],
+        initiativeMode: ['cards', 'popcorn'].includes(world.systemConfig.initiativeMode) ? world.systemConfig.initiativeMode : 'numeric',
         vision: normalizeVisionConfig(world.systemConfig.vision || curCfg.vision || {})
       };
       if (this.state.dice) {

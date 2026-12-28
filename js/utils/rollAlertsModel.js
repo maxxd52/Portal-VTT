@@ -3,11 +3,12 @@
    Zero DOM access, zero side effects — safe for Node unit tests.
    ========================================================================== */
 
+import { formatConditionMetaSummary } from './conditionMetaModel.js?v=20261227a1';
 import {
   findCompatibleComposeCandidate,
   formatComposePreview
-} from './sequenceComposeModel.js?v=20261224c2';
-import { normalizeItemUsage } from './tokenTemplateSync.js?v=20261224c2';
+} from './sequenceComposeModel.js?v=20261227a1';
+import { normalizeItemUsage } from './tokenTemplateSync.js?v=20261227a1';
 
 function escapeRegex(str) {
   return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -193,10 +194,12 @@ export function collectRollAlerts(deps = {}, context = {}) {
     const key = String(rawKey || '').trim();
     if (!key) continue;
     const def = statusMap.get(key) || { key, label: key, color: '#8b5cf6', icon: 'mark', note: '' };
+    const baseLabel = String(def.label || key).trim() || key;
+    const metaTxt = formatConditionMetaSummary(tok.conditionMeta?.[key]);
     alerts.push({
       kind: 'status',
       key,
-      label: String(def.label || key).trim() || key,
+      label: metaTxt ? `${baseLabel} (${metaTxt})` : baseLabel,
       color: String(def.color || '#8b5cf6'),
       icon: String(def.icon || 'mark'),
       note: String(def.note || '').trim()
@@ -263,4 +266,55 @@ export function collectRollAlerts(deps = {}, context = {}) {
   }
 
   return alerts;
+}
+
+/**
+ * Collects unique normalized mechanical tags from systemConfig.tagsSchema, compendium items, and token inventories.
+ * @param {object} state
+ * @returns {string[]}
+ */
+export function collectSystemTagSuggestions(state) {
+  const set = new Set();
+  const addAll = (raw) => {
+    for (const tag of normalizeTagList(raw)) {
+      if (tag) set.add(tag);
+    }
+  };
+  const scanItem = (it) => {
+    if (!it || typeof it !== 'object') return;
+    addAll(it.tags);
+    if (Array.isArray(it.steps)) {
+      for (const st of it.steps) addAll(st?.tags);
+    }
+    if (Array.isArray(it.passives)) {
+      for (const p of it.passives) addAll(p?.requireTags);
+    }
+  };
+
+  addAll(state?.systemConfig?.tagsSchema);
+  const compItems = state?.compendium?.items;
+  if (Array.isArray(compItems)) {
+    for (const it of compItems) scanItem(it);
+  }
+  const tokens = state?.tokens;
+  if (Array.isArray(tokens)) {
+    for (const tok of tokens) {
+      if (Array.isArray(tok?.inventory)) {
+        for (const it of tok.inventory) scanItem(it);
+      }
+    }
+  }
+  return Array.from(set).sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * Appends a mechanical tag to a comma-separated tag string without duplicates.
+ * @param {string} rawCsv
+ * @param {string} tag
+ * @returns {string}
+ */
+export function appendTagToCsv(rawCsv, tag) {
+  const existing = normalizeTagList(rawCsv);
+  const next = normalizeTagList([...existing, tag]);
+  return next.join(', ');
 }

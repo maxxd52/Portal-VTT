@@ -1,23 +1,23 @@
-import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS } from '../data/compendium.js?v=20261224c2';
-import { Selector } from '../core/selector.js?v=20261224c2';
-import { sanitizeItemPassives } from '../utils/sheetSchemaSelector.js?v=20261224c2';
-import { normalizeTagList } from '../utils/rollAlertsModel.js?v=20261224c2';
-import { BrowserVault } from './browserVault.js?v=20261224c2';
-import { CartridgePacker } from './cartridgePacker.js?v=20261224c2';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261224c2';
+import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS } from '../data/compendium.js?v=20261227a1';
+import { Selector } from '../core/selector.js?v=20261227a1';
+import { sanitizeItemPassives } from '../utils/sheetSchemaSelector.js?v=20261227a1';
+import { normalizeTagList } from '../utils/rollAlertsModel.js?v=20261227a1';
+import { BrowserVault } from './browserVault.js?v=20261227a1';
+import { CartridgePacker } from './cartridgePacker.js?v=20261227a1';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261227a1';
 import { DriveUrlHelper } from '../utils/driveUrlHelper.js';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261224c2';
-import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261224c2';
-import { normalizeSceneLighting, resolveTokenDarkvisionMeters } from '../utils/lightingModel.js?v=20261224c2';
-import { parseUvttMap } from '../utils/uvttImporter.js?v=20261224c2';
-import { WebPConverter } from '../utils/webpConverter.js?v=20261224c2';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261227a1';
+import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261227a1';
+import { normalizeSceneLighting, resolveTokenDarkvisionMeters } from '../utils/lightingModel.js?v=20261227a1';
+import { parseUvttMap } from '../utils/uvttImporter.js?v=20261227a1';
+import { WebPConverter } from '../utils/webpConverter.js?v=20261227a1';
 import {
   applyActorTemplateToLiveToken,
   clampTokenSize,
   normalizeItemUsage,
   normalizeTemplateStats,
   reconcileInventoryWithStarterItems
-} from '../utils/tokenTemplateSync.js?v=20261224c2';
+} from '../utils/tokenTemplateSync.js?v=20261227a1';
 
 /**
  * Custom compendium CRUD, folder management & .portal cartridge/shelf methods mixed into Service.

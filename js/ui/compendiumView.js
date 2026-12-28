@@ -3,22 +3,22 @@ import {
   COMPENDIUM_ITEMS,
   COMPENDIUM_MAPS,
   buildPresetWallsForMap
-} from '../data/compendium.js?v=20261224c2';
-import { Selector } from '../core/selector.js?v=20261224c2';
-import { Service } from '../core/service.js?v=20261224c2';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261224c2';
+} from '../data/compendium.js?v=20261227a1';
+import { Selector } from '../core/selector.js?v=20261227a1';
+import { Service } from '../core/service.js?v=20261227a1';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261227a1';
 import {
   metersToDisplayValue,
   normalizeSceneLighting
-} from '../utils/lightingModel.js?v=20261224c2';
-import { clampTokenSize, normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261224c2';
+} from '../utils/lightingModel.js?v=20261227a1';
+import { clampTokenSize, normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261227a1';
 import {
   matchesCompendiumSearch,
   resolveMapCardDescriptor
-} from '../utils/compendiumCardModel.js?v=20261224c2';
-import { resolveEntryFolder } from '../utils/compendiumDragModel.js?v=20261224c2';
-import { groupPropsByPackKey } from '../utils/mapTileModel.js?v=20261224c2';
-import { drawPresetMapBackground } from './canvasView.js?v=20261224c2';
+} from '../utils/compendiumCardModel.js?v=20261227a1';
+import { resolveEntryFolder } from '../utils/compendiumDragModel.js?v=20261227a1';
+import { groupPropsByPackKey } from '../utils/mapTileModel.js?v=20261227a1';
+import { drawPresetMapBackground } from './canvasView.js?v=20261227a1';
 
 export const CompendiumViewMethods = {
   getPresetMapThumbnail(mapId) {
@@ -775,6 +775,7 @@ export const CompendiumViewMethods = {
       const blk = Selector.getSystemSheetBlocks(Service.state, tok).find((b) => b.id === containerId);
       const firstAccepted = Array.isArray(blk?.acceptedKinds) && blk.acceptedKinds.length > 0 ? blk.acceptedKinds[0] : '';
       this.els.selCustomItemKind.value = firstAccepted || containerId;
+      this.applyStarterTemplateForKind?.(this.els.selCustomItemKind.value, { onlyIfEmpty: true });
     }
     if (this.els.inpCustomItemFolder) {
       this.els.inpCustomItemFolder.value = '';

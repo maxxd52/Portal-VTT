@@ -2,14 +2,14 @@
    SYSTEM BLOCK BUILDER VIEW: CONSTRUCTOR POR BLOQUES, PESTAÑAS Y VISTA PREVIA
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224c2';
-import { Service } from '../core/service.js?v=20261224c2';
-import { resolveSystemDisplayLabel } from '../utils/systemPackageModel.js?v=20261224c2';
+import { Selector } from '../core/selector.js?v=20261227a1';
+import { Service } from '../core/service.js?v=20261227a1';
+import { resolveSystemDisplayLabel } from '../utils/systemPackageModel.js?v=20261227a1';
 import {
   BLOCK_BADGES,
   BlockInspectorViewMethods,
   SVG_ICONS
-} from './blockInspectorView.js?v=20261224c2';
+} from './blockInspectorView.js?v=20261227a1';
 
 export { BLOCK_BADGES, SVG_ICONS };
 

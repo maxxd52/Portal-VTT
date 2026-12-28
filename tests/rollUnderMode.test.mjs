@@ -19,10 +19,10 @@ globalThis.localStorage = {
   }
 };
 
-const { createInitialState } = await import('../js/core/model.js?v=20261224c2');
-const { Service } = await import('../js/core/service.js?v=20261224c2');
-const { BlockInspectorViewMethods } = await import('../js/ui/blockInspectorView.js?v=20261224c2');
-const { SheetBlocksViewMethods } = await import('../js/ui/sheetBlocksView.js?v=20261224c2');
+const { createInitialState } = await import('../js/core/model.js?v=20261227a1');
+const { Service } = await import('../js/core/service.js?v=20261227a1');
+const { BlockInspectorViewMethods } = await import('../js/ui/blockInspectorView.js?v=20261227a1');
+const { SheetBlocksViewMethods } = await import('../js/ui/sheetBlocksView.js?v=20261227a1');
 
 function esc(s) {
   return String(s ?? '')

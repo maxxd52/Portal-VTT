@@ -2,8 +2,8 @@
    BUILTIN SYSTEM PACKAGES: DATA-DRIVEN STARTER SYSTEMS (.rattle-system.json)
    ========================================================================== */
 
-import { GENERIC_STARTER_BLOCKS, SYSTEM_PRESETS } from '../core/model.js?v=20261224c2';
-import { createDefaultGmScreen } from './gmScreenPresets.js?v=20261224c2';
+import { GENERIC_STARTER_BLOCKS, SYSTEM_PRESETS } from '../core/model.js?v=20261227a1';
+import { createDefaultGmScreen } from './gmScreenPresets.js?v=20261227a1';
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
 

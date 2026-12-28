@@ -2,10 +2,10 @@
    SEQUENCE VIEW: TARJETA ÚNICA PROGRESIVA Y BANNER DE SOLICITUD ENTRANTE
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224c2';
-import { Service } from '../core/service.js?v=20261224c2';
-import { formatArmedHandSummary } from '../utils/armedRollModel.js?v=20261224c2';
-import { pickContrastInk } from '../utils/a11yModel.js?v=20261224c2';
+import { Selector } from '../core/selector.js?v=20261227a1';
+import { Service } from '../core/service.js?v=20261227a1';
+import { formatArmedHandSummary } from '../utils/armedRollModel.js?v=20261227a1';
+import { pickContrastInk } from '../utils/a11yModel.js?v=20261227a1';
 
 const SEQ_STEP_SVGS = {
   info: '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>',
@@ -179,7 +179,16 @@ export const SequenceViewMethods = {
       ...(Array.isArray(seq?.combinedItems) ? seq.combinedItems : []),
       ...(Array.isArray(armed?.combinedItems) ? armed.combinedItems : [])
     ];
-    const appliedUids = new Set(combined.map((c) => c?.invUid).filter(Boolean));
+    const appliedComposeKeys = new Set();
+    const appliedLegacyUids = new Set();
+    for (const c of combined) {
+      if (!c?.invUid) continue;
+      if (Number.isInteger(c.alertIdx) && c.alertIdx >= 0) {
+        appliedComposeKeys.add(`${c.invUid}:${c.alertIdx}`);
+      } else {
+        appliedLegacyUids.add(c.invUid);
+      }
+    }
 
     const statusPills = [];
     const passiveRows = [];
@@ -193,7 +202,9 @@ export const SequenceViewMethods = {
         return;
       }
       const c = a.compose;
-      const isApplied = Boolean(c?.invUid && appliedUids.has(c.invUid));
+      const isApplied = Boolean(
+        c?.invUid && (appliedComposeKeys.has(`${c.invUid}:${idx}`) || appliedLegacyUids.has(c.invUid))
+      );
       const btnBg = c?.itemColor || '#8b5cf6';
       const btnInk = pickContrastInk(btnBg);
       const actionHtml = c

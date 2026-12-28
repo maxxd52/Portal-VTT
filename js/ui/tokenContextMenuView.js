@@ -2,21 +2,22 @@
    TOKEN CONTEXT MENU VIEW: SINGLE & MULTI-TOKEN CONTEXTUAL MENUS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224c2';
-import { Service } from '../core/service.js?v=20261224c2';
+import { Selector } from '../core/selector.js?v=20261227a1';
+import { Service } from '../core/service.js?v=20261227a1';
+import { formatConditionMetaSummary } from '../utils/conditionMetaModel.js?v=20261227a1';
 import {
   formatDistance,
   resolveTokenDarkvisionMeters,
   resolveTokenLightMeters,
   stepDistanceMeters
-} from '../utils/lightingModel.js?v=20261224c2';
+} from '../utils/lightingModel.js?v=20261227a1';
 import {
   buildTokenMenuSpec,
   buildMultiTokenMenuSpec,
   parseHpInputExpression,
   stepPresetValue
-} from '../utils/contextMenuModel.js?v=20261224c2';
-import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261224c2';
+} from '../utils/contextMenuModel.js?v=20261227a1';
+import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261227a1';
 
 export const TokenContextMenuViewMethods = {
   renderTokenContextMenu(tok, state) {
@@ -134,6 +135,42 @@ export const TokenContextMenuViewMethods = {
           })
           .join('')}
       </div>
+      ${
+        activeConds.length > 0
+          ? (() => {
+              const hasAnyMeta = activeConds.some((k) => {
+                const m = tok.conditionMeta?.[k];
+                return (Number(m?.stacks) || 0) > 0 || (Number(m?.rounds) || 0) > 0;
+              });
+              const rowsHtml = activeConds
+                .map((k) => {
+                  const def = Selector.getStatusDef(state, k);
+                  const m = tok.conditionMeta?.[k] || {};
+                  const st = Math.max(0, Number(m.stacks) || 0);
+                  const rd = Math.max(0, Number(m.rounds) || 0);
+                  const sumTxt = formatConditionMetaSummary(m);
+                  return `<div class="flex items-center justify-between gap-1.5 py-0.5">
+                    <span class="truncate flex-1 font-medium" style="color:${def.color};" title="${this.escapeHtml(sumTxt || def.label)}">${this.escapeHtml(def.label)}</span>
+                    <div class="flex items-center gap-1 shrink-0 font-mono-tech text-[9.5px]">
+                      <span class="opacity-65">Nv</span>
+                      <button type="button" data-ctx-cond-meta="${this.escapeHtml(k)}:stacks:-1" class="portal-btn portal-subpanel w-4 h-4 p-0 rounded text-[10px]">−</button>
+                      <span class="w-4 text-center">${st}</span>
+                      <button type="button" data-ctx-cond-meta="${this.escapeHtml(k)}:stacks:1" class="portal-btn portal-subpanel w-4 h-4 p-0 rounded text-[10px]">+</button>
+                      <span class="opacity-65 ml-1">R</span>
+                      <button type="button" data-ctx-cond-meta="${this.escapeHtml(k)}:rounds:-1" class="portal-btn portal-subpanel w-4 h-4 p-0 rounded text-[10px]">−</button>
+                      <span class="w-4 text-center">${rd}</span>
+                      <button type="button" data-ctx-cond-meta="${this.escapeHtml(k)}:rounds:1" class="portal-btn portal-subpanel w-4 h-4 p-0 rounded text-[10px]">+</button>
+                    </div>
+                  </div>`;
+                })
+                .join('');
+              return `<details class="pt-1 border-t text-[10px]" style="border-color: var(--hairline);" ${hasAnyMeta ? 'open' : ''}>
+                <summary class="cursor-pointer select-none opacity-75 hover:opacity-100 font-medium">Duración / Niveles (${activeConds.length})</summary>
+                <div class="flex flex-col gap-0.5 pt-1">${rowsHtml}</div>
+              </details>`;
+            })()
+          : ''
+      }
       <div class="grid grid-cols-2 gap-1.5 pt-1.5 border-t text-[10.5px]" style="border-color: var(--hairline);">
         ${renderStepper('light', 'bulb', 'Luz', lightValTxt, '±1 (Shift: ±5)')}
         ${isGm ? renderStepper('size', 'maximize', 'Tamaño', `${curSize}×${curSize}`) : ''}
@@ -291,6 +328,17 @@ export const TokenContextMenuViewMethods = {
         b.style.background = isNowActive ? def.color : '';
         b.style.color = isNowActive ? '#ffffff' : def.color;
         b.style.borderColor = isNowActive ? def.color : '';
+        refreshMenu();
+      });
+    });
+
+    this.els.contextSubOptionsRow.querySelectorAll('[data-ctx-cond-meta]').forEach((b) => {
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const [key, field, deltaRaw] = String(b.dataset.ctxCondMeta || '').split(':');
+        if (!key || !field) return;
+        Service.adjustTokenConditionMeta(tok.id, key, field, Number(deltaRaw));
+        refreshMenu();
       });
     });
 

@@ -2,11 +2,11 @@
    SHEET BLOCKS VIEW: RENDERIZADO POLIMÓRFICO DE 3 BLOQUES (NÚMERO, RECURSO, TEXTO)
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224c2';
-import { Service } from '../core/service.js?v=20261224c2';
-import { buildZoneRows } from '../utils/sheetLayoutModel.js?v=20261224c2';
-import { formatPassiveBreakdownTooltip } from '../utils/sheetSchemaSelector.js?v=20261224c2';
-import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261224c2';
+import { Selector } from '../core/selector.js?v=20261227a1';
+import { Service } from '../core/service.js?v=20261227a1';
+import { buildZoneRows } from '../utils/sheetLayoutModel.js?v=20261227a1';
+import { formatPassiveBreakdownTooltip } from '../utils/sheetSchemaSelector.js?v=20261227a1';
+import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261227a1';
 
 function renderClockSvg(cur, max, color) {
   const segs = Math.max(2, Math.min(12, Math.trunc(Number(max) || 4)));

@@ -2,7 +2,7 @@
    TOKEN INSPECT VIEW: TARJETA DE INSPECCIÓN PÚBLICA Y GUARDADO EN DIARIO
    ========================================================================== */
 
-import { Service } from '../core/service.js?v=20261224c2';
+import { Service } from '../core/service.js?v=20261227a1';
 
 export const TokenInspectViewMethods = {
   bindTokenInspectEvents() {

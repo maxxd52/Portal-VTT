@@ -2,9 +2,9 @@
    SHEET SCHEMA SELECTOR: PURE STAT, TAB, BLOCK, STATUS & ITEM NORMALIZATION
    ========================================================================== */
 
-import { DEFAULT_SHEET_SCHEMA, DEFAULT_STATUS_DEFS } from '../core/model.js?v=20261224c2';
-import { BAND_LAYOUT_SPANS, normalizeBandLayout } from './sheetLayoutModel.js?v=20261224c2';
-import { normalizeTagList } from './rollAlertsModel.js?v=20261224c2';
+import { DEFAULT_SHEET_SCHEMA, DEFAULT_STATUS_DEFS } from '../core/model.js?v=20261227a1';
+import { BAND_LAYOUT_SPANS, normalizeBandLayout } from './sheetLayoutModel.js?v=20261227a1';
+import { normalizeTagList } from './rollAlertsModel.js?v=20261227a1';
 
 export const DEFAULT_ITEM_TYPES = [
   { key: 'weapon', label: 'Arma', icon: 'sword' },
@@ -88,6 +88,140 @@ export function formatPassiveBreakdownTooltip(breakdown) {
   return sources
     .map((s) => `${s.name} (${s.value >= 0 ? `+${s.value}` : s.value})`)
     .join(', ');
+}
+
+export const STARTER_TEMPLATE_OPTIONS = [
+  { key: 'none', label: 'Sin plantilla' },
+  { key: 'attack_damage', label: 'Ataque + Daño' },
+  { key: 'save_area', label: 'Área + Salvación' },
+  { key: 'utility_roll', label: 'Tirada simple' },
+  { key: 'heal_consumable', label: 'Curación' },
+  { key: 'passive_alert', label: 'Pasivo / Aviso' }
+];
+
+const STARTER_TEMPLATE_KEYS = new Set(STARTER_TEMPLATE_OPTIONS.map((o) => o.key));
+
+export function buildStarterBlocksForTemplate(templateKey, { stats = [], statuses = [] } = {}) {
+  const key = String(templateKey || 'none').trim();
+  const firstStat = stats[0] ? stats[0].key : 'str';
+  const firstAlias = stats[0]?.alias || firstStat;
+  const secondStat = stats[1] ? stats[1].key : firstStat;
+  const firstCond = statuses[0]?.key || 'confused';
+
+  if (key === 'attack_damage') {
+    return [
+      { type: 'targets', label: 'Objetivos', shape: 'targets', maxTargets: 1, radiusCells: 2, message: '' },
+      {
+        type: 'roll',
+        rollKind: 'self',
+        label: 'Ataque',
+        formula: `1d20+@${firstAlias}`,
+        statKey: secondStat,
+        dc: 13,
+        resultMode: 'inherit',
+        successThreshold: 6,
+        message: '',
+        allowHpAction: false,
+        isHeal: false
+      },
+      {
+        type: 'roll',
+        rollKind: 'self',
+        label: 'Daño',
+        formula: `1d8+@${firstAlias}`,
+        statKey: secondStat,
+        dc: 13,
+        resultMode: 'inherit',
+        successThreshold: 6,
+        message: '',
+        allowHpAction: true,
+        isHeal: false
+      }
+    ];
+  }
+  if (key === 'save_area') {
+    return [
+      { type: 'targets', label: 'Área', shape: 'area', maxTargets: 6, radiusCells: 3, message: '' },
+      {
+        type: 'roll',
+        rollKind: 'request',
+        label: 'Salvación',
+        formula: '1d20',
+        statKey: secondStat,
+        dc: 13,
+        resultMode: 'inherit',
+        successThreshold: 6,
+        message: '',
+        allowHpAction: false,
+        isHeal: false
+      },
+      {
+        type: 'roll',
+        rollKind: 'self',
+        label: 'Daño',
+        formula: '3d6',
+        statKey: secondStat,
+        dc: 13,
+        resultMode: 'inherit',
+        successThreshold: 6,
+        message: '',
+        allowHpAction: true,
+        isHeal: false
+      }
+    ];
+  }
+  if (key === 'utility_roll') {
+    return [
+      {
+        type: 'roll',
+        rollKind: 'self',
+        label: 'Tirada',
+        formula: `1d20+@${firstAlias}`,
+        statKey: secondStat,
+        dc: 13,
+        resultMode: 'inherit',
+        successThreshold: 6,
+        message: '',
+        allowHpAction: false,
+        isHeal: false
+      }
+    ];
+  }
+  if (key === 'heal_consumable') {
+    return [
+      { type: 'targets', label: 'Objetivos', shape: 'targets', maxTargets: 1, radiusCells: 2, message: '' },
+      {
+        type: 'modify',
+        label: 'Curación',
+        effectMode: 'heal',
+        targetScope: 'targets',
+        resourceKey: 'hp',
+        amount: 6,
+        amountFormula: '1d8+2',
+        conditionKey: firstCond,
+        message: ''
+      }
+    ];
+  }
+  if (key === 'passive_alert') {
+    return [
+      {
+        type: 'modify',
+        label: 'Pasivo',
+        effectMode: 'passive',
+        passiveMode: 'alert',
+        passiveScope: 'all',
+        passiveRequireTags: '',
+        passiveNote: 'Bono situacional',
+        passiveBonusFormula: '+1d4',
+        passiveTarget: 'ac',
+        passiveValue: 0,
+        passiveFormula: '',
+        message: ''
+      }
+    ];
+  }
+  return [];
 }
 
 export const SheetSchemaSelectorMethods = {
@@ -496,15 +630,17 @@ export const SheetSchemaSelectorMethods = {
         .map((t) => {
           const key = this.normalizeStatKey(t?.key || t?.label);
           if (!key) return null;
+          const tpl = String(t?.starterTemplate || 'none').trim();
           return {
             key,
             label: String(t?.label || key).trim() || key,
-            icon: String(t?.icon || 'shield')
+            icon: String(t?.icon || 'shield'),
+            starterTemplate: STARTER_TEMPLATE_KEYS.has(tpl) ? tpl : 'none'
           };
         })
         .filter(Boolean);
     }
-    return DEFAULT_ITEM_TYPES.map((t) => ({ ...t }));
+    return DEFAULT_ITEM_TYPES.map((t) => ({ ...t, starterTemplate: t.starterTemplate || 'none' }));
   },
 
   getItemTypeDef(state, key) {
@@ -513,11 +649,12 @@ export const SheetSchemaSelectorMethods = {
     const found = list.find((t) => t.key === cleanKey);
     if (found) return found;
     const fallback = DEFAULT_ITEM_TYPES.find((t) => t.key === cleanKey);
-    if (fallback) return { ...fallback };
+    if (fallback) return { ...fallback, starterTemplate: fallback.starterTemplate || 'none' };
     return {
       key: cleanKey || 'equipment',
       label: cleanKey || 'Equipo',
-      icon: 'shield'
+      icon: 'shield',
+      starterTemplate: 'none'
     };
   },
 

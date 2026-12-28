@@ -2,11 +2,44 @@
    FORMULA HELPER VIEW: AYUDANTE COLAPSABLE DE FÓRMULAS PARA EL CREADOR DE ÍTEMS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224c2';
-import { Service } from '../core/service.js?v=20261224c2';
+import { Selector } from '../core/selector.js?v=20261227a1';
+import { Service } from '../core/service.js?v=20261227a1';
+import { appendTagToCsv, collectSystemTagSuggestions, normalizeTagList } from '../utils/rollAlertsModel.js?v=20261227a1';
 
 export const FormulaHelperViewMethods = {
   activeFormulaHelperKey: null,
+
+  syncTagSuggestionsUi() {
+    if (typeof document === 'undefined') return;
+    const suggestions = collectSystemTagSuggestions(Service.state);
+    const datalist = document.getElementById('portalTagSuggestionsList');
+    if (datalist) {
+      datalist.innerHTML = suggestions.map((t) => `<option value="${this.escapeHtml(t)}"></option>`).join('');
+    }
+    const chipsBox = document.getElementById('customItemTagSuggestions');
+    if (!chipsBox) return;
+    const currentSet = new Set(normalizeTagList(this.els?.inpCustomItemTags?.value || ''));
+    const available = suggestions.filter((t) => !currentSet.has(t)).slice(0, 8);
+    chipsBox.innerHTML = available
+      .map((t) => `<button type="button" data-quick-tag="${this.escapeHtml(t)}" class="portal-btn portal-subpanel px-1.5 py-0.5 rounded-full text-[9px] opacity-75 hover:opacity-100">+ ${this.escapeHtml(t)}</button>`)
+      .join('');
+    chipsBox.querySelectorAll('[data-quick-tag]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!this.els?.inpCustomItemTags) return;
+        this.els.inpCustomItemTags.value = appendTagToCsv(this.els.inpCustomItemTags.value, btn.dataset.quickTag);
+        this.syncTagSuggestionsUi();
+      });
+    });
+  },
+
+  renderRollCritInputsHtml(idx, step) {
+    const critVal = Number(step?.critThreshold) > 0 ? Number(step.critThreshold) : '';
+    const fumbleVal = Number(step?.fumbleThreshold) > 0 ? Number(step.fumbleThreshold) : '';
+    return `<div class="grid grid-cols-2 gap-1.5 text-[10px]">
+      <label class="flex items-center gap-1 opacity-85"><span class="shrink-0">Crít ≥/≤</span><input type="number" data-b-crit="${idx}" value="${critVal}" min="1" max="100" placeholder="Auto" class="portal-num-input w-full py-0.5 text-center text-[10px]" title="Umbral opcional de crítico" /></label>
+      <label class="flex items-center gap-1 opacity-85"><span class="shrink-0">Pifia</span><input type="number" data-b-fumble="${idx}" value="${fumbleVal}" min="1" max="100" placeholder="Auto" class="portal-num-input w-full py-0.5 text-center text-[10px]" title="Umbral opcional de pifia" /></label>
+    </div>`;
+  },
 
   renderFormulaHelperToggle(helperKey) {
     const active = this.activeFormulaHelperKey === helperKey;
@@ -50,7 +83,10 @@ export const FormulaHelperViewMethods = {
       ['*', '×', 'Multiplicar (*)'],
       ['/', '÷', 'Dividir (/)'],
       ['(', '(', 'Abrir paréntesis'],
-      [')', ')', 'Cerrar paréntesis']
+      [')', ')', 'Cerrar paréntesis'],
+      ['kh1', 'kh1', 'Mantener el dado más alto (kh1)'],
+      ['kl1', 'kl1', 'Mantener el dado más bajo (kl1)'],
+      ['!', '!', 'Dado explosivo (!): repite al sacar máximo']
     ]
       .map(([tok, lbl, hint]) => `<button type="button" data-b-add-tok="${esc(helperKey)}:${tok}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[9.5px] font-mono-tech" title="${hint}">${lbl}</button>`)
       .join('');

@@ -2,8 +2,8 @@
    WORLD REDACTION & MEDIA AUTHORIZATION (PURE HELPERS)
    ========================================================================== */
 
-import { DriveUrlHelper } from './driveUrlHelper.js?v=20261224c2';
-import { resolveTokenDarkvisionMeters, resolveTokenLightMeters } from './lightingModel.js?v=20261224c2';
+import { DriveUrlHelper } from './driveUrlHelper.js?v=20261227a1';
+import { resolveTokenDarkvisionMeters, resolveTokenLightMeters } from './lightingModel.js?v=20261227a1';
 
 /**
  * Computes a deterministic short asset identifier for an image URL or Data URL.
@@ -113,6 +113,9 @@ export function redactTokenForNonOwner(tok) {
     y: Number(tok.y) || 0,
     hidden: Boolean(tok.hidden),
     conditions: Array.isArray(tok.conditions) ? [...tok.conditions] : [],
+    ...(tok.conditionMeta && typeof tok.conditionMeta === 'object' && Object.keys(tok.conditionMeta).length > 0
+      ? { conditionMeta: JSON.parse(JSON.stringify(tok.conditionMeta)) }
+      : {}),
     auraRadius: Number(tok.auraRadius) || 0,
     visionMeters:
       tok.visionMeters !== null && tok.visionMeters !== undefined && tok.visionMeters !== ''
@@ -140,12 +143,18 @@ export function mergeRedactedTokensPreservingGmPrivate(existingTokens, incomingT
     if (!tok || !tok._redacted) return tok;
     const prev = existingById.get(tok.id);
     if (!prev || prev._redacted) return tok;
-    return {
+    const merged = {
       ...prev,
       x: Number.isFinite(Number(tok.x)) ? Number(tok.x) : prev.x,
       y: Number.isFinite(Number(tok.y)) ? Number(tok.y) : prev.y,
       conditions: Array.isArray(tok.conditions) ? [...tok.conditions] : prev.conditions
     };
+    if (tok.conditionMeta && typeof tok.conditionMeta === 'object' && Object.keys(tok.conditionMeta).length > 0) {
+      merged.conditionMeta = JSON.parse(JSON.stringify(tok.conditionMeta));
+    } else {
+      delete merged.conditionMeta;
+    }
+    return merged;
   });
 }
 
@@ -438,6 +447,7 @@ export function redactCombatForSeat(combat, tokens = [], trackerPublic = true) {
       pending: Boolean(entry.pending)
     };
     if (entry.label) cleanEntry.label = String(entry.label);
+    if (entry.acted) cleanEntry.acted = true;
 
     if (i === rawTurnIndex) {
       mappedTurnIndex = visibleOrder.length;
@@ -462,6 +472,7 @@ export function redactCombatForSeat(combat, tokens = [], trackerPublic = true) {
     active: true,
     round,
     turnIndex: mappedTurnIndex,
+    ...(combat.mode && combat.mode !== 'numeric' ? { mode: combat.mode } : {}),
     order: visibleOrder
   };
 }

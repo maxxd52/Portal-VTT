@@ -2,12 +2,13 @@
    SYSTEM SERVICE: PRESETS, REGLAS DEL PORTAL Y CONSTRUCTOR DE PESTAÑAS/ATRIBUTOS
    ========================================================================== */
 
-import { DEFAULT_STATUS_DEFS, SYSTEM_PRESETS } from '../core/model.js?v=20261224c2';
-import { Selector } from '../core/selector.js?v=20261224c2';
-import { DEFAULT_ITEM_TYPES } from '../utils/sheetSchemaSelector.js?v=20261224c2';
-import { createDefaultGmScreen } from '../data/gmScreenPresets.js?v=20261224c2';
-import { DEFAULT_VISION_CONFIG, normalizeVisionConfig } from '../utils/lightingModel.js?v=20261224c2';
-import { buildSystemPackage, parseSystemPackage } from '../utils/systemPackageModel.js?v=20261224c2';
+import { DEFAULT_STATUS_DEFS, SYSTEM_PRESETS } from '../core/model.js?v=20261227a1';
+import { Selector } from '../core/selector.js?v=20261227a1';
+import { DEFAULT_ITEM_TYPES } from '../utils/sheetSchemaSelector.js?v=20261227a1';
+import { normalizeTagList } from '../utils/rollAlertsModel.js?v=20261227a1';
+import { createDefaultGmScreen } from '../data/gmScreenPresets.js?v=20261227a1';
+import { DEFAULT_VISION_CONFIG, normalizeVisionConfig } from '../utils/lightingModel.js?v=20261227a1';
+import { buildSystemPackage, parseSystemPackage } from '../utils/systemPackageModel.js?v=20261227a1';
 import {
   addZoneRow,
   applyVisualBlockDrop,
@@ -20,8 +21,8 @@ import {
   setZoneRowLayout,
   ungroupBand,
   updateZoneRowMeta
-} from '../utils/sheetLayoutModel.js?v=20261224c2';
-import { BUILTIN_SYSTEM_PACKAGES } from '../data/systemPackages.js?v=20261224c2';
+} from '../utils/sheetLayoutModel.js?v=20261227a1';
+import { BUILTIN_SYSTEM_PACKAGES } from '../data/systemPackages.js?v=20261227a1';
 
 const SYSTEM_LIBRARY_STORAGE_KEY = 'portal_vtt_system_library_v1';
 
@@ -1043,6 +1044,13 @@ export const SystemServiceMethods = {
   resetSystemItemTypes() {
     if (this.isSystemLocked()) return;
     this.updateSystemConfig({ itemTypesSchema: DEFAULT_ITEM_TYPES.map((t) => ({ ...t })) });
+  },
+
+  setSystemTagsSchema(rawTags) {
+    if (this.isSystemLocked()) return null;
+    const normalized = normalizeTagList(rawTags);
+    this.updateSystemConfig({ tagsSchema: normalized });
+    return normalized;
   },
 
   toggleSystemTrayTool(toolKey) {

@@ -2,7 +2,7 @@
    FORMULA SELECTOR: PURE DICE FORMULAS, ARITHMETIC, RESOURCES & ROLL EVAL
    ========================================================================== */
 
-import { getTokenPassiveBonusBreakdown } from './sheetSchemaSelector.js?v=20261224c2';
+import { getTokenPassiveBonusBreakdown } from './sheetSchemaSelector.js?v=20261227a1';
 
 export const FormulaSelectorMethods = {
   appendDiceToFormula(formula, sides, op = '+') {

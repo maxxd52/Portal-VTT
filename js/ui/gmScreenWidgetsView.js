@@ -2,8 +2,8 @@
    GM SCREEN WIDGETS VIEW: ÁRBITRO DE TIRADAS, PULSO DEL GRUPO, NOTAS, TABLAS, CHULETA
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224c2';
-import { Service } from '../core/service.js?v=20261224c2';
+import { Selector } from '../core/selector.js?v=20261227a1';
+import { Service } from '../core/service.js?v=20261227a1';
 
 export const GmScreenWidgetsViewMethods = {
   getGmRollDraft(state) {
@@ -415,10 +415,11 @@ export const GmScreenWidgetsViewMethods = {
       this.gmTableDraft = {
         id: tbl.id,
         title: String(tbl.title || ''),
+        formula: String(tbl.formula || ''),
         entriesText: (Array.isArray(tbl.entries) ? tbl.entries : []).join('\n')
       };
     } else {
-      this.gmTableDraft = { id: '', title: '', entriesText: '' };
+      this.gmTableDraft = { id: '', title: '', formula: '', entriesText: '' };
     }
     this.renderGmScreen(Service.state);
   },
@@ -435,13 +436,15 @@ export const GmScreenWidgetsViewMethods = {
     if (content) {
       const t = content.querySelector('[data-gm-tbl-draft-title]');
       if (t) draft.title = t.value;
+      const f = content.querySelector('[data-gm-tbl-draft-formula]');
+      if (f) draft.formula = f.value;
       const e = content.querySelector('[data-gm-tbl-draft-entries]');
       if (e) draft.entriesText = e.value;
     }
     const entries = String(draft.entriesText || '').split('\n').map((s) => s.trim()).filter(Boolean);
     const saved = draft.id
-      ? Service.updateGmTable(draft.id, { title: draft.title, entries })
-      : Service.addGmTable(draft.title, entries);
+      ? Service.updateGmTable(draft.id, { title: draft.title, formula: draft.formula, entries })
+      : Service.addGmTable(draft.title, entries, draft.formula);
     this.gmTableDraft = null;
     this.renderGmScreen(Service.state);
     return saved;
@@ -529,8 +532,11 @@ export const GmScreenWidgetsViewMethods = {
     const isCreatingNew = Boolean(draft && !draft.id);
 
     const buildTableDraftBox = () => `<div class="flex flex-col gap-1.5 pt-1 border-t" style="border-color: var(--hairline);">
-      <input type="text" data-gm-tbl-draft-title="1" data-gm-keep-focus="1" value="${esc(draft.title)}" placeholder="Nombre de la tabla..." class="portal-input px-2 py-1 text-[11px] font-semibold" />
-      <textarea rows="4" data-gm-tbl-draft-entries="1" data-gm-keep-focus="1" placeholder="Una opción por línea..." class="portal-input px-2 py-1 text-[10.5px] resize-y">${esc(draft.entriesText)}</textarea>
+      <div class="flex items-center gap-1.5">
+        <input type="text" data-gm-tbl-draft-title="1" data-gm-keep-focus="1" value="${esc(draft.title)}" placeholder="Nombre de la tabla..." class="portal-input flex-1 min-w-0 px-2 py-1 text-[11px] font-semibold" />
+        <input type="text" data-gm-tbl-draft-formula="1" data-gm-keep-focus="1" value="${esc(draft.formula || '')}" placeholder="Dado (ej. 1d100)" class="portal-input w-24 px-2 py-1 text-[10.5px] font-mono-tech shrink-0" title="Fórmula opcional (ej. 1d100, 2d6)" />
+      </div>
+      <textarea rows="4" data-gm-tbl-draft-entries="1" data-gm-keep-focus="1" placeholder="Una opción por línea (opcional: 1-50: Nada)..." class="portal-input px-2 py-1 text-[10.5px] resize-y">${esc(draft.entriesText)}</textarea>
       <div class="flex items-center justify-end gap-1.5">
         <button type="button" data-gm-tbl-draft-cancel="1" class="portal-btn portal-subpanel px-2.5 py-0.5 rounded-lg text-[10px] font-semibold">Cancelar</button>
         <button type="button" data-gm-tbl-draft-save="1" class="portal-btn portal-btn-accent px-2.5 py-0.5 rounded-lg text-[10px] font-semibold">Guardar</button>
@@ -543,10 +549,16 @@ export const GmScreenWidgetsViewMethods = {
             const isEditing = Boolean(draft && draft.id === tbl.id);
             const entries = Array.isArray(tbl.entries) ? tbl.entries : [];
             const last = tbl.lastRoll;
+            const formulaBadge = tbl.formula
+              ? `<span class="px-1.5 py-0.5 rounded font-mono-tech text-[9.5px] bg-white/10 opacity-75 shrink-0">${esc(tbl.formula)}</span>`
+              : '';
+            const lastBadge = last?.text
+              ? (last.formula ? `${esc(last.formula)}=${last.rolled}` : last.rangeLabel ? `#${last.rolled}` : `#${last.index}`)
+              : '';
             return `
               <div class="rounded-xl p-2 bg-white/5 border flex flex-col gap-1.5" style="border-color: var(--hairline);">
                 <div class="flex items-center justify-between gap-1.5">
-                  <span class="text-xs font-semibold truncate" title="${esc(tbl.title)}">${esc(tbl.title)} <span class="opacity-50 font-mono-tech text-[10px]">(${entries.length})</span></span>
+                  <span class="text-xs font-semibold truncate flex items-center gap-1.5" title="${esc(tbl.title)}"><span class="truncate">${esc(tbl.title)}</span> <span class="opacity-50 font-mono-tech text-[10px]">(${entries.length})</span>${formulaBadge}</span>
                   <div class="flex items-center gap-1 shrink-0">
                     <button type="button" data-gm-tbl-roll="${esc(tbl.id)}" class="portal-btn portal-btn-accent px-2 py-0.5 rounded-full text-[10px] font-semibold">Tirar</button>
                     <button type="button" data-gm-tbl-edit="${esc(tbl.id)}" class="portal-btn ${isEditing ? 'portal-btn-accent' : 'portal-subpanel'} px-1.5 py-0.5 rounded-full text-[10px]" title="Editar entradas">✎</button>
@@ -556,7 +568,7 @@ export const GmScreenWidgetsViewMethods = {
                 ${
                   last?.text
                     ? `<div class="rounded-lg px-2 py-1 bg-black/25 flex items-center justify-between gap-2 text-[11px]">
-                         <span class="leading-snug"><strong class="font-mono-tech opacity-75">#${last.index}</strong> · ${esc(last.text)}</span>
+                         <span class="leading-snug"><strong class="font-mono-tech opacity-75">${lastBadge}</strong> · ${esc(last.text)}</span>
                          <button type="button" data-gm-tbl-share="${esc(tbl.id)}" class="portal-btn portal-subpanel px-1.5 py-0.5 rounded-full text-[9.5px] shrink-0" title="Enviar al chat de mesa">Al chat</button>
                        </div>`
                     : ''

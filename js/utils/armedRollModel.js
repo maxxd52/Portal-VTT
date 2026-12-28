@@ -3,9 +3,9 @@
  * and format armed hand summaries without DOM or Service dependencies.
  */
 
-const DICE_TOKEN_RE = /(\d*)(carta|baraja|card|moneda|df|d\d+)\b/gi;
-const NEG_DICE_RE = /-\s*\d*(?:carta|baraja|card|moneda|df|d\d+)\b/i;
-const PAREN_COUNT_RE = /\((\d+)\)\s*(d\d+|df|moneda|carta|baraja|card)\b/gi;
+const DICE_TOKEN_RE = /(\d*)(carta|baraja|card|moneda|df|d\d+(?:![0-9]*|kh\d*|kl\d*)*)(?![a-z0-9_])/gi;
+const NEG_DICE_RE = /-\s*\d*(?:carta|baraja|card|moneda|df|d\d+(?:![0-9]*|kh\d*|kl\d*)*)(?![a-z0-9_])/i;
+const PAREN_COUNT_RE = /\((\d+)\)\s*(d\d+(?:![0-9]*|kh\d*|kl\d*)*|df|moneda|carta|baraja|card)(?![a-z0-9_])/gi;
 
 function evalArithmeticExpr(expr) {
   const tokens = String(expr || '').match(/\d+(?:\.\d+)?|[+\-*/()]/g);
@@ -81,7 +81,8 @@ export function parseFormulaToHand(resolvedFormula) {
       dieVal = 'fudge';
       defaultCount = 4;
     } else {
-      const sides = Math.min(100, Math.max(2, Number(kind.slice(1)) || 20));
+      const sidesRaw = kind.match(/^d(\d+)/i)?.[1];
+      const sides = Math.min(100, Math.max(2, Number(sidesRaw) || 20));
       dieVal = sides;
       cost = sides === 100 ? 2 : 1;
     }

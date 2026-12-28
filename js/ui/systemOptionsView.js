@@ -2,13 +2,14 @@
    SYSTEM OPTIONS VIEW: PREFERENCIAS ESTILO APPLE (REGLAS, INICIATIVA Y ESTADOS)
    ========================================================================== */
 
-import { DEFAULT_STATUS_DEFS, SYSTEM_PRESETS } from '../core/model.js?v=20261224c2';
-import { Selector } from '../core/selector.js?v=20261224c2';
-import { Service } from '../core/service.js?v=20261224c2';
-import { displayValueToMeters, formatDistance, metersToDisplayValue } from '../utils/lightingModel.js?v=20261224c2';
-import { resolveSystemDisplayLabel } from '../utils/systemPackageModel.js?v=20261224c2';
-import { SVG_ICONS, SystemBlockBuilderViewMethods } from './systemBlockBuilderView.js?v=20261224c2';
-import { SystemPackageViewMethods } from './systemPackageView.js?v=20261224c2';
+import { DEFAULT_STATUS_DEFS, SYSTEM_PRESETS } from '../core/model.js?v=20261227a1';
+import { Selector } from '../core/selector.js?v=20261227a1';
+import { Service } from '../core/service.js?v=20261227a1';
+import { displayValueToMeters, formatDistance, metersToDisplayValue } from '../utils/lightingModel.js?v=20261227a1';
+import { STARTER_TEMPLATE_OPTIONS } from '../utils/sheetSchemaSelector.js?v=20261227a1';
+import { resolveSystemDisplayLabel } from '../utils/systemPackageModel.js?v=20261227a1';
+import { SVG_ICONS, SystemBlockBuilderViewMethods } from './systemBlockBuilderView.js?v=20261227a1';
+import { SystemPackageViewMethods } from './systemPackageView.js?v=20261227a1';
 
 export const SystemOptionsViewMethods = {
   ...SystemBlockBuilderViewMethods,
@@ -120,6 +121,7 @@ export const SystemOptionsViewMethods = {
     `;
 
     const initOp = this.sysInitFormulaOp === '-' ? '-' : '+';
+    const initMode = ['cards', 'popcorn'].includes(cfg.initiativeMode) ? cfg.initiativeMode : 'numeric';
     const initGrouping = cfg.initGrouping === 'individual' ? 'individual' : 'group';
     const initNpcMode = cfg.initNpcMode === 'manual' ? 'manual' : 'fast';
     const trackerPublic = cfg.combatTrackerPublic !== false;
@@ -129,6 +131,17 @@ export const SystemOptionsViewMethods = {
       <div class="flex flex-col gap-1.5">
         <span class="portal-settings-label">Iniciativa y Combate</span>
         <div class="portal-settings-group">
+          <div class="portal-settings-row">
+            <div class="flex flex-col min-w-0">
+              <span class="text-xs font-medium">Modo de iniciativa</span>
+              <span class="text-[10.5px] opacity-60">Numérica por fórmula, Cartas cada ronda o Popcorn libre.</span>
+            </div>
+            <div class="portal-seg inline-grid grid-cols-3 gap-0.5 text-[10.5px] shrink-0">
+              <button type="button" data-sys-init-mode="numeric" class="portal-seg-btn px-2 py-1 font-medium ${initMode === 'numeric' ? 'is-active' : ''}">Numérica</button>
+              <button type="button" data-sys-init-mode="cards" class="portal-seg-btn px-2 py-1 font-medium ${initMode === 'cards' ? 'is-active' : ''}">Cartas</button>
+              <button type="button" data-sys-init-mode="popcorn" class="portal-seg-btn px-2 py-1 font-medium ${initMode === 'popcorn' ? 'is-active' : ''}">Popcorn</button>
+            </div>
+          </div>
           <div class="portal-settings-col">
             <div class="flex items-center gap-1.5">
               <input type="text" id="inpSysInitFormula" value="${esc(initFormulaVal)}" placeholder="Ej: 1d20+@agi o 1carta" class="portal-input flex-1 min-w-0 px-2.5 py-1.5 text-xs font-mono-tech" title="Fórmula exclusiva de Iniciativa" />
@@ -414,8 +427,11 @@ export const SystemOptionsViewMethods = {
               ${itemTypes
                 .map(
                   (it) => `
-                <div class="portal-panel rounded-xl px-2.5 py-1.5 flex items-center gap-2 text-[11px]">
+                <div class="portal-panel rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 text-[11px]">
                   <input type="text" data-sys-item-type-label="${esc(it.key)}" value="${esc(it.label)}" class="portal-input flex-1 min-w-0 px-2 py-0.5 text-[11px] font-medium" />
+                  <select data-sys-item-type-tpl="${esc(it.key)}" title="Plantilla inicial al crear" class="portal-input px-1.5 py-0.5 text-[10px] shrink-0">
+                    ${STARTER_TEMPLATE_OPTIONS.map((opt) => `<option value="${esc(opt.key)}" ${(it.starterTemplate || 'none') === opt.key ? 'selected' : ''}>${esc(opt.label)}</option>`).join('')}
+                  </select>
                   ${itemTypes.length > 1 ? `<button type="button" data-sys-del-item-type="${esc(it.key)}" class="portal-btn w-5 h-5 p-0 rounded-full text-rose-400 opacity-70 hover:opacity-100 shrink-0" title="Quitar">${SVG_ICONS.close}</button>` : ''}
                 </div>`
                 )
@@ -428,6 +444,14 @@ export const SystemOptionsViewMethods = {
               <button type="submit" class="portal-btn portal-btn-accent px-3 py-1.5 rounded-xl text-[11px] font-semibold shrink-0">+ Tipo</button>
             </div>
           </form>
+        </div>
+        <div class="flex items-center justify-between px-1 pt-2">
+          <span class="portal-settings-label !px-0">Etiquetas mecánicas sugeridas</span>
+        </div>
+        <div class="portal-settings-group">
+          <div class="portal-settings-col">
+            <input type="text" id="inpSysTagsSchema" value="${esc((Array.isArray(cfg.tagsSchema) ? cfg.tagsSchema : []).join(', '))}" placeholder="fuego, cuerpo_a_cuerpo, magico, sutil..." class="portal-input w-full px-2.5 py-1.5 text-[11px]" />
+          </div>
         </div>
       </div>
     `;
@@ -594,6 +618,12 @@ export const SystemOptionsViewMethods = {
 
     const readInitFormula = () => String(body.querySelector('#inpSysInitFormula')?.value ?? '').trim();
     const initOp = this.sysInitFormulaOp === '-' ? '-' : '+';
+    body.querySelectorAll('[data-sys-init-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = ['cards', 'popcorn'].includes(btn.dataset.sysInitMode) ? btn.dataset.sysInitMode : 'numeric';
+        Service.updateSystemConfig({ initiativeMode: mode });
+      });
+    });
     body.querySelectorAll('[data-sys-init-grouping]').forEach((btn) => {
       btn.addEventListener('click', () => {
         Service.updateSystemConfig({ initGrouping: btn.dataset.sysInitGrouping === 'individual' ? 'individual' : 'group' });
@@ -699,6 +729,14 @@ export const SystemOptionsViewMethods = {
       inp.addEventListener('change', () => {
         if (inp.value.trim()) Service.updateSystemItemType(inp.dataset.sysItemTypeLabel, { label: inp.value.trim() });
       });
+    });
+    body.querySelectorAll('[data-sys-item-type-tpl]').forEach((sel) => {
+      sel.addEventListener('change', () => {
+        Service.updateSystemItemType(sel.dataset.sysItemTypeTpl, { starterTemplate: sel.value });
+      });
+    });
+    body.querySelector('#inpSysTagsSchema')?.addEventListener('change', (e) => {
+      Service.setSystemTagsSchema(e.target.value);
     });
     body.querySelectorAll('[data-sys-del-item-type]').forEach((btn) => {
       btn.addEventListener('click', () => Service.removeSystemItemType(btn.dataset.sysDelItemType));

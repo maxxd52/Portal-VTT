@@ -2,15 +2,15 @@
    SEQUENCE SERVICE: SECUENCIAS DE ACCIONES, ÁREAS Y SOLICITUDES DE TIRADA
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224c2';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261224c2';
-import { normalizeTagList } from '../utils/rollAlertsModel.js?v=20261224c2';
-import { parseBarPayloadFormula } from '../utils/sequenceSummaryModel.js?v=20261224c2';
-import { formatArmedHandSummary } from '../utils/armedRollModel.js?v=20261224c2';
+import { Selector } from '../core/selector.js?v=20261227a1';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261227a1';
+import { normalizeTagList } from '../utils/rollAlertsModel.js?v=20261227a1';
+import { parseBarPayloadFormula } from '../utils/sequenceSummaryModel.js?v=20261227a1';
+import { formatArmedHandSummary } from '../utils/armedRollModel.js?v=20261227a1';
 import {
   findCompatibleComposeCandidate,
   formatComposePreview
-} from '../utils/sequenceComposeModel.js?v=20261224c2';
+} from '../utils/sequenceComposeModel.js?v=20261227a1';
 
 export const SequenceServiceMethods = {
   _resolveRequestFormula(rawStatKey, explicitFormula, actor = null) {
@@ -182,6 +182,8 @@ export const SequenceServiceMethods = {
         activeInvUid: seq.invUid || '',
         resultMode: rollOpts.resultMode,
         successThreshold: rollOpts.successThreshold,
+        critThreshold: Number(step.critThreshold) || 0,
+        fumbleThreshold: Number(step.fumbleThreshold) || 0,
         payload
       });
       if (res.armed) {
@@ -207,6 +209,8 @@ export const SequenceServiceMethods = {
         activeInvUid: seq.invUid || '',
         resultMode: step.resultMode || 'inherit',
         successThreshold: Number(step.successThreshold) || 6,
+        critThreshold: Number(step.critThreshold) || 0,
+        fumbleThreshold: Number(step.fumbleThreshold) || 0,
         payload
       });
       if (res.armed) {

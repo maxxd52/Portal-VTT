@@ -2,17 +2,17 @@
    HUD OVERLAY VIEW: HUD CONTROLS, FLOATING OVERLAY DISMISSAL & ESC/SPACE
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224c2';
-import { Service } from '../core/service.js?v=20261224c2';
-import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261224c2';
-import { resolveContextualHint } from '../utils/tooltipModel.js?v=20261224c2';
+import { Selector } from '../core/selector.js?v=20261227a1';
+import { Service } from '../core/service.js?v=20261227a1';
+import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261227a1';
+import { resolveContextualHint } from '../utils/tooltipModel.js?v=20261227a1';
 import {
   computeHorizontalWheelScrollDelta,
   reconcileMobileSurface,
   resolveMobileActiveTab
-} from '../utils/mobileShellModel.js?v=20261224c2';
-import { normalizeWallKind } from '../utils/wallGeometry.js?v=20261224c2';
-import { computeNextFocusIndex } from '../utils/a11yModel.js?v=20261224c2';
+} from '../utils/mobileShellModel.js?v=20261227a1';
+import { normalizeWallKind } from '../utils/wallGeometry.js?v=20261227a1';
+import { computeNextFocusIndex } from '../utils/a11yModel.js?v=20261227a1';
 
 const MODAL_PRIORITY_IDS = [
   'journalShareModal',

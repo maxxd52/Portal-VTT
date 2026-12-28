@@ -3,8 +3,8 @@
    Soporta d4, d6, d8, d10 (trapezoedro pentagonal), d12, d20 y d100 (2×d10)
    ========================================================================== */
 
-import { TabletopAudio as DiceAudio } from './tabletopAudio.js?v=20261224c2';
-import { resolveLocalDiceLandingZone } from '../utils/diceLayoutModel.js?v=20261224c2';
+import { TabletopAudio as DiceAudio } from './tabletopAudio.js?v=20261227a1';
+import { resolveLocalDiceLandingZone } from '../utils/diceLayoutModel.js?v=20261227a1';
 
 export const Dice3DEngine = {
   renderer: null,

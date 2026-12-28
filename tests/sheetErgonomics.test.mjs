@@ -12,12 +12,12 @@ globalThis.localStorage = globalThis.localStorage || {
   removeItem: () => {}
 };
 
-import { createInitialState } from '../js/core/model.js?v=20261224c2';
-import { Selector } from '../js/core/selector.js?v=20261224c2';
+import { createInitialState } from '../js/core/model.js?v=20261227a1';
+import { Selector } from '../js/core/selector.js?v=20261227a1';
 import {
   getTokenPassiveBonusBreakdown,
   formatPassiveBreakdownTooltip
-} from '../js/utils/sheetSchemaSelector.js?v=20261224c2';
+} from '../js/utils/sheetSchemaSelector.js?v=20261227a1';
 
 test('getTokenPassiveBonusBreakdown sums active numeric/formula passives and ignores inactive/alerts', () => {
   const tok = {

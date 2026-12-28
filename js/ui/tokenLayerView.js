@@ -2,18 +2,19 @@
    TOKEN LAYER VIEW: TOKEN DOM RENDERING, COIN RIMS, AURAS, SHADOWS & HP BARS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224c2';
-import { Service } from '../core/service.js?v=20261224c2';
+import { Selector } from '../core/selector.js?v=20261227a1';
+import { Service } from '../core/service.js?v=20261227a1';
+import { formatConditionMetaSummary, formatConditionPipLabel } from '../utils/conditionMetaModel.js?v=20261227a1';
 import {
   metersToPixels,
   resolveAmbientShadowVector,
   resolveTokenLightMeters
-} from '../utils/lightingModel.js?v=20261224c2';
+} from '../utils/lightingModel.js?v=20261227a1';
 import {
   computeTokenRimSpec,
   shouldApplyRuntimeCoinRim
-} from '../utils/tokenComposer.js?v=20261224c2';
-import { collectVisibleLightSources } from '../utils/tokenShadowModel.js?v=20261224c2';
+} from '../utils/tokenComposer.js?v=20261227a1';
+import { collectVisibleLightSources } from '../utils/tokenShadowModel.js?v=20261227a1';
 
 export const TokenLayerViewMethods = {
   renderTokensLayer(state) {
@@ -97,7 +98,8 @@ export const TokenLayerViewMethods = {
       const hasImage = Boolean(tok.imageUrl);
       const useCoinRim = shouldApplyRuntimeCoinRim(tok);
       const conds = Array.isArray(tok.conditions) ? tok.conditions : [];
-      const condKey = conds.join(',');
+      const condMetaSig = tok.conditionMeta ? conds.map((c) => `${c}:${tok.conditionMeta[c]?.stacks || 0}/${tok.conditionMeta[c]?.rounds || 0}`).join(',') : '';
+      const condKey = `${conds.join(',')}|${condMetaSig}`;
       const auraPx = Number(tok.auraRadius) || 0;
       const lightPx = metersToPixels(resolveTokenLightMeters(tok), state.grid);
       const isHiddenTok = Boolean(tok.hidden || conds.includes('hidden') || conds.includes('invisible'));
@@ -197,7 +199,14 @@ export const TokenLayerViewMethods = {
         condRow.innerHTML = conds
           .map((c) => {
             const def = Selector.getStatusDef(state, c);
-            return `<span class="w-4 h-4 rounded-full border border-white/85 text-white flex items-center justify-center shadow-sm" style="background:${def.color};" title="${this.escapeHtml(def.label)}">${this.renderStatusSymbolSvg(def.icon, 'w-2.5 h-2.5', state)}</span>`;
+            const meta = tok.conditionMeta?.[c];
+            const pipLbl = formatConditionPipLabel(meta);
+            const metaSummary = formatConditionMetaSummary(meta);
+            const titleTxt = metaSummary ? `${def.label} (${metaSummary})` : def.label;
+            const badgeHtml = pipLbl
+              ? `<span class="absolute -bottom-1 -right-1 px-0.5 rounded bg-black/85 text-[7px] font-mono-tech leading-tight text-white pointer-events-none">${this.escapeHtml(pipLbl)}</span>`
+              : '';
+            return `<span class="relative w-4 h-4 rounded-full border border-white/85 text-white flex items-center justify-center shadow-sm" style="background:${def.color};" title="${this.escapeHtml(titleTxt)}">${this.renderStatusSymbolSvg(def.icon, 'w-2.5 h-2.5', state)}${badgeHtml}</span>`;
           })
           .join('');
       }

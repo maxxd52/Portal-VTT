@@ -1,15 +1,17 @@
 # Project Status — RattleVTT
-- **Goal:** Client-side minimalist 2.5D hybrid VTT ("Shake the fate.") ready for Stage 1 Open Beta (`https://portal-vtt.pages.dev`, `?v=20261224c2`, deployed on `main`).
+- **Goal:** Client-side minimalist 2.5D hybrid VTT ("Shake the fate.") ready for Open Beta & Stage 2 universal system support (`https://portal-vtt.pages.dev`, `?v=20261227a1`).
 - **Completed:**
-  - **Core Launch, Sequences & Visual Sheet Builder:** System Packages, static Tailwind CSS in `dist/`, fast guest join, mobile 3D dice, P2P auto-reconnect, unified `"En mano → Lanzar en mesa"`, linear sequences (`sequenceComposeModel.js`), `container` blocks, Archetypes, mastery ranks, `rollUnder`, `+Temp`, radial `Reloj ◔`, and `npm run dev`.
-  - **System Package/Baúl Fixes & Roll Alerts (`rollAlertsModel.js`):** Safe Baúl search (`matchesCompendiumSearch`), imported system header (`resolveSystemDisplayLabel`), passive `Bono | Aviso` mode with 1-click `+ Bono rápido` (`bonusFormula` / `applyRollAlertCompose`), and optional `note` on `statusesSchema` shown in armed roll card.
-  - **Item Types & Multi-Kind Containers:** System-editable `itemTypesSchema` (`DEFAULT_ITEM_TYPES`), multi-kind container routing (`acceptedKinds[]` in `resolveItemTabId`), and `kind:<type>` alert scopes.
-  - **Verified:** **689/689** unit tests passing (`node --test tests/*.test.mjs`), `npm run build` OK (`dist/`), real browser check clean (`0` console errors).
+  - **Core Launch, Sequences & A11y:** System Packages, static Tailwind `dist/`, mobile 3D dice, P2P auto-reconnect, linear sequences, WCAG A11y (`a11yModel.js`), mechanical tags + phase alerts (`rollAlertsModel.js`).
+  - **Advanced Dice Engine (`diceTermModel.js`, `diceFormulaService.js`, `diceService.js`, `diceView.js`):** `kh[N]`/`kl[N]`, exploding dice `![N]`, `.is-dropped`/`.is-exploded` chips, `fx` buttons, and per-roll `critThreshold`/`fumbleThreshold` overrides.
+  - **Stage 2 Ergonomics (`rollAlertsModel.js`, `sheetSchemaSelector.js`, `itemCreatorView.js`):** Multi-bonus per item (`invUid:alertIdx`), `tagsSchema` autocomplete + quick-add chips, and per-type `starterTemplate` auto-fill.
+  - **GM Rollable Tables & Condition Meta (`rollTableModel.js`, `conditionMetaModel.js`, `combatService.js`):** Ranged/formula GM tables (`1d100`, `1-50: ...`), optional condition `rounds`/`stacks` with combat round auto-tick + P2P redaction.
+  - **Non-Numeric Initiative (`combatService.js`, `combatTrackerView.js`):** `cards` mode (auto-deal per round + Joker reshuffle) and `popcorn` mode (`acted` tracking + round reset).
+  - **Verified:** **725/725** unit tests (`node --test tests/*.test.mjs`), `npm run build` OK (`dist/`), real browser checks clean (`0` console errors).
 - **Closed Decisions:**
-  - 3-Stage Roadmap: Stage 1 Open Beta (free P2P Core), Stage 2 Paid Pro (System Builder + AFX/VFX + charges/exploding/kh/rollable tables), Stage 3 Subscription (Voice/Music TURN + R2 Cloud).
-  - Keep only the 4 primitives (`Número`, `Recurso`, `Texto`, `Contenedor`) in palette; keep 100% `.portal`/`.rattle-system.json` backward compat.
-  - **Assistive Roll Alerts over Rule Engines:** Use contextual alerts with 1-click `+ Sumar` and decoupled `itemTypesSchema` + `acceptedKinds[]` instead of branching automation or per-item-type schema builders.
+  - 3-Stage Roadmap: Stage 1 Open Beta (free P2P Core), Stage 2 Paid Pro (`kh`/`kl`, exploding dice, rollable tables, AFX/VFX), Stage 3 Subscription (Voice/Music TURN + R2 Cloud).
+  - **Tags + Step Phases over Item Mini-Schemas / PDFs:** Keep 4 primitives (`Número`, `Recurso`, `Texto`, `Contenedor`) and `.portal` compat.
+  - **Assistive Roll Alerts:** Contextual alerts with 1-click reversible `+ Sumar` and decoupled `itemTypesSchema` + `acceptedKinds[]`.
 - **Open Risks / Gotchas:**
   - Public `0.peerjs.com` broker (~50-200 tables); `workers/vtt-turn/worker.js` needs manual `wrangler deploy`; never set `display: none` on `#dice3dOverlay:not(.is-open)`.
 - **Next Step:**
-  - Open Beta feedback & Stage 2 prep (System Builder polish / AFX-VFX / rollable tables).
+  - Complementos UI/UX polish: widen `w-16` formula inputs in Aviso/Pasivo/CD, single scroll + sticky Save footer in `#customItemForm`, `24×24px` WCAG touch targets, prevent silent Aviso discard when `note` is empty.

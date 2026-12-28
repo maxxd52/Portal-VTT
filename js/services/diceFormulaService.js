@@ -1,6 +1,7 @@
-import { Dice3DEngine } from './dice3dEngine.js?v=20261224c2';
-import { DEFAULT_DICE_STYLE } from '../core/model.js?v=20261224c2';
-import { Selector } from '../core/selector.js?v=20261224c2';
+import { Dice3DEngine } from './dice3dEngine.js?v=20261227a1';
+import { DEFAULT_DICE_STYLE } from '../core/model.js?v=20261227a1';
+import { Selector } from '../core/selector.js?v=20261227a1';
+import { DICE_TERM_RE, evaluateDiceTerm, parseDiceTerm } from '../utils/diceTermModel.js?v=20261227a1';
 
 /**
  * Deck management, arithmetic & formula evaluation, and roll summary methods mixed into DiceServiceMethods.
@@ -76,11 +77,15 @@ export const DiceFormulaServiceMethods = {
     if (list.length === 0) {
       return { headline: '0', detail: '', total: 0, isCrit: false, isFumble: false, outcomeTag: '', outcomeTone: '' };
     }
-    const single = list.length === 1 ? list[0] : null;
+    const keptList = list.filter((d) => !d.dropped);
+    const activeList = keptList.length > 0 ? keptList : list;
+    const single = activeList.length === 1 ? activeList[0] : null;
     const applyOutcome = (base, refDie = null) => {
       const rule = outcome.outcomeRule;
       const hasTarget = Number.isFinite(Number(opts.target));
       const tgt = hasTarget ? Number(opts.target) : null;
+      const critThr = Number(opts.critThreshold) > 0 ? Math.round(Number(opts.critThreshold)) : 0;
+      const fumbleThr = Number(opts.fumbleThreshold) > 0 ? Math.round(Number(opts.fumbleThreshold)) : 0;
       let isCrit = false;
       let isFumble = false;
       let outcomeTag = '';
@@ -89,13 +94,13 @@ export const DiceFormulaServiceMethods = {
 
       if (rule === 'high') {
         if (outcome.showCrits) {
-          isCrit = Boolean(base.rawCrit !== undefined ? base.rawCrit : (refDie && refDie.chosen === refDie.sides));
-          isFumble = Boolean(base.rawFumble !== undefined ? base.rawFumble : (refDie && refDie.chosen === 1));
+          isCrit = Boolean(base.rawCrit !== undefined ? base.rawCrit : (refDie && refDie.chosen >= (critThr || refDie.sides)));
+          isFumble = !isCrit && Boolean(base.rawFumble !== undefined ? base.rawFumble : (refDie && refDie.chosen <= (fumbleThr || 1)));
         }
       } else if (rule === 'low') {
         if (outcome.showCrits && refDie) {
-          isCrit = refDie.chosen === 1;
-          isFumble = refDie.chosen === refDie.sides;
+          isCrit = refDie.chosen <= (critThr || 1);
+          isFumble = !isCrit && refDie.chosen >= (fumbleThr || refDie.sides);
         }
         if (hasTarget) {
           const ok = base.total <= tgt;
@@ -109,8 +114,8 @@ export const DiceFormulaServiceMethods = {
         outcomeTag = hitHigh ? outcome.labels.success : hitMid ? outcome.labels.partial : outcome.labels.fail;
         outcomeTone = hitHigh ? 'success' : hitMid ? 'partial' : 'fail';
         if (outcome.showCrits && refDie) {
-          isCrit = refDie.chosen === refDie.sides;
-          isFumble = refDie.chosen === 1;
+          isCrit = refDie.chosen >= (critThr || refDie.sides);
+          isFumble = !isCrit && refDie.chosen <= (fumbleThr || 1);
         }
       }
 
@@ -130,7 +135,7 @@ export const DiceFormulaServiceMethods = {
     if (resultMode === 'success') {
       const thr = Math.max(1, Number(successThreshold) || 6);
       const isLowPool = outcome.outcomeRule === 'low';
-      const hits = list.filter((d) => (isLowPool ? d.chosen <= thr : d.chosen >= thr)).length;
+      const hits = activeList.filter((d) => (isLowPool ? d.chosen <= thr : d.chosen >= thr)).length;
       const total = Math.max(0, hits + mod);
       const modTxt = mod !== 0 ? (mod > 0 ? ` + ${mod}` : ` − ${Math.abs(mod)}`) : '';
       const unitLbl = outcome.labels.success.toLowerCase();
@@ -138,8 +143,8 @@ export const DiceFormulaServiceMethods = {
         headline: String(total),
         detail: `${hits} ${unitLbl} (${isLowPool ? '≤' : '≥'} ${thr})${modTxt}`,
         total,
-        isCrit: outcome.showCrits && hits > 0 && hits === list.length,
-        isFumble: outcome.showCrits && hits === 0 && list.some((d) => d.chosen === (isLowPool ? d.sides : 1)),
+        isCrit: outcome.showCrits && hits > 0 && hits === activeList.length,
+        isFumble: outcome.showCrits && hits === 0 && activeList.some((d) => d.chosen === (isLowPool ? d.sides : 1)),
         outcomeTag: '',
         outcomeTone: '',
         critLabel: outcome.labels.crit,
@@ -148,19 +153,23 @@ export const DiceFormulaServiceMethods = {
     }
 
     if (resultMode === 'rollUnder') {
-      const sum = list.reduce((acc, r) => acc + r.chosen, 0);
+      const sum = activeList.reduce((acc, r) => acc + r.chosen, 0);
       const total = sum + mod;
       const hasTarget = opts.target !== undefined && opts.target !== null && Number.isFinite(Number(opts.target));
       const tgt = hasTarget ? Number(opts.target) : Math.max(1, Number(successThreshold) || 10);
       const ok = total <= tgt;
-      const baseDetail = single ? `Natural: ${single.chosen}` : `${list.map((d) => d.chosen).join(' + ')}`;
+      const baseDetail = single ? `Natural: ${single.chosen}` : `${activeList.map((d) => d.chosen).join(' + ')}`;
       const modTxt = mod !== 0 ? (mod > 0 ? ` + ${mod}` : ` − ${Math.abs(mod)}`) : '';
+      const critThr = Number(opts.critThreshold) > 0 ? Math.round(Number(opts.critThreshold)) : 0;
+      const fumbleThr = Number(opts.fumbleThreshold) > 0 ? Math.round(Number(opts.fumbleThreshold)) : 0;
+      const isCrit = Boolean(outcome.showCrits && single && single.chosen <= (critThr || 1));
+      const isFumble = Boolean(!isCrit && outcome.showCrits && single && single.chosen >= (fumbleThr || single.sides));
       return {
         headline: String(total),
         detail: `${baseDetail}${modTxt} · ${ok ? '≤' : '>'} ${tgt}`,
         total,
-        isCrit: Boolean(outcome.showCrits && single && single.chosen === 1),
-        isFumble: Boolean(outcome.showCrits && single && single.chosen === single.sides),
+        isCrit,
+        isFumble,
         outcomeTag: ok ? outcome.labels.success : outcome.labels.fail,
         outcomeTone: ok ? 'success' : 'fail',
         critLabel: outcome.labels.crit,
@@ -169,78 +178,78 @@ export const DiceFormulaServiceMethods = {
     }
 
     if (resultMode === 'each') {
-      const perDie = list.map((d) => d.chosen + mod);
+      const perDie = activeList.map((d) => d.chosen + mod);
       const headline = perDie.join(' · ');
       const detail = mod !== 0
-        ? `Base: ${list.map((d) => d.chosen).join(', ')}`
+        ? `Base: ${activeList.map((d) => d.chosen).join(', ')}`
         : single
           ? `Natural: ${single.chosen}`
-          : `${list.length} dados individuales`;
+          : `${activeList.length} dados individuales`;
       return applyOutcome({ headline, detail, total: perDie[0] }, single);
     }
 
     if (resultMode === 'max') {
-      const best = list.reduce((a, b) => (b.chosen >= a.chosen ? b : a), list[0]);
+      const best = activeList.reduce((a, b) => (b.chosen >= a.chosen ? b : a), activeList[0]);
       const total = best.chosen + mod;
-      const detail = list.length > 1
-        ? `Mayor de ${list.map((d) => d.chosen).join(', ')} → ${best.chosen}`
+      const detail = activeList.length > 1
+        ? `Mayor de ${activeList.map((d) => d.chosen).join(', ')} → ${best.chosen}`
         : `Natural: ${best.chosen}`;
       return applyOutcome({ headline: String(total), detail, total }, best);
     }
 
     if (resultMode === 'min') {
-      const worst = list.reduce((a, b) => (b.chosen <= a.chosen ? b : a), list[0]);
+      const worst = activeList.reduce((a, b) => (b.chosen <= a.chosen ? b : a), activeList[0]);
       const total = worst.chosen + mod;
-      const detail = list.length > 1
-        ? `Menor de ${list.map((d) => d.chosen).join(', ')} → ${worst.chosen}`
+      const detail = activeList.length > 1
+        ? `Menor de ${activeList.map((d) => d.chosen).join(', ')} → ${worst.chosen}`
         : `Natural: ${worst.chosen}`;
       return applyOutcome({ headline: String(total), detail, total }, worst);
     }
 
     // 'sum' (default)
-    const sum = list.reduce((acc, r) => acc + r.chosen, 0);
+    const sum = activeList.reduce((acc, r) => acc + r.chosen, 0);
     const total = sum + mod;
-    const allFudge = list.every((d) => d.kind === 'fudge');
+    const allFudge = activeList.every((d) => d.kind === 'fudge');
     if (allFudge) {
-      const faces = list.map((d) => (d.chosen === 1 ? '+' : d.chosen === -1 ? '−' : '◯')).join(' ');
+      const faces = activeList.map((d) => (d.chosen === 1 ? '+' : d.chosen === -1 ? '−' : '◯')).join(' ');
       return {
         headline: total > 0 ? `+${total}` : String(total),
-        detail: `${list.length}dF [${faces}]`,
+        detail: `${activeList.length}dF [${faces}]`,
         total,
         isCrit: false,
         isFumble: false
       };
     }
-    const allCoins = list.every((d) => d.kind === 'coin' || d.sides === 2);
+    const allCoins = activeList.every((d) => d.kind === 'coin' || d.sides === 2);
     if (allCoins) {
       const isHeadsVal = (v) => Number(v) === 2;
       const coinLbl = (v) => (isHeadsVal(v) ? '★ Cara (2)' : '✕ Cruz (1)');
-      const headsCount = list.filter((d) => isHeadsVal(d.chosen)).length;
-      const tailsCount = list.length - headsCount;
+      const headsCount = activeList.filter((d) => isHeadsVal(d.chosen)).length;
+      const tailsCount = activeList.length - headsCount;
       return {
         headline: single
           ? `${isHeadsVal(single.chosen) ? '★ Cara' : '✕ Cruz'} · ${total}`
           : `${headsCount}★ · ${tailsCount}✕${mod !== 0 ? ` · ${total}` : ''}`,
-        detail: list.length > 1 ? list.map((d) => coinLbl(d.chosen)).join(' + ') : coinLbl(list[0].chosen),
+        detail: activeList.length > 1 ? activeList.map((d) => coinLbl(d.chosen)).join(' + ') : coinLbl(activeList[0].chosen),
         total,
         isCrit: false,
         isFumble: false
       };
     }
-    const allCards = list.every((d) => d.kind === 'card' && d.card);
+    const allCards = activeList.every((d) => d.kind === 'card' && d.card);
     if (allCards) {
-      const bestCardScore = list.reduce((best, d) => Math.max(best, Number(d.chosen) || 0), 0);
+      const bestCardScore = activeList.reduce((best, d) => Math.max(best, Number(d.chosen) || 0), 0);
       return {
-        headline: list.map((d) => d.card.label).join(' · '),
-        detail: list.length > 1 ? `Cartas: ${list.map((d) => d.card.label).join(', ')}` : `Carta: ${list[0].card.label}`,
+        headline: activeList.map((d) => d.card.label).join(' · '),
+        detail: activeList.length > 1 ? `Cartas: ${activeList.map((d) => d.card.label).join(', ')}` : `Carta: ${activeList[0].card.label}`,
         total: bestCardScore,
-        isCrit: list.some((d) => d.card.isJoker),
+        isCrit: activeList.some((d) => d.card.isJoker),
         isFumble: false
       };
     }
-    const sumDetail = list.length > 1
-      ? `Dados: ${list.map((d) => d.chosen).join(' + ')}`
-      : `Natural: ${list[0].chosen}`;
+    const sumDetail = activeList.length > 1
+      ? `Dados: ${activeList.map((d) => d.chosen).join(' + ')}`
+      : `Natural: ${activeList[0].chosen}`;
     return applyOutcome({ headline: String(total), detail: sumDetail, total }, single);
   },
 
@@ -368,7 +377,7 @@ export const DiceFormulaServiceMethods = {
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
         .replace(/@([a-z0-9_]+)/gi, (_, k) => dieVars[k] ?? String(vars[k] ?? 0))
-    ).replace(/\(([\d+\-*/.\s]+)\)\s*(d\d+|df|moneda|carta|baraja|card)\b/gi, (_, expr, die) => {
+    ).replace(/\(([\d+\-*/.\s]+)\)\s*(d\d+(?:![0-9]*|kh\d*|kl\d*)*|df|moneda|carta|baraja|card)(?![a-z0-9_])/gi, (_, expr, die) => {
       const n = Math.max(0, Math.floor(this.evaluateArithmetic(expr)));
       return `${n}${die}`;
     });
@@ -428,19 +437,14 @@ export const DiceFormulaServiceMethods = {
       }
       return `(${subtotal})`;
     });
-    const withRolledDice = withFudgeDice.replace(/(\d*)d(\d+)/gi, (_, cntRaw, sidesRaw) => {
-      const sides = Math.min(100, Math.max(2, Number(sidesRaw) || 20));
-      const cost = sides === 100 ? 2 : 1;
+    const rng = typeof opts.rng === 'function' ? opts.rng : Math.random;
+    const withRolledDice = withFudgeDice.replace(DICE_TERM_RE, (_, cntRaw, sidesRaw, modStr) => {
+      const term = parseDiceTerm(cntRaw, sidesRaw, modStr);
       const remainingSlots = Math.max(0, 20 - physicalDiceCount);
-      const count = Math.min(Math.floor(remainingSlots / cost), Math.max(1, Number(cntRaw) || 1));
-      let subtotal = 0;
-      for (let i = 0; i < count; i += 1) {
-        const chosen = Math.floor(Math.random() * sides) + 1;
-        subtotal += chosen;
-        physicalDiceCount += cost;
-        diceResults.push({ sides, chosen, colorHex: style.bodyColor });
-      }
-      return String(subtotal);
+      const evalRes = evaluateDiceTerm(term, { remainingSlots, colorHex: style.bodyColor, rng });
+      diceResults.push(...evalRes.dice);
+      physicalDiceCount += evalRes.physicalUsed;
+      return String(evalRes.subtotal);
     });
 
     const effMode = opts.resultMode && opts.resultMode !== 'inherit'
@@ -457,26 +461,37 @@ export const DiceFormulaServiceMethods = {
     if (diceResults.length > 0) {
       const allCards = diceResults.every((d) => d.kind === 'card');
       const isDeckRoll = diceResults.some((d) => d.kind === 'card');
-      const diceSum = diceResults.reduce((acc, d) => acc + d.chosen, 0);
+      const diceSum = diceResults.reduce((acc, d) => acc + (d.dropped ? 0 : d.chosen), 0);
       const flatMod = allCards
         ? activeTrayMod
         : effMode === 'sum'
           ? total - diceSum
-          : this.evaluateArithmetic(resolved.replace(/(\d*)(?:carta|baraja|card|moneda|df|d\d+)\b/gi, '0')) + activeTrayMod;
-      const summary = this.computeRollSummary(diceResults, flatMod, effMode, effThr, { target: opts.target });
+          : this.evaluateArithmetic(
+              resolved.replace(/(\d*)(?:carta|baraja|card|moneda|df|d\d+(?:![0-9]*|kh\d*|kl\d*)*)(?![a-z0-9_])/gi, '0')
+            ) + activeTrayMod;
+      const critThr = Number(opts.critThreshold) > 0 ? Math.round(Number(opts.critThreshold)) : 0;
+      const fumbleThr = Number(opts.fumbleThreshold) > 0 ? Math.round(Number(opts.fumbleThreshold)) : 0;
+      const summary = this.computeRollSummary(diceResults, flatMod, effMode, effThr, {
+        target: opts.target,
+        critThreshold: critThr,
+        fumbleThreshold: fumbleThr
+      });
       total = summary.total;
       if (opts.silent) {
         return { total, headline: summary.headline, isDeckRoll, dice: diceResults };
       }
       const extraLabel = extra.usedSides.length > 0 ? ` + ${this.formatHandFormula(extra.usedSides)}` : '';
+      const firstKeptDie = diceResults.find((d) => !d.dropped) || diceResults[0];
       const roll = this.recordRoll({
-        sides: diceResults[0].sides,
-        chosen: diceResults[0].chosen,
+        sides: firstKeptDie.sides,
+        chosen: firstKeptDie.chosen,
         mod: flatMod,
         total: summary.total,
         resultMode: effMode,
         successThreshold: effThr,
         target: opts.target,
+        ...(critThr > 0 ? { critThreshold: critThr } : {}),
+        ...(fumbleThr > 0 ? { fumbleThreshold: fumbleThr } : {}),
         isCrit: summary.isCrit,
         isFumble: summary.isFumble,
         label: `${label || formulaStr}${extraLabel}`,
@@ -519,7 +534,7 @@ export const DiceFormulaServiceMethods = {
     if (/^-?\d+$/.test(raw)) {
       return { value: Math.max(min, Math.min(max, Number(raw))), formula: '', rolled: false };
     }
-    const hasDice = /\b\d*(?:d\d+|df|moneda|carta|baraja|card)\b/i.test(raw);
+    const hasDice = /\b\d*(?:d\d+(?:![0-9]*|kh\d*|kl\d*)*|df|moneda|carta|baraja|card)(?![a-z0-9_])/i.test(raw);
     const res = this.rollFormula(raw, tok, label, message, {
       resultMode: 'sum',
       ignoreTray: true,

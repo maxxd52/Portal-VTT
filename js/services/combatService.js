@@ -2,8 +2,9 @@
    COMBAT SERVICE: INICIATIVA INTERACTIVA, AGRUPACIÓN DE SECUNDARIOS Y TURNOS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224c2';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261224c2';
+import { Selector } from '../core/selector.js?v=20261227a1';
+import { tickTokenConditionsOnRoundAdvance } from '../utils/conditionMetaModel.js?v=20261227a1';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261227a1';
 
 const createSingleCombatEntry = (t) => ({
   id: t.id,
@@ -36,9 +37,17 @@ const pickEntryFocusTokenId = (entry, tokensById) => {
 };
 
 export const CombatServiceMethods = {
+  getSystemInitiativeMode() {
+    const mode = String(this.state.systemConfig?.initiativeMode || '').trim();
+    return mode === 'cards' || mode === 'popcorn' ? mode : 'numeric';
+  },
+
   getSystemInitiativeFormula() {
     const cfg = this.state.systemConfig || {};
     const f = String(cfg.initiativeFormula ?? '').trim();
+    if (this.getSystemInitiativeMode() === 'cards') {
+      return /(?:carta|baraja|card)/i.test(f) ? f : '1carta';
+    }
     if (f) return f;
     return cfg.preset === 'free' ? '1d20+@agi' : '1d20+@des';
   },
@@ -133,11 +142,44 @@ export const CombatServiceMethods = {
     return res;
   },
 
+  redealCombatCards({ silent = false } = {}) {
+    if (!this.isHostNetwork()) return false;
+    const c = this.state.combat;
+    if (!c || !c.active || !Array.isArray(c.order)) return false;
+    const tokensById = new Map((this.state.tokens || []).map((t) => [t.id, t]));
+    if (c.order.some((e) => String(e?.label || '').includes('Joker'))) {
+      this.shuffleDeck?.();
+    }
+    const formula = this.getSystemInitiativeFormula();
+    c.order.forEach((entry) => {
+      if (isEntryDefeatedEnemy(entry, tokensById)) return;
+      const rep = tokensById.get(entry.tokenId) || null;
+      const res = typeof this.rollFormula === 'function'
+        ? this.rollFormula(formula, rep, `${entry.groupName || 'Turno'} · Iniciativa`, '', { silent: true, ignoreTray: true })
+        : { total: 0, isDeckRoll: false, headline: '' };
+      entry.init = Number(res?.total) || 0;
+      entry.pending = false;
+      if (res?.isDeckRoll && res.headline) entry.label = res.headline;
+      else delete entry.label;
+    });
+    c.order = this.sortCombatOrder(c.order);
+    c.turnIndex = 0;
+    const focusId = c.order[0] ? pickEntryFocusTokenId(c.order[0], tokensById) : null;
+    if (focusId) this.state.selectedTokenId = focusId;
+    if (!silent) {
+      this.recordEvent?.('INICIATIVA_CARTAS', `Cartas de iniciativa repartidas (Ronda ${c.round || 1})`, { broadcast: true });
+      this.syncWorldToPeers();
+      this.notify();
+    }
+    return true;
+  },
+
   startCombat() {
     if (!this.isHostNetwork()) return;
     const visibleTokens = (this.state.tokens || []).filter((t) => !t.hidden || this.isHostNetwork());
     const tokensById = new Map(visibleTokens.map((t) => [t.id, t]));
     const cfg = this.state.systemConfig || {};
+    const initMode = this.getSystemInitiativeMode();
     const initGrouping = cfg.initGrouping === 'individual' ? 'individual' : 'group';
     const initNpcMode = cfg.initNpcMode === 'manual' ? 'manual' : 'fast';
     const formula = this.getSystemInitiativeFormula();
@@ -170,7 +212,23 @@ export const CombatServiceMethods = {
       secondaries.forEach((t) => order.push(createSingleCombatEntry(t)));
     }
 
-    if (initNpcMode === 'fast') {
+    if (initMode === 'cards') {
+      order.forEach((entry) => {
+        const rep = tokensById.get(entry.tokenId) || null;
+        const res = typeof this.rollFormula === 'function'
+          ? this.rollFormula(formula, rep, `${entry.groupName} · Iniciativa`, '', { silent: true, ignoreTray: true })
+          : { total: 0, isDeckRoll: false, headline: '' };
+        entry.init = Number(res?.total) || 0;
+        entry.pending = false;
+        if (res?.isDeckRoll && res.headline) entry.label = res.headline;
+      });
+    } else if (initMode === 'popcorn') {
+      order.forEach((entry) => {
+        entry.init = 0;
+        entry.pending = false;
+        entry.acted = false;
+      });
+    } else if (initNpcMode === 'fast') {
       order.forEach((entry) => {
         const rep = tokensById.get(entry.tokenId);
         if (!rep || rep.isAlly !== false) return;
@@ -183,11 +241,12 @@ export const CombatServiceMethods = {
       });
     }
 
-    const sortedOrder = this.sortCombatOrder(order);
+    const sortedOrder = initMode === 'popcorn' ? order : this.sortCombatOrder(order);
     this.state.combat = {
       active: true,
       round: 1,
       turnIndex: 0,
+      ...(initMode !== 'numeric' ? { mode: initMode } : {}),
       order: sortedOrder
     };
     if (sortedOrder[0] && !sortedOrder[0].pending && this.isHostNetwork()) {
@@ -195,7 +254,7 @@ export const CombatServiceMethods = {
     }
 
     this.state.pendingRollRequests = (this.state.pendingRollRequests || []).filter((q) => !q.isInitiative);
-    const pendingEntries = sortedOrder.filter((e) => e.pending);
+    const pendingEntries = initMode === 'numeric' ? sortedOrder.filter((e) => e.pending) : [];
     if (pendingEntries.length > 0) {
       this.requestCombatInitiatives(pendingEntries, formula);
     }
@@ -227,9 +286,37 @@ export const CombatServiceMethods = {
     const step = delta < 0 ? -1 : 1;
     const tokensById = new Map((this.state.tokens || []).map((t) => [t.id, t]));
     const startIdx = c.turnIndex >= 0 && c.turnIndex < len ? c.turnIndex : (step > 0 ? -1 : 0);
+    const prevRound = Math.max(1, Math.trunc(Number(c.round) || 1));
+
+    if (c.mode === 'popcorn' && step > 0) {
+      if (startIdx >= 0 && c.order[startIdx]) {
+        c.order[startIdx].acted = true;
+      }
+      const nextUnacted = c.order.findIndex((e) => !e.acted && !isEntryDefeatedEnemy(e, tokensById));
+      let redrawFog = false;
+      if (nextUnacted >= 0) {
+        c.turnIndex = nextUnacted;
+      } else {
+        c.round = prevRound + 1;
+        c.order.forEach((e) => { e.acted = false; });
+        const firstAlive = c.order.findIndex((e) => !isEntryDefeatedEnemy(e, tokensById));
+        c.turnIndex = firstAlive >= 0 ? firstAlive : 0;
+        const tickRes = tickTokenConditionsOnRoundAdvance(this.state.tokens, 1);
+        if (tickRes.expired.length > 0) {
+          redrawFog = tickRes.expired.some((e) => e.condKey === 'blinded');
+          const names = tickRes.expired.map((e) => `${e.tokenName}: ${e.condKey}`).join(', ');
+          this.recordEvent?.('ESTADO_EXPIRADO', `Estados expirados (Ronda ${c.round}): ${names}`, { broadcast: true });
+        }
+      }
+      const focusId = pickEntryFocusTokenId(c.order[c.turnIndex], tokensById);
+      if (focusId) this.state.selectedTokenId = focusId;
+      this.syncWorldToPeers();
+      this.notify({ redrawFog });
+      return;
+    }
 
     let idx = startIdx;
-    let round = Math.max(1, Math.trunc(Number(c.round) || 1));
+    let round = prevRound;
     let found = false;
 
     for (let tried = 0; tried < len; tried++) {
@@ -261,11 +348,24 @@ export const CombatServiceMethods = {
 
     c.turnIndex = idx;
     c.round = round;
-    const activeEntry = c.order[idx];
+    let redrawFog = false;
+    if (step > 0 && round > prevRound) {
+      const tickRes = tickTokenConditionsOnRoundAdvance(this.state.tokens, round - prevRound);
+      if (tickRes.expired.length > 0) {
+        redrawFog = tickRes.expired.some((e) => e.condKey === 'blinded');
+        const names = tickRes.expired.map((e) => `${e.tokenName}: ${e.condKey}`).join(', ');
+        this.recordEvent?.('ESTADO_EXPIRADO', `Estados expirados (Ronda ${round}): ${names}`, { broadcast: true });
+      }
+      if (c.mode === 'cards') {
+        this.redealCombatCards({ silent: true });
+        this.recordEvent?.('INICIATIVA_CARTAS', `Nuevas cartas de iniciativa (Ronda ${c.round})`, { broadcast: true });
+      }
+    }
+    const activeEntry = c.order[c.turnIndex];
     const focusId = pickEntryFocusTokenId(activeEntry, tokensById);
     if (focusId) this.state.selectedTokenId = focusId;
     this.syncWorldToPeers();
-    this.notify();
+    this.notify({ redrawFog });
   },
 
   nextCombatTurn() {
@@ -282,6 +382,12 @@ export const CombatServiceMethods = {
     if (!c || !c.active || !Array.isArray(c.order) || !c.order.length) return;
     const idx = c.order.findIndex((o) => o.id === entryId || o.tokenId === entryId);
     if (idx < 0) return;
+    if (c.mode === 'popcorn') {
+      if (c.turnIndex >= 0 && c.turnIndex !== idx && c.order[c.turnIndex]) {
+        c.order[c.turnIndex].acted = true;
+      }
+      c.order[idx].acted = false;
+    }
     c.turnIndex = idx;
     const tokensById = new Map((this.state.tokens || []).map((t) => [t.id, t]));
     const focusId = pickEntryFocusTokenId(c.order[idx], tokensById);
@@ -339,20 +445,27 @@ export const CombatServiceMethods = {
     if (already) return already;
 
     const entry = createSingleCombatEntry(tok);
-    if (opts.init !== undefined && opts.init !== null && opts.init !== '') {
-      entry.init = Number(opts.init) || 0;
+    if (c.mode === 'popcorn') {
+      entry.init = 0;
       entry.pending = false;
-    } else if (opts.roll) {
-      const formula = this.getSystemInitiativeFormula();
-      const res = typeof this.rollFormula === 'function'
-        ? this.rollFormula(formula, tok, `${tok.name} · Iniciativa`, '', { silent: Boolean(opts.silent) })
-        : { total: Math.floor(Math.random() * 20) + 1 + (Number(tok.stats?.dex) || 0), isDeckRoll: false, headline: '' };
-      entry.init = Number(res?.total) || 0;
-      entry.pending = false;
-      if (res?.isDeckRoll && res.headline) entry.label = res.headline;
+      entry.acted = false;
+      c.order.push(entry);
+    } else {
+      if (opts.init !== undefined && opts.init !== null && opts.init !== '') {
+        entry.init = Number(opts.init) || 0;
+        entry.pending = false;
+      } else if (opts.roll) {
+        const formula = this.getSystemInitiativeFormula();
+        const res = typeof this.rollFormula === 'function'
+          ? this.rollFormula(formula, tok, `${tok.name} · Iniciativa`, '', { silent: Boolean(opts.silent) })
+          : { total: Math.floor(Math.random() * 20) + 1 + (Number(tok.stats?.dex) || 0), isDeckRoll: false, headline: '' };
+        entry.init = Number(res?.total) || 0;
+        entry.pending = false;
+        if (res?.isDeckRoll && res.headline) entry.label = res.headline;
+      }
+      c.order.push(entry);
+      this.sortCombatOrderPreservingTurn(c);
     }
-    c.order.push(entry);
-    this.sortCombatOrderPreservingTurn(c);
     this.syncWorldToPeers();
     this.notify();
     return entry;

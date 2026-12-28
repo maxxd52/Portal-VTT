@@ -2,10 +2,11 @@
    ITEM CREATOR VIEW: CREADOR MODULAR DE COMPLEMENTOS EN 3 BLOQUES
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224c2';
-import { Service } from '../core/service.js?v=20261224c2';
-import { buildSequenceFlowSummary } from '../utils/sequenceSummaryModel.js?v=20261224c2';
-import { normalizeTagList } from '../utils/rollAlertsModel.js?v=20261224c2';
+import { Selector } from '../core/selector.js?v=20261227a1';
+import { Service } from '../core/service.js?v=20261227a1';
+import { buildSequenceFlowSummary } from '../utils/sequenceSummaryModel.js?v=20261227a1';
+import { normalizeTagList } from '../utils/rollAlertsModel.js?v=20261227a1';
+import { buildStarterBlocksForTemplate } from '../utils/sheetSchemaSelector.js?v=20261227a1';
 
 const CREATOR_ICONS = {
   passive: '<svg class="w-3 h-3 opacity-80 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.2 8.7-7 10-3.8-1.3-7-5-7-10V6l7-3z"/></svg>',
@@ -31,20 +32,33 @@ export const ItemCreatorViewMethods = {
         this.renderCreatorBlocks();
       });
     }
-    if (!this.els.itemBlockPalette) return;
-    this.els.itemBlockPalette.querySelectorAll('[data-add-block]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this.addCreatorBlock(btn.dataset.addBlock);
-      });
+    this.els.selCustomItemKind?.addEventListener('change', () => {
+      if (!this.editingCompendiumKey && !this.editingTokenItem && this.creatorBlocks.length === 0) this.applyStarterTemplateForKind(this.els.selCustomItemKind.value, { onlyIfEmpty: true });
     });
+    this.els.inpCustomItemTags?.addEventListener('input', () => this.syncTagSuggestionsUi?.());
+    if (!this.els.itemBlockPalette) return;
+    this.els.itemBlockPalette.querySelectorAll('[data-add-block]').forEach((btn) => btn.addEventListener('click', () => this.addCreatorBlock(btn.dataset.addBlock)));
   },
 
-  resetItemCreatorBlocks() {
+  applyStarterTemplateForKind(kind, { onlyIfEmpty = true } = {}) {
+    const tpl = Selector.getItemTypeDef(Service.state, kind)?.starterTemplate || 'none';
+    if (tpl === 'none' || (onlyIfEmpty && Array.isArray(this.creatorBlocks) && this.creatorBlocks.length > 0)) return false;
+    const blocks = buildStarterBlocksForTemplate(tpl, { stats: Selector.getSheetStatsDef(Service.state), statuses: Selector.getSystemStatuses(Service.state) });
+    if (!blocks.length) return false;
+    this.creatorBlocks = blocks;
+    this.renderCreatorBlocks();
+    return true;
+  },
+
+  resetItemCreatorBlocks({ applyTemplate = false } = {}) {
     this.creatorBlocks = [];
     this.activeFormulaHelperKey = null;
     this.activeAdvBlockIdx = null;
     if (this.els.inpCustomItemMsg) this.els.inpCustomItemMsg.value = '';
     if (this.els.inpCustomItemTags) this.els.inpCustomItemTags.value = '';
+    if (applyTemplate && this.els?.selCustomItemKind?.value) {
+      this.applyStarterTemplateForKind(this.els.selCustomItemKind.value, { onlyIfEmpty: true });
+    }
     this.renderMaxUsesFormulaHelper();
     this.renderCreatorBlocks();
   },
@@ -87,37 +101,18 @@ export const ItemCreatorViewMethods = {
         firstSelfRoll.isDamage = false;
       }
       this.creatorBlocks.push({
-        type: 'roll',
-        rollKind: 'self',
-        label: hasSelfRoll ? 'Daño' : 'Ataque',
-        formula: hasSelfRoll ? '1d8' : `1d20+@${stats[0]?.alias || firstStat}`,
-        statKey: stats[1]?.key || firstStat,
-        dc: 13,
-        resultMode: 'inherit',
-        successThreshold: 6,
-        message: '',
-        allowHpAction: true,
-        isHeal: false
+        type: 'roll', rollKind: 'self', label: hasSelfRoll ? 'Daño' : 'Ataque',
+        formula: hasSelfRoll ? '1d8' : `1d20+@${stats[0]?.alias || firstStat}`, statKey: stats[1]?.key || firstStat,
+        dc: 13, resultMode: 'inherit', successThreshold: 6, message: '', allowHpAction: true, isHeal: false
       });
     } else if (type === 'targets' || type === 'area') {
-      this.creatorBlocks.push({
-        type: 'targets',
-        label: 'Objetivos',
-        shape: 'targets',
-        maxTargets: 1,
-        radiusCells: 2,
-        message: ''
-      });
+      this.creatorBlocks.push({ type: 'targets', label: 'Objetivos', shape: 'targets', maxTargets: 1, radiusCells: 2, message: '' });
     } else if (type === 'modify' || type === 'apply_hp' || type === 'passive') {
       const firstCond = Selector.getSystemStatuses(Service.state)[0]?.key || 'confused';
       this.creatorBlocks.push({
-        type: 'modify',
-        label: type === 'passive' ? 'Pasivo' : 'Modificar',
-        effectMode: type === 'passive' ? 'passive' : 'damage',
-        targetScope: 'targets',
-        resourceKey: 'hp',
-        amount: 0,
-        conditionKey: firstCond, passiveMode: 'stat', passiveScope: 'all', passiveNote: '', passiveBonusFormula: '', passiveTarget: 'ac', passiveValue: 1, message: ''
+        type: 'modify', label: type === 'passive' ? 'Pasivo' : 'Modificar', effectMode: type === 'passive' ? 'passive' : 'damage',
+        targetScope: 'targets', resourceKey: 'hp', amount: 0, conditionKey: firstCond, passiveMode: 'stat', passiveScope: 'all',
+        passiveNote: '', passiveBonusFormula: '', passiveTarget: 'ac', passiveValue: 1, message: ''
       });
     }
     this.renderCreatorBlocks();
@@ -226,7 +221,7 @@ export const ItemCreatorViewMethods = {
           ? `<div class="flex flex-col gap-1.5">
               <div class="grid grid-cols-2 gap-1">
                 <div class="flex flex-col gap-0.5"><label for="ic-pscope-${idx}" class="text-[9.5px] font-semibold opacity-70">Cuándo</label><select id="ic-pscope-${idx}" data-b-pscope="${idx}" class="portal-input px-1.5 py-0.5 text-[10px] font-semibold w-full cursor-pointer">${alertScopeOptions.map((o) => `<option value="${esc(o.key)}" ${pScope === o.key ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select></div>
-                <div class="flex flex-col gap-0.5"><label for="ic-ptags-${idx}" class="text-[9.5px] font-semibold opacity-70">Etiquetas (AND)</label><input id="ic-ptags-${idx}" type="text" data-b-ptags="${idx}" value="${esc(Array.isArray(s.passiveRequireTags) ? s.passiveRequireTags.join(', ') : (s.passiveRequireTags || ''))}" placeholder="arma, melee..." class="portal-input px-1.5 py-0.5 text-[10px] w-full" /></div>
+                <div class="flex flex-col gap-0.5"><label for="ic-ptags-${idx}" class="text-[9.5px] font-semibold opacity-70">Etiquetas (AND)</label><input id="ic-ptags-${idx}" type="text" list="portalTagSuggestionsList" data-b-ptags="${idx}" value="${esc(Array.isArray(s.passiveRequireTags) ? s.passiveRequireTags.join(', ') : (s.passiveRequireTags || ''))}" placeholder="arma, melee..." class="portal-input px-1.5 py-0.5 text-[10px] w-full" /></div>
               </div>
               <div class="flex items-end gap-1">
                 <div class="flex-1 min-w-0 flex flex-col gap-0.5"><label for="ic-pnote-${idx}" class="text-[9.5px] font-semibold opacity-70">Recordatorio</label><input id="ic-pnote-${idx}" type="text" data-b-pnote="${idx}" value="${esc(s.passiveNote || '')}" placeholder="Ej. Ventaja vs veneno / Si hay aliado..." class="portal-input w-full px-2 py-1 text-[10.5px]" /></div>
@@ -263,7 +258,7 @@ export const ItemCreatorViewMethods = {
             <button type="button" data-b-del="${idx}" aria-label="Quitar" class="portal-btn w-5 h-5 p-0 rounded-full hover:bg-rose-500/20 text-rose-400 flex items-center justify-center" title="Quitar">${CREATOR_ICONS.close}</button>
           </div>`;
 
-        const stepNoteInput = `<input type="text" data-b-msg="${idx}" value="${esc(s.message)}" placeholder="Nota de este paso (opcional)..." class="portal-input px-2 py-0.5 text-[10px] opacity-85" /><input type="text" data-b-stags="${idx}" value="${esc(Array.isArray(s.tags) ? s.tags.join(', ') : (s.tags || ''))}" placeholder="Etiquetas del paso (ej. fuego, sutil)..." class="portal-input px-2 py-0.5 text-[10px] opacity-85" />`;
+        const stepNoteInput = `<input type="text" data-b-msg="${idx}" value="${esc(s.message)}" placeholder="Nota de este paso (opcional)..." class="portal-input px-2 py-0.5 text-[10px] opacity-85" /><input type="text" list="portalTagSuggestionsList" data-b-stags="${idx}" value="${esc(Array.isArray(s.tags) ? s.tags.join(', ') : (s.tags || ''))}" placeholder="Etiquetas del paso (ej. fuego, sutil)..." class="portal-input px-2 py-0.5 text-[10px] opacity-85" />`;
 
         if (s.type === 'roll') {
           const isRequest = s.rollKind === 'request';
@@ -277,7 +272,7 @@ export const ItemCreatorViewMethods = {
             </div>`;
           const rMode = s.resultMode || 'inherit';
           const feedsModify = s.isDamage !== false && s.allowHpAction !== false;
-          const hasCustomAdv = Boolean(String(s.message || '').trim() || (!isRequest && !isOpposed && !feedsModify) || (isRequest ? String(s.formula || '').trim() : rMode !== 'inherit') || (isOpposed && (s.opposedStatKey || String(s.opposedFormula || '').trim())));
+          const hasCustomAdv = Boolean(String(s.message || '').trim() || Number(s.critThreshold) > 0 || Number(s.fumbleThreshold) > 0 || (!isRequest && !isOpposed && !feedsModify) || (isRequest ? String(s.formula || '').trim() : rMode !== 'inherit') || (isOpposed && (s.opposedStatKey || String(s.opposedFormula || '').trim())));
 
           let row2Html = '';
           if (isRequest) {
@@ -357,6 +352,7 @@ export const ItemCreatorViewMethods = {
               <div class="pt-1.5 border-t flex flex-col gap-1.5" style="border-color: var(--hairline);">
                 <input type="text" data-b-label="${idx}" value="${esc(s.label)}" placeholder="${isRequest ? 'Etiqueta (ej. Salvación de DES)' : 'Etiqueta (ej. Ataque)'}" class="portal-input px-2 py-0.5 text-[10px]" />
                 ${midAdv}
+                ${!isRequest ? (this.renderRollCritInputsHtml?.(idx, s) || '') : ''}
                 ${oppAdv}
                 ${feedsCheckbox}
                 ${stepNoteInput}
@@ -515,6 +511,7 @@ export const ItemCreatorViewMethods = {
     section.classList.toggle('flex', hasBlocks);
 
     this.bindCreatorBlockInputs(box, stats);
+    this.syncTagSuggestionsUi?.();
   },
 
   bindCreatorBlockInputs(box, stats) {
@@ -544,6 +541,8 @@ export const ItemCreatorViewMethods = {
     on('[data-b-rmode]', 'change', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bRmode)]; if (blk) { blk.resultMode = el.value; this.renderCreatorBlocks(); } });
     on('[data-b-feeds]', 'change', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bFeeds)]; if (blk) { blk.allowHpAction = Boolean(el.checked); blk.isDamage = Boolean(el.checked); } });
     on('[data-b-thr]', 'change', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bThr)]; if (blk) blk.successThreshold = Math.max(1, Math.min(100, Math.round(Number(el.value) || 6))); });
+    on('[data-b-crit]', 'change', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bCrit)]; if (blk) blk.critThreshold = Math.max(0, Math.min(100, Math.round(Number(el.value) || 0))); });
+    on('[data-b-fumble]', 'change', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bFumble)]; if (blk) blk.fumbleThreshold = Math.max(0, Math.min(100, Math.round(Number(el.value) || 0))); });
     on('[data-b-stat]', 'change', (el) => {
       const idx = Number(el.dataset.bStat);
       const blk = this.creatorBlocks[idx];

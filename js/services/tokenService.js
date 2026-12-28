@@ -2,16 +2,17 @@
    TOKEN SERVICE: FICHAS, INVENTARIO, STATS, HABILIDADES Y VISIBILIDAD
    ========================================================================== */
 
-import { COMPENDIUM_ITEMS } from '../data/compendium.js?v=20261224c2';
+import { COMPENDIUM_ITEMS } from '../data/compendium.js?v=20261227a1';
 import { DriveUrlHelper } from '../utils/driveUrlHelper.js';
-import { Selector } from '../core/selector.js?v=20261224c2';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261224c2';
+import { Selector } from '../core/selector.js?v=20261227a1';
+import { clampConditionCounter } from '../utils/conditionMetaModel.js?v=20261227a1';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261227a1';
 import {
   DEFAULT_DARKVISION_METERS,
   formatDistance,
   legacyLightPxToMeters,
   resolveTokenDarkvisionMeters
-} from '../utils/lightingModel.js?v=20261224c2';
+} from '../utils/lightingModel.js?v=20261227a1';
 import {
   buildActorTemplateFromToken,
   clampTokenSize,
@@ -20,8 +21,8 @@ import {
   normalizeTemplateStats,
   resolveNextInstanceName,
   resolveStarterItemsInventory
-} from '../utils/tokenTemplateSync.js?v=20261224c2';
-import { resolveMovementAgainstWalls } from '../utils/wallGeometry.js?v=20261224c2';
+} from '../utils/tokenTemplateSync.js?v=20261227a1';
+import { resolveMovementAgainstWalls } from '../utils/wallGeometry.js?v=20261227a1';
 
 export const TokenServiceMethods = {
   selectToken(tokenId, openSheet = true) {
@@ -181,6 +182,10 @@ export const TokenServiceMethods = {
       if (!Array.isArray(tok.conditions)) tok.conditions = [];
       if (allHave) {
         tok.conditions = tok.conditions.filter((c) => c !== condKey);
+        if (tok.conditionMeta && tok.conditionMeta[condKey]) {
+          delete tok.conditionMeta[condKey];
+          if (Object.keys(tok.conditionMeta).length === 0) delete tok.conditionMeta;
+        }
       } else if (!tok.conditions.includes(condKey)) {
         tok.conditions.push(condKey);
       }
@@ -475,10 +480,46 @@ export const TokenServiceMethods = {
     if (!Array.isArray(tok.conditions)) tok.conditions = [];
     if (tok.conditions.includes(condKey)) {
       tok.conditions = tok.conditions.filter((c) => c !== condKey);
+      if (tok.conditionMeta && tok.conditionMeta[condKey]) {
+        delete tok.conditionMeta[condKey];
+        if (Object.keys(tok.conditionMeta).length === 0) delete tok.conditionMeta;
+      }
     } else {
       tok.conditions.push(condKey);
     }
     this.notify();
+  },
+
+  setTokenConditionMeta(tokenId, condKey, patch = {}) {
+    const tok = (this.state.tokens || []).find((t) => t.id === tokenId);
+    if (!tok || !condKey) return null;
+    if (!Array.isArray(tok.conditions)) tok.conditions = [];
+    if (!tok.conditions.includes(condKey)) tok.conditions.push(condKey);
+    const cur = (tok.conditionMeta && tok.conditionMeta[condKey]) || {};
+    const rounds = patch.rounds !== undefined ? clampConditionCounter(patch.rounds) : clampConditionCounter(cur.rounds);
+    const stacks = patch.stacks !== undefined ? clampConditionCounter(patch.stacks) : clampConditionCounter(cur.stacks);
+    if (!tok.conditionMeta || typeof tok.conditionMeta !== 'object') tok.conditionMeta = {};
+    if (rounds > 0 || stacks > 0) {
+      tok.conditionMeta[condKey] = {
+        ...(rounds > 0 ? { rounds } : {}),
+        ...(stacks > 0 ? { stacks } : {})
+      };
+    } else {
+      delete tok.conditionMeta[condKey];
+      if (Object.keys(tok.conditionMeta).length === 0) delete tok.conditionMeta;
+    }
+    this.syncWorldToPeers?.();
+    this.notify();
+    return tok.conditionMeta?.[condKey] || null;
+  },
+
+  adjustTokenConditionMeta(tokenId, condKey, field, delta) {
+    if (field !== 'rounds' && field !== 'stacks') return null;
+    const tok = (this.state.tokens || []).find((t) => t.id === tokenId);
+    if (!tok || !condKey) return null;
+    const cur = clampConditionCounter(tok.conditionMeta?.[condKey]?.[field]);
+    const next = clampConditionCounter(cur + Math.trunc(Number(delta) || 0));
+    return this.setTokenConditionMeta(tokenId, condKey, { [field]: next });
   },
 
   adjustTokenHp(tokenId, delta) {

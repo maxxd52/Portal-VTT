@@ -2,10 +2,11 @@
    GM SCREEN SERVICE: ESTADO PRIVADO DEL NARRADOR, PINES Y HERRAMIENTAS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224c2';
-import { createDefaultGmScreen, GM_WIDGET_TYPES } from '../data/gmScreenPresets.js?v=20261224c2';
-import { BrowserVault } from './browserVault.js?v=20261224c2';
-import { RealtimeBridge } from './realtimeBridge.js?v=20261224c2';
+import { Selector } from '../core/selector.js?v=20261227a1';
+import { createDefaultGmScreen, GM_WIDGET_TYPES } from '../data/gmScreenPresets.js?v=20261227a1';
+import { resolveRollTableOutcome } from '../utils/rollTableModel.js?v=20261227a1';
+import { BrowserVault } from './browserVault.js?v=20261227a1';
+import { RealtimeBridge } from './realtimeBridge.js?v=20261227a1';
 
 const makeGmId = (prefix) =>
   `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -269,7 +270,7 @@ export const GmScreenServiceMethods = {
     return true;
   },
 
-  addGmTable(title = '', entries = []) {
+  addGmTable(title = '', entries = [], formula = '') {
     if (this.state.role !== 'gm') return null;
     const gm = this.ensureGmScreenInitialized(true);
     const cleanTitle = String(title || '').trim() || 'Tabla aleatoria';
@@ -278,6 +279,7 @@ export const GmScreenServiceMethods = {
     const created = {
       id: makeGmId('tbl'),
       title: cleanTitle,
+      formula: String(formula || '').trim(),
       entries: cleanEntries,
       lastRoll: null
     };
@@ -292,6 +294,7 @@ export const GmScreenServiceMethods = {
     const tbl = gm.tables.find((t) => t.id === tableId);
     if (!tbl) return null;
     if (patch.title !== undefined) tbl.title = String(patch.title || '').trim() || 'Tabla aleatoria';
+    if (patch.formula !== undefined) tbl.formula = String(patch.formula || '').trim();
     if (patch.entries !== undefined) {
       const rawList = Array.isArray(patch.entries) ? patch.entries : String(patch.entries || '').split('\n');
       tbl.entries = rawList.map((e) => String(e || '').trim()).filter(Boolean);
@@ -316,15 +319,19 @@ export const GmScreenServiceMethods = {
     const gm = this.ensureGmScreenInitialized(true);
     const tbl = gm.tables.find((t) => t.id === tableId);
     if (!tbl) return null;
-    const entries = (Array.isArray(tbl.entries) ? tbl.entries : []).map((e) => String(e || '').trim()).filter(Boolean);
-    if (entries.length === 0) {
+    const cleanFormula = String(tbl.formula || '').trim();
+    let rollTotal = null;
+    if (cleanFormula && typeof this.rollFormula === 'function') {
+      const res = this.rollFormula(cleanFormula, null, '', '', { silent: true, ignoreTray: true, rng });
+      if (Number.isFinite(Number(res?.total))) rollTotal = Number(res.total);
+    }
+    const outcome = resolveRollTableOutcome(tbl.entries, { formula: cleanFormula, rollTotal, rng });
+    if (!outcome) {
       tbl.lastRoll = null;
       this.notify();
       return null;
     }
-    const r = Math.min(0.9999999, Math.max(0, Number(rng())));
-    const idx = Math.floor(r * entries.length);
-    tbl.lastRoll = { index: idx + 1, total: entries.length, text: entries[idx] };
+    tbl.lastRoll = outcome;
     this.notify();
     return { tableTitle: tbl.title, ...tbl.lastRoll };
   },
@@ -334,7 +341,11 @@ export const GmScreenServiceMethods = {
     const gm = this.ensureGmScreenInitialized(true);
     const tbl = gm.tables.find((t) => t.id === tableId);
     if (!tbl?.lastRoll?.text) return null;
-    return this.sendChatMessage?.(`🎲 ${tbl.title} (#${tbl.lastRoll.index}/${tbl.lastRoll.total}): ${tbl.lastRoll.text}`, {
+    const last = tbl.lastRoll;
+    const prefix = last.formula || last.rangeLabel
+      ? `${last.formula ? `${last.formula} = ` : ''}${last.rolled}`
+      : `#${last.index}/${last.total}`;
+    return this.sendChatMessage?.(`🎲 ${tbl.title} (${prefix}): ${last.text}`, {
       channel: 'table'
     });
   },

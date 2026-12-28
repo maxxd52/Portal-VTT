@@ -2,10 +2,10 @@
    TOKEN SHEET SERVICE: INVENTORY, PASSIVE BONUSES & SHEET RESOURCES
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224c2';
-import { sanitizeItemPassives } from '../utils/sheetSchemaSelector.js?v=20261224c2';
-import { normalizeTagList } from '../utils/rollAlertsModel.js?v=20261224c2';
-import { normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261224c2';
+import { Selector } from '../core/selector.js?v=20261227a1';
+import { sanitizeItemPassives } from '../utils/sheetSchemaSelector.js?v=20261227a1';
+import { normalizeTagList } from '../utils/rollAlertsModel.js?v=20261227a1';
+import { normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261227a1';
 
 export const TokenSheetServiceMethods = {
   _resolveItemMaxUses(tok, item) {

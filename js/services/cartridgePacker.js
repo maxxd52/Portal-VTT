@@ -2,8 +2,8 @@
    EMPAQUETADOR BINARIO .PORTAL (ZIP + WEBP)
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224c2';
-import { WebPConverter } from '../utils/webpConverter.js?v=20261224c2';
+import { Selector } from '../core/selector.js?v=20261227a1';
+import { WebPConverter } from '../utils/webpConverter.js?v=20261227a1';
 
 function bytesToBase64(bytes) {
   if (typeof Buffer !== 'undefined') {

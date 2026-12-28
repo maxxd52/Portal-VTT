@@ -2,18 +2,18 @@
    COMPENDIUM EVENTS VIEW: FORMULARIOS, PICKERS Y DRAG-AND-DROP DE CARPETAS
    ========================================================================== */
 
-import { Selector } from '../core/selector.js?v=20261224c2';
-import { Service } from '../core/service.js?v=20261224c2';
-import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261224c2';
+import { Selector } from '../core/selector.js?v=20261227a1';
+import { Service } from '../core/service.js?v=20261227a1';
+import { normalizeGridConfig } from '../utils/gridGeometry.js?v=20261227a1';
 import {
   displayValueToMeters,
   normalizeSceneLighting
-} from '../utils/lightingModel.js?v=20261224c2';
-import { clampTokenSize } from '../utils/tokenTemplateSync.js?v=20261224c2';
-import { parseDragSpec } from '../utils/compendiumDragModel.js?v=20261224c2';
-import { isUvttFileName } from '../utils/uvttImporter.js?v=20261224c2';
-import { WebPConverter } from '../utils/webpConverter.js?v=20261224c2';
-import { CompendiumTouchDragViewMethods } from './compendiumTouchDragView.js?v=20261224c2';
+} from '../utils/lightingModel.js?v=20261227a1';
+import { clampTokenSize } from '../utils/tokenTemplateSync.js?v=20261227a1';
+import { parseDragSpec } from '../utils/compendiumDragModel.js?v=20261227a1';
+import { isUvttFileName } from '../utils/uvttImporter.js?v=20261227a1';
+import { WebPConverter } from '../utils/webpConverter.js?v=20261227a1';
+import { CompendiumTouchDragViewMethods } from './compendiumTouchDragView.js?v=20261227a1';
 
 export const CompendiumEventsViewMethods = {
   ...CompendiumTouchDragViewMethods,
@@ -335,7 +335,8 @@ export const CompendiumEventsViewMethods = {
       this.els.btnToggleCustomToken.addEventListener('click', () => {
         const tab = Service.state.compendiumTab || 'actors';
         if (tab === 'items') {
-          this.resetItemCreatorBlocks();
+          this._syncCustomItemKindOptions?.(Service.state);
+          this.resetItemCreatorBlocks({ applyTemplate: true });
           this.selectedItemUsageMode = 'permanent';
           this.syncCustomItemUsageSeg(true);
           openCompendiumForm(this.els.customItemForm, this.els.btnToggleCustomToken, this.els.inpCustomItemName);

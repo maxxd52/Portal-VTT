@@ -2,7 +2,7 @@
    TOOLTIP VIEW: UNIFIED APPLE-STYLE FLOATING TOOLTIP WITH SHORTCUT KEYCAP
    ========================================================================== */
 
-import { computeTooltipPosition, parseTooltipSpec } from '../utils/tooltipModel.js?v=20261224c2';
+import { computeTooltipPosition, parseTooltipSpec } from '../utils/tooltipModel.js?v=20261227a1';
 
 export const TooltipViewMethods = {
   bindUnifiedTooltips() {
