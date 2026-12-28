@@ -181,7 +181,7 @@ export const GmScreenViewMethods = {
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
                           <button type="button" data-gm-spawn-actor="${esc(data.key)}" class="portal-btn portal-subpanel px-2 py-0.5 rounded-full text-[10px] font-semibold" title="Desplegar en el mapa">+</button>
-                          <button type="button" data-gm-unpin="${esc(pin.id)}" class="portal-btn w-5 h-5 p-0 rounded-full opacity-55 hover:opacity-100 text-[10px]" title="Quitar de Pantalla">✕</button>
+                          <button type="button" data-gm-unpin="${esc(pin.id)}" class="portal-btn w-6 h-6 p-0 rounded-full opacity-55 hover:opacity-100 text-[10px]" title="Quitar de Pantalla">✕</button>
                         </div>
                       </div>`;
                   }
@@ -197,7 +197,7 @@ export const GmScreenViewMethods = {
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
                           <button type="button" data-gm-equip-item="${esc(data.key)}" class="portal-btn portal-subpanel px-2 py-0.5 rounded-full text-[10px] font-semibold" title="Equipar en token seleccionado">Equip.</button>
-                          <button type="button" data-gm-unpin="${esc(pin.id)}" class="portal-btn w-5 h-5 p-0 rounded-full opacity-55 hover:opacity-100 text-[10px]" title="Quitar de Pantalla">✕</button>
+                          <button type="button" data-gm-unpin="${esc(pin.id)}" class="portal-btn w-6 h-6 p-0 rounded-full opacity-55 hover:opacity-100 text-[10px]" title="Quitar de Pantalla">✕</button>
                         </div>
                       </div>`;
                   }
@@ -211,7 +211,7 @@ export const GmScreenViewMethods = {
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
                           <button type="button" data-gm-activate-map="${esc(data.key)}" class="portal-btn px-2 py-0.5 rounded-full text-[10px] font-semibold ${isCurrent ? 'portal-btn-accent' : 'portal-subpanel'}">${isCurrent ? 'Activo' : 'Abrir'}</button>
-                          <button type="button" data-gm-unpin="${esc(pin.id)}" class="portal-btn w-5 h-5 p-0 rounded-full opacity-55 hover:opacity-100 text-[10px]" title="Quitar de Pantalla">✕</button>
+                          <button type="button" data-gm-unpin="${esc(pin.id)}" class="portal-btn w-6 h-6 p-0 rounded-full opacity-55 hover:opacity-100 text-[10px]" title="Quitar de Pantalla">✕</button>
                         </div>
                       </div>`;
                   }
@@ -223,7 +223,7 @@ export const GmScreenViewMethods = {
                       </div>
                       <div class="flex items-center gap-1 shrink-0">
                         <button type="button" data-gm-show-handout="${esc(pin.id)}" class="portal-btn portal-subpanel px-2 py-0.5 rounded-full text-[10px] font-semibold">Mostrar</button>
-                        <button type="button" data-gm-unpin="${esc(pin.id)}" class="portal-btn w-5 h-5 p-0 rounded-full opacity-55 hover:opacity-100 text-[10px]" title="Quitar de Pantalla">✕</button>
+                        <button type="button" data-gm-unpin="${esc(pin.id)}" class="portal-btn w-6 h-6 p-0 rounded-full opacity-55 hover:opacity-100 text-[10px]" title="Quitar de Pantalla">✕</button>
                       </div>
                     </div>`;
                 })
@@ -357,12 +357,12 @@ export const GmScreenViewMethods = {
                   </div>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
-                  <button type="button" data-gm-clk-step="${esc(clk.id)}:-1" class="portal-btn portal-subpanel w-5 h-5 p-0 rounded-full text-[11px] font-bold" title="Restar">−</button>
-                  <button type="button" data-gm-clk-step="${esc(clk.id)}:1" class="portal-btn portal-subpanel w-5 h-5 p-0 rounded-full text-[11px] font-bold" title="Sumar">+</button>
-                  <button type="button" data-gm-clk-pub="${esc(clk.id)}" class="portal-btn w-6 h-5 p-0 rounded-full flex items-center justify-center ${clk.isPublic ? 'portal-btn-accent' : 'portal-subpanel opacity-55 hover:opacity-100'}" title="${clk.isPublic ? 'Visible para jugadores (clic para ocultar)' : 'Privado del GM (clic para mostrar en mesa)'}">
+                  <button type="button" data-gm-clk-step="${esc(clk.id)}:-1" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full text-[11px] font-bold" title="Restar">−</button>
+                  <button type="button" data-gm-clk-step="${esc(clk.id)}:1" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full text-[11px] font-bold" title="Sumar">+</button>
+                  <button type="button" data-gm-clk-pub="${esc(clk.id)}" class="portal-btn w-6 h-6 p-0 rounded-full flex items-center justify-center ${clk.isPublic ? 'portal-btn-accent' : 'portal-subpanel opacity-55 hover:opacity-100'}" title="${clk.isPublic ? 'Visible para jugadores (clic para ocultar)' : 'Privado del GM (clic para mostrar en mesa)'}">
                     <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
                   </button>
-                  <button type="button" data-gm-clk-del="${esc(clk.id)}" class="portal-btn w-5 h-5 p-0 rounded-full opacity-50 hover:opacity-100 text-[10px]" title="Eliminar">✕</button>
+                  <button type="button" data-gm-clk-del="${esc(clk.id)}" class="portal-btn w-6 h-6 p-0 rounded-full opacity-50 hover:opacity-100 text-[10px]" title="Eliminar">✕</button>
                 </div>
               </div>`;
           })

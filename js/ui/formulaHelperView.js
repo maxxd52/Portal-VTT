@@ -4,10 +4,13 @@
 
 import { Selector } from '../core/selector.js?v=20261227a1';
 import { Service } from '../core/service.js?v=20261227a1';
-import { appendTagToCsv, collectSystemTagSuggestions, normalizeTagList } from '../utils/rollAlertsModel.js?v=20261227a1';
+import { appendTagToCsv, collectSystemTagSuggestions, findEmptyAlertBlockIndices, normalizeTagList } from '../utils/rollAlertsModel.js?v=20261227a1';
+import { humanizeFormula, parseStepExpr, replaceOrAppendStepExpr, formatFormulaTestSummary } from '../utils/formulaHumanizerModel.js?v=20261227a1';
 
 export const FormulaHelperViewMethods = {
   activeFormulaHelperKey: null,
+  activeStepBuilderKey: null,
+  _stepDraft: null,
 
   syncTagSuggestionsUi() {
     if (typeof document === 'undefined') return;
@@ -43,7 +46,7 @@ export const FormulaHelperViewMethods = {
 
   renderFormulaHelperToggle(helperKey) {
     const active = this.activeFormulaHelperKey === helperKey;
-    return `<button type="button" data-fh-toggle="${this.escapeHtml(helperKey)}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[9.5px] font-mono-tech font-bold shrink-0 ${active ? 'is-active' : ''}" title="Ayudante de fórmulas">fx</button>`;
+    return `<button type="button" data-fh-toggle="${this.escapeHtml(helperKey)}" class="portal-seg-btn portal-panel min-w-6 min-h-6 inline-flex items-center justify-center px-1.5 py-0.5 text-[9.5px] font-mono-tech font-bold shrink-0 ${active ? 'is-active' : ''}" title="Ayudante de fórmulas">fx</button>`;
   },
 
   renderAdvToggle(idx, hasCustom = false) {
@@ -51,7 +54,7 @@ export const FormulaHelperViewMethods = {
     const dot = hasCustom && !isOpen
       ? '<span class="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full" style="background: var(--accent-primary);"></span>'
       : '';
-    return `<button type="button" data-b-adv="${idx}" class="relative portal-seg-btn portal-panel px-1.5 py-0.5 text-[9.5px] font-bold shrink-0 ${isOpen ? 'is-active' : ''}" title="Opciones avanzadas">⋯${dot}</button>`;
+    return `<button type="button" data-b-adv="${idx}" class="relative portal-seg-btn portal-panel min-w-6 min-h-6 inline-flex items-center justify-center px-1.5 py-0.5 text-[9.5px] font-bold shrink-0 ${isOpen ? 'is-active' : ''}" title="Opciones avanzadas">⋯${dot}</button>`;
   },
 
   renderCreatorCardShell(stepBadge, headerCenter, controls, row2Html, advHtml = '') {
@@ -60,6 +63,68 @@ export const FormulaHelperViewMethods = {
         <div class="flex items-center justify-between gap-1.5">${stepBadge}${headerCenter}${controls}</div>
         ${row2Html}
         ${advHtml}
+      </div>`;
+  },
+
+  renderFormulaFeedbackHtml(helperKey, stats) {
+    const raw = this._getFormulaFieldValue(helperKey);
+    const parts = String(helperKey || '').split(':');
+    const blk = parts[0] === 'block' ? this.creatorBlocks?.[Number(parts[1])] : null;
+    const effMode = blk?.resultMode && blk.resultMode !== 'inherit'
+      ? blk.resultMode
+      : (Service.state?.dice?.resultMode || Service.state?.systemConfig?.resultMode || 'sum');
+    const { summary, warnings } = humanizeFormula(raw, stats, { resultMode: effMode });
+    if (!summary && warnings.length === 0) return '';
+    const esc = (v) => this.escapeHtml(v || '');
+    const previewHtml = summary
+      ? `<div data-fh-preview class="text-[9.5px] opacity-80 leading-snug"><span class="opacity-60">Lectura:</span> ${esc(summary)}</div>`
+      : '';
+    const warnHtml = warnings.length > 0
+      ? `<div data-fh-warning class="text-[9.5px] text-amber-400 font-medium leading-snug">${warnings.map((w) => esc(w)).join(' · ')}</div>`
+      : '';
+    return `${previewHtml}${warnHtml}`;
+  },
+
+  refreshActiveFormulaFeedback(rootEl, stats) {
+    if (!this.activeFormulaHelperKey) return;
+    const container = rootEl || this.els?.customItemForm;
+    const box = container?.querySelector(`[data-fh-feedback="${this.activeFormulaHelperKey}"]`);
+    if (box) box.innerHTML = this.renderFormulaFeedbackHtml(this.activeFormulaHelperKey, stats);
+  },
+
+  renderStepBuilderHtml(helperKey, stats) {
+    if (this.activeStepBuilderKey !== helperKey) return '';
+    const esc = (v) => this.escapeHtml(v || '');
+    const draft = this._stepDraft || { statKey: stats[0]?.alias || stats[0]?.key || 'Nivel', suffix: 'd6', tiers: [{ min: 1, val: '1' }, { min: 5, val: '2' }] };
+    const statOpts = stats.length
+      ? stats.map((st) => {
+          const val = st.alias || st.key;
+          return `<option value="${esc(val)}" ${String(draft.statKey).toLowerCase() === String(val).toLowerCase() ? 'selected' : ''}>${esc(st.label)}</option>`;
+        }).join('')
+      : `<option value="Nivel" selected>Nivel</option>`;
+    const tierRows = (draft.tiers || []).map((t, i) => `
+      <div class="flex items-center gap-1">
+        <span class="text-[9.5px] opacity-65 shrink-0">Desde</span>
+        <input type="number" data-step-min="${i}" value="${Number(t.min) || 1}" class="portal-input w-12 px-1 py-0.5 text-center text-[10px] font-mono-tech" />
+        <span class="text-[9.5px] opacity-65 shrink-0">→</span>
+        <input type="text" data-step-val="${i}" value="${esc(t.val)}" placeholder="1" class="portal-input flex-1 min-w-0 px-1.5 py-0.5 text-center text-[10px] font-mono-tech" />
+        ${draft.tiers.length > 1 ? `<button type="button" data-step-del="${i}" class="portal-btn w-6 h-6 p-0 rounded-full text-rose-400 hover:bg-rose-500/20 flex items-center justify-center shrink-0" title="Quitar tramo">×</button>` : ''}
+      </div>`).join('');
+    return `
+      <div class="w-full pt-1.5 mt-1 border-t flex flex-col gap-1.5" style="border-color: var(--hairline);">
+        <div class="flex items-center gap-1">
+          <span class="text-[9.5px] font-semibold opacity-75 shrink-0">Según</span>
+          <select data-step-stat class="portal-input flex-1 min-w-0 px-1.5 py-0.5 text-[10px] font-semibold cursor-pointer">${statOpts}</select>
+          <input type="text" data-step-suffix value="${esc(draft.suffix)}" placeholder="d6 (opc.)" class="portal-input w-16 px-1.5 py-0.5 text-center text-[10px] font-mono-tech shrink-0" title="Dado opcional al final (ej. d6)" />
+        </div>
+        <div class="flex flex-col gap-1">${tierRows}</div>
+        <div class="flex items-center justify-between gap-1">
+          <button type="button" data-step-add class="portal-seg-btn portal-panel px-2 py-0.5 text-[9.5px] font-semibold">+ Tramo</button>
+          <div class="flex items-center gap-1">
+            <button type="button" data-step-close class="portal-seg-btn portal-panel px-2 py-0.5 text-[9.5px]">Cerrar</button>
+            <button type="button" data-step-apply class="portal-btn portal-btn-accent px-2.5 py-0.5 rounded-full text-[9.5px] font-semibold">Aplicar</button>
+          </div>
+        </div>
       </div>`;
   },
 
@@ -79,18 +144,23 @@ export const FormulaHelperViewMethods = {
       )
       .join('');
     const defaultStepKey = stats[0]?.alias || stats[0]?.key || 'Nivel';
-    const opTokChips = [
+    const modTokChips = [
+      ['kh1', 'Mayor', 'Quedarse con el dado más alto (kh1)'],
+      ['kl1', 'Menor', 'Quedarse con el dado más bajo (kl1)'],
+      ['!', 'Explosivo', 'Repetir dado al sacar el máximo (!)']
+    ]
+      .map(([tok, lbl, hint]) => `<button type="button" data-b-add-tok="${esc(helperKey)}:${tok}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[9.5px] font-semibold" title="${hint}">${lbl}</button>`)
+      .join('');
+    const mathTokChips = [
       ['*', '×', 'Multiplicar (*)'],
       ['/', '÷', 'Dividir (/)'],
       ['(', '(', 'Abrir paréntesis'],
-      [')', ')', 'Cerrar paréntesis'],
-      ['kh1', 'kh1', 'Mantener el dado más alto (kh1)'],
-      ['kl1', 'kl1', 'Mantener el dado más bajo (kl1)'],
-      ['!', '!', 'Dado explosivo (!): repite al sacar máximo']
+      [')', ')', 'Cerrar paréntesis']
     ]
-      .map(([tok, lbl, hint]) => `<button type="button" data-b-add-tok="${esc(helperKey)}:${tok}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[9.5px] font-mono-tech" title="${hint}">${lbl}</button>`)
+      .map(([tok, lbl, hint]) => `<button type="button" data-b-add-tok="${esc(helperKey)}:${tok}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[9.5px] font-mono-tech opacity-75" title="${hint}">${lbl}</button>`)
       .join('');
-    const stepChip = `<button type="button" data-fh-step="${esc(helperKey)}:${esc(defaultStepKey)}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[9.5px] font-mono-tech" title="Insertar progresión por umbral step(...)">${op}escala</button>`;
+    const stepChip = `<button type="button" data-fh-step="${esc(helperKey)}:${esc(defaultStepKey)}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[9.5px] font-semibold ${this.activeStepBuilderKey === helperKey ? 'is-active' : ''}" title="Constructor visual de escala por nivel o atributo">${op}Escala</button>`;
+    const testChip = `<button type="button" data-fh-test="${esc(helperKey)}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[9.5px] font-semibold" title="Simular tirada de prueba sin enviar al chat">Probar</button>`;
     const diceList = [
       ...[4, 6, 8, 10, 12, 20, 30, 100].map((d) => [String(d), `${op}d${d}`, `d${d}`]),
       ['f', `${op}dF`, 'dado Fudge'],
@@ -103,12 +173,16 @@ export const FormulaHelperViewMethods = {
           `<button type="button" data-fh-die="${esc(helperKey)}:${k}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[9.5px] font-mono-tech" title="Clic: ${op === '-' ? 'restar' : 'sumar'} ${hint} · Clic derecho: quitar">${lbl}</button>`
       )
       .join('');
+    const feedbackHtml = this.renderFormulaFeedbackHtml(helperKey, stats);
 
     return `
       <div class="portal-formula-bar">
+        <div data-fh-feedback="${esc(helperKey)}" class="w-full flex flex-col gap-0.5 empty:hidden">${feedbackHtml}</div>
+        <div data-fh-test-out="${esc(helperKey)}" class="w-full text-[9.5px] font-mono-tech text-emerald-400 empty:hidden"></div>
         <div class="w-full flex flex-wrap items-center gap-1">
-          ${opSwitch}${opTokChips}${stepChip}
+          ${opSwitch}${modTokChips}${stepChip}${testChip}${mathTokChips}
         </div>
+        ${this.renderStepBuilderHtml(helperKey, stats)}
         <div class="w-full pt-1 mt-0.5 border-t flex flex-wrap gap-1" style="border-color: var(--hairline);">
           ${diceChips}
         </div>
@@ -245,12 +319,50 @@ export const FormulaHelperViewMethods = {
       el.addEventListener('click', () => {
         const sep = el.dataset.fhStep.lastIndexOf(':');
         const key = el.dataset.fhStep.slice(0, sep);
-        const statKey = el.dataset.fhStep.slice(sep + 1);
-        const op = this.creatorFormulaOp === '-' ? '-' : '+';
-        this._setFormulaFieldValue(key, Selector.appendStepToFormula(this._getFormulaFieldValue(key), statKey || 'Nivel', op));
+        const statKey = el.dataset.fhStep.slice(sep + 1) || 'Nivel';
+        if (this.activeStepBuilderKey === key) {
+          this.activeStepBuilderKey = null;
+        } else {
+          const parsed = parseStepExpr(this._getFormulaFieldValue(key));
+          this._stepDraft = parsed
+            ? { statKey: parsed.statKey, suffix: parsed.suffix, tiers: parsed.tiers.map((t) => ({ ...t })) }
+            : { statKey, suffix: 'd6', tiers: [{ min: 1, val: '1' }, { min: 5, val: '2' }] };
+          this.activeStepBuilderKey = key;
+        }
         refresh();
       });
     });
+    rootEl.querySelectorAll('[data-fh-test]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const key = el.dataset.fhTest;
+        const raw = this._getFormulaFieldValue(key);
+        const outEl = rootEl.querySelector(`[data-fh-test-out="${key}"]`);
+        if (!outEl || !raw) return;
+        const tok = Selector.getSelectedToken?.(Service.state) || null;
+        const res = Service.rollFormula(raw, tok, '', '', { silent: true, ignoreTray: true });
+        outEl.textContent = formatFormulaTestSummary(res);
+      });
+    });
+    rootEl.querySelectorAll('[data-step-stat]').forEach((el) => el.addEventListener('change', () => { if (this._stepDraft) this._stepDraft.statKey = el.value; }));
+    rootEl.querySelectorAll('[data-step-suffix]').forEach((el) => el.addEventListener('input', () => { if (this._stepDraft) this._stepDraft.suffix = el.value; }));
+    rootEl.querySelectorAll('[data-step-min]').forEach((el) => el.addEventListener('input', () => { const t = this._stepDraft?.tiers?.[Number(el.dataset.stepMin)]; if (t) t.min = Number(el.value) || 1; }));
+    rootEl.querySelectorAll('[data-step-val]').forEach((el) => el.addEventListener('input', () => { const t = this._stepDraft?.tiers?.[Number(el.dataset.stepVal)]; if (t) t.val = el.value; }));
+    rootEl.querySelectorAll('[data-step-del]').forEach((el) => el.addEventListener('click', () => { this._stepDraft?.tiers?.splice(Number(el.dataset.stepDel), 1); refresh(); }));
+    rootEl.querySelectorAll('[data-step-add]').forEach((el) => el.addEventListener('click', () => {
+      if (!this._stepDraft) return;
+      const last = this._stepDraft.tiers[this._stepDraft.tiers.length - 1];
+      this._stepDraft.tiers.push({ min: (Number(last?.min) || 1) + 4, val: String((Number(last?.val) || 1) + 1) });
+      refresh();
+    }));
+    rootEl.querySelectorAll('[data-step-close]').forEach((el) => el.addEventListener('click', () => { this.activeStepBuilderKey = null; refresh(); }));
+    rootEl.querySelectorAll('[data-step-apply]').forEach((el) => el.addEventListener('click', () => {
+      if (!this.activeStepBuilderKey || !this._stepDraft) return;
+      const op = this.creatorFormulaOp === '-' ? '-' : '+';
+      const next = replaceOrAppendStepExpr(this._getFormulaFieldValue(this.activeStepBuilderKey), this._stepDraft, op);
+      this._setFormulaFieldValue(this.activeStepBuilderKey, next);
+      this.activeStepBuilderKey = null;
+      refresh();
+    }));
     rootEl.querySelectorAll('[data-b-add-tok]').forEach((el) => {
       el.addEventListener('click', () => {
         const sep = el.dataset.bAddTok.lastIndexOf(':');
@@ -288,5 +400,24 @@ export const FormulaHelperViewMethods = {
       maxUses: usageMode === 'permanent' ? 0 : (isInt ? Math.max(1, Math.min(999, Math.trunc(Number(raw) || 1))) : 1),
       maxUsesFormula: usageMode !== 'permanent' && raw && !isInt ? raw : ''
     };
+  },
+
+  validateCreatorBlocks() {
+    const emptyIndices = findEmptyAlertBlockIndices(this.creatorBlocks);
+    if (emptyIndices.length === 0) return true;
+    let firstInput = null;
+    emptyIndices.forEach((idx) => {
+      const input = this.els?.customItemForm?.querySelector(`#ic-pnote-${idx}`);
+      if (!input) return;
+      input.setAttribute('aria-invalid', 'true');
+      input.classList.add('ring-1', 'ring-rose-400');
+      if (!firstInput) firstInput = input;
+    });
+    if (firstInput) {
+      firstInput.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+      firstInput.focus?.();
+    }
+    this.showActionToast?.('Completa el recordatorio del aviso o quita el bloque.');
+    return false;
   }
 };

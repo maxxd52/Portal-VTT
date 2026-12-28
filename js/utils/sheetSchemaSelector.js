@@ -21,9 +21,10 @@ export function sanitizeItemPassives(rawPassives) {
     .map((p) => {
       if (!p || typeof p !== 'object') return null;
       if (p.mode === 'alert') {
-        const note = String(p.note || '').trim();
-        if (!note) return null;
+        const rawNote = String(p.note || '').trim();
         const bonusFormula = String(p.bonusFormula || '').trim();
+        const note = rawNote || (bonusFormula ? `Bono ${bonusFormula}` : '');
+        if (!note) return null;
         const requireTags = normalizeTagList(p.requireTags);
         return {
           mode: 'alert',
@@ -666,9 +667,10 @@ export const SheetSchemaSelectorMethods = {
           .map((p) => {
             if (!p || typeof p !== 'object') return null;
             if (p.mode === 'alert') {
-              const note = String(p.note || '').trim();
-              if (!note) return null;
+              const rawNote = String(p.note || '').trim();
               const bonusFormula = String(p.bonusFormula || '').trim();
+              const note = rawNote || (bonusFormula ? `Bono ${bonusFormula}` : '');
+              if (!note) return null;
               const requireTags = normalizeTagList(p.requireTags);
               return {
                 mode: 'alert',
@@ -760,8 +762,9 @@ export const SheetSchemaSelectorMethods = {
           if (s.effectMode === 'passive') {
             if (s.passiveMode === 'alert') {
               const scope = String(s.passiveScope || 'all').trim() || 'all';
-              const note = String(s.passiveNote || '').trim();
+              const rawNote = String(s.passiveNote || '').trim();
               const bonusFormula = String(s.passiveBonusFormula || '').trim();
+              const note = rawNote || (bonusFormula ? `Bono ${bonusFormula}` : '');
               const requireTags = normalizeTagList(s.passiveRequireTags ?? s.requireTags);
               if (note && !passives.some((p) => p.mode === 'alert' && p.scope === scope && p.note === note)) {
                 passives.push({

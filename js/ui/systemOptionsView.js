@@ -243,7 +243,9 @@ export const SystemOptionsViewMethods = {
                   tokAttr: 'data-sys-base-tok',
                   stepAttr: 'data-sys-base-step',
                   includeCard: false,
-                  extraStatChipHtml: '<button type="button" data-sys-base-stat="stat" class="portal-seg-btn portal-panel px-2 py-0.5 text-[10px] font-semibold" title="Valor del atributo del bloque">@stat</button>'
+                  extraStatChipHtml: '<button type="button" data-sys-base-stat="stat" class="portal-seg-btn portal-panel px-2 py-0.5 text-[10px] font-semibold" title="Valor del atributo del bloque">@stat</button>',
+                  currentFormula: cfg.rollFormula ?? '1d20+@stat',
+                  resultMode: cfg.resultMode || 'sum'
                 })}
                 <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
                   <span class="text-[10px] opacity-60">Plantillas:</span>
@@ -251,7 +253,7 @@ export const SystemOptionsViewMethods = {
                     .map((f) => `<button type="button" data-sys-formula-chip="${f}" class="portal-btn portal-panel px-2 py-0.5 rounded-lg text-[10px] font-mono-tech ${cfg.rollFormula === f ? 'portal-btn-accent' : ''}">${f}</button>`)
                     .join('')}
                 </div>
-                <p class="text-[10px] opacity-55 leading-snug"><code class="font-mono-tech">@stat</code> = valor del bloque · <code class="font-mono-tech">step(@Nivel, 1:1, 3:2, 7:4, 9:8)d6</code> = escala por umbral · <code class="font-mono-tech">4dF</code> = Fudge · <code class="font-mono-tech">1d2</code> = moneda · <code class="font-mono-tech">1carta</code> = baraja.</p>
+                <p class="text-[10px] opacity-55 leading-snug">Usa los botones de arriba para armar dados, Mayor/Menor, Explosivo o Escala; <code class="font-mono-tech">@stat</code> toma el valor del bloque.</p>
               </div>
             </div>
           </div>

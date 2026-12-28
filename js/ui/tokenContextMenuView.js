@@ -41,7 +41,7 @@ export const TokenContextMenuViewMethods = {
         </div>
         <div class="flex items-center gap-1.5 flex-shrink-0 font-mono-tech text-[10px]">
           <span class="opacity-75">CA ${tok.ac}</span>
-          <button type="button" data-ctx-focus-tok class="portal-btn portal-subpanel w-5 h-5 p-0 rounded-md flex items-center justify-center" title="Centrar cámara en ficha">${renderUiLineIcon('crosshair', 'w-3 h-3')}</button>
+          <button type="button" data-ctx-focus-tok class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-md flex items-center justify-center" title="Centrar cámara en ficha">${renderUiLineIcon('crosshair', 'w-3 h-3')}</button>
         </div>
       `;
       const focusBtn = this.els.contextTokenHeader.querySelector('[data-ctx-focus-tok]');
@@ -99,9 +99,9 @@ export const TokenContextMenuViewMethods = {
           <span class="truncate">${label}</span>
         </span>
         <div class="flex items-center justify-between gap-1">
-          <button type="button" data-ctx-step="${propKey}" data-ctx-dir="-1" class="portal-btn w-5 h-5 p-0 rounded-full flex items-center justify-center opacity-70 hover:opacity-100" aria-label="Reducir ${label}" ${stepTitle ? `title="${stepTitle}"` : ''}>${triLeft}</button>
+          <button type="button" data-ctx-step="${propKey}" data-ctx-dir="-1" class="portal-btn w-6 h-6 p-0 rounded-full flex items-center justify-center opacity-70 hover:opacity-100" aria-label="Reducir ${label}" ${stepTitle ? `title="${stepTitle}"` : ''}>${triLeft}</button>
           <span class="font-mono-tech text-[10px] font-semibold tabular-nums select-none truncate">${this.escapeHtml(valTxt)}</span>
-          <button type="button" data-ctx-step="${propKey}" data-ctx-dir="1" class="portal-btn w-5 h-5 p-0 rounded-full flex items-center justify-center opacity-70 hover:opacity-100" aria-label="Aumentar ${label}" ${stepTitle ? `title="${stepTitle}"` : ''}>${triRight}</button>
+          <button type="button" data-ctx-step="${propKey}" data-ctx-dir="1" class="portal-btn w-6 h-6 p-0 rounded-full flex items-center justify-center opacity-70 hover:opacity-100" aria-label="Aumentar ${label}" ${stepTitle ? `title="${stepTitle}"` : ''}>${triRight}</button>
         </div>
       </div>
     `;

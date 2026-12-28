@@ -64,6 +64,26 @@ export const FormulaSelectorMethods = {
     const cur = String(formula || '').trim();
     const tok = String(token || '').trim();
     if (!tok) return cur;
+    if (/^(?:kh\d*|kl\d*|!\d*)$/i.test(tok)) {
+      const diceRe = /(\d*)(d\d+)((?:!\d*|kh\d*|kl\d*)*)(?![a-z0-9_])/gi;
+      let lastMatch = null;
+      let m;
+      while ((m = diceRe.exec(cur)) !== null) lastMatch = m;
+      if (lastMatch) {
+        const isKeep = /^k[hl]\d*$/i.test(tok);
+        const prevCh = lastMatch.index > 0 ? cur[lastMatch.index - 1] : '';
+        let cnt = lastMatch[1];
+        let mods = lastMatch[3] || '';
+        if (isKeep) {
+          if (prevCh !== ')' && (Number(cnt) || 1) < 2) cnt = '2';
+          mods = mods.replace(/k[hl]\d*/gi, '');
+        } else {
+          mods = mods.replace(/!\d*/g, '');
+        }
+        const replacement = `${cnt}${lastMatch[2]}${mods}${tok}`;
+        return `${cur.slice(0, lastMatch.index)}${replacement}${cur.slice(lastMatch.index + lastMatch[0].length)}`;
+      }
+    }
     if ((tok === '*' || tok === '/') && (!cur || /[+\-*/(]$/.test(cur))) return cur;
     return `${cur}${tok}`;
   },

@@ -800,6 +800,7 @@ export const CompendiumViewMethods = {
   submitCustomItemForm(closeAllCompendiumForms) {
     const name = this.els.inpCustomItemName?.value.trim() || '';
     if (!name) return;
+    if (this.validateCreatorBlocks && !this.validateCreatorBlocks()) return;
     const kind = this.els.selCustomItemKind.value;
     const { usageMode, maxUses, maxUsesFormula } = this.parseMaxUsesInput();
     const { passives, steps, tags } = this.getCreatorPayload();

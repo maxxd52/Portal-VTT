@@ -9,6 +9,7 @@ import {
   inferBlockArchetype,
   buildArchetypePatch
 } from '../utils/blockArchetypeModel.js?v=20261227a1';
+import { humanizeFormula } from '../utils/formulaHumanizerModel.js?v=20261227a1';
 
 export const SVG_ICONS = {
   number: '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg>',
@@ -36,7 +37,7 @@ export const BLOCK_BADGES = {
 };
 
 export const BlockInspectorViewMethods = {
-  renderFormulaChipsBar(state, { opAttr, opVal, dieAttr, statAttr, tokAttr = '', stepAttr = '', includeCard = true, extraStatChipHtml = '' }) {
+  renderFormulaChipsBar(state, { opAttr, opVal, dieAttr, statAttr, tokAttr = '', stepAttr = '', includeCard = true, extraStatChipHtml = '', currentFormula = '', resultMode = '' }) {
     const esc = (s) => this.escapeHtml(s);
     const statsDefs = Selector.getSheetStatsDef(state);
     const defaultStepKey = statsDefs[0]?.alias || statsDefs[0]?.key || 'Nivel';
@@ -46,6 +47,15 @@ export const BlockInspectorViewMethods = {
       ['2', `${opVal}d2`, 'Moneda (0/1)'],
       ...(includeCard ? [['card', `${opVal}carta`, 'Baraja']] : [])
     ];
+    const modTokHtml = tokAttr
+      ? [
+          ['kh1', 'Mayor', 'Quedarse con el dado más alto (kh1)'],
+          ['kl1', 'Menor', 'Quedarse con el dado más bajo (kl1)'],
+          ['!', 'Explosivo', 'Repetir dado al sacar el máximo (!)']
+        ]
+          .map(([tok, lbl, hint]) => `<button type="button" ${tokAttr}="${tok}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[10px] font-semibold" title="${hint}">${lbl}</button>`)
+          .join('')
+      : '';
     const tokHtml = tokAttr
       ? [
           ['*', '×', 'Multiplicar (*)'],
@@ -53,14 +63,14 @@ export const BlockInspectorViewMethods = {
           ['(', '(', 'Abrir paréntesis'],
           [')', ')', 'Cerrar paréntesis']
         ]
-          .map(([tok, lbl, hint]) => `<button type="button" ${tokAttr}="${tok}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[10px] font-mono-tech" title="${hint}">${lbl}</button>`)
+          .map(([tok, lbl, hint]) => `<button type="button" ${tokAttr}="${tok}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[10px] font-mono-tech opacity-75" title="${hint}">${lbl}</button>`)
           .join('')
       : '';
     const diceHtml = diceList
       .map(([k, lbl, hint]) => `<button type="button" ${dieAttr}="${k}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[10px] font-mono-tech" title="Clic: ${opVal === '-' ? 'restar' : 'sumar'} ${hint} · Clic derecho: quitar">${lbl}</button>`)
       .join('');
     const stepHtml = stepAttr
-      ? `<button type="button" ${stepAttr}="${esc(defaultStepKey)}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[10px] font-mono-tech" title="Insertar progresión por umbral step(...)">${opVal}escala</button>`
+      ? `<button type="button" ${stepAttr}="${esc(defaultStepKey)}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[10px] font-semibold" title="Insertar escala progresiva por nivel o atributo">${opVal}Escala</button>`
       : '';
     const statChips = statsDefs.length
       ? statsDefs
@@ -68,15 +78,24 @@ export const BlockInspectorViewMethods = {
           .join('')
       : (extraStatChipHtml ? '' : '<span class="text-[10px] opacity-55 italic px-1">Agrega bloques Número en Ficha y Bloques para usarlos como @clave.</span>');
 
+    let feedbackHtml = '';
+    if (currentFormula) {
+      const { summary, warnings } = humanizeFormula(currentFormula, [...statsDefs, { key: 'stat', alias: 'stat', label: 'Atributo' }], { resultMode });
+      if (summary) feedbackHtml += `<div data-fh-preview class="text-[9.5px] opacity-80 leading-snug"><span class="opacity-60">Lectura:</span> ${esc(summary)}</div>`;
+      if (warnings.length > 0) feedbackHtml += `<div data-fh-warning class="text-[9.5px] text-amber-400 font-medium leading-snug">${warnings.map((w) => esc(w)).join(' · ')}</div>`;
+    }
+
     return `
       <div class="portal-formula-bar">
+        ${feedbackHtml ? `<div class="w-full flex flex-col gap-0.5">${feedbackHtml}</div>` : ''}
         <div class="w-full flex flex-wrap items-center gap-1">
           <div class="portal-seg inline-grid grid-cols-2 gap-0.5 text-[10px] mr-0.5" title="Modo: sumar (+) o restar (−)">
             <button type="button" ${opAttr}="+" class="portal-seg-btn px-1.5 py-0.5 font-bold ${opVal === '+' ? 'is-active' : ''}">+</button>
             <button type="button" ${opAttr}="-" class="portal-seg-btn px-1.5 py-0.5 font-bold ${opVal === '-' ? 'is-active' : ''}">−</button>
           </div>
-          ${tokHtml}
+          ${modTokHtml}
           ${stepHtml}
+          ${tokHtml}
         </div>
         <div class="w-full pt-1 mt-0.5 border-t flex flex-wrap gap-1" style="border-color: var(--hairline);">
           ${diceHtml}
@@ -102,7 +121,8 @@ export const BlockInspectorViewMethods = {
           opVal: formulaOp,
           dieAttr: 'data-blk-add-die',
           statAttr: 'data-blk-add-stat',
-          includeCard: true
+          includeCard: true,
+          currentFormula: curFormula
         })}
       </div>
     `;

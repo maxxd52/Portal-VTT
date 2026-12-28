@@ -318,3 +318,19 @@ export function appendTagToCsv(rawCsv, tag) {
   const next = normalizeTagList([...existing, tag]);
   return next.join(', ');
 }
+
+/**
+ * Find indices of alert passive creator blocks that are missing a non-empty passiveNote.
+ * @param {Array<object>} blocks
+ * @returns {Array<number>}
+ */
+export function findEmptyAlertBlockIndices(blocks) {
+  if (!Array.isArray(blocks)) return [];
+  const empty = [];
+  blocks.forEach((b, idx) => {
+    if (b && b.type === 'modify' && b.effectMode === 'passive' && b.passiveMode === 'alert') {
+      if (!String(b.passiveNote || '').trim()) empty.push(idx);
+    }
+  });
+  return empty;
+}

@@ -36,6 +36,7 @@ export const ItemCreatorViewMethods = {
       if (!this.editingCompendiumKey && !this.editingTokenItem && this.creatorBlocks.length === 0) this.applyStarterTemplateForKind(this.els.selCustomItemKind.value, { onlyIfEmpty: true });
     });
     this.els.inpCustomItemTags?.addEventListener('input', () => this.syncTagSuggestionsUi?.());
+    this.els.inpCustomItemMaxUses?.addEventListener('input', () => this.refreshActiveFormulaFeedback?.(this.els.customItemForm, Selector.getSheetStatsDef(Service.state)));
     if (!this.els.itemBlockPalette) return;
     this.els.itemBlockPalette.querySelectorAll('[data-add-block]').forEach((btn) => btn.addEventListener('click', () => this.addCreatorBlock(btn.dataset.addBlock)));
   },
@@ -116,7 +117,8 @@ export const ItemCreatorViewMethods = {
       });
     }
     this.renderCreatorBlocks();
-    if (this.els.customItemBlocksList) this.els.customItemBlocksList.scrollTop = this.els.customItemBlocksList.scrollHeight;
+    if (type === 'passive') this.els.customItemPassivesList?.lastElementChild?.scrollIntoView?.({ block: 'nearest' });
+    else { const scrollEl = this.els.customItemForm?.querySelector('[data-item-form-body]') || this.els.customItemBlocksList; if (scrollEl) scrollEl.scrollTop = scrollEl.scrollHeight; }
   },
 
   getCreatorPayload() {
@@ -149,22 +151,10 @@ export const ItemCreatorViewMethods = {
     if (!summaryEl) return;
     const esc = (v) => this.escapeHtml(v || '');
     const resolvedStats = stats || Selector.getSheetStatsDef(Service.state);
-    const resolvedResources = resourceOptions || [
-      { key: 'hp', label: 'Salud (HP)' },
-      ...Selector.getSystemSheetBlocks(Service.state)
-        .filter((blk) => blk.kind === 'resource' && blk.key !== 'hp')
-        .map((r) => ({ key: r.key, label: r.label }))
-    ];
-    const resolvedStatuses = statusDefs || Selector.getSystemStatuses(Service.state);
-    const flow = buildSequenceFlowSummary(this.creatorBlocks, {
-      stats: resolvedStats,
-      resources: resolvedResources,
-      statuses: resolvedStatuses
-    });
+    const resolvedResources = resourceOptions || [{ key: 'hp', label: 'Salud (HP)' }, ...Selector.getSystemSheetBlocks(Service.state).filter((blk) => blk.kind === 'resource' && blk.key !== 'hp').map((r) => ({ key: r.key, label: r.label }))];
+    const flow = buildSequenceFlowSummary(this.creatorBlocks, { stats: resolvedStats, resources: resolvedResources, statuses: statusDefs || Selector.getSystemStatuses(Service.state) });
     if (flow.steps.length >= 2) {
-      summaryEl.innerHTML = flow.steps
-        .map((t) => `<span class="portal-subpanel px-1.5 py-0.5 rounded-full font-medium">${esc(t)}</span>`)
-        .join('<span class="opacity-50">→</span>');
+      summaryEl.innerHTML = flow.steps.map((t) => `<span class="portal-subpanel px-1.5 py-0.5 rounded-full font-medium">${esc(t)}</span>`).join('<span class="opacity-50">→</span>');
       summaryEl.classList.remove('hidden');
       summaryEl.classList.add('flex');
     } else {
@@ -214,7 +204,7 @@ export const ItemCreatorViewMethods = {
         const passiveHelperKey = `block:${idx}:passive`;
         const pBadge = `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-semibold uppercase tracking-wider shrink-0" style="background: var(--accent-soft); color: var(--accent-primary);">${CREATOR_ICONS.passive}<span>Pasivo</span></span>`;
         const pModeSeg = `<span class="portal-seg p-0.5 inline-flex shrink-0 ml-auto"><button type="button" data-b-pmode="${idx}:stat" aria-pressed="${pMode === 'stat' ? 'true' : 'false'}" class="portal-seg-btn px-1.5 py-0.5 text-[9.5px] font-semibold ${pMode === 'stat' ? 'is-active' : ''}">Bono</button><button type="button" data-b-pmode="${idx}:alert" aria-pressed="${pMode === 'alert' ? 'true' : 'false'}" class="portal-seg-btn px-1.5 py-0.5 text-[9.5px] font-semibold ${pMode === 'alert' ? 'is-active' : ''}">Aviso</button></span>`;
-        const pDel = `<button type="button" data-b-del="${idx}" aria-label="Quitar" class="portal-btn w-5 h-5 p-0 rounded-full hover:bg-rose-500/20 text-rose-400 flex items-center justify-center shrink-0" title="Quitar">${CREATOR_ICONS.close}</button>`;
+        const pDel = `<button type="button" data-b-del="${idx}" aria-label="Quitar" class="portal-btn w-6 h-6 p-0 rounded-full hover:bg-rose-500/20 text-rose-400 flex items-center justify-center shrink-0" title="Quitar">${CREATOR_ICONS.close}</button>`;
         const alertHelperKey = `block:${idx}:pbonus`;
         const alertPreviewInner = this._buildAlertPreviewHtml(s.passiveNote, s.passiveBonusFormula, esc);
         const pRow2 = pMode === 'alert'
@@ -225,13 +215,13 @@ export const ItemCreatorViewMethods = {
               </div>
               <div class="flex items-end gap-1">
                 <div class="flex-1 min-w-0 flex flex-col gap-0.5"><label for="ic-pnote-${idx}" class="text-[9.5px] font-semibold opacity-70">Recordatorio</label><input id="ic-pnote-${idx}" type="text" data-b-pnote="${idx}" value="${esc(s.passiveNote || '')}" placeholder="Ej. Ventaja vs veneno / Si hay aliado..." class="portal-input w-full px-2 py-1 text-[10.5px]" /></div>
-                <div class="flex flex-col gap-0.5 shrink-0"><label for="ic-pbonus-${idx}" class="text-[9.5px] font-semibold opacity-70">Bono opcional</label><div class="flex items-center gap-1"><input id="ic-pbonus-${idx}" type="text" data-b-pbonus="${idx}" value="${esc(s.passiveBonusFormula || '')}" placeholder="+2d6" title="Bono rápido opcional al pulsar (ej. 2d6 o +2)" class="portal-input w-16 px-1.5 py-1 text-center text-[10.5px] font-mono-tech shrink-0" />${this.renderFormulaHelperToggle(alertHelperKey)}</div></div>
+                <div class="flex flex-col gap-0.5 shrink-0"><label for="ic-pbonus-${idx}" class="text-[9.5px] font-semibold opacity-70">Bono opcional</label><div class="flex items-center gap-1"><input id="ic-pbonus-${idx}" type="text" data-b-pbonus="${idx}" value="${esc(s.passiveBonusFormula || '')}" placeholder="+2d6" title="Bono rápido opcional al pulsar (ej. 2d6 o +2)" class="portal-input w-24 px-1.5 py-1 text-center text-[10.5px] font-mono-tech shrink-0" />${this.renderFormulaHelperToggle(alertHelperKey)}</div></div>
               </div>
               ${this.renderFormulaHelperBar(alertHelperKey, stats)}
               <div data-b-alert-preview="${idx}" class="portal-subpanel rounded-lg px-2 py-1 flex items-center justify-between gap-2 text-[9.5px]">${alertPreviewInner}</div>
             </div>`
           : `<div class="flex items-center gap-1">
-              <input type="text" data-b-pval="${idx}" value="${esc(pDisplay)}" placeholder="+1 o @des" class="portal-input w-16 px-1.5 py-0.5 text-center text-[10.5px] font-mono-tech font-semibold shrink-0" title="Bono fijo o fórmula al equipar (ej. @des)" />
+              <input type="text" data-b-pval="${idx}" value="${esc(pDisplay)}" placeholder="+1 o @des" class="portal-input w-24 px-1.5 py-0.5 text-center text-[10.5px] font-mono-tech font-semibold shrink-0" title="Bono fijo o fórmula al equipar (ej. @des)" />
               ${this.renderFormulaHelperToggle(passiveHelperKey)}
               <select data-b-ptarget="${idx}" class="portal-input px-1.5 py-0.5 text-[10px] font-semibold flex-1 min-w-0 cursor-pointer">
                 ${passiveOptions.map((o) => `<option value="${esc(o.key)}" ${pTarget === o.key ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
@@ -253,9 +243,9 @@ export const ItemCreatorViewMethods = {
 
         const controls = `
           <div class="flex items-center gap-0.5 shrink-0">
-            ${activePos > 0 ? `<button type="button" data-b-up="${idx}" aria-label="Subir" class="portal-btn w-5 h-5 p-0 rounded hover:bg-white/10 flex items-center justify-center" title="Subir">${CREATOR_ICONS.up}</button>` : ''}
-            ${activePos < activeIndices.length - 1 ? `<button type="button" data-b-down="${idx}" aria-label="Bajar" class="portal-btn w-5 h-5 p-0 rounded hover:bg-white/10 flex items-center justify-center" title="Bajar">${CREATOR_ICONS.down}</button>` : ''}
-            <button type="button" data-b-del="${idx}" aria-label="Quitar" class="portal-btn w-5 h-5 p-0 rounded-full hover:bg-rose-500/20 text-rose-400 flex items-center justify-center" title="Quitar">${CREATOR_ICONS.close}</button>
+            ${activePos > 0 ? `<button type="button" data-b-up="${idx}" aria-label="Subir" class="portal-btn w-6 h-6 p-0 rounded hover:bg-white/10 flex items-center justify-center" title="Subir">${CREATOR_ICONS.up}</button>` : ''}
+            ${activePos < activeIndices.length - 1 ? `<button type="button" data-b-down="${idx}" aria-label="Bajar" class="portal-btn w-6 h-6 p-0 rounded hover:bg-white/10 flex items-center justify-center" title="Bajar">${CREATOR_ICONS.down}</button>` : ''}
+            <button type="button" data-b-del="${idx}" aria-label="Quitar" class="portal-btn w-6 h-6 p-0 rounded-full hover:bg-rose-500/20 text-rose-400 flex items-center justify-center" title="Quitar">${CREATOR_ICONS.close}</button>
           </div>`;
 
         const stepNoteInput = `<input type="text" data-b-msg="${idx}" value="${esc(s.message)}" placeholder="Nota de este paso (opcional)..." class="portal-input px-2 py-0.5 text-[10px] opacity-85" /><input type="text" list="portalTagSuggestionsList" data-b-stags="${idx}" value="${esc(Array.isArray(s.tags) ? s.tags.join(', ') : (s.tags || ''))}" placeholder="Etiquetas del paso (ej. fuego, sutil)..." class="portal-input px-2 py-0.5 text-[10px] opacity-85" />`;
@@ -286,7 +276,7 @@ export const ItemCreatorViewMethods = {
                   ${stats.map((st) => `<option value="${esc(st.key)}" ${statKey === st.key ? 'selected' : ''}>${esc(st.label)}</option>`).join('')}
                 </select>
                 <span class="text-[10px] opacity-65 shrink-0">CD</span>
-                <input type="text" data-b-dc="${idx}" value="${esc(dcDisplay)}" placeholder="13 o 8+@int" class="portal-input w-16 px-1.5 py-0.5 text-center text-[10.5px] font-mono-tech" title="CD fija o fórmula (ej. 8+@bc+@int)" />
+                <input type="text" data-b-dc="${idx}" value="${esc(dcDisplay)}" placeholder="13 o 8+@int" class="portal-input w-24 px-1.5 py-0.5 text-center text-[10.5px] font-mono-tech" title="CD fija o fórmula (ej. 8+@bc+@int)" />
                 ${this.renderFormulaHelperToggle(dcHelperKey)}
                 ${this.renderAdvToggle(idx, hasCustomAdv)}
               </div>
@@ -403,7 +393,7 @@ export const ItemCreatorViewMethods = {
                 <select data-b-shape="${idx}" class="portal-input px-1.5 py-0.5 text-[10px] font-semibold flex-1 min-w-0 cursor-pointer">
                   ${areaOpts.map(([k, lbl]) => `<option value="${k}" ${shape === k ? 'selected' : ''}>${lbl}</option>`).join('')}
                 </select>
-                <input type="text" data-b-radius="${idx}" value="${esc(radDisplay)}" placeholder="2 o @int" class="portal-input w-16 px-1.5 py-0.5 text-center text-[10.5px] font-mono-tech" title="Casillas fijas (ej. 2) o fórmula (ej. @int, 1d4)" />
+                <input type="text" data-b-radius="${idx}" value="${esc(radDisplay)}" placeholder="2 o @int" class="portal-input w-20 px-1.5 py-0.5 text-center text-[10.5px] font-mono-tech" title="Casillas fijas (ej. 2) o fórmula (ej. @int, 1d4)" />
                 <span class="text-[9.5px] opacity-65 shrink-0">cas</span>
                 ${this.renderFormulaHelperToggle(radHelperKey)}
                 ${this.renderAdvToggle(idx, hasCustomAdv)}
@@ -516,8 +506,9 @@ export const ItemCreatorViewMethods = {
 
   bindCreatorBlockInputs(box, stats) {
     const on = (sel, evt, fn) => box.querySelectorAll(sel).forEach((el) => el.addEventListener(evt, () => fn(el)));
+    const syncFb = () => this.refreshActiveFormulaFeedback?.(this.els.customItemForm, stats);
     on('[data-b-label]', 'input', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bLabel)]; if (blk) { blk.label = el.value; this.updateCreatorFlowSummary(); } });
-    on('[data-b-formula]', 'input', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bFormula)]; if (blk) { blk.formula = el.value; this.updateCreatorFlowSummary(); } });
+    on('[data-b-formula]', 'input', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bFormula)]; if (blk) { blk.formula = el.value; this.updateCreatorFlowSummary(); syncFb(); } });
     on('[data-b-msg]', 'input', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bMsg)]; if (blk) blk.message = el.value; });
     on('[data-b-rollkind]', 'click', (btn) => {
       const [iRaw, kind] = btn.dataset.bRollkind.split(':');
@@ -536,7 +527,7 @@ export const ItemCreatorViewMethods = {
       this.renderCreatorBlocks();
     });
     on('[data-b-opp-stat]', 'change', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bOppStat)]; if (blk) blk.opposedStatKey = el.value; });
-    on('[data-b-opp-formula]', 'input', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bOppFormula)]; if (blk) blk.opposedFormula = el.value; });
+    on('[data-b-opp-formula]', 'input', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bOppFormula)]; if (blk) { blk.opposedFormula = el.value; syncFb(); } });
     this.bindFormulaHelperEvents(box);
     on('[data-b-rmode]', 'change', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bRmode)]; if (blk) { blk.resultMode = el.value; this.renderCreatorBlocks(); } });
     on('[data-b-feeds]', 'change', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bFeeds)]; if (blk) { blk.allowHpAction = Boolean(el.checked); blk.isDamage = Boolean(el.checked); } });
@@ -562,6 +553,7 @@ export const ItemCreatorViewMethods = {
       if (/^\d+$/.test(raw)) { blk.dc = Math.max(0, Math.min(99, Number(raw))); blk.dcFormula = ''; }
       else { blk.dcFormula = raw; blk.dc = 0; }
       this.updateCreatorFlowSummary();
+      syncFb();
     });
     on('[data-b-shape]', 'change', (el) => {
       const blk = this.creatorBlocks[Number(el.dataset.bShape)];
@@ -585,6 +577,7 @@ export const ItemCreatorViewMethods = {
         else { blk.radiusFormula = raw; blk.radiusCells = Number(blk.radiusCells) || 2; }
       }
       this.updateCreatorFlowSummary();
+      syncFb();
     });
     on('[data-b-mcat]', 'click', (btn) => {
       const [iRaw, cat] = btn.dataset.bMcat.split(':');
@@ -619,6 +612,7 @@ export const ItemCreatorViewMethods = {
       else if (/^\d+$/.test(raw)) { blk.amount = Math.max(0, Math.min(999, Math.round(Number(raw) || 0))); blk.amountFormula = ''; }
       else { blk.amountFormula = raw; blk.amount = 0; }
       this.updateCreatorFlowSummary();
+      syncFb();
     });
     on('[data-b-cond]', 'change', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bCond)]; if (blk) blk.conditionKey = el.value; });
     on('[data-b-pval]', 'input', (el) => {
@@ -627,6 +621,7 @@ export const ItemCreatorViewMethods = {
       const raw = String(el.value || '').trim();
       if (!raw || /^[+-]?\d+$/.test(raw)) { blk.passiveValue = Number(raw) || 0; blk.passiveFormula = ''; }
       else { blk.passiveFormula = raw; blk.passiveValue = 0; }
+      syncFb();
     });
     on('[data-b-ptarget]', 'change', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bPtarget)]; if (blk) blk.passiveTarget = el.value; });
     on('[data-b-pmode]', 'click', (btn) => { const [iRaw, mode] = String(btn.dataset.bPmode || '').split(':'); const blk = this.creatorBlocks[Number(iRaw)]; if (!blk) return; blk.passiveMode = mode === 'alert' ? 'alert' : 'stat'; this.renderCreatorBlocks(); });
@@ -637,8 +632,8 @@ export const ItemCreatorViewMethods = {
     on('[data-b-pscope]', 'change', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bPscope)]; if (blk) { blk.passiveScope = el.value; this.updateCreatorFlowSummary(); } });
     on('[data-b-ptags]', 'input', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bPtags)]; if (blk) { blk.passiveRequireTags = el.value; this.updateCreatorFlowSummary(); } });
     on('[data-b-stags]', 'input', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bStags)]; if (blk) { blk.tags = el.value; } });
-    on('[data-b-pnote]', 'input', (el) => { const idx = Number(el.dataset.bPnote); const blk = this.creatorBlocks[idx]; if (blk) { blk.passiveNote = el.value; updateAlertPreview(idx, blk); this.updateCreatorFlowSummary(); } });
-    on('[data-b-pbonus]', 'input', (el) => { const idx = Number(el.dataset.bPbonus); const blk = this.creatorBlocks[idx]; if (blk) { blk.passiveBonusFormula = el.value; updateAlertPreview(idx, blk); this.updateCreatorFlowSummary(); } });
+    on('[data-b-pnote]', 'input', (el) => { const idx = Number(el.dataset.bPnote); const blk = this.creatorBlocks[idx]; if (blk) { blk.passiveNote = el.value; if (el.value.trim()) { el.removeAttribute('aria-invalid'); el.classList.remove('ring-1', 'ring-rose-400'); } updateAlertPreview(idx, blk); this.updateCreatorFlowSummary(); } });
+    on('[data-b-pbonus]', 'input', (el) => { const idx = Number(el.dataset.bPbonus); const blk = this.creatorBlocks[idx]; if (blk) { blk.passiveBonusFormula = el.value; updateAlertPreview(idx, blk); this.updateCreatorFlowSummary(); syncFb(); } });
     on('[data-b-adv]', 'click', (el) => { const i = Number(el.dataset.bAdv); this.activeAdvBlockIdx = this.activeAdvBlockIdx === i ? null : i; this.renderCreatorBlocks(); });
     on('[data-b-tmode]', 'click', (btn) => {
       const [iRaw, mode] = btn.dataset.bTmode.split(':');
