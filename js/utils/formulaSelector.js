@@ -64,6 +64,16 @@ export const FormulaSelectorMethods = {
     const cur = String(formula || '').trim();
     const tok = String(token || '').trim();
     if (!tok) return cur;
+    if (/^\[[a-z0-9_-]+\]$/i.test(tok)) {
+      const diceRe = /(\d*)(d\d+)((?:![0-9]*|kh\d*|kl\d*)*)(?:\[([a-z0-9_áéíóúñ-]+)\])?(?![a-z0-9_])/gi;
+      let lastMatch = null;
+      let m;
+      while ((m = diceRe.exec(cur)) !== null) lastMatch = m;
+      if (lastMatch) {
+        const replacement = `${lastMatch[1]}${lastMatch[2]}${lastMatch[3] || ''}${tok}`;
+        return `${cur.slice(0, lastMatch.index)}${replacement}${cur.slice(lastMatch.index + lastMatch[0].length)}`;
+      }
+    }
     if (/^(?:kh\d*|kl\d*|!\d*)$/i.test(tok)) {
       const diceRe = /(\d*)(d\d+)((?:!\d*|kh\d*|kl\d*)*)(?![a-z0-9_])/gi;
       let lastMatch = null;
@@ -115,6 +125,31 @@ export const FormulaSelectorMethods = {
     return [...ALL_MODES];
   },
 
+  getSystemDiceRoles(state) {
+    const raw = state?.systemConfig?.diceRoles;
+    if (!Array.isArray(raw)) return [];
+    const seen = new Set();
+    const out = [];
+    for (const r of raw) {
+      if (!r || typeof r !== 'object') continue;
+      const label = String(r.label || r.key || '').trim().slice(0, 20);
+      const key = String(r.key || label)
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9_-]/g, '');
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      const rawCol = String(r.color || '').trim();
+      const color = /^#[0-9a-f]{6}$/i.test(rawCol) ? rawCol : '#a855f7';
+      const alertOn = Math.max(0, Math.min(100, Math.trunc(Number(r.alertOn) || 0)));
+      out.push({ key, label: label || key, color, alertOn });
+      if (out.length >= 2) break;
+    }
+    return out;
+  },
+
   getSystemOutcomeConfig(state) {
     const cfg = state?.systemConfig || {};
     const validRules = ['none', 'high', 'low', 'tiered'];
@@ -130,6 +165,11 @@ export const FormulaSelectorMethods = {
       showCrits,
       tieredHigh,
       tieredMid: Math.min(tieredHigh, tieredMid),
+      critMargin: Math.max(0, Math.min(50, Math.trunc(Number(cfg.critMargin) || 0))),
+      rollUnderFractions: Boolean(cfg.rollUnderFractions),
+      doubleSuccessOnMax: Boolean(cfg.doubleSuccessOnMax),
+      botchOnOne: Boolean(cfg.botchOnOne),
+      compareDiceRoles: Boolean(cfg.compareDiceRoles),
       labels: {
         crit: String(rawLabels.crit ?? '').trim() || 'Crítico',
         fumble: String(rawLabels.fumble ?? '').trim() || 'Pifia',
@@ -405,7 +445,11 @@ export const FormulaSelectorMethods = {
           outcomeRule: 'high',
           tieredHigh: 10,
           tieredMid: 7,
-          labels: { success: 'Éxito', partial: 'Éxito parcial', fail: 'Fallo' }
+          critMargin: 0,
+          rollUnderFractions: false,
+          doubleSuccessOnMax: false,
+          botchOnOne: false,
+          labels: { crit: 'Crítico', fumble: 'Pifia', success: 'Éxito', partial: 'Éxito parcial', fail: 'Fallo' }
         };
     const total = Number(resp.total) || 0;
     const mode = req.evalMode
@@ -461,6 +505,14 @@ export const FormulaSelectorMethods = {
     }
     const dc = Number(req.dc) || 0;
     if (dc <= 0) return { status: 'none', badge: '', detail: '' };
+    if (outcome.critMargin > 0) {
+      if (total >= dc + outcome.critMargin) {
+        return { status: 'pass', badge: '★', detail: `${outcome.labels.crit} (+${total - dc} vs CD ${dc})` };
+      }
+      if (total <= dc - outcome.critMargin) {
+        return { status: 'fail', badge: '✕', detail: `${outcome.labels.fumble} (${total - dc} vs CD ${dc})` };
+      }
+    }
     const ok = total >= dc;
     return { status: ok ? 'pass' : 'fail', badge: ok ? '✓' : '✗', detail: `CD ${dc}` };
   },

@@ -69,6 +69,11 @@ export const BlockInspectorViewMethods = {
     const diceHtml = diceList
       .map(([k, lbl, hint]) => `<button type="button" ${dieAttr}="${k}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[10px] font-mono-tech" title="Clic: ${opVal === '-' ? 'restar' : 'sumar'} ${hint} · Clic derecho: quitar">${lbl}</button>`)
       .join('');
+    const roleChips = tokAttr
+      ? Selector.getSystemDiceRoles(state)
+          .map((r) => `<button type="button" ${tokAttr}="[${esc(r.key)}]" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[10px] font-semibold inline-flex items-center gap-1" title="Etiquetar último dado como ${esc(r.label)}"><span class="w-2 h-2 rounded-full shrink-0" style="background:${esc(r.color)};"></span><span>${esc(r.label)}</span></button>`)
+          .join('')
+      : '';
     const stepHtml = stepAttr
       ? `<button type="button" ${stepAttr}="${esc(defaultStepKey)}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[10px] font-semibold" title="Insertar escala progresiva por nivel o atributo">${opVal}Escala</button>`
       : '';
@@ -100,6 +105,7 @@ export const BlockInspectorViewMethods = {
         <div class="w-full pt-1 mt-0.5 border-t flex flex-wrap gap-1" style="border-color: var(--hairline);">
           ${diceHtml}
         </div>
+        ${roleChips ? `<div class="w-full pt-1 mt-0.5 border-t flex flex-wrap gap-1" style="border-color: var(--hairline);">${roleChips}</div>` : ''}
         ${(extraStatChipHtml || statChips) ? `<div class="w-full pt-1 mt-0.5 border-t flex flex-wrap gap-1" style="border-color: var(--hairline);">${extraStatChipHtml}${statChips}</div>` : ''}
       </div>
     `;

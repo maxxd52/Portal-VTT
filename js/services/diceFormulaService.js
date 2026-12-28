@@ -80,6 +80,60 @@ export const DiceFormulaServiceMethods = {
     const keptList = list.filter((d) => !d.dropped);
     const activeList = keptList.length > 0 ? keptList : list;
     const single = activeList.length === 1 ? activeList[0] : null;
+    const diceRolesList = Array.isArray(opts.diceRoles) ? opts.diceRoles : Selector.getSystemDiceRoles(this.state);
+    const roleMap = new Map(diceRolesList.map((r) => [r.key, r]));
+    const applyRoleInsights = (res) => {
+      if (!res || typeof res !== 'object') return res;
+      if (outcome.compareDiceRoles) {
+        const orderedRoles = [];
+        for (const d of activeList) {
+          if (d.roleKey && !orderedRoles.includes(d.roleKey)) orderedRoles.push(d.roleKey);
+        }
+        if (orderedRoles.length >= 2) {
+          const [rA, rB] = orderedRoles;
+          const valA = activeList.filter((d) => d.roleKey === rA).reduce((acc, d) => acc + d.chosen, 0);
+          const valB = activeList.filter((d) => d.roleKey === rB).reduce((acc, d) => acc + d.chosen, 0);
+          const labelA = roleMap.get(rA)?.label || rA;
+          const labelB = roleMap.get(rB)?.label || rB;
+          if (valA === valB) {
+            res.isCrit = true;
+            res.outcomeTag = outcome.labels.crit;
+            res.outcomeTone = 'success';
+            res.detail = `${res.detail} · Empate ${labelA}/${labelB}`;
+          } else if (valA > valB) {
+            res.outcomeTag = `Con ${labelA}`;
+            res.outcomeTone = 'success';
+            res.detail = `${res.detail} · ${labelA} ${valA} vs ${labelB} ${valB}`;
+          } else {
+            res.outcomeTag = `Con ${labelB}`;
+            res.outcomeTone = 'partial';
+            res.detail = `${res.detail} · ${labelA} ${valA} vs ${labelB} ${valB}`;
+          }
+        }
+      }
+      for (const role of roleMap.values()) {
+        if (!role.alertOn) continue;
+        const hits = activeList.filter((d) => d.roleKey === role.key && d.chosen === role.alertOn).length;
+        if (hits > 0) {
+          res.detail = `${res.detail} · ⚠️ ${role.label}${hits > 1 ? ` ×${hits}` : ''}`;
+          if (!res.outcomeTag) {
+            res.outcomeTag = `¡${role.label}!`;
+            res.outcomeTone = 'fail';
+          }
+        }
+      }
+      return res;
+    };
+    const classifyRollUnder = (total, tgt) => {
+      if (outcome.rollUnderFractions) {
+        const extreme = Math.floor(tgt / 5);
+        const hard = Math.floor(tgt / 2);
+        if (extreme >= 1 && total <= extreme) return { tag: 'Extremo', tone: 'success' };
+        if (hard >= 1 && total <= hard) return { tag: 'Difícil', tone: 'success' };
+      }
+      const ok = total <= tgt;
+      return { tag: ok ? outcome.labels.success : outcome.labels.fail, tone: ok ? 'success' : 'fail' };
+    };
     const applyOutcome = (base, refDie = null) => {
       const rule = outcome.outcomeRule;
       const hasTarget = Number.isFinite(Number(opts.target));
@@ -97,16 +151,34 @@ export const DiceFormulaServiceMethods = {
           isCrit = Boolean(base.rawCrit !== undefined ? base.rawCrit : (refDie && refDie.chosen >= (critThr || refDie.sides)));
           isFumble = !isCrit && Boolean(base.rawFumble !== undefined ? base.rawFumble : (refDie && refDie.chosen <= (fumbleThr || 1)));
         }
+        if (hasTarget && outcome.critMargin > 0) {
+          if (base.total >= tgt + outcome.critMargin) {
+            isCrit = true;
+            isFumble = false;
+            outcomeTag = outcome.labels.crit;
+            outcomeTone = 'success';
+          } else if (base.total <= tgt - outcome.critMargin) {
+            isFumble = true;
+            isCrit = false;
+            outcomeTag = outcome.labels.fumble;
+            outcomeTone = 'fail';
+          } else {
+            const ok = base.total >= tgt;
+            outcomeTag = ok ? outcome.labels.success : outcome.labels.fail;
+            outcomeTone = ok ? 'success' : 'fail';
+          }
+          detail = `${detail} · vs ${tgt}`;
+        }
       } else if (rule === 'low') {
         if (outcome.showCrits && refDie) {
           isCrit = refDie.chosen <= (critThr || 1);
           isFumble = !isCrit && refDie.chosen >= (fumbleThr || refDie.sides);
         }
         if (hasTarget) {
-          const ok = base.total <= tgt;
-          outcomeTag = ok ? outcome.labels.success : outcome.labels.fail;
-          outcomeTone = ok ? 'success' : 'fail';
-          detail = `${detail} · ${ok ? '≤' : '>'} ${tgt}`;
+          const classified = classifyRollUnder(base.total, tgt);
+          outcomeTag = classified.tag;
+          outcomeTone = classified.tone;
+          detail = `${detail} · ${base.total <= tgt ? '≤' : '>'} ${tgt}`;
         }
       } else if (rule === 'tiered') {
         const hitHigh = base.total >= outcome.tieredHigh;
@@ -119,7 +191,7 @@ export const DiceFormulaServiceMethods = {
         }
       }
 
-      return {
+      return applyRoleInsights({
         headline: base.headline,
         detail,
         total: base.total,
@@ -129,27 +201,36 @@ export const DiceFormulaServiceMethods = {
         outcomeTone,
         critLabel: outcome.labels.crit,
         fumbleLabel: outcome.labels.fumble
-      };
+      });
     };
 
     if (resultMode === 'success') {
       const thr = Math.max(1, Number(successThreshold) || 6);
       const isLowPool = outcome.outcomeRule === 'low';
-      const hits = activeList.filter((d) => (isLowPool ? d.chosen <= thr : d.chosen >= thr)).length;
-      const total = Math.max(0, hits + mod);
+      const hitDice = activeList.filter((d) => (isLowPool ? d.chosen <= thr : d.chosen >= thr));
+      const baseHits = hitDice.length;
+      const extraDoubles = outcome.doubleSuccessOnMax
+        ? hitDice.filter((d) => d.chosen === (isLowPool ? 1 : d.sides)).length
+        : 0;
+      const botches = outcome.botchOnOne
+        ? activeList.filter((d) => d.chosen === (isLowPool ? d.sides : 1)).length
+        : 0;
+      const netHits = Math.max(0, baseHits + extraDoubles - botches);
+      const total = Math.max(0, netHits + mod);
       const modTxt = mod !== 0 ? (mod > 0 ? ` + ${mod}` : ` − ${Math.abs(mod)}`) : '';
+      const extraNote = `${extraDoubles > 0 ? ` · +${extraDoubles} doble` : ''}${botches > 0 ? ` · −${botches} pifia` : ''}`;
       const unitLbl = outcome.labels.success.toLowerCase();
-      return {
+      return applyRoleInsights({
         headline: String(total),
-        detail: `${hits} ${unitLbl} (${isLowPool ? '≤' : '≥'} ${thr})${modTxt}`,
+        detail: `${baseHits} ${unitLbl} (${isLowPool ? '≤' : '≥'} ${thr})${modTxt}${extraNote}`,
         total,
-        isCrit: outcome.showCrits && hits > 0 && hits === activeList.length,
-        isFumble: outcome.showCrits && hits === 0 && activeList.some((d) => d.chosen === (isLowPool ? d.sides : 1)),
+        isCrit: outcome.showCrits && baseHits > 0 && baseHits === activeList.length && botches === 0,
+        isFumble: outcome.showCrits && netHits === 0 && (botches > 0 || activeList.some((d) => d.chosen === (isLowPool ? d.sides : 1))),
         outcomeTag: '',
         outcomeTone: '',
         critLabel: outcome.labels.crit,
         fumbleLabel: outcome.labels.fumble
-      };
+      });
     }
 
     if (resultMode === 'rollUnder') {
@@ -158,23 +239,24 @@ export const DiceFormulaServiceMethods = {
       const hasTarget = opts.target !== undefined && opts.target !== null && Number.isFinite(Number(opts.target));
       const tgt = hasTarget ? Number(opts.target) : Math.max(1, Number(successThreshold) || 10);
       const ok = total <= tgt;
+      const classified = classifyRollUnder(total, tgt);
       const baseDetail = single ? `Natural: ${single.chosen}` : `${activeList.map((d) => d.chosen).join(' + ')}`;
       const modTxt = mod !== 0 ? (mod > 0 ? ` + ${mod}` : ` − ${Math.abs(mod)}`) : '';
       const critThr = Number(opts.critThreshold) > 0 ? Math.round(Number(opts.critThreshold)) : 0;
       const fumbleThr = Number(opts.fumbleThreshold) > 0 ? Math.round(Number(opts.fumbleThreshold)) : 0;
       const isCrit = Boolean(outcome.showCrits && single && single.chosen <= (critThr || 1));
       const isFumble = Boolean(!isCrit && outcome.showCrits && single && single.chosen >= (fumbleThr || single.sides));
-      return {
+      return applyRoleInsights({
         headline: String(total),
         detail: `${baseDetail}${modTxt} · ${ok ? '≤' : '>'} ${tgt}`,
         total,
         isCrit,
         isFumble,
-        outcomeTag: ok ? outcome.labels.success : outcome.labels.fail,
-        outcomeTone: ok ? 'success' : 'fail',
+        outcomeTag: classified.tag,
+        outcomeTone: classified.tone,
         critLabel: outcome.labels.crit,
         fumbleLabel: outcome.labels.fumble
-      };
+      });
     }
 
     if (resultMode === 'each') {
@@ -377,7 +459,7 @@ export const DiceFormulaServiceMethods = {
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
         .replace(/@([a-z0-9_]+)/gi, (_, k) => dieVars[k] ?? String(vars[k] ?? 0))
-    ).replace(/\(([\d+\-*/.\s]+)\)\s*(d\d+(?:![0-9]*|kh\d*|kl\d*)*|df|moneda|carta|baraja|card)(?![a-z0-9_])/gi, (_, expr, die) => {
+    ).replace(/\(([\d+\-*/.\s]+)\)\s*(d\d+(?:![0-9]*|kh\d*|kl\d*)*(?:\[[a-z0-9_áéíóúñ-]+\])?|df|moneda|carta|baraja|card)(?![a-z0-9_])/gi, (_, expr, die) => {
       const n = Math.max(0, Math.floor(this.evaluateArithmetic(expr)));
       return `${n}${die}`;
     });
@@ -438,10 +520,11 @@ export const DiceFormulaServiceMethods = {
       return `(${subtotal})`;
     });
     const rng = typeof opts.rng === 'function' ? opts.rng : Math.random;
-    const withRolledDice = withFudgeDice.replace(DICE_TERM_RE, (_, cntRaw, sidesRaw, modStr) => {
-      const term = parseDiceTerm(cntRaw, sidesRaw, modStr);
+    const roleMap = new Map(Selector.getSystemDiceRoles(this.state).map((r) => [r.key, r]));
+    const withRolledDice = withFudgeDice.replace(DICE_TERM_RE, (_, cntRaw, sidesRaw, modStr, roleRaw) => {
+      const term = parseDiceTerm(cntRaw, sidesRaw, modStr, roleRaw);
       const remainingSlots = Math.max(0, 20 - physicalDiceCount);
-      const evalRes = evaluateDiceTerm(term, { remainingSlots, colorHex: style.bodyColor, rng });
+      const evalRes = evaluateDiceTerm(term, { remainingSlots, colorHex: style.bodyColor, rng, roleMap });
       diceResults.push(...evalRes.dice);
       physicalDiceCount += evalRes.physicalUsed;
       return String(evalRes.subtotal);
@@ -467,7 +550,7 @@ export const DiceFormulaServiceMethods = {
         : effMode === 'sum'
           ? total - diceSum
           : this.evaluateArithmetic(
-              resolved.replace(/(\d*)(?:carta|baraja|card|moneda|df|d\d+(?:![0-9]*|kh\d*|kl\d*)*)(?![a-z0-9_])/gi, '0')
+              resolved.replace(/(\d*)(?:carta|baraja|card|moneda|df|d\d+(?:![0-9]*|kh\d*|kl\d*)*(?:\[[a-z0-9_áéíóúñ-]+\])?)(?![a-z0-9_])/gi, '0')
             ) + activeTrayMod;
       const critThr = Number(opts.critThreshold) > 0 ? Math.round(Number(opts.critThreshold)) : 0;
       const fumbleThr = Number(opts.fumbleThreshold) > 0 ? Math.round(Number(opts.fumbleThreshold)) : 0;

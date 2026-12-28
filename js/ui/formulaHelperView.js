@@ -173,6 +173,9 @@ export const FormulaHelperViewMethods = {
           `<button type="button" data-fh-die="${esc(helperKey)}:${k}" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[9.5px] font-mono-tech" title="Clic: ${op === '-' ? 'restar' : 'sumar'} ${hint} · Clic derecho: quitar">${lbl}</button>`
       )
       .join('');
+    const roleChips = Selector.getSystemDiceRoles(Service.state)
+      .map((r) => `<button type="button" data-b-add-tok="${esc(helperKey)}:[${esc(r.key)}]" class="portal-seg-btn portal-panel px-1.5 py-0.5 text-[9.5px] font-semibold inline-flex items-center gap-1" title="Etiquetar último dado como ${esc(r.label)}"><span class="w-2 h-2 rounded-full shrink-0" style="background:${esc(r.color)};"></span><span>${esc(r.label)}</span></button>`)
+      .join('');
     const feedbackHtml = this.renderFormulaFeedbackHtml(helperKey, stats);
 
     return `
@@ -186,6 +189,7 @@ export const FormulaHelperViewMethods = {
         <div class="w-full pt-1 mt-0.5 border-t flex flex-wrap gap-1" style="border-color: var(--hairline);">
           ${diceChips}
         </div>
+        ${roleChips ? `<div class="w-full pt-1 mt-0.5 border-t flex flex-wrap gap-1" style="border-color: var(--hairline);">${roleChips}</div>` : ''}
         ${statChips ? `<div class="w-full pt-1 mt-0.5 border-t flex flex-wrap gap-1" style="border-color: var(--hairline);">${statChips}</div>` : ''}
       </div>`;
   },

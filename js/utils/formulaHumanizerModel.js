@@ -149,11 +149,13 @@ export function humanizeFormula(rawFormula, stats = [], opts = {}) {
   );
 
   summary = summary.replace(
-    /(\d*)d(\d+)((?:!\d*|kh\d*|kl\d*)+)(?![a-z0-9_])/gi,
-    (_full, cnt, sides, modStr) => {
+    /(\d*)d(\d+)((?:!\d*|kh\d*|kl\d*)*)(?:\[([a-z0-9_áéíóúñ-]+)\])?(?![a-z0-9_])/gi,
+    (full, cnt, sides, modStr, roleName) => {
       const parts = describeDiceMods(modStr);
+      if (roleName) parts.push(roleName);
+      if (parts.length === 0) return full;
       const base = `${cnt || '1'}d${sides}`;
-      return parts.length > 0 ? `${base} (${parts.join(', ')})` : base;
+      return `${base} (${parts.join(', ')})`;
     }
   );
 

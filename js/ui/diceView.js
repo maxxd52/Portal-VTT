@@ -928,6 +928,7 @@ export const DiceViewMethods = {
               .join(' ');
             const text = `${d.isExplosion ? '+' : ''}${d.chosen}${d.exploded ? '💥' : ''}`;
             const notes = [
+              d.roleLabel || d.roleKey || '',
               d.exploded ? 'explotó' : '',
               d.isExplosion ? 'explosivo' : '',
               d.dropped ? 'descartado' : ''
@@ -935,7 +936,9 @@ export const DiceViewMethods = {
               .filter(Boolean)
               .join(', ');
             const title = `d${d.sides}: ${d.chosen}${notes ? ` (${notes})` : ''}`;
-            return `<span class="${cls}" title="${title}">${text}</span>`;
+            const escAttr = (v) => (this.escapeHtml ? this.escapeHtml(v) : String(v || '').replace(/"/g, '&quot;'));
+            const roleStyle = d.roleColor ? ` style="border-color:${escAttr(d.roleColor)}; color:${escAttr(d.roleColor)};"` : '';
+            return `<span class="${cls}"${roleStyle} title="${escAttr(title)}">${text}</span>`;
           })
           .join('');
       } else {

@@ -4,19 +4,20 @@
  */
 
 export const DICE_TERM_MODS_SRC = '(?:![0-9]*|kh\\d*|kl\\d*)*';
-export const DICE_TERM_RE = /(\d*)d(\d+)((?:![0-9]*|kh\d*|kl\d*)*)(?![a-z0-9_])/gi;
+export const DICE_TERM_RE = /(\d*)d(\d+)((?:![0-9]*|kh\d*|kl\d*)*)(?:\[([a-z0-9_áéíóúñ-]+)\])?(?![a-z0-9_])/gi;
 
 const MOD_PART_RE = /(![0-9]*|kh\d*|kl\d*)/gi;
-const EXTRACT_TOKEN_RE = /(\d*)(carta|baraja|card|moneda|df|d\d+(?:![0-9]*|kh\d*|kl\d*)*)(?![a-z0-9_])/gi;
-const PAREN_COUNT_RE = /\((\d+)\)\s*(d\d+(?:![0-9]*|kh\d*|kl\d*)*|df|moneda|carta|baraja|card)(?![a-z0-9_])/gi;
+const EXTRACT_TOKEN_RE = /(\d*)(carta|baraja|card|moneda|df|d\d+(?:![0-9]*|kh\d*|kl\d*)*(?:\[[a-z0-9_áéíóúñ-]+\])?)(?![a-z0-9_])/gi;
+const PAREN_COUNT_RE = /\((\d+)\)\s*(d\d+(?:![0-9]*|kh\d*|kl\d*)*(?:\[[a-z0-9_áéíóúñ-]+\])?|df|moneda|carta|baraja|card)(?![a-z0-9_])/gi;
 
 /**
- * Parses a single d-dice term with optional keep (`kh`/`kl`) and explode (`!`) modifiers.
+ * Parses a single d-dice term with optional keep (`kh`/`kl`), explode (`!`), and `[role]` modifiers.
  * @param {string|number} cntRaw
  * @param {string|number} sidesRaw
  * @param {string} [modStr]
+ * @param {string} [roleRaw]
  */
-export function parseDiceTerm(cntRaw, sidesRaw, modStr = '') {
+export function parseDiceTerm(cntRaw, sidesRaw, modStr = '', roleRaw = '') {
   const sides = Math.min(100, Math.max(2, Number(sidesRaw) || 20));
   const count = Math.max(1, Number(cntRaw) || 1);
   let keep = null;
@@ -34,29 +35,38 @@ export function parseDiceTerm(cntRaw, sidesRaw, modStr = '') {
       explode = { threshold: rawT ? Math.max(2, Math.min(sides, Number(rawT))) : sides };
     }
   }
+  const roleKey = String(roleRaw || '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9_-]/g, '');
 
   return {
     count,
     sides,
     keep,
     explode,
-    hasModifiers: Boolean(keep || explode)
+    ...(roleKey ? { roleKey } : {}),
+    hasModifiers: Boolean(keep || explode || roleKey)
   };
 }
 
 /**
- * Evaluates a parsed d-dice term, handling exploding chains and keep-highest/lowest drops.
+ * Evaluates a parsed d-dice term, handling exploding chains, keep-highest/lowest drops, and role colors.
  * @param {ReturnType<typeof parseDiceTerm>} term
- * @param {{ remainingSlots?: number, colorHex?: string, rng?: () => number, maxExplosionsPerDie?: number }} [opts]
+ * @param {{ remainingSlots?: number, colorHex?: string, rng?: () => number, maxExplosionsPerDie?: number, roleMap?: Map }} [opts]
  */
 export function evaluateDiceTerm(
   term,
-  { remainingSlots = 20, colorHex = '', rng = Math.random, maxExplosionsPerDie = 10 } = {}
+  { remainingSlots = 20, colorHex = '', rng = Math.random, maxExplosionsPerDie = 10, roleMap = null } = {}
 ) {
   const sides = Math.min(100, Math.max(2, Number(term?.sides) || 20));
   const cost = sides === 100 ? 2 : 1;
   const maxSlots = Math.max(0, Number(remainingSlots) || 0);
   const baseCount = Math.min(Math.floor(maxSlots / cost), Math.max(1, Number(term?.count) || 1));
+  const roleDef = term?.roleKey && roleMap ? roleMap.get(term.roleKey) : null;
+  const dieColor = roleDef?.color || colorHex;
 
   const dice = [];
   let physicalUsed = 0;
@@ -64,8 +74,13 @@ export function evaluateDiceTerm(
   const rollOne = (isExplosion = false) => {
     const r = Math.min(0.999999999, Math.max(0, Number(rng())));
     const chosen = Math.floor(r * sides) + 1;
-    const die = { sides, chosen, colorHex };
+    const die = { sides, chosen, colorHex: dieColor };
     if (isExplosion) die.isExplosion = true;
+    if (term?.roleKey) {
+      die.roleKey = term.roleKey;
+      die.roleLabel = roleDef?.label || term.roleKey;
+      die.roleColor = roleDef?.color || '';
+    }
     return die;
   };
 
@@ -147,9 +162,9 @@ export function extractFormulaDiceTerms(resolvedFormula) {
         physicalCount += count;
       }
     } else {
-      const m = kindRaw.match(/^d(\d+)(.*)$/i);
+      const m = kindRaw.match(/^d(\d+)((?:![0-9]*|kh\d*|kl\d*)*)(?:\[([a-z0-9_áéíóúñ-]+)\])?$/i);
       if (!m) continue;
-      const parsed = parseDiceTerm(cntRaw, m[1], m[2]);
+      const parsed = parseDiceTerm(cntRaw, m[1], m[2], m[3] || '');
       const cost = parsed.sides === 100 ? 2 : 1;
       const remaining = Math.max(0, 20 - physicalCount);
       const allowed = Math.min(Math.floor(remaining / cost), parsed.count);
@@ -161,6 +176,7 @@ export function extractFormulaDiceTerms(resolvedFormula) {
           sides: parsed.sides,
           keep: parsed.keep,
           explode: parsed.explode,
+          roleKey: parsed.roleKey || '',
           hasModifiers: parsed.hasModifiers
         });
         physicalCount += allowed * cost;

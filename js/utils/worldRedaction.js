@@ -75,9 +75,14 @@ export function getSeatAllowedTokenIds(state, seatKey) {
   if (!seatKey || seatKey === 'gm') return (state?.tokens || []).map((t) => t.id);
   const invites = Array.isArray(state?.playerInvites) ? state.playerInvites : [];
   const inv = invites.find((i) => i && i.id === seatKey);
-  if (!inv || !Array.isArray(inv.tokenIds)) return [];
-  const allySet = new Set((state?.tokens || []).filter((t) => t && t.isAlly !== false).map((t) => t.id));
-  return inv.tokenIds.filter((id) => allySet.has(id));
+  if (!inv) return [];
+  const tokens = Array.isArray(state?.tokens) ? state.tokens : [];
+  const allySet = new Set(tokens.filter((t) => t && t.isAlly !== false).map((t) => t.id));
+  const assigned = Array.isArray(inv.tokenIds) ? inv.tokenIds.filter((id) => allySet.has(id)) : [];
+  const shared = tokens
+    .filter((t) => t && t.isAlly !== false && !t.hidden && t.sharedControl === true)
+    .map((t) => t.id);
+  return [...new Set([...assigned, ...shared])];
 }
 
 /**

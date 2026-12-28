@@ -902,14 +902,31 @@ export const TokenServiceMethods = {
     const tok = this.state.tokens.find((t) => t.id === tokenId);
     if (!tok) return true;
     tok.isAlly = tok.isAlly === false;
-    if (!tok.isAlly && Array.isArray(this.state.playerInvites)) {
-      this.state.playerInvites.forEach((inv) => {
-        if (Array.isArray(inv.tokenIds)) inv.tokenIds = inv.tokenIds.filter((id) => id !== tok.id);
-      });
+    if (!tok.isAlly) {
+      if (tok.sharedControl) {
+        tok.sharedControl = false;
+        this.propagateTokenPatchToSceneLayers?.(tok.id, { sharedControl: false });
+      }
+      if (Array.isArray(this.state.playerInvites)) {
+        this.state.playerInvites.forEach((inv) => {
+          if (Array.isArray(inv.tokenIds)) inv.tokenIds = inv.tokenIds.filter((id) => id !== tok.id);
+        });
+      }
     }
     this.recordEvent('BANDO_FICHA', `${tok.name}: ${tok.isAlly ? 'Protagonista' : 'Secundario'}`);
     this.notify({ redrawFog: true });
     return tok.isAlly;
+  },
+
+  toggleTokenSharedControl(tokenId) {
+    if (this.state.role !== 'gm') return false;
+    const tok = this.state.tokens.find((t) => t && t.id === tokenId);
+    if (!tok || tok.isAlly === false) return false;
+    tok.sharedControl = !tok.sharedControl;
+    this.propagateTokenPatchToSceneLayers?.(tok.id, { sharedControl: tok.sharedControl });
+    this.recordEvent('CONTROL_COMPARTIDO', `${tok.name}: ${tok.sharedControl ? 'Todos los jugadores' : 'Solo asignados'}`);
+    this.notify({ redrawFog: true });
+    return tok.sharedControl;
   },
 
   setTokenSheetType(tokenId, rawTypeId) {

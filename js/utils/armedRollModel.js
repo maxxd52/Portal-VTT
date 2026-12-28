@@ -3,9 +3,9 @@
  * and format armed hand summaries without DOM or Service dependencies.
  */
 
-const DICE_TOKEN_RE = /(\d*)(carta|baraja|card|moneda|df|d\d+(?:![0-9]*|kh\d*|kl\d*)*)(?![a-z0-9_])/gi;
-const NEG_DICE_RE = /-\s*\d*(?:carta|baraja|card|moneda|df|d\d+(?:![0-9]*|kh\d*|kl\d*)*)(?![a-z0-9_])/i;
-const PAREN_COUNT_RE = /\((\d+)\)\s*(d\d+(?:![0-9]*|kh\d*|kl\d*)*|df|moneda|carta|baraja|card)(?![a-z0-9_])/gi;
+const DICE_TOKEN_RE = /(\d*)(carta|baraja|card|moneda|df|d\d+(?:![0-9]*|kh\d*|kl\d*)*(?:\[[a-z0-9_áéíóúñ-]+\])?)(?![a-z0-9_])/gi;
+const NEG_DICE_RE = /-\s*\d*(?:carta|baraja|card|moneda|df|d\d+(?:![0-9]*|kh\d*|kl\d*)*(?:\[[a-z0-9_áéíóúñ-]+\])?)(?![a-z0-9_])/i;
+const PAREN_COUNT_RE = /\((\d+)\)\s*(d\d+(?:![0-9]*|kh\d*|kl\d*)*(?:\[[a-z0-9_áéíóúñ-]+\])?|df|moneda|carta|baraja|card)(?![a-z0-9_])/gi;
 
 function evalArithmeticExpr(expr) {
   const tokens = String(expr || '').match(/\d+(?:\.\d+)?|[+\-*/()]/g);

@@ -612,8 +612,14 @@ export const Selector = {
   getPlayerAssignedTokenIds(state) {
     if (state?.role !== 'player') return (state?.tokens || []).map((t) => t.id);
     const inv = this.getActiveInvite(state);
-    const allowed = new Set((state?.tokens || []).filter((t) => t.isAlly !== false).map((t) => t.id));
-    return (Array.isArray(inv?.tokenIds) ? inv.tokenIds : []).filter((id) => allowed.has(id));
+    if (!inv) return [];
+    const tokens = Array.isArray(state?.tokens) ? state.tokens : [];
+    const allowed = new Set(tokens.filter((t) => t && t.isAlly !== false).map((t) => t.id));
+    const assigned = (Array.isArray(inv.tokenIds) ? inv.tokenIds : []).filter((id) => allowed.has(id));
+    const shared = tokens
+      .filter((t) => t && t.isAlly !== false && !t.hidden && t.sharedControl === true)
+      .map((t) => t.id);
+    return [...new Set([...assigned, ...shared])];
   },
 
   isSpectator(state) {

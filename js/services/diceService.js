@@ -500,6 +500,7 @@ export const DiceServiceMethods = {
       return true;
     };
 
+    const roleMap = new Map(Selector.getSystemDiceRoles(this.state).map((r) => [r.key, r]));
     const evalTerms = (terms, pool, stateObj) => {
       for (const term of terms) {
         if (stateObj.physicalUsed >= 20) break;
@@ -507,7 +508,8 @@ export const DiceServiceMethods = {
           const evalRes = evaluateDiceTerm(term, {
             remainingSlots: Math.max(0, 20 - stateObj.physicalUsed),
             colorHex: style.bodyColor,
-            rng
+            rng,
+            roleMap
           });
           stateObj.results.push(...evalRes.dice);
           stateObj.physicalUsed += evalRes.physicalUsed;

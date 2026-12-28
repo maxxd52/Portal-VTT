@@ -179,6 +179,9 @@ export const TokenContextMenuViewMethods = {
         ${hasTempOverride ? `
         <button type="button" data-ctx-reset-temp class="col-span-2 portal-btn portal-subpanel w-full py-1 rounded-lg text-[9.5px] opacity-85 hover:opacity-100 flex items-center justify-center gap-1" title="Restaurar tamaño, luz y visión fijos del personaje">${renderUiLineIcon('rotate-ccw', 'w-3 h-3')}<span>Restablecer a valores fijos</span></button>
         ` : ''}
+        ${isGm && isAlly ? `
+        <button type="button" data-ctx-shared-control class="col-span-2 portal-btn ${tok.sharedControl ? 'portal-btn-accent' : 'portal-subpanel'} w-full min-h-6 py-1 px-2 rounded-lg text-[10px] font-semibold flex items-center justify-center gap-1.5" title="Permitir que todos los jugadores con asiento controlen este token">${tok.sharedControl ? 'Control compartido: Todos' : 'Compartir control con jugadores'}</button>
+        ` : ''}
       </div>
     `;
 
@@ -198,6 +201,11 @@ export const TokenContextMenuViewMethods = {
         handleTokenAction(btn.dataset.ctxQuick);
         this.hideContextMenu();
       });
+    });
+
+    this.els.contextSubOptionsRow.querySelector('[data-ctx-shared-control]')?.addEventListener('click', () => {
+      Service.toggleTokenSharedControl(tok.id);
+      refreshMenu();
     });
 
     this.els.contextSubOptionsRow.querySelectorAll('[data-ctx-hp-step]').forEach((btn) => {

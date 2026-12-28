@@ -300,6 +300,37 @@ export const SystemOptionsViewMethods = {
                   : ''
               }
               ${
+                rule === 'high'
+                  ? `<div class="portal-settings-row">
+                      <div class="flex flex-col min-w-0">
+                        <span class="text-xs font-medium">Margen Crítico / Pifia (± vs CD)</span>
+                        <span class="text-[10px] opacity-60">0 = solo natural; ej. 10 para Pathfinder 2e.</span>
+                      </div>
+                      <input type="number" id="inpSysCritMargin" min="0" max="50" value="${oc.critMargin}" placeholder="0" class="portal-input w-16 px-2 py-1 text-xs text-center tabular-nums shrink-0" />
+                    </div>`
+                  : ''
+              }
+              ${
+                rule === 'low'
+                  ? `<label class="portal-settings-row cursor-pointer select-none">
+                      <span class="text-xs font-medium">Niveles Difícil (½) y Extremo (⅕)</span>
+                      ${renderSwitch('id="chkSysRollUnderFractions"', oc.rollUnderFractions)}
+                    </label>`
+                  : ''
+              }
+              ${
+                cfg.resultMode === 'success'
+                  ? `<label class="portal-settings-row cursor-pointer select-none">
+                      <span class="text-xs font-medium">Dado máximo cuenta doble (×2)</span>
+                      ${renderSwitch('id="chkSysDoubleSuccess"', oc.doubleSuccessOnMax)}
+                    </label>
+                    <label class="portal-settings-row cursor-pointer select-none">
+                      <span class="text-xs font-medium">Pifia (1) resta un éxito</span>
+                      ${renderSwitch('id="chkSysBotchOnOne"', oc.botchOnOne)}
+                    </label>`
+                  : ''
+              }
+              ${
                 labelFields.length > 0
                   ? `<div class="portal-settings-col">
                       <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -314,6 +345,24 @@ export const SystemOptionsViewMethods = {
                     </div>`
                   : ''
               }
+              ${(() => {
+                const diceRoles = Selector.getSystemDiceRoles(state);
+                const roleRows = diceRoles.map((r, idx) => `
+                  <div class="flex items-center gap-1.5">
+                    <input type="color" data-sys-role-color="${idx}" value="${esc(r.color)}" class="w-6 h-6 rounded cursor-pointer bg-transparent border-0 p-0 shrink-0" title="Color del dado" />
+                    <input type="text" data-sys-role-label="${idx}" value="${esc(r.label)}" placeholder="Ej. Miedo / Estrés" class="portal-input flex-1 min-w-0 px-2 py-1 text-[11px]" />
+                    <input type="number" data-sys-role-alert="${idx}" min="0" max="100" value="${r.alertOn || ''}" placeholder="Aviso (ej. 1)" class="portal-input w-20 px-1.5 py-1 text-[10.5px] text-center tabular-nums shrink-0" title="Valor que dispara alerta (0 = sin alerta)" />
+                    <button type="button" data-sys-role-del="${idx}" class="portal-btn w-6 h-6 p-0 rounded-full text-rose-400 opacity-75 hover:opacity-100 shrink-0" title="Quitar rol">✕</button>
+                  </div>`).join('');
+                return `<div class="portal-settings-col">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10.5px] font-medium opacity-75">Roles de dado (Dual / Riesgo)</span>
+                    ${diceRoles.length < 2 ? `<button type="button" id="btnSysAddDiceRole" class="portal-btn portal-panel px-2 py-0.5 rounded-lg text-[10px] font-semibold">+ Añadir rol</button>` : ''}
+                  </div>
+                  ${roleRows ? `<div class="flex flex-col gap-1.5 pt-1">${roleRows}</div>` : ''}
+                  ${diceRoles.length >= 2 ? `<label class="flex items-center justify-between gap-2 pt-1 cursor-pointer select-none"><span class="text-[11px] opacity-85">Comparar roles en tirada (Dual: ej. Esperanza vs Miedo)</span>${renderSwitch('id="chkSysCompareDiceRoles"', oc.compareDiceRoles)}</label>` : ''}
+                </div>`;
+              })()}
             </div>
           </div>`
         : '';
@@ -677,6 +726,18 @@ export const SystemOptionsViewMethods = {
     body.querySelector('#chkSysShowCrits')?.addEventListener('change', (e) => {
       Service.updateSystemOutcome({ showCrits: e.target.checked });
     });
+    body.querySelector('#inpSysCritMargin')?.addEventListener('change', (e) => {
+      Service.updateSystemOutcome({ critMargin: Math.max(0, Math.min(50, Math.trunc(Number(e.target.value) || 0))) });
+    });
+    body.querySelector('#chkSysRollUnderFractions')?.addEventListener('change', (e) => {
+      Service.updateSystemOutcome({ rollUnderFractions: e.target.checked });
+    });
+    body.querySelector('#chkSysDoubleSuccess')?.addEventListener('change', (e) => {
+      Service.updateSystemOutcome({ doubleSuccessOnMax: e.target.checked });
+    });
+    body.querySelector('#chkSysBotchOnOne')?.addEventListener('change', (e) => {
+      Service.updateSystemOutcome({ botchOnOne: e.target.checked });
+    });
     body.querySelector('#inpSysTierHigh')?.addEventListener('change', (e) => {
       Service.updateSystemOutcome({ tieredHigh: Math.trunc(Number(e.target.value) || 10) });
     });
@@ -686,6 +747,53 @@ export const SystemOptionsViewMethods = {
     body.querySelectorAll('[data-sys-outcome-label]').forEach((inp) => {
       inp.addEventListener('change', () => {
         Service.updateSystemOutcome({ outcomeLabels: { [inp.dataset.sysOutcomeLabel]: inp.value.trim() } });
+      });
+    });
+    const saveDiceRoles = (next) => Service.updateSystemOutcome({ diceRoles: next });
+    body.querySelector('#btnSysAddDiceRole')?.addEventListener('click', () => {
+      const cur = Selector.getSystemDiceRoles(Service.state);
+      const defaults = cur.length === 0
+        ? { key: 'esperanza', label: 'Esperanza', color: '#f59e0b', alertOn: 0 }
+        : { key: 'miedo', label: 'Miedo', color: '#a855f7', alertOn: 0 };
+      saveDiceRoles([...cur, defaults]);
+    });
+    body.querySelector('#chkSysCompareDiceRoles')?.addEventListener('change', (e) => {
+      Service.updateSystemOutcome({ compareDiceRoles: e.target.checked });
+    });
+    body.querySelectorAll('[data-sys-role-label]').forEach((inp) => {
+      inp.addEventListener('change', () => {
+        const cur = Selector.getSystemDiceRoles(Service.state);
+        const idx = Number(inp.dataset.sysRoleLabel);
+        if (!cur[idx]) return;
+        const lbl = inp.value.trim();
+        if (!lbl) return;
+        cur[idx] = { ...cur[idx], label: lbl, key: lbl.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9_-]/g, '') || cur[idx].key };
+        saveDiceRoles(cur);
+      });
+    });
+    body.querySelectorAll('[data-sys-role-color]').forEach((inp) => {
+      inp.addEventListener('change', () => {
+        const cur = Selector.getSystemDiceRoles(Service.state);
+        const idx = Number(inp.dataset.sysRoleColor);
+        if (!cur[idx]) return;
+        cur[idx] = { ...cur[idx], color: inp.value };
+        saveDiceRoles(cur);
+      });
+    });
+    body.querySelectorAll('[data-sys-role-alert]').forEach((inp) => {
+      inp.addEventListener('change', () => {
+        const cur = Selector.getSystemDiceRoles(Service.state);
+        const idx = Number(inp.dataset.sysRoleAlert);
+        if (!cur[idx]) return;
+        cur[idx] = { ...cur[idx], alertOn: Math.max(0, Math.min(100, Math.trunc(Number(inp.value) || 0))) };
+        saveDiceRoles(cur);
+      });
+    });
+    body.querySelectorAll('[data-sys-role-del]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cur = Selector.getSystemDiceRoles(Service.state);
+        cur.splice(Number(btn.dataset.sysRoleDel), 1);
+        saveDiceRoles(cur);
       });
     });
 
