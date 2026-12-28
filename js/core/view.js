@@ -308,6 +308,11 @@ export const View = {
           Service.stopMusic?.({ broadcast: false });
         }
       });
+      RealtimeBridge.setClientMetaProvider?.(() => ({
+        seatKey: Service.state.activeInviteId || (Service.clientId ? `peer:${Service.clientId}` : ''),
+        inviteId: Service.state.activeInviteId || '',
+        clientId: Service.clientId || ''
+      }));
       RealtimeBridge.connect(
         Service.state.room.code,
         (msg) => this.handleRealtimeMessage(msg),
@@ -410,6 +415,11 @@ export const View = {
           Service.stopMusic?.({ broadcast: false });
         }
       });
+      RealtimeBridge.setClientMetaProvider?.(() => ({
+        seatKey: Service.state.activeInviteId || (Service.clientId ? `peer:${Service.clientId}` : ''),
+        inviteId: Service.state.activeInviteId || '',
+        clientId: Service.clientId || ''
+      }));
       RealtimeBridge.connect(
         Service.state.room.code,
         (msg) => this.handleRealtimeMessage(msg),

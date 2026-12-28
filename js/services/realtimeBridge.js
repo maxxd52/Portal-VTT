@@ -40,6 +40,11 @@ export const RealtimeBridge = {
   clientConn: null,
   pendingQueue: [],
   reconnectTimer: null,
+  _dialTimer: null,
+  _signalingTimer: null,
+  _dialTimeoutMs: 6500,
+  _clientMetaProvider: null,
+  _unloadBound: false,
   _connectSeq: 0,
   _seenMsgIds: new Set(),
   _iceServerProvider: null,
@@ -120,6 +125,10 @@ export const RealtimeBridge = {
     this._iceServerProvider = typeof providerFn === 'function' ? providerFn : null;
     const parsedTimeout = Number(timeoutMs);
     this._iceProviderTimeoutMs = Number.isFinite(parsedTimeout) && parsedTimeout > 0 ? parsedTimeout : 2500;
+  },
+
+  setClientMetaProvider(providerFn) {
+    this._clientMetaProvider = typeof providerFn === 'function' ? providerFn : null;
   },
 
   async resolveIceServers(roomCode = '') {
@@ -240,6 +249,10 @@ export const RealtimeBridge = {
     this._connectSeq += 1;
     clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
+    clearTimeout(this._dialTimer);
+    this._dialTimer = null;
+    clearTimeout(this._signalingTimer);
+    this._signalingTimer = null;
     this.closeAllMediaCalls();
     this.localPeerId = '';
     try { this.onDisconnectCb?.(); } catch (_) {}
@@ -315,8 +328,18 @@ export const RealtimeBridge = {
 
   _createPeerInstance(roomCode, seq, isHostRole, hostPeerId, iceServers, retryCount = 0) {
     if (seq !== this._connectSeq) return;
+    if (!this._unloadBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      this._unloadBound = true;
+      const cleanupOnUnload = () => {
+        if (this.peer && !this.peer.destroyed) {
+          try { this.peer.destroy(); } catch (_) {}
+        }
+      };
+      window.addEventListener('pagehide', cleanupOnUnload);
+      window.addEventListener('beforeunload', cleanupOnUnload);
+    }
     try {
-      const peerConfig = { config: { iceServers } };
+      const peerConfig = { config: { iceServers, iceCandidatePoolSize: 4 } };
       const peer = isHostRole ? new window.Peer(hostPeerId, peerConfig) : new window.Peer(undefined, peerConfig);
       this.peer = peer;
 
@@ -389,8 +412,8 @@ export const RealtimeBridge = {
 
         peer.on('disconnected', () => {
           if (seq !== this._connectSeq || peer.destroyed) return;
-          clearTimeout(this.reconnectTimer);
-          this.reconnectTimer = setTimeout(() => {
+          clearTimeout(this._signalingTimer);
+          this._signalingTimer = setTimeout(() => {
             if (seq !== this._connectSeq || peer.destroyed || !peer.disconnected) return;
             try { peer.reconnect(); } catch (_) {}
           }, 1000);
@@ -401,8 +424,9 @@ export const RealtimeBridge = {
           if (err && err.type === 'unavailable-id') {
             try { peer.destroy(); } catch (_) {}
             this.peer = null;
-            if (retryCount < 2) {
-              this.reconnectTimer = setTimeout(() => this.initPeerTransport(roomCode, seq, false, retryCount + 1), 1500);
+            if (retryCount < 5) {
+              const delayMs = Math.min(2000, 900 + retryCount * 350);
+              this.reconnectTimer = setTimeout(() => this.initPeerTransport(roomCode, seq, false, retryCount + 1), delayMs);
             } else {
               this.initPeerTransport(roomCode, seq, true, 0);
             }
@@ -415,13 +439,51 @@ export const RealtimeBridge = {
           if (this.peer.disconnected) {
             try { this.peer.reconnect(); } catch (_) {}
           }
+          clearTimeout(this._dialTimer);
+          this._dialTimer = null;
           const conn = peer.connect(hostPeerId, { reliable: true });
           this.clientConn = conn;
+          let retried = false;
+          const scheduleRetry = () => {
+            if (retried || seq !== this._connectSeq) return;
+            retried = true;
+            clearTimeout(this._dialTimer);
+            this._dialTimer = null;
+            if (this.clientConn === conn) this.clientConn = null;
+            clearTimeout(this.reconnectTimer);
+            const delayMs = this.getClientReconnectDelayMs(dialAttempts);
+            dialAttempts += 1;
+            this.reconnectTimer = setTimeout(dialHost, delayMs);
+          };
+          const dialTimeout = Number(this._dialTimeoutMs) || 6500;
+          this._dialTimer = setTimeout(() => {
+            if (seq !== this._connectSeq || conn.open) return;
+            try { conn.close(); } catch (_) {}
+            scheduleRetry();
+          }, dialTimeout);
+          if (conn.peerConnection && typeof conn.peerConnection.addEventListener === 'function') {
+            conn.peerConnection.addEventListener('iceconnectionstatechange', () => {
+              if (seq !== this._connectSeq || conn.open) return;
+              if (conn.peerConnection?.iceConnectionState === 'failed') {
+                try { conn.close(); } catch (_) {}
+                scheduleRetry();
+              }
+            });
+          }
           conn.on('open', () => {
             if (seq !== this._connectSeq) return;
+            clearTimeout(this._dialTimer);
+            this._dialTimer = null;
             dialAttempts = 0;
+            const meta = typeof this._clientMetaProvider === 'function' ? (this._clientMetaProvider() || {}) : {};
             try {
-              conn.send({ kind: 'SYNC_REQUEST', role: 'player' });
+              conn.send({
+                kind: 'SYNC_REQUEST',
+                role: 'player',
+                ...(meta.seatKey ? { seatKey: String(meta.seatKey) } : {}),
+                ...(meta.inviteId ? { inviteId: String(meta.inviteId) } : {}),
+                ...(meta.clientId ? { clientId: String(meta.clientId) } : {})
+              });
             } catch (_) {}
             while (this.pendingQueue.length > 0) {
               const item = this.pendingQueue.shift();
@@ -438,14 +500,6 @@ export const RealtimeBridge = {
             });
             this.onMessageCb(data);
           });
-          const scheduleRetry = () => {
-            if (seq !== this._connectSeq) return;
-            if (this.clientConn === conn) this.clientConn = null;
-            clearTimeout(this.reconnectTimer);
-            const delayMs = this.getClientReconnectDelayMs(dialAttempts);
-            dialAttempts += 1;
-            this.reconnectTimer = setTimeout(dialHost, delayMs);
-          };
           conn.on('close', scheduleRetry);
           conn.on('error', scheduleRetry);
         };
@@ -456,8 +510,17 @@ export const RealtimeBridge = {
           this.onPeerOpenCb?.(this.localPeerId);
           dialHost();
         });
+        peer.on('disconnected', () => {
+          if (seq !== this._connectSeq || peer.destroyed) return;
+          clearTimeout(this._signalingTimer);
+          this._signalingTimer = setTimeout(() => {
+            if (seq !== this._connectSeq || peer.destroyed || !peer.disconnected) return;
+            try { peer.reconnect(); } catch (_) {}
+          }, 800);
+        });
         peer.on('error', () => {
           if (seq !== this._connectSeq) return;
+          if (this.clientConn && this.clientConn.open) return;
           clearTimeout(this.reconnectTimer);
           const delayMs = this.getClientReconnectDelayMs(dialAttempts);
           dialAttempts += 1;
