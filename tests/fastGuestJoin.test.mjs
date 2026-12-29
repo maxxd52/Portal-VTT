@@ -21,7 +21,7 @@ test('RealtimeBridge.getClientReconnectDelayMs uses fast progressive backoff (70
   assert.equal(RealtimeBridge.getClientReconnectDelayMs(5), 2500);
 });
 
-test('js/main.js ICE provider skips waitUntilAccountReady for non-host guests', () => {
+test('js/main.js ICE provider skips waitUntilAccountReady for non-host guests and allows Free host TURN', () => {
   const mainSrc = fs.readFileSync(path.join(ROOT_DIR, 'js/main.js'), 'utf8');
   const fastPathIdx = mainSrc.indexOf('!isHost && !roomPass');
   const waitIdx = mainSrc.indexOf('waitUntilAccountReady');
@@ -29,6 +29,16 @@ test('js/main.js ICE provider skips waitUntilAccountReady for non-host guests', 
   assert.ok(waitIdx !== -1, 'main.js must keep waitUntilAccountReady for host GM');
   assert.ok(fastPathIdx < waitIdx, 'guest fast-path must execute before waitUntilAccountReady');
   assert.match(mainSrc, /if\s*\(\s*isHost\s*\)\s*\{[\s\S]*?waitUntilAccountReady/);
+  assert.equal(
+    mainSrc.includes('getTableAudioAccess'),
+    false,
+    'main.js ICE provider must not gate data-only TURN behind getTableAudioAccess'
+  );
+  assert.match(
+    mainSrc,
+    /if\s*\(\s*!idToken\s*&&\s*roomPass\s*\)\s*headers\['X-Room-Pass'\]\s*=\s*roomPass/,
+    'main.js must only send X-Room-Pass when !idToken so reconnecting hosts refresh roomPass'
+  );
 });
 
 test('WorldLifecycleServiceMethods.restoreFromVault skips BrowserVault.loadShelf for non-host guests', async () => {

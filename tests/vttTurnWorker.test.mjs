@@ -106,7 +106,7 @@ test('vtt-turn worker enforces Firebase pro_sub verification and HMAC roomPass',
   );
   assert.equal(badPassRes.status, 403);
 
-  // 3. Valid JWT but Firestore plan is 'free' or 'pro' (without subscription) -> 403
+  // 3. Valid JWT with Firestore plan 'free' or 'pro' (without subscription) -> 200 with tier 'free' + roomPass
   const validJwt = await signTestJwt(privateKey, {
     iss: 'https://securetoken.google.com/portal-vtt-mk',
     aud: 'portal-vtt-mk',
@@ -123,7 +123,13 @@ test('vtt-turn worker enforces Firebase pro_sub verification and HMAC roomPass',
     ENV,
     { fetchImpl: mockFetch, nowMs }
   );
-  assert.equal(freeRes.status, 403);
+  assert.equal(freeRes.status, 200);
+  const freeBody = await freeRes.json();
+  assert.equal(Array.isArray(freeBody.iceServers), true);
+  assert.equal(freeBody.tier, 'free');
+  assert.equal(typeof freeBody.roomPass, 'string');
+  assert.ok(freeBody.roomPass.includes('.'));
+  assert.equal(turnCalls, 1);
 
   firestorePlan = 'pro';
   firestoreSubActive = false;
@@ -134,10 +140,28 @@ test('vtt-turn worker enforces Firebase pro_sub verification and HMAC roomPass',
     ENV,
     { fetchImpl: mockFetch, nowMs }
   );
-  assert.equal(proNoSubRes.status, 403);
-  assert.equal(turnCalls, 0);
+  assert.equal(proNoSubRes.status, 200);
+  const proNoSubBody = await proNoSubRes.json();
+  assert.equal(proNoSubBody.tier, 'free');
+  assert.equal(typeof proNoSubBody.roomPass, 'string');
+  assert.equal(turnCalls, 2);
 
-  // 4. Valid JWT + Firestore plan 'pro_sub' -> 200 with iceServers + roomPass
+  // 3b. Guest with Free X-Room-Pass (no Authorization) -> 200 with tier 'free', no roomPass minted
+  const freeGuestRes = await handleTurnRequest(
+    new Request('https://vtt-turn.test/', {
+      headers: { Origin: 'https://portal-vtt.pages.dev', 'X-Room-Pass': freeBody.roomPass }
+    }),
+    ENV,
+    { fetchImpl: mockFetch, nowMs }
+  );
+  assert.equal(freeGuestRes.status, 200);
+  const freeGuestBody = await freeGuestRes.json();
+  assert.equal(Array.isArray(freeGuestBody.iceServers), true);
+  assert.equal(freeGuestBody.tier, 'free');
+  assert.equal(freeGuestBody.roomPass, undefined);
+  assert.equal(turnCalls, 3);
+
+  // 4. Valid JWT + Firestore plan 'pro_sub' -> 200 with iceServers, tier 'pro', + roomPass
   firestorePlan = 'pro_sub';
   const proSubRes = await handleTurnRequest(
     new Request('https://vtt-turn.test/', {
@@ -149,11 +173,12 @@ test('vtt-turn worker enforces Firebase pro_sub verification and HMAC roomPass',
   assert.equal(proSubRes.status, 200);
   const proBody = await proSubRes.json();
   assert.equal(Array.isArray(proBody.iceServers), true);
+  assert.equal(proBody.tier, 'pro');
   assert.equal(typeof proBody.roomPass, 'string');
   assert.ok(proBody.roomPass.includes('.'));
-  assert.equal(turnCalls, 1);
+  assert.equal(turnCalls, 4);
 
-  // 5. Guest with valid X-Room-Pass (no Authorization) -> 200
+  // 5. Guest with valid Pro X-Room-Pass (no Authorization) -> 200 with tier 'pro'
   const guestRes = await handleTurnRequest(
     new Request('https://vtt-turn.test/', {
       headers: { Origin: 'https://portal-vtt.pages.dev', 'X-Room-Pass': proBody.roomPass }
@@ -164,8 +189,9 @@ test('vtt-turn worker enforces Firebase pro_sub verification and HMAC roomPass',
   assert.equal(guestRes.status, 200);
   const guestBody = await guestRes.json();
   assert.equal(Array.isArray(guestBody.iceServers), true);
+  assert.equal(guestBody.tier, 'pro');
   assert.equal(guestBody.roomPass, undefined);
-  assert.equal(turnCalls, 2);
+  assert.equal(turnCalls, 5);
 
   // 6. Expired X-Room-Pass -> 403
   const expiredGuestRes = await handleTurnRequest(
@@ -187,7 +213,7 @@ test('vtt-turn worker enforces Firebase pro_sub verification and HMAC roomPass',
   );
   assert.equal(badOriginRes.status, 403);
 
-  // 8. Signed-in free player with valid X-Room-Pass -> 200 (no roomPass minted)
+  // 8. Signed-in free player with valid Pro X-Room-Pass -> 200 with tier 'pro' (no roomPass minted)
   firestorePlan = 'free';
   const freeWithPassRes = await handleTurnRequest(
     new Request('https://vtt-turn.test/', {
@@ -203,6 +229,7 @@ test('vtt-turn worker enforces Firebase pro_sub verification and HMAC roomPass',
   assert.equal(freeWithPassRes.status, 200);
   const freeWithPassBody = await freeWithPassRes.json();
   assert.equal(Array.isArray(freeWithPassBody.iceServers), true);
+  assert.equal(freeWithPassBody.tier, 'pro');
   assert.equal(freeWithPassBody.roomPass, undefined);
 
   // 9. Query param ?tp=<validPass> without X-Room-Pass header -> 403
@@ -241,4 +268,91 @@ test('vtt-turn worker enforces Firebase pro_sub verification and HMAC roomPass',
   );
   assert.equal(upstreamErrRes.status, 502);
   assert.equal(upstreamErrRes.headers.get('Access-Control-Allow-Origin'), 'https://portal-vtt.pages.dev');
+
+  // 11. Split TURN planes: FREE_TURN_* used for free host/guest, TURN_* used for pro host
+  const turnRequests = [];
+  const splitFetch = async (url, opts) => {
+    const u = String(url);
+    if (u.includes('rtc.live.cloudflare.com/v1/turn/keys/')) {
+      turnRequests.push({ url: u, auth: opts?.headers?.Authorization || '' });
+      return new Response(JSON.stringify({ iceServers: [{ urls: 'turn:relay.test:3478' }] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+    return mockFetch(url, opts);
+  };
+  const splitEnv = {
+    ...ENV,
+    FREE_TURN_TOKEN_ID: 'free-turn-id',
+    FREE_TURN_API_TOKEN: 'free-turn-secret'
+  };
+
+  firestorePlan = 'free';
+  const splitFreeHostRes = await handleTurnRequest(
+    new Request('https://vtt-turn.test/', {
+      headers: { Origin: 'https://portal-vtt.pages.dev', Authorization: `Bearer ${validJwt}` }
+    }),
+    splitEnv,
+    { fetchImpl: splitFetch, nowMs }
+  );
+  assert.equal(splitFreeHostRes.status, 200);
+  const splitFreeBody = await splitFreeHostRes.json();
+
+  const splitFreeGuestRes = await handleTurnRequest(
+    new Request('https://vtt-turn.test/', {
+      headers: { Origin: 'https://portal-vtt.pages.dev', 'X-Room-Pass': splitFreeBody.roomPass }
+    }),
+    splitEnv,
+    { fetchImpl: splitFetch, nowMs }
+  );
+  assert.equal(splitFreeGuestRes.status, 200);
+
+  firestorePlan = 'pro_sub';
+  const splitProHostRes = await handleTurnRequest(
+    new Request('https://vtt-turn.test/', {
+      headers: { Origin: 'https://portal-vtt.pages.dev', Authorization: `Bearer ${validJwt}` }
+    }),
+    splitEnv,
+    { fetchImpl: splitFetch, nowMs }
+  );
+  assert.equal(splitProHostRes.status, 200);
+
+  assert.equal(turnRequests.length, 3);
+  assert.match(turnRequests[0].url, /\/keys\/free-turn-id\//);
+  assert.equal(turnRequests[0].auth, 'Bearer free-turn-secret');
+  assert.match(turnRequests[1].url, /\/keys\/free-turn-id\//);
+  assert.equal(turnRequests[1].auth, 'Bearer free-turn-secret');
+  assert.match(turnRequests[2].url, /\/keys\/turn-id-1\//);
+  assert.equal(turnRequests[2].auth, 'Bearer turn-secret-token');
+
+  // 12. Free-only env (FREE_TURN_* without TURN_API_TOKEN or ROOM_PASS_SECRET) mints & verifies roomPass
+  const freeOnlyEnv = {
+    FREE_TURN_TOKEN_ID: 'free-turn-id',
+    FREE_TURN_API_TOKEN: 'free-turn-secret',
+    FIREBASE_PROJECT_ID: 'portal-vtt-mk'
+  };
+  firestorePlan = 'free';
+  const freeOnlyHostRes = await handleTurnRequest(
+    new Request('https://vtt-turn.test/', {
+      headers: { Origin: 'https://portal-vtt.pages.dev', Authorization: `Bearer ${validJwt}` }
+    }),
+    freeOnlyEnv,
+    { fetchImpl: splitFetch, nowMs }
+  );
+  assert.equal(freeOnlyHostRes.status, 200);
+  const freeOnlyHostBody = await freeOnlyHostRes.json();
+  assert.equal(typeof freeOnlyHostBody.roomPass, 'string');
+  assert.ok(freeOnlyHostBody.roomPass.includes('.'));
+
+  const freeOnlyGuestRes = await handleTurnRequest(
+    new Request('https://vtt-turn.test/', {
+      headers: { Origin: 'https://portal-vtt.pages.dev', 'X-Room-Pass': freeOnlyHostBody.roomPass }
+    }),
+    freeOnlyEnv,
+    { fetchImpl: splitFetch, nowMs }
+  );
+  assert.equal(freeOnlyGuestRes.status, 200);
+  const freeOnlyGuestBody = await freeOnlyGuestRes.json();
+  assert.equal(freeOnlyGuestBody.tier, 'free');
 });

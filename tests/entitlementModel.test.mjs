@@ -11,25 +11,32 @@ if (typeof globalThis.window === 'undefined') {
   globalThis.window = { location: { search: '' }, innerWidth: 1280, innerHeight: 720 };
 }
 
-const { PLAN_TIERS, normalizePlanTier, resolveEntitlements, resolveTableAudioAccess } = await import(
-  '../js/utils/entitlementModel.js?v=20261227a1'
-);
+const {
+  PLAN_TIERS,
+  normalizePlanTier,
+  resolveEntitlements,
+  resolveTableAudioAccess,
+  resolveTableMusicAccess
+} = await import('../js/utils/entitlementModel.js?v=20261227a1');
 const { AuthService } = await import('../js/services/authService.js?v=20261227a1');
 const { createInitialState } = await import('../js/core/model.js?v=20261227a1');
 const { Selector } = await import('../js/core/selector.js?v=20261227a1');
 const { Service } = await import('../js/core/service.js?v=20261227a1');
 
-test('resolveEntitlements returns local/guest defaults when unconfigured (audio capabilities locked in entitlement tier)', () => {
+test('resolveEntitlements returns local/guest defaults when unconfigured (Free authoring/P2P open, Pro/Cloud locked)', () => {
   const ent = resolveEntitlements({ configured: false });
   assert.equal(ent.status, 'local');
   assert.equal(ent.plan, PLAN_TIERS.GUEST);
   assert.equal(ent.isAuthenticated, false);
   assert.deepEqual(ent.capabilities, {
     canPlayP2P: true,
-    canUseVoice: false,
-    canStreamTableAudio: false,
+    canAuthorSystems: true,
     canUseTurn: false,
-    canAuthorSystems: false,
+    canUseWeather: false,
+    canUseAfx: false,
+    canStreamTableAudio: false,
+    canUsePremiumCosmetics: false,
+    canUseVoice: false,
     canUseCloudVault: false
   });
 });
@@ -43,10 +50,13 @@ test('resolveEntitlements never trusts userDoc without authenticated user.uid', 
   assert.equal(ent.status, 'guest');
   assert.equal(ent.plan, 'guest');
   assert.equal(ent.isAuthenticated, false);
-  assert.equal(ent.capabilities.canUseVoice, false);
-  assert.equal(ent.capabilities.canStreamTableAudio, false);
+  assert.equal(ent.capabilities.canAuthorSystems, true);
   assert.equal(ent.capabilities.canUseTurn, false);
-  assert.equal(ent.capabilities.canAuthorSystems, false);
+  assert.equal(ent.capabilities.canStreamTableAudio, false);
+  assert.equal(ent.capabilities.canUseWeather, false);
+  assert.equal(ent.capabilities.canUseAfx, false);
+  assert.equal(ent.capabilities.canUsePremiumCosmetics, false);
+  assert.equal(ent.capabilities.canUseVoice, false);
   assert.equal(ent.capabilities.canUseCloudVault, false);
 });
 
@@ -60,17 +70,21 @@ test('resolveEntitlements degrades safely to free when authenticated userDoc is 
   assert.equal(missingDoc.plan, 'free');
   assert.equal(missingDoc.isAuthenticated, true);
   assert.equal(missingDoc.capabilities.canPlayP2P, true);
-  assert.equal(missingDoc.capabilities.canUseVoice, false);
+  assert.equal(missingDoc.capabilities.canAuthorSystems, true);
+  assert.equal(missingDoc.capabilities.canUseTurn, true);
+  assert.equal(missingDoc.capabilities.canUseWeather, false);
+  assert.equal(missingDoc.capabilities.canUseAfx, false);
   assert.equal(missingDoc.capabilities.canStreamTableAudio, false);
-  assert.equal(missingDoc.capabilities.canUseTurn, false);
-  assert.equal(missingDoc.capabilities.canAuthorSystems, false);
+  assert.equal(missingDoc.capabilities.canUsePremiumCosmetics, false);
+  assert.equal(missingDoc.capabilities.canUseVoice, false);
+  assert.equal(missingDoc.capabilities.canUseCloudVault, false);
 
   assert.equal(normalizePlanTier('admin', true), 'free');
   assert.equal(normalizePlanTier('PRO', true), 'pro');
   assert.equal(normalizePlanTier('pro', false), 'guest');
 });
 
-test('resolveEntitlements separates pro (authoring only) from pro_sub (monthly voice/music/TURN/cloud)', () => {
+test('resolveEntitlements separates pro (permanent fallback audiovisuals) from pro_sub (active annual Cloud)', () => {
   const proOnly = resolveEntitlements({
     configured: true,
     user: { uid: 'u1', email: 'gm@test.com', displayName: 'GM' },
@@ -80,9 +94,12 @@ test('resolveEntitlements separates pro (authoring only) from pro_sub (monthly v
   assert.equal(proOnly.plan, 'pro');
   assert.equal(proOnly.capabilities.canPlayP2P, true);
   assert.equal(proOnly.capabilities.canAuthorSystems, true);
+  assert.equal(proOnly.capabilities.canUseTurn, true);
+  assert.equal(proOnly.capabilities.canUseWeather, true);
+  assert.equal(proOnly.capabilities.canUseAfx, true);
+  assert.equal(proOnly.capabilities.canStreamTableAudio, true);
+  assert.equal(proOnly.capabilities.canUsePremiumCosmetics, true);
   assert.equal(proOnly.capabilities.canUseVoice, false);
-  assert.equal(proOnly.capabilities.canStreamTableAudio, false);
-  assert.equal(proOnly.capabilities.canUseTurn, false);
   assert.equal(proOnly.capabilities.canUseCloudVault, false);
 
   const proSub = resolveEntitlements({
@@ -93,10 +110,13 @@ test('resolveEntitlements separates pro (authoring only) from pro_sub (monthly v
   assert.equal(proSub.status, 'authenticated');
   assert.equal(proSub.plan, 'pro_sub');
   assert.equal(proSub.capabilities.canPlayP2P, true);
-  assert.equal(proSub.capabilities.canUseVoice, true);
-  assert.equal(proSub.capabilities.canStreamTableAudio, true);
-  assert.equal(proSub.capabilities.canUseTurn, true);
   assert.equal(proSub.capabilities.canAuthorSystems, true);
+  assert.equal(proSub.capabilities.canUseTurn, true);
+  assert.equal(proSub.capabilities.canUseWeather, true);
+  assert.equal(proSub.capabilities.canUseAfx, true);
+  assert.equal(proSub.capabilities.canStreamTableAudio, true);
+  assert.equal(proSub.capabilities.canUsePremiumCosmetics, true);
+  assert.equal(proSub.capabilities.canUseVoice, true);
   assert.equal(proSub.capabilities.canUseCloudVault, true);
 
   const proWithFlag = resolveEntitlements({
@@ -106,6 +126,7 @@ test('resolveEntitlements separates pro (authoring only) from pro_sub (monthly v
   });
   assert.equal(proWithFlag.plan, 'pro_sub');
   assert.equal(proWithFlag.capabilities.canUseTurn, true);
+  assert.equal(proWithFlag.capabilities.canUseVoice, true);
 });
 
 test('resolveEntitlements ignores simulatedPlan for non-admin users', () => {
@@ -117,8 +138,10 @@ test('resolveEntitlements ignores simulatedPlan for non-admin users', () => {
   });
   assert.equal(nonAdmin.isAdmin, false);
   assert.equal(nonAdmin.plan, 'free');
+  assert.equal(nonAdmin.capabilities.canUseTurn, true);
+  assert.equal(nonAdmin.capabilities.canAuthorSystems, true);
+  assert.equal(nonAdmin.capabilities.canUseWeather, false);
   assert.equal(nonAdmin.capabilities.canUseVoice, false);
-  assert.equal(nonAdmin.capabilities.canAuthorSystems, false);
 });
 
 test('resolveTableAudioAccess enforces Host-Pro table inheritance and local-dev bypass', () => {
@@ -169,6 +192,37 @@ test('resolveTableAudioAccess enforces Host-Pro table inheritance and local-dev 
   );
 });
 
+test('resolveTableMusicAccess allows permanent Pro and active Pro Cloud Host GMs and blocks Free Host GMs', () => {
+  assert.deepEqual(
+    resolveTableMusicAccess({ accountState: { configured: false }, isHostGm: true, hostTableMusicUnlocked: false }),
+    { allowed: true, reason: 'local-dev', unlockedByHost: false }
+  );
+  assert.deepEqual(
+    resolveTableMusicAccess({
+      accountState: { configured: true, plan: 'free', capabilities: { canStreamTableAudio: false } },
+      isHostGm: true,
+      hostTableMusicUnlocked: false
+    }),
+    { allowed: false, reason: 'requires-pro', unlockedByHost: false }
+  );
+  assert.deepEqual(
+    resolveTableMusicAccess({
+      accountState: { configured: true, plan: 'pro', capabilities: { canStreamTableAudio: true } },
+      isHostGm: true,
+      hostTableMusicUnlocked: false
+    }),
+    { allowed: true, reason: 'host-pro', unlockedByHost: false }
+  );
+  assert.deepEqual(
+    resolveTableMusicAccess({
+      accountState: { configured: true, plan: 'pro_sub', capabilities: { canStreamTableAudio: true } },
+      isHostGm: true,
+      hostTableMusicUnlocked: false
+    }),
+    { allowed: true, reason: 'host-pro', unlockedByHost: false }
+  );
+});
+
 test('Selector.extractWorldForSeat propagates hostTableAudioUnlocked and Service gates voice/music when locked', async () => {
   AuthService._resetForTests();
   Service.listeners = [];
@@ -190,15 +244,27 @@ test('Selector.extractWorldForSeat propagates hostTableAudioUnlocked and Service
   );
   Service.state.room.hostTableAudioUnlocked = false;
   assert.equal(Service.getTableAudioAccess().allowed, false);
+  assert.equal(Service.getTableMusicAccess().allowed, false);
 
   const joined = await Service.joinVoice();
   assert.equal(joined, false);
-  assert.match(Service.voiceState.error, /plan mensual/i);
+  assert.match(Service.voiceState.error, /Pro Cloud/i);
 
   Service.musicTracks = [{ id: 't1', title: 'Test', kind: 'file', url: 'blob:test' }];
   const played = await Service.playMusicTrack('t1');
   assert.equal(played, false);
-  assert.match(Service.musicState.error, /plan mensual/i);
+  assert.match(Service.musicState.error, /RattleVTT Pro/i);
+
+  // Simulate Pro (permanent fallback) Host GM: Voice locked (needs Cloud), Music allowed (kept forever)
+  AuthService._setState(
+    resolveEntitlements({
+      configured: true,
+      user: { uid: 'u-pro', email: 'pro@test.com' },
+      userDoc: { plan: 'pro', subscriptionActive: false }
+    })
+  );
+  assert.equal(Service.getTableAudioAccess().allowed, false);
+  assert.equal(Service.getTableMusicAccess().allowed, true);
 
   // Simulate guest player receiving hostTableAudioUnlocked: true from Pro GM
   Service.state.role = 'player';
@@ -411,18 +477,23 @@ test('Admin user can switch simulated plan across guest/free/pro/pro_sub while k
   assert.equal(guestSim.plan, 'guest');
   assert.equal(guestSim.isAuthenticated, false);
   assert.equal(guestSim.user, null);
+  assert.equal(guestSim.capabilities.canAuthorSystems, true);
+  assert.equal(guestSim.capabilities.canUseTurn, false);
   assert.equal(guestSim.capabilities.canUseVoice, false);
-  assert.equal(guestSim.capabilities.canAuthorSystems, false);
 
   const freeSim = AuthService.setSimulatedPlan('free');
   assert.equal(freeSim.plan, 'free');
   assert.equal(freeSim.isAuthenticated, true);
-  assert.equal(freeSim.capabilities.canAuthorSystems, false);
+  assert.equal(freeSim.capabilities.canAuthorSystems, true);
+  assert.equal(freeSim.capabilities.canUseTurn, true);
   assert.equal(freeSim.capabilities.canUseVoice, false);
 
   const proSim = AuthService.setSimulatedPlan('pro');
   assert.equal(proSim.plan, 'pro');
   assert.equal(proSim.capabilities.canAuthorSystems, true);
+  assert.equal(proSim.capabilities.canUseTurn, true);
+  assert.equal(proSim.capabilities.canStreamTableAudio, true);
+  assert.equal(proSim.capabilities.canUseWeather, true);
   assert.equal(proSim.capabilities.canUseVoice, false);
 
   const restored = AuthService.setSimulatedPlan('pro_sub');

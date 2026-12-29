@@ -70,10 +70,14 @@ async function importRoomPassKey(secret) {
   );
 }
 
-export async function createRoomPass(secret, { room = '', ttlSec = 21600, nowMs = Date.now() } = {}) {
+export async function createRoomPass(
+  secret,
+  { room = '', tier = 'pro', ttlSec = 21600, nowMs = Date.now() } = {}
+) {
   if (!secret) return '';
   const payload = {
     r: String(room || ''),
+    t: tier === 'pro' ? 'pro' : 'free',
     exp: Math.floor(nowMs / 1000) + Math.max(60, Number(ttlSec) || 21600)
   };
   const enc = new TextEncoder();
@@ -83,10 +87,10 @@ export async function createRoomPass(secret, { room = '', ttlSec = 21600, nowMs 
   return `${payloadB64}.${base64UrlEncode(new Uint8Array(sig))}`;
 }
 
-export async function verifyRoomPass(secret, token, { nowMs = Date.now() } = {}) {
-  if (!secret || typeof token !== 'string') return false;
+async function verifyRoomPassPayload(secret, token, { nowMs = Date.now() } = {}) {
+  if (!secret || typeof token !== 'string') return null;
   const parts = token.trim().split('.');
-  if (parts.length !== 2 || !parts[0] || !parts[1]) return false;
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
   try {
     const key = await importRoomPassKey(secret);
     const sigBytes = base64UrlDecodeToBytes(parts[1]);
@@ -96,13 +100,18 @@ export async function verifyRoomPass(secret, token, { nowMs = Date.now() } = {})
       sigBytes,
       new TextEncoder().encode(parts[0])
     );
-    if (!valid) return false;
+    if (!valid) return null;
     const payload = base64UrlDecodeJson(parts[0]);
     const nowSec = Math.floor(nowMs / 1000);
-    return Number.isFinite(payload?.exp) && payload.exp > nowSec;
+    if (!Number.isFinite(payload?.exp) || payload.exp <= nowSec) return null;
+    return { tier: payload?.t === 'free' ? 'free' : 'pro' };
   } catch (_) {
-    return false;
+    return null;
   }
+}
+
+export async function verifyRoomPass(secret, token, { nowMs = Date.now() } = {}) {
+  return Boolean(await verifyRoomPassPayload(secret, token, { nowMs }));
 }
 
 async function getGoogleJwk(kid, { fetchImpl = fetch, nowMs = Date.now() } = {}) {
@@ -179,13 +188,20 @@ export async function hasMonthlyProPlan(
   }
 }
 
-async function fetchTurnIceServers(env, fetchImpl) {
+function resolveTurnCredentials(env, tier) {
+  if (tier === 'free' && env?.FREE_TURN_TOKEN_ID && env?.FREE_TURN_API_TOKEN) {
+    return { tokenId: env.FREE_TURN_TOKEN_ID, apiToken: env.FREE_TURN_API_TOKEN };
+  }
+  return { tokenId: env?.TURN_TOKEN_ID || '', apiToken: env?.TURN_API_TOKEN || '' };
+}
+
+async function fetchTurnIceServers(tokenId, apiToken, fetchImpl) {
   return fetchImpl(
-    `https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_TOKEN_ID}/credentials/generate-ice-servers`,
+    `https://rtc.live.cloudflare.com/v1/turn/keys/${tokenId}/credentials/generate-ice-servers`,
     {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${env.TURN_API_TOKEN}`,
+        Authorization: `Bearer ${apiToken}`,
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({ ttl: 14400 })
@@ -206,41 +222,54 @@ export async function handleTurnRequest(request, env, { fetchImpl = fetch, nowMs
   }
 
   const projectId = env?.FIREBASE_PROJECT_ID || DEFAULT_FIREBASE_PROJECT_ID;
-  const passSecret = env?.ROOM_PASS_SECRET || env?.TURN_API_TOKEN || '';
+  const passSecret = env?.ROOM_PASS_SECRET || env?.TURN_API_TOKEN || env?.FREE_TURN_API_TOKEN || '';
 
   const authHeader = request.headers.get('Authorization') || '';
   const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
   const idToken = bearerMatch ? bearerMatch[1].trim() : '';
   const roomPass = (request.headers.get('X-Room-Pass') || '').trim();
 
-  let authorizedAsHost = false;
-  let authorizedByPass = false;
-
+  let verified = null;
+  let isPro = false;
   if (idToken) {
-    const verified = await verifyFirebaseIdToken(idToken, { projectId, fetchImpl, nowMs });
+    verified = await verifyFirebaseIdToken(idToken, { projectId, fetchImpl, nowMs });
     if (verified?.uid) {
-      authorizedAsHost = await hasMonthlyProPlan(idToken, verified.uid, { projectId, fetchImpl });
+      isPro = await hasMonthlyProPlan(idToken, verified.uid, { projectId, fetchImpl });
     }
   }
-  if (!authorizedAsHost && roomPass) {
-    authorizedByPass = await verifyRoomPass(passSecret, roomPass, { nowMs });
+  const verifiedPass = roomPass ? await verifyRoomPassPayload(passSecret, roomPass, { nowMs }) : null;
+
+  let authorizedAsHost = false;
+  let authorizedByPass = false;
+  let resolvedTier = 'free';
+
+  if (verified?.uid && isPro) {
+    authorizedAsHost = true;
+    resolvedTier = 'pro';
+  } else if (verifiedPass) {
+    authorizedByPass = true;
+    resolvedTier = verifiedPass.tier;
+  } else if (verified?.uid) {
+    authorizedAsHost = true;
+    resolvedTier = 'free';
   }
 
   if (!authorizedAsHost && !authorizedByPass) {
     return jsonResponse(
-      { error: 'Unauthorized: Pro subscription or valid room pass required' },
+      { error: 'Unauthorized: authenticated host or valid room pass required' },
       403,
       headers
     );
   }
 
-  if (!env?.TURN_TOKEN_ID || !env?.TURN_API_TOKEN) {
+  const { tokenId, apiToken } = resolveTurnCredentials(env, resolvedTier);
+  if (!tokenId || !apiToken) {
     return jsonResponse({ error: 'TURN configuration error' }, 502, headers);
   }
 
   let data = null;
   try {
-    const cfRes = await fetchTurnIceServers(env, fetchImpl);
+    const cfRes = await fetchTurnIceServers(tokenId, apiToken, fetchImpl);
     if (!cfRes.ok) {
       return jsonResponse({ error: 'TURN credential error' }, 502, headers);
     }
@@ -252,8 +281,9 @@ export async function handleTurnRequest(request, env, { fetchImpl = fetch, nowMs
     return jsonResponse({ error: 'TURN credential error' }, 502, headers);
   }
 
+  data.tier = resolvedTier;
   if (authorizedAsHost) {
-    const mintedPass = await createRoomPass(passSecret, { nowMs });
+    const mintedPass = await createRoomPass(passSecret, { tier: resolvedTier, nowMs });
     if (mintedPass) data.roomPass = mintedPass;
   }
 

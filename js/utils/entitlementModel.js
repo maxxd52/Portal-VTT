@@ -1,5 +1,5 @@
 /* ==========================================================================
-   MODELO PURO DE CUENTAS Y ENTITLEMENTS (GUEST / FREE / PRO / PRO_SUB)
+   MODELO PURO DE CUENTAS Y ENTITLEMENTS (2-TIER: FREE vs PRO + CLOUD)
    ========================================================================== */
 
 export const PLAN_TIERS = Object.freeze({
@@ -58,8 +58,8 @@ export function resolveEntitlements({
     status = isAuthenticated ? 'authenticated' : 'guest';
   }
 
-  const hasPro = plan === PLAN_TIERS.PRO || plan === PLAN_TIERS.PRO_SUB;
-  const hasMonthlySub = plan === PLAN_TIERS.PRO_SUB;
+  const hasProFallback = plan === PLAN_TIERS.PRO || plan === PLAN_TIERS.PRO_SUB;
+  const hasActiveCloud = plan === PLAN_TIERS.PRO_SUB;
 
   return {
     configured: isConfigured,
@@ -79,14 +79,40 @@ export function resolveEntitlements({
       : null,
     capabilities: {
       canPlayP2P: true,
-      canUseVoice: hasMonthlySub,
-      canStreamTableAudio: hasMonthlySub,
-      canUseTurn: hasMonthlySub,
-      canAuthorSystems: hasPro,
-      canUseCloudVault: hasMonthlySub
+      canAuthorSystems: true,
+      canUseTurn: isAuthenticated,
+      canUseWeather: hasProFallback,
+      canUseAfx: hasProFallback,
+      canStreamTableAudio: hasProFallback,
+      canUsePremiumCosmetics: hasProFallback,
+      canUseVoice: hasActiveCloud,
+      canUseCloudVault: hasActiveCloud
     },
     error: typeof error === 'string' ? error : ''
   };
+}
+
+function resolveTableCapabilityAccess({
+  accountState = null,
+  isHostGm = false,
+  hostUnlocked = false,
+  capabilityKey = 'canUseVoice'
+} = {}) {
+  if (!accountState?.configured) {
+    return { allowed: true, reason: 'local-dev', unlockedByHost: false };
+  }
+  if (isHostGm) {
+    const allowed = Boolean(accountState?.capabilities?.[capabilityKey]);
+    return {
+      allowed,
+      reason: allowed ? 'host-pro' : 'requires-pro',
+      unlockedByHost: false
+    };
+  }
+  if (hostUnlocked) {
+    return { allowed: true, reason: 'host-pro-table', unlockedByHost: true };
+  }
+  return { allowed: false, reason: 'host-requires-pro', unlockedByHost: false };
 }
 
 export function resolveTableAudioAccess({
@@ -94,19 +120,23 @@ export function resolveTableAudioAccess({
   isHostGm = false,
   hostTableAudioUnlocked = false
 } = {}) {
-  if (!accountState?.configured) {
-    return { allowed: true, reason: 'local-dev', unlockedByHost: false };
-  }
-  if (isHostGm) {
-    const allowed = Boolean(accountState?.capabilities?.canUseVoice);
-    return {
-      allowed,
-      reason: allowed ? 'host-pro' : 'requires-pro',
-      unlockedByHost: false
-    };
-  }
-  if (hostTableAudioUnlocked) {
-    return { allowed: true, reason: 'host-pro-table', unlockedByHost: true };
-  }
-  return { allowed: false, reason: 'host-requires-pro', unlockedByHost: false };
+  return resolveTableCapabilityAccess({
+    accountState,
+    isHostGm,
+    hostUnlocked: hostTableAudioUnlocked,
+    capabilityKey: 'canUseVoice'
+  });
+}
+
+export function resolveTableMusicAccess({
+  accountState = null,
+  isHostGm = false,
+  hostTableMusicUnlocked = false
+} = {}) {
+  return resolveTableCapabilityAccess({
+    accountState,
+    isHostGm,
+    hostUnlocked: hostTableMusicUnlocked,
+    capabilityKey: 'canStreamTableAudio'
+  });
 }

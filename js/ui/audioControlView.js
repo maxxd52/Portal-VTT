@@ -206,7 +206,7 @@ export const AudioControlViewMethods = {
       } else if (music.playing) {
         els.lblAudioStatus.textContent = 'Música activa';
       } else if (tableAudioLocked) {
-        els.lblAudioStatus.textContent = 'Plan mensual';
+        els.lblAudioStatus.textContent = 'Pro Cloud';
       } else {
         els.lblAudioStatus.textContent = 'Desconectado';
       }
@@ -220,7 +220,7 @@ export const AudioControlViewMethods = {
       els.btnAudioJoinVoice.textContent = joining
         ? 'Conectando micrófono…'
         : tableAudioLocked
-          ? 'Voz · Plan mensual'
+          ? 'Voz · Pro Cloud'
           : 'Unirse a voz';
     }
 

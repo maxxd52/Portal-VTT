@@ -27,7 +27,7 @@ import { VoiceServiceMethods } from '../services/voiceService.js?v=20261227a1';
 import { WallServiceMethods } from '../services/wallService.js?v=20261227a1';
 import { WorldLifecycleServiceMethods } from '../services/worldLifecycleService.js?v=20261227a1';
 import { DriveUrlHelper } from '../utils/driveUrlHelper.js?v=20261227a1';
-import { resolveTableAudioAccess } from '../utils/entitlementModel.js?v=20261227a1';
+import { resolveTableAudioAccess, resolveTableMusicAccess } from '../utils/entitlementModel.js?v=20261227a1';
 import { computeAdaptiveMaxZoom } from '../utils/tabletopMaterial.js?v=20261227a1';
 import { syncLinkedProtagonistsToActorsInState } from '../utils/tokenTemplateSync.js?v=20261227a1';
 import { normalizeWalls } from '../utils/wallGeometry.js?v=20261227a1';
@@ -660,6 +660,14 @@ export const Service = {
       accountState: this.getAccountState(),
       isHostGm: Boolean(this.isHostNetwork?.()),
       hostTableAudioUnlocked: Boolean(this.state?.room?.hostTableAudioUnlocked)
+    });
+  },
+
+  getTableMusicAccess() {
+    return resolveTableMusicAccess({
+      accountState: this.getAccountState(),
+      isHostGm: Boolean(this.isHostNetwork?.()),
+      hostTableMusicUnlocked: Boolean(this.state?.room?.hostTableAudioUnlocked)
     });
   },
 

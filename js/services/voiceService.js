@@ -112,8 +112,8 @@ export const VoiceServiceMethods = {
     if (audioAccess && !audioAccess.allowed) {
       this.voiceState.error =
         audioAccess.reason === 'host-requires-pro'
-          ? 'El audio en mesa requiere que el GM tenga plan mensual.'
-          : 'El audio entre jugadores requiere plan mensual (Pro).';
+          ? 'La voz en mesa requiere que el GM tenga Pro Cloud activo.'
+          : 'La voz integrada requiere Pro Cloud activo.';
       this.notify({ skipVaultSave: true });
       return false;
     }

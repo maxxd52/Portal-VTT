@@ -23,8 +23,6 @@ RealtimeBridge.setIceServerProvider(
     let idToken = '';
     if (isHost) {
       await Service.waitUntilAccountReady?.(3500);
-      const audioAccess = Service.getTableAudioAccess?.();
-      if (audioAccess && !audioAccess.allowed) return null;
       idToken = (await Service.getAuthIdToken?.()) || '';
     }
 
@@ -33,7 +31,7 @@ RealtimeBridge.setIceServerProvider(
     if (!idToken && !roomPass) return null;
     const headers = {};
     if (idToken) headers.Authorization = `Bearer ${idToken}`;
-    if (roomPass) headers['X-Room-Pass'] = roomPass;
+    if (!idToken && roomPass) headers['X-Room-Pass'] = roomPass;
     const res = await fetch(turnEndpoint, {
       method: 'GET',
       mode: 'cors',

@@ -201,7 +201,7 @@ export const MusicServiceMethods = {
   },
 
   _streamMusicToPeer(remotePeerId) {
-    if (this.getTableAudioAccess && !this.getTableAudioAccess().allowed) return;
+    if (this.getTableMusicAccess && !this.getTableMusicAccess().allowed) return;
     const stream = this._getActiveOutgoingMusicStream();
     if (!remotePeerId || !stream) return;
     if (this._musicOutgoingCalls.has(remotePeerId)) return;
@@ -248,9 +248,9 @@ export const MusicServiceMethods = {
   async playMusicTrack(trackId) {
     this._ensureMusicState();
     if (!this.isHostNetwork?.()) return false;
-    const audioAccess = this.getTableAudioAccess?.();
-    if (audioAccess && !audioAccess.allowed) {
-      this.musicState.error = 'La música compartida en mesa requiere plan mensual (Pro).';
+    const musicAccess = this.getTableMusicAccess?.();
+    if (musicAccess && !musicAccess.allowed) {
+      this.musicState.error = 'La música compartida en mesa requiere RattleVTT Pro.';
       this.notify({ skipVaultSave: true });
       return false;
     }
@@ -318,9 +318,9 @@ export const MusicServiceMethods = {
   async startTabAudioCapture() {
     this._ensureMusicState();
     if (!this.isHostNetwork?.()) return false;
-    const audioAccess = this.getTableAudioAccess?.();
-    if (audioAccess && !audioAccess.allowed) {
-      this.musicState.error = 'La música compartida en mesa requiere plan mensual (Pro).';
+    const musicAccess = this.getTableMusicAccess?.();
+    if (musicAccess && !musicAccess.allowed) {
+      this.musicState.error = 'La música compartida en mesa requiere RattleVTT Pro.';
       this.notify({ skipVaultSave: true });
       return false;
     }

@@ -13,18 +13,18 @@ function escapeAccountHtml(str) {
 }
 
 function formatLobbyTierBadge(plan) {
-  if (plan === 'pro_sub') return 'PRO+';
+  if (plan === 'pro_sub') return 'PRO CLOUD';
   if (plan === 'pro') return 'PRO';
   if (plan === 'guest') return 'INVITADO';
-  return 'CORE';
+  return 'FREE';
 }
 
 function renderLobbyAdminSimSelect(acct) {
   if (!acct?.isAdmin) return '';
   const cur = acct.plan || 'pro_sub';
   const opts = [
-    ['pro_sub', 'Admin: Pro+'],
-    ['pro', 'Admin: Pro'],
+    ['pro_sub', 'Admin: Pro + Cloud'],
+    ['pro', 'Admin: Pro (Permanente)'],
     ['free', 'Admin: Free'],
     ['guest', 'Admin: Invitado']
   ];

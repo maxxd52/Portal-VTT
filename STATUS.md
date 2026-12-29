@@ -1,17 +1,14 @@
 # Project Status — RattleVTT
 - **Goal:** Client-side minimalist 2.5D hybrid VTT ("Shake the fate.") ready for Open Beta & Stage 2 universal system support (`https://portal-vtt.pages.dev`, `?v=20261227a1`).
 - **Completed:**
-  - **Core Launch, Sequences & A11y:** System Packages, static Tailwind `dist/`, mobile 3D dice, P2P auto-reconnect, linear sequences, WCAG A11y (`a11yModel.js`), mechanical tags + phase alerts (`rollAlertsModel.js`).
-  - **Advanced Dice Engine (`diceTermModel.js`, `diceFormulaService.js`, `diceService.js`, `diceView.js`):** `kh[N]`/`kl[N]`, exploding dice `![N]`, `.is-dropped`/`.is-exploded` chips, `fx` buttons, and per-roll `critThreshold`/`fumbleThreshold` overrides.
-  - **Stage 2 Ergonomics (`rollAlertsModel.js`, `sheetSchemaSelector.js`, `itemCreatorView.js`):** Multi-bonus per item (`invUid:alertIdx`), `tagsSchema` autocomplete + quick-add chips, and per-type `starterTemplate` auto-fill.
-  - **GM Rollable Tables & Condition Meta (`rollTableModel.js`, `conditionMetaModel.js`, `combatService.js`):** Ranged/formula GM tables (`1d100`, `1-50: ...`), optional condition `rounds`/`stacks` with combat round auto-tick + P2P redaction.
-  - **Non-Numeric Initiative (`combatService.js`, `combatTrackerView.js`):** `cards` mode (auto-deal per round + Joker reshuffle) and `popcorn` mode (`acted` tracking + round reset).
-  - **Verified:** **725/725** unit tests (`node --test tests/*.test.mjs`), `npm run build` OK (`dist/`), real browser checks clean (`0` console errors).
+  - **Item Advanced Options (`sheetSchemaSelector.js`, `formulaHelperView.js`, `sequenceService.js`, `diceService.js`):** Post-roll `resultTable` interpreter in `Tirada`, `rollUnder` (`targetFormula`) in items, and `Modificar > Estado` inline `+ / −` toggle + `Rondas`/`Cargas` (`conditionMeta`).
+  - **System Capabilities & UX Harmonization (`systemCapabilitiesModel.js`, `systemOptionsView.js`, `blockInspectorView.js`, `itemCreatorView.js`):** 5 1-click System Archetypes (`d20`, `d100`, `pbta`, `dual`, `pool`), 8 non-destructive `capabilities` switches, 3 `Reglas` sub-tabs, collapsible `fx` + `Probar` in `BlockInspector`, and unified `+ / −` on `Pasivo > Bono`.
+  - **Verified & Deployed (`35edfcf` on `origin/main`):** **778/778** unit tests (`node --test tests/*.test.mjs`), `npm run build` OK (`dist/`), `itemCreatorView.js` at 643 lines (`<= 660`), real browser checks clean (`0` console/network errors).
+  - **Strategy & Adaptation Docs:** Created `docs/SYSTEM_ADAPTATION_GUIDE.md` (LLM-first 4-phase `.rattle-system.json` guide, `parseSystemPackage` OK) and `docs/PRODUCT_TIERS.md` (2-tier Free + Pro `$20` founder / `$25/yr` model with permanent visual fallback).
 - **Closed Decisions:**
-  - 3-Stage Roadmap: Stage 1 Open Beta (free P2P Core), Stage 2 Paid Pro (`kh`/`kl`, exploding dice, rollable tables, AFX/VFX), Stage 3 Subscription (Voice/Music TURN + R2 Cloud).
-  - **Tags + Step Phases over Item Mini-Schemas / PDFs:** Keep 4 primitives (`Número`, `Recurso`, `Texto`, `Contenedor`) and `.portal` compat.
-  - **Assistive Roll Alerts:** Contextual alerts with 1-click reversible `+ Sumar` and decoupled `itemTypesSchema` + `acceptedKinds[]`.
+  - **2-Tier Product Model (`docs/PRODUCT_TIERS.md`):** **Free** = full tabletop, dynamic lighting, System Editor, UVTT & data-only TURN; **Pro** (`$20/yr` founder · `$25/yr` standard) = **permanent** audiovisual upgrade (Weather, AFX, Audio, Premium 3D Dice/Materials) + **1 year Cloud** (R2 sync 2 GB + Voice with Opus DTX, no hour caps).
+  - **Linear Sequences & Capabilities:** Keep 4 sheet primitives, 3 linear item primitives (`targets`, `roll`, `modify`), and progressive disclosure via `systemConfig.capabilities`.
 - **Open Risks / Gotchas:**
-  - Public `0.peerjs.com` broker (~50-200 tables); `workers/vtt-turn/worker.js` needs manual `wrangler deploy`; never set `display: none` on `#dice3dOverlay:not(.is-open)`.
+  - Public `0.peerjs.com` broker (~50-200 tables); `workers/vtt-turn/worker.js` updated for Free+Pro TURN (pending `wrangler deploy`); never set `display: none` on `#dice3dOverlay:not(.is-open)`; keep `itemCreatorView.js <= 660` lines.
 - **Next Step:**
-  - Complementos UI/UX polish: widen `w-16` formula inputs in Aviso/Pasivo/CD, single scroll + sticky Save footer in `#customItemForm`, `24×24px` WCAG touch targets, prevent silent Aviso discard when `note` is empty.
+  - Deploy `workers/vtt-turn/worker.js` to Cloudflare (`wrangler deploy`), and wire Cloud Sync (R2) + UI upsells to `entitlementModel.js`.

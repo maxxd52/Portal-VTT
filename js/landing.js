@@ -54,18 +54,18 @@ function showAuthNotice(message) {
 }
 
 function formatTierBadge(plan) {
-  if (plan === 'pro_sub') return 'PRO+';
+  if (plan === 'pro_sub') return 'PRO CLOUD';
   if (plan === 'pro') return 'PRO';
   if (plan === 'guest') return 'INVITADO';
-  return 'CORE';
+  return 'FREE';
 }
 
 function renderAdminSimSelect(acct) {
   if (!acct?.isAdmin) return '';
   const cur = acct.plan || 'pro_sub';
   const opts = [
-    ['pro_sub', 'Admin: Pro + Mensual'],
-    ['pro', 'Admin: Pro'],
+    ['pro_sub', 'Admin: Pro + Cloud'],
+    ['pro', 'Admin: Pro (Permanente)'],
     ['free', 'Admin: Free'],
     ['guest', 'Admin: Invitado']
   ];
