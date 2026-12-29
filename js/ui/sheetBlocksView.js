@@ -84,6 +84,9 @@ export const SheetBlocksViewMethods = {
       if (ca === 'roll') {
         return `<button type="button" data-blk-roll-btn="${esc(blk.id)}" class="${cls} inline-flex items-center gap-1 hover:opacity-80" title="Tirar ${esc(blk.label)} (${esc(blk.formula || '1d20')})">${renderUiLineIcon('dice', 'w-3 h-3 shrink-0 opacity-75')}<span>${esc(blk.label)}</span></button>`;
       }
+      if (ca === 'sequence') {
+        return `<button type="button" data-blk-seq-btn="${esc(blk.id)}" class="${cls} inline-flex items-center gap-1 hover:opacity-80" title="Lanzar ${esc(blk.sequenceName || blk.label)}">${renderUiLineIcon('dice', 'w-3 h-3 shrink-0 opacity-75')}<span>${esc(blk.label)}</span></button>`;
+      }
       if (ca === 'announce') {
         return `<button type="button" data-blk-announce="${esc(blk.id)}" class="${cls} hover:opacity-80" title="${esc(extraTitle || 'Anunciar en mesa')}">${esc(blk.label)}</button>`;
       }
@@ -399,6 +402,17 @@ export const SheetBlocksViewMethods = {
             </button>
           `;
         }
+        if (ca === 'sequence') {
+          const seqTitle = blk.sequenceName || blk.label;
+          return `
+            <button type="button" data-blk-id="${esc(blk.id)}" data-blk-compact="${isCompact ? '1' : '0'}" data-blk-seq-btn="${esc(blk.id)}" style="${spanStyle}" class="portal-btn portal-subpanel ${isCompact ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1.5 text-[10.5px]'} rounded-xl flex items-center justify-center gap-1.5 min-w-0 text-left" title="Lanzar ${esc(seqTitle)}">
+              <span class="min-w-0 flex ${isCompact ? 'items-center gap-1.5' : 'flex-col'}">
+                <span class="font-semibold inline-flex items-center gap-1 min-w-0 truncate">${renderUiLineIcon('dice', 'w-3 h-3 shrink-0 opacity-75')}<span class="truncate">${esc(blk.label)}</span></span>
+                ${fixedSub ? `<span class="text-[9px] opacity-65 truncate font-normal">${esc(fixedSub)}</span>` : ''}
+              </span>
+            </button>
+          `;
+        }
         if (ca === 'announce') {
           return `
             <button type="button" data-blk-id="${esc(blk.id)}" data-blk-compact="${isCompact ? '1' : '0'}" data-blk-announce="${esc(blk.id)}" style="${spanStyle}" class="portal-btn portal-subpanel ${isCompact ? 'px-2 py-0.5 flex items-center justify-between gap-1.5' : 'px-2.5 py-1.5 flex flex-col items-start justify-center gap-0.5'} rounded-xl text-left min-w-0" title="Anunciar en mesa">
@@ -691,6 +705,18 @@ export const SheetBlocksViewMethods = {
         if (isInit && roll && Service.state.combat?.active && sysCfg.autoInitiative !== false) {
           Service.setTokenInitiative(tok.id, roll.total, roll.isDeckRoll ? roll.headline : '');
         }
+      });
+    });
+    containerEl.querySelectorAll('[data-blk-seq-btn]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const blk = blocks.find((b) => b.id === btn.dataset.blkSeqBtn);
+        if (!blk || !Array.isArray(blk.steps) || blk.steps.length === 0) return;
+        Service.startItemSequence(tok.id, {
+          name: blk.sequenceName || blk.label,
+          kind: 'weapon',
+          tags: Array.isArray(blk.tags) ? blk.tags : [],
+          steps: blk.steps
+        });
       });
     });
     containerEl.querySelectorAll('[data-blk-announce]').forEach((btn) => {

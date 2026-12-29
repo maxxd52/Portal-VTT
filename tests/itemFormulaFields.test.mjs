@@ -253,12 +253,13 @@ test('passive formula applies resolved delta on equip and reverses exact applied
 
 test('itemCreatorView uses unified 2-row + fx + adv drawer anatomy across all 3 sequence cards', () => {
   const src = fs.readFileSync(new URL('../js/ui/itemCreatorView.js', import.meta.url), 'utf8');
+  const seqSrc = fs.readFileSync(new URL('../js/ui/blockSequenceEditorView.js', import.meta.url), 'utf8');
   const helperSrc = fs.readFileSync(new URL('../js/ui/formulaHelperView.js', import.meta.url), 'utf8');
-  const combined = src + helperSrc;
+  const combined = src + seqSrc + helperSrc;
   assert.match(src, /activeAdvBlockIdx\s*:\s*null/);
   assert.match(combined, /renderAdvToggle\s*\(/);
   assert.match(combined, /data-b-adv=/);
-  assert.match(src, /data-b-tmode=/);
+  assert.match(combined, /data-b-tmode=/);
   const lineCount = src.split(/\r?\n/).length;
   assert.ok(lineCount <= 660, `Expected itemCreatorView.js <= 660 lines, got ${lineCount}`);
 });

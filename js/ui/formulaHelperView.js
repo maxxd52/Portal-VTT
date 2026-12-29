@@ -112,10 +112,14 @@ export const FormulaHelperViewMethods = {
       </div>`;
   },
 
+  _getFormulaBlocks() {
+    return Array.isArray(this._activeFormulaBlocks) ? this._activeFormulaBlocks : (this.creatorBlocks || []);
+  },
+
   renderFormulaFeedbackHtml(helperKey, stats) {
     const raw = this._getFormulaFieldValue(helperKey);
     const parts = String(helperKey || '').split(':');
-    const blk = parts[0] === 'block' ? this.creatorBlocks?.[Number(parts[1])] : null;
+    const blk = parts[0] === 'block' ? this._getFormulaBlocks()[Number(parts[1])] : null;
     const effMode = blk?.resultMode && blk.resultMode !== 'inherit'
       ? blk.resultMode
       : (Service.state?.dice?.resultMode || Service.state?.systemConfig?.resultMode || 'sum');
@@ -245,7 +249,7 @@ export const FormulaHelperViewMethods = {
       return String(this.els.inpCustomItemMaxUses?.value || '').trim();
     }
     const parts = String(helperKey || '').split(':');
-    const blk = this.creatorBlocks[Number(parts[1])];
+    const blk = this._getFormulaBlocks()[Number(parts[1])];
     const field = parts[2];
     if (!blk) return '';
     if (field === 'formula') return String(blk.formula || '');
@@ -266,7 +270,7 @@ export const FormulaHelperViewMethods = {
       return;
     }
     const parts = String(helperKey || '').split(':');
-    const blk = this.creatorBlocks[Number(parts[1])];
+    const blk = this._getFormulaBlocks()[Number(parts[1])];
     const field = parts[2];
     if (!blk) return;
     if (field === 'formula') {
@@ -318,11 +322,22 @@ export const FormulaHelperViewMethods = {
     }
   },
 
-  bindFormulaHelperEvents(rootEl) {
+  bindFormulaHelperEvents(rootEl, opts = {}) {
     if (!rootEl) return;
     const refresh = () => {
+      if (typeof opts.onRefresh === 'function') {
+        opts.onRefresh();
+        return;
+      }
       this.renderMaxUsesFormulaHelper();
       this.renderCreatorBlocks();
+    };
+    const commitAndRefresh = () => {
+      if (typeof opts.onCommit === 'function') {
+        opts.onCommit();
+        return;
+      }
+      refresh();
     };
     rootEl.querySelectorAll('[data-fh-toggle]').forEach((el) => {
       el.addEventListener('click', () => {
@@ -344,7 +359,7 @@ export const FormulaHelperViewMethods = {
         const dRaw = el.dataset.fhDie.slice(sep + 1);
         const op = this.creatorFormulaOp === '-' ? '-' : '+';
         this._setFormulaFieldValue(key, Selector.appendDiceToFormula(this._getFormulaFieldValue(key), dRaw, op));
-        refresh();
+        commitAndRefresh();
       });
       el.addEventListener('contextmenu', (e) => {
         e.preventDefault();
@@ -352,7 +367,7 @@ export const FormulaHelperViewMethods = {
         const key = el.dataset.fhDie.slice(0, sep);
         const dRaw = el.dataset.fhDie.slice(sep + 1);
         this._setFormulaFieldValue(key, Selector.decrementDiceInFormula(this._getFormulaFieldValue(key), dRaw));
-        refresh();
+        commitAndRefresh();
       });
     });
     rootEl.querySelectorAll('[data-fh-stat]').forEach((el) => {
@@ -362,7 +377,7 @@ export const FormulaHelperViewMethods = {
         const alias = el.dataset.fhStat.slice(sep + 1);
         const op = this.creatorFormulaOp === '-' ? '-' : '+';
         this._setFormulaFieldValue(key, Selector.appendStatToFormula(this._getFormulaFieldValue(key), alias, op));
-        refresh();
+        commitAndRefresh();
       });
     });
     rootEl.querySelectorAll('[data-fh-step]').forEach((el) => {
@@ -392,7 +407,7 @@ export const FormulaHelperViewMethods = {
         const res = Service.rollFormula(raw, tok, '', '', { silent: true, ignoreTray: true });
         let txt = formatFormulaTestSummary(res);
         const parts = String(key || '').split(':');
-        const blk = parts[0] === 'block' ? this.creatorBlocks?.[Number(parts[1])] : null;
+        const blk = parts[0] === 'block' ? this._getFormulaBlocks()[Number(parts[1])] : null;
         if (blk?.resultTable && String(blk.resultTable).trim()) {
           const outcome = resolveRollTableOutcome(blk.resultTable, { rollTotal: res.total });
           if (outcome?.text) txt += ` → ${outcome.text}`;
@@ -418,7 +433,7 @@ export const FormulaHelperViewMethods = {
       const next = replaceOrAppendStepExpr(this._getFormulaFieldValue(this.activeStepBuilderKey), this._stepDraft, op);
       this._setFormulaFieldValue(this.activeStepBuilderKey, next);
       this.activeStepBuilderKey = null;
-      refresh();
+      commitAndRefresh();
     }));
     rootEl.querySelectorAll('[data-b-add-tok]').forEach((el) => {
       el.addEventListener('click', () => {
@@ -426,7 +441,7 @@ export const FormulaHelperViewMethods = {
         const key = el.dataset.bAddTok.slice(0, sep);
         const tok = el.dataset.bAddTok.slice(sep + 1);
         this._setFormulaFieldValue(key, Selector.appendTokenToFormula(this._getFormulaFieldValue(key), tok));
-        refresh();
+        commitAndRefresh();
       });
     });
   },

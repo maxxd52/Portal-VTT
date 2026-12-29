@@ -27,6 +27,22 @@ import { BUILTIN_SYSTEM_PACKAGES } from '../data/systemPackages.js?v=20261227a1'
 
 const SYSTEM_LIBRARY_STORAGE_KEY = 'portal_vtt_system_library_v1';
 
+function applyBlockSequenceFields(target, source = {}, isSequenceActive = false) {
+  if (typeof source.tagsText === 'string') {
+    target.tags = normalizeTagList(source.tagsText);
+    delete target.tagsText;
+  }
+  const hasSeq = isSequenceActive || Array.isArray(target.steps) || Array.isArray(source.steps);
+  if (!hasSeq) return;
+  const seqNorm = Selector.normalizeItemSchema({
+    steps: source.steps !== undefined ? source.steps : target.steps,
+    tags: target.tags !== undefined ? target.tags : source.tags
+  });
+  target.sequenceName = String(target.sequenceName || '').trim();
+  target.tags = seqNorm.tags;
+  target.steps = seqNorm.steps;
+}
+
 export const SystemServiceMethods = {
   applySystemPreset(_presetKey = 'free', targetState = this.state) {
     const key = 'free';
@@ -524,7 +540,7 @@ export const SystemServiceMethods = {
     };
     if (cleanKind === 'number') {
       block.valueMode = ['manual', 'score', 'calc', 'die'].includes(effOpts.valueMode) ? effOpts.valueMode : 'manual';
-      block.rollMode = ['none', 'base', 'custom'].includes(effOpts.rollMode) ? effOpts.rollMode : 'base';
+      block.rollMode = ['none', 'base', 'custom', 'sequence'].includes(effOpts.rollMode) ? effOpts.rollMode : 'base';
       block.formula = String(effOpts.formula || '');
       block.hideValue = Boolean(effOpts.hideValue);
       block.showSign = Boolean(effOpts.showSign);
@@ -536,6 +552,8 @@ export const SystemServiceMethods = {
       block.resultMode = effOpts.resultMode || 'inherit';
       block.successThreshold = Number(effOpts.successThreshold) || 6;
       block.isInitiative = Boolean(effOpts.isInitiative);
+      if (effOpts.sequenceName !== undefined) block.sequenceName = String(effOpts.sequenceName || '').trim();
+      applyBlockSequenceFields(block, effOpts, block.rollMode === 'sequence');
     } else if (cleanKind === 'resource') {
       block.maxMode = ['fixed', 'free', 'calc'].includes(effOpts.maxMode)
         ? effOpts.maxMode
@@ -578,12 +596,14 @@ export const SystemServiceMethods = {
       block.textMode = ['input', 'fixed', 'select', 'tags'].includes(effOpts.textMode) ? effOpts.textMode : 'input';
       block.fixedText = String(effOpts.fixedText || '');
       block.options = Array.isArray(effOpts.options) ? effOpts.options : [];
-      block.clickAction = ['none', 'roll', 'announce'].includes(effOpts.clickAction) ? effOpts.clickAction : 'none';
+      block.clickAction = ['none', 'roll', 'announce', 'sequence'].includes(effOpts.clickAction) ? effOpts.clickAction : 'none';
       block.formula = String(effOpts.formula || (block.clickAction === 'roll' ? (cur.rollFormula || '1d20') : ''));
       block.resultMode = effOpts.resultMode || 'inherit';
       block.successThreshold = Number(effOpts.successThreshold) || 6;
       block.isInitiative = Boolean(effOpts.isInitiative);
       block.placeholder = String(effOpts.placeholder || 'Escribir...');
+      if (effOpts.sequenceName !== undefined) block.sequenceName = String(effOpts.sequenceName || '').trim();
+      applyBlockSequenceFields(block, effOpts, block.clickAction === 'sequence');
     }
     const zoneRows = (sheetRows || []).filter((r) => (r.tabId || 'attrs') === tabId);
     if (zoneRows.length > 0) {
@@ -621,6 +641,27 @@ export const SystemServiceMethods = {
     }
 
     const updated = { ...target, ...patch, key: nextKey };
+    if (patch.alias !== undefined && oldKey !== 'hp' && oldKey !== 'ac' && target.kind !== 'container') {
+      const cleanAlias = Selector.normalizeStatKey(patch.alias);
+      if (!cleanAlias || cleanAlias === nextKey) {
+        delete updated.alias;
+      } else {
+        const usedAliases = new Set(
+          blocks
+            .filter((b) => b.id !== blockId)
+            .flatMap((b) => [b.key, b.alias].filter(Boolean))
+        );
+        let uniqueAlias = cleanAlias;
+        let idx = 2;
+        while (usedAliases.has(uniqueAlias)) {
+          uniqueAlias = `${cleanAlias}_${idx}`;
+          idx += 1;
+        }
+        updated.alias = uniqueAlias;
+      }
+    } else if (patch.label !== undefined && target.alias) {
+      updated.alias = target.alias;
+    }
     if (patch.acceptedKinds !== undefined) {
       updated.acceptedKinds = Array.isArray(patch.acceptedKinds)
         ? [...new Set(patch.acceptedKinds.map((k) => String(k || '').trim()).filter(Boolean))]
@@ -654,18 +695,19 @@ export const SystemServiceMethods = {
           ? updated.options.map((s) => String(s).trim()).filter(Boolean)
           : [];
       }
-      updated.clickAction = ['none', 'roll', 'announce'].includes(updated.clickAction) ? updated.clickAction : 'none';
+      updated.clickAction = ['none', 'roll', 'announce', 'sequence'].includes(updated.clickAction) ? updated.clickAction : 'none';
       updated.formula = String(updated.formula || '');
       updated.resultMode = updated.resultMode || 'inherit';
       updated.successThreshold = Math.max(1, Math.min(100, Math.round(Number(updated.successThreshold) || 6)));
       updated.isInitiative = Boolean(updated.isInitiative);
       const parsedRows = Number(updated.textRows);
       updated.textRows = [1, 3, 5].includes(parsedRows) ? parsedRows : 1;
+      applyBlockSequenceFields(updated, patch, updated.clickAction === 'sequence');
     }
     if (updated.kind === 'number') {
       updated.valueMode = ['manual', 'score', 'calc', 'die'].includes(updated.valueMode) ? updated.valueMode : 'manual';
       if (updated.calcFormula !== undefined) updated.calcFormula = String(updated.calcFormula);
-      updated.rollMode = ['none', 'base', 'custom'].includes(updated.rollMode) ? updated.rollMode : 'base';
+      updated.rollMode = ['none', 'base', 'custom', 'sequence'].includes(updated.rollMode) ? updated.rollMode : 'base';
       updated.hideValue = Boolean(updated.hideValue);
       updated.showSign = Boolean(updated.showSign);
       updated.suffix = String(updated.suffix || '').trim().slice(0, 6);
@@ -676,6 +718,7 @@ export const SystemServiceMethods = {
       updated.resultMode = updated.resultMode || 'inherit';
       updated.successThreshold = Math.max(1, Math.min(100, Math.round(Number(updated.successThreshold) || 6)));
       updated.isInitiative = Boolean(updated.isInitiative);
+      applyBlockSequenceFields(updated, patch, updated.rollMode === 'sequence');
     }
     if (updated.kind === 'resource') {
       if (patch.max !== undefined && patch.maxMode === undefined) {

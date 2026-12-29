@@ -88,7 +88,8 @@ test('app.html #customItemForm uses single scroll body and pinned footer outside
 });
 
 test('itemCreatorView.js and formulaHelperView.js widen formula inputs and enforce 24x24px touch targets', () => {
-  const creatorSrc = fs.readFileSync(path.resolve('js/ui/itemCreatorView.js'), 'utf8');
+  const creatorSrc = fs.readFileSync(path.resolve('js/ui/itemCreatorView.js'), 'utf8')
+    + '\n' + fs.readFileSync(path.resolve('js/ui/blockSequenceEditorView.js'), 'utf8');
   const helperSrc = fs.readFileSync(path.resolve('js/ui/formulaHelperView.js'), 'utf8');
 
   assert.doesNotMatch(creatorSrc, /\bw-16\b/, 'w-16 should be removed from itemCreatorView.js');
@@ -109,7 +110,8 @@ test('itemCreatorView.js and formulaHelperView.js widen formula inputs and enfor
 
 test('validateCreatorBlocks blocks empty alert notes, marks aria-invalid, and addCreatorBlock scrolls passives separately', async () => {
   const { FormulaHelperViewMethods } = await import('../js/ui/formulaHelperView.js?v=20261227a1');
-  const creatorSrc = fs.readFileSync(path.resolve('js/ui/itemCreatorView.js'), 'utf8');
+  const creatorSrc = fs.readFileSync(path.resolve('js/ui/itemCreatorView.js'), 'utf8')
+    + '\n' + fs.readFileSync(path.resolve('js/ui/blockSequenceEditorView.js'), 'utf8');
   assert.match(creatorSrc, /type === 'passive'[\s\S]*?customItemPassivesList/);
 
   const attrs = new Map();

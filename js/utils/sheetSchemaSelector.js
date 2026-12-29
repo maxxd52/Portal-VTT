@@ -457,6 +457,8 @@ export const SheetSchemaSelectorMethods = {
     if (blk.kind === 'number') {
       const valueMode = ['manual', 'score', 'calc', 'die'].includes(blk.valueMode) ? blk.valueMode : 'manual';
       const rollMode = ['none', 'base', 'custom', 'sequence'].includes(blk.rollMode) ? blk.rollMode : 'base';
+      const hasSeq = rollMode === 'sequence' || Array.isArray(blk.steps);
+      const seqNorm = hasSeq ? this.normalizeItemSchema({ steps: blk.steps, tags: blk.tags }) : null;
       return {
         ...blk,
         ...bandMeta,
@@ -472,7 +474,14 @@ export const SheetSchemaSelectorMethods = {
         resultMode: blk.resultMode || 'inherit',
         successThreshold: Number(blk.successThreshold) || 6,
         isInitiative: Boolean(blk.isInitiative),
-        compact: Boolean(blk.compact)
+        compact: Boolean(blk.compact),
+        ...(hasSeq
+          ? {
+              sequenceName: String(blk.sequenceName || '').trim(),
+              tags: seqNorm.tags,
+              steps: seqNorm.steps
+            }
+          : {})
       };
     }
     if (blk.kind === 'resource') {
@@ -515,7 +524,9 @@ export const SheetSchemaSelectorMethods = {
       };
     }
     const textMode = ['input', 'fixed', 'select', 'tags'].includes(blk.textMode) ? blk.textMode : 'input';
-    const clickAction = ['none', 'roll', 'announce'].includes(blk.clickAction) ? blk.clickAction : 'none';
+    const clickAction = ['none', 'roll', 'announce', 'sequence'].includes(blk.clickAction) ? blk.clickAction : 'none';
+    const hasSeq = clickAction === 'sequence' || Array.isArray(blk.steps);
+    const seqNorm = hasSeq ? this.normalizeItemSchema({ steps: blk.steps, tags: blk.tags }) : null;
     return {
       ...blk,
       ...bandMeta,
@@ -528,7 +539,14 @@ export const SheetSchemaSelectorMethods = {
       resultMode: blk.resultMode || 'inherit',
       successThreshold: Number(blk.successThreshold) || 6,
       isInitiative: Boolean(blk.isInitiative),
-      compact: Boolean(blk.compact)
+      compact: Boolean(blk.compact),
+      ...(hasSeq
+        ? {
+            sequenceName: String(blk.sequenceName || '').trim(),
+            tags: seqNorm.tags,
+            steps: seqNorm.steps
+          }
+        : {})
     };
   },
 

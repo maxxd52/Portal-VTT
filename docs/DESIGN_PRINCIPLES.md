@@ -51,6 +51,9 @@ Any GM action that projects or reveals potentially private information to player
 - **One place for hints:** All contextual help/instructional micro-hints (tool usage, dice-in-hand, target/area picking) MUST render exclusively in the designated hint bar above the dice dock (`resolveContextualHint` in `js/utils/tooltipModel.js`), never duplicated inside floating cards.
 - **Assistive, not automated:** Item sequences stay strictly linear (`Objetivos/Área` → `Tirada` → `Modificar`) as optional shortcuts over manual tabletop controls; cross-item modifiers compose live on compatible active steps (`+ Sumar` / `Reemplazar`) instead of requiring branching or subroutine authoring.
 
+### Law 8 — Single Shared Component Surface (Reuse Before Rebuilding)
+- **One UI per domain concept:** Whenever a domain widget or authoring control already exists in one surface (such as sequence step cards, formula helpers, or icon/color pickers), extract and parameterize the shared renderer and event binder rather than building a second parallel UI with different visuals or controls.
+
 ---
 
 ## 3. Reference Specification: Unified Journal (`Diario`)
@@ -75,3 +78,4 @@ Before shipping any UI change in Portal-VTT, verify:
 - [ ] Do all UI actions use unified monochrome line-art SVGs (`uiIcons.js`), reserving color strictly for semantic states/conditions and danger actions?
 - [ ] Are instructional/help micro-hints routed exclusively through `resolveContextualHint` (`tooltipModel.js`) without duplicating them inside floating cards?
 - [ ] Do new sequence features stay strictly linear and compose live on compatible steps instead of adding branching/conditional automation?
+- [ ] Does any reused domain widget (step cards, formula helpers, pickers) share a single component instead of duplicating UI markup and handlers?

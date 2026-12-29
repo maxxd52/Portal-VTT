@@ -193,10 +193,11 @@ test('renderBlockInspector renders archetypes, collapsible advanced toggle, and 
 
   const calcResBlk = { id: 'r-calc', kind: 'resource', key: 'mana', label: 'Maná', tabId: 'attrs', maxMode: 'calc', maxFormula: '10+@int' };
   const calcResHtml = ctx.renderBlockInspector(Service.state, calcResBlk, targets);
-  assert.match(calcResHtml, /Tope calculado \(fx\)/);
-  assert.doesNotMatch(calcResHtml, /Sin tope fijo/);
+  assert.match(calcResHtml, /Fórmula de máximo \(fx\)/);
+  assert.doesNotMatch(calcResHtml, /data-blk-edit="max"/);
 
   const freeResBlk = { id: 'r-free', kind: 'resource', key: 'oro', label: 'Oro', tabId: 'attrs', maxMode: 'free' };
   const freeResHtml = ctx.renderBlockInspector(Service.state, freeResBlk, targets);
-  assert.match(freeResHtml, /Sin tope fijo/);
+  assert.doesNotMatch(freeResHtml, /data-blk-edit="max"/);
+  assert.doesNotMatch(freeResHtml, /Sin tope fijo/);
 });

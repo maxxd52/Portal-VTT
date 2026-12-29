@@ -10,6 +10,7 @@ import {
   BlockInspectorViewMethods,
   SVG_ICONS
 } from './blockInspectorView.js?v=20261227a1';
+import { BlockSequenceEditorViewMethods } from './blockSequenceEditorView.js?v=20261227a1';
 
 export { BLOCK_BADGES, SVG_ICONS };
 
@@ -17,6 +18,7 @@ const SIZE_BADGE_MAP = { '1/4': '¼', '1/3': '⅓', '1/2': '½', '2/3': '⅔', '
 
 export const SystemBlockBuilderViewMethods = {
   ...BlockInspectorViewMethods,
+  ...BlockSequenceEditorViewMethods,
 
   renderDeleteTabWarning(tab) {
     const esc = (s) => this.escapeHtml(s);

@@ -37,7 +37,7 @@ export function inferBlockArchetype(rawBlk) {
     const rm = rawBlk.rollMode || 'base';
     const hide = Boolean(rawBlk.hideValue);
     const hasCheck = Boolean(rawBlk.hasCheck);
-    if (hide || vm === 'calc' || rm === 'custom') return 'custom';
+    if (hide || vm === 'calc' || rm === 'custom' || rm === 'sequence') return 'custom';
     if (vm === 'score' && rm === 'base' && !hasCheck) return 'score';
     if (vm === 'die' && rm === 'base' && !hasCheck) return 'die';
     if (vm === 'manual' && rm === 'base' && hasCheck) return 'skill';
@@ -61,7 +61,7 @@ export function inferBlockArchetype(rawBlk) {
   if (kind === 'text') {
     const tm = rawBlk.textMode || 'input';
     const ca = rawBlk.clickAction || 'none';
-    if (ca === 'announce') return 'custom';
+    if (ca === 'announce' || ca === 'sequence') return 'custom';
     if (tm === 'input' && ca === 'none') return 'field';
     if (tm === 'fixed' && ca === 'roll') return 'roll';
     if (tm === 'select' && ca === 'none') return 'select';
