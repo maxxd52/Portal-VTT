@@ -103,11 +103,13 @@ export const SheetBlocksViewMethods = {
         const rawScore = isScore ? Selector.resolveTokenBlockRawScore(tok, blk) : val;
         const scoreModTxt = `${(blk.showSign !== false && val >= 0) ? '+' : ''}${val}${blk.suffix || ''}`;
         const canRoll = blk.rollMode !== 'none';
-        const rollHint = blk.rollMode === 'custom'
-          ? blk.formula
-          : isDie
-            ? `1d${val}`
-            : (sysCfg.rollFormula || '1d20+@stat');
+        const rollHint = blk.rollMode === 'sequence'
+          ? (blk.sequenceName || blk.label || 'Secuencia')
+          : blk.rollMode === 'custom'
+            ? blk.formula
+            : isDie
+              ? `1d${val}`
+              : (sysCfg.rollFormula || '1d20+@stat');
         const showFormulaHint = canRoll && subSpan >= 8;
         const checkRank = Selector.getTokenBlockCheckRank(tok, blk);
         const checkBonus = Selector.resolveTokenBlockCheckBonus(Service.state, tok, blk);
@@ -149,9 +151,12 @@ export const SheetBlocksViewMethods = {
         let numDisplay = '';
         if (isDie) {
           numDisplay = `
-            <select data-blk-die="${esc(blk.key)}" class="portal-input w-full max-w-[64px] py-0.5 text-center text-xs font-mono-tech font-bold cursor-pointer">
-              ${[4, 6, 8, 10, 12, 20].map((d) => `<option value="${d}" ${val === d ? 'selected' : ''}>d${d}</option>`).join('')}
-            </select>`;
+            <div class="portal-input relative w-full max-w-[64px] h-6 flex items-center justify-center cursor-pointer focus-within:border-[var(--accent-primary)]">
+              <span class="text-xs font-mono-tech font-bold pointer-events-none select-none">d${val}</span>
+              <select data-blk-die="${esc(blk.key)}" aria-label="${esc(blk.label)}" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                ${[4, 6, 8, 10, 12, 20].map((d) => `<option value="${d}" ${val === d ? 'selected' : ''}>d${d}</option>`).join('')}
+              </select>
+            </div>`;
         } else if (isScore) {
           const scoreModEl = canRoll
             ? `<button type="button" data-blk-roll-num="${esc(blk.id)}" class="min-w-[2.25rem] shrink-0 px-2 py-0.5 text-center text-sm font-bold tabular-nums rounded-md hover:opacity-85" style="background: var(--accent-soft); color: var(--accent-primary);" title="Tirar ${esc(blk.label)} (${esc(rollHint)})">${esc(scoreModTxt)}</button>`
@@ -177,9 +182,12 @@ export const SheetBlocksViewMethods = {
 
         if (isCompact) {
           const compactInp = isDie
-            ? `<select data-blk-die="${esc(blk.key)}" class="portal-input w-11 shrink-0 py-0 text-center text-[11px] font-mono-tech font-bold cursor-pointer">
-                ${[4, 6, 8, 10, 12, 20].map((d) => `<option value="${d}" ${val === d ? 'selected' : ''}>d${d}</option>`).join('')}
-              </select>`
+            ? `<div class="portal-input relative w-11 shrink-0 h-6 flex items-center justify-center cursor-pointer focus-within:border-[var(--accent-primary)]">
+                <span class="text-[11px] font-mono-tech font-bold pointer-events-none select-none">d${val}</span>
+                <select data-blk-die="${esc(blk.key)}" aria-label="${esc(blk.label)}" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                  ${[4, 6, 8, 10, 12, 20].map((d) => `<option value="${d}" ${val === d ? 'selected' : ''}>d${d}</option>`).join('')}
+                </select>
+              </div>`
             : isScore
               ? `<div class="inline-flex items-center gap-1 shrink-0">
                   <input type="number" data-blk-num="${esc(blk.key)}" value="${rawScore}" min="-99" max="999" class="portal-num-input portal-score-base w-8 text-center text-[10.5px] font-semibold tabular-nums bg-black/15 rounded py-0.5 outline-none" title="Valor base" />
@@ -197,7 +205,9 @@ export const SheetBlocksViewMethods = {
                     ${blk.suffix ? `<span class="text-[9px] opacity-65 shrink-0">${esc(blk.suffix)}</span>` : ''}
                   </div>`;
           const compactLbl = canRoll
-            ? `<button type="button" data-blk-roll-num="${esc(blk.id)}" class="flex-1 min-w-0 text-left text-[10px] font-semibold opacity-80 truncate hover:opacity-100" title="Tirar ${esc(blk.label)} (${esc(rollHint)})">${esc(blk.label)}</button>`
+            ? (isDie || blk.rollMode === 'sequence'
+              ? `<button type="button" data-blk-roll-num="${esc(blk.id)}" class="flex-1 min-w-0 inline-flex items-center gap-1 text-left text-[10px] font-semibold opacity-85 truncate hover:opacity-100" title="Tirar ${esc(blk.label)} (${esc(rollHint)})">${renderUiLineIcon('dice', 'w-3 h-3 shrink-0 opacity-75')}<span class="truncate">${esc(blk.label)}</span></button>`
+              : `<button type="button" data-blk-roll-num="${esc(blk.id)}" class="flex-1 min-w-0 text-left text-[10px] font-semibold opacity-80 truncate hover:opacity-100" title="Tirar ${esc(blk.label)} (${esc(rollHint)})">${esc(blk.label)}</button>`)
             : `<span class="flex-1 min-w-0 text-left text-[10px] font-semibold opacity-80 truncate" title="${esc(blk.label)}">${esc(blk.label)}</span>`;
           return `
             <div data-blk-id="${esc(blk.id)}" data-blk-compact="${isCompact ? '1' : '0'}" style="${spanStyle}" class="portal-subpanel rounded-lg px-2 py-0.5 flex items-center justify-between gap-1 min-w-0">
@@ -320,14 +330,18 @@ export const SheetBlocksViewMethods = {
         const tempBadgeHtml = blk.hasTemp
           ? `<input type="number" data-blk-res-temp="${esc(blk.id)}" value="${tempVal > 0 ? tempVal : ''}" placeholder="+0" min="0" max="999" class="portal-num-input w-9 px-1 py-0 text-center text-[9.5px] font-semibold tabular-nums rounded bg-sky-500/15 text-sky-300 border border-sky-400/30 outline-none shrink-0" title="Temporal / Escudo (absorbe daño primero)" />`
           : '';
+        const rawFixedMax = isHp
+          ? Math.max(1, Number(tok?.maxHp) || Number(blk.max) || 18)
+          : Math.max(1, Number(resObj?.max) || Number(blk.max) || 1);
+        const hasResPassive = max !== rawFixedMax && blk.maxMode === 'fixed';
         const baseReadout = max === 0
           ? '<span class="text-[9px] opacity-55 shrink-0">libre</span>'
-          : blk.editableMax && blk.maxMode === 'fixed'
+          : blk.editableMax && blk.maxMode === 'fixed' && !hasResPassive
             ? `<div class="flex items-center gap-0.5 text-[10px] font-semibold tabular-nums shrink-0">
                 <span>${displayCur}</span><span class="opacity-50">/</span>
                 <input type="number" data-blk-res-max="${esc(blk.id)}" value="${max}" min="1" max="999" class="portal-num-input w-7 text-right bg-transparent outline-none" title="Máximo" />
               </div>`
-            : `<span class="text-[10px] font-semibold tabular-nums opacity-85 shrink-0">${displayCur}/${max}</span>`;
+            : `<span class="text-[10px] font-semibold tabular-nums opacity-85 shrink-0" title="${hasResPassive ? `Base ${rawFixedMax} (modificado por pasivos)` : ''}">${displayCur}/${max}</span>`;
         const rightReadout = tempBadgeHtml
           ? `<div class="flex items-center gap-1 shrink-0">${baseReadout}${tempBadgeHtml}</div>`
           : baseReadout;
@@ -417,11 +431,14 @@ export const SheetBlocksViewMethods = {
         return `
           <div data-blk-id="${esc(blk.id)}" data-blk-compact="${isCompact ? '1' : '0'}" style="${spanStyle}" class="portal-subpanel rounded-xl ${isCompact ? 'px-2 py-0.5 flex items-center gap-1.5' : isInline ? 'px-2.5 py-1 flex items-center gap-2' : 'px-2 py-1.5 flex flex-col justify-center gap-0.5'} text-left min-w-0">
             ${renderTextHeaderBtn(blk, `${isCompact ? 'text-[10px] opacity-75 shrink-0 max-w-[40%]' : isInline ? 'text-[10.5px] opacity-75 shrink-0 max-w-[38%]' : 'text-[9.5px] opacity-65'} font-semibold tracking-wide truncate text-left`)}
-            <select data-blk-text="${esc(blk.key)}" class="portal-input px-1.5 ${isCompact ? 'py-0 text-[10.5px]' : 'py-0.5 text-[11px]'} font-medium flex-1 min-w-0 cursor-pointer">
-              <option value="">—</option>
-              ${!hasCur ? `<option value="${esc(curVal)}" selected>${esc(curVal)}</option>` : ''}
-              ${opts.map((o) => `<option value="${esc(o)}" ${curVal === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}
-            </select>
+            <div class="portal-input relative ${isCompact || isInline ? 'flex-1 min-w-0' : 'w-full'} ${isCompact ? 'h-6' : 'h-7'} px-2 flex items-center justify-center cursor-pointer focus-within:border-[var(--accent-primary)]">
+              <span class="${isCompact ? 'text-[10.5px]' : 'text-[11px]'} font-medium truncate pointer-events-none select-none">${esc(curVal || '—')}</span>
+              <select data-blk-text="${esc(blk.key)}" aria-label="${esc(blk.label)}" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                <option value="">—</option>
+                ${!hasCur ? `<option value="${esc(curVal)}" selected>${esc(curVal)}</option>` : ''}
+                ${opts.map((o) => `<option value="${esc(o)}" ${curVal === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}
+              </select>
+            </div>
           </div>
         `;
       }
@@ -628,6 +645,15 @@ export const SheetBlocksViewMethods = {
       btn.addEventListener('click', () => {
         const blk = blocks.find((b) => b.id === btn.dataset.blkRollNum);
         if (!blk || blk.rollMode === 'none') return;
+        if (blk.rollMode === 'sequence' && Array.isArray(blk.steps) && blk.steps.length > 0) {
+          Service.startItemSequence(tok.id, {
+            name: blk.sequenceName || blk.label,
+            kind: 'weapon',
+            tags: Array.isArray(blk.tags) ? blk.tags : [],
+            steps: blk.steps
+          });
+          return;
+        }
         const val = Selector.resolveTokenBlockValue(evalState, tok, blk);
         const checkExtra = Selector.resolveTokenBlockCheckBonus(evalState, tok, blk);
         const isDie = blk.valueMode === 'die';

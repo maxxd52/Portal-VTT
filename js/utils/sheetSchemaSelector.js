@@ -456,7 +456,7 @@ export const SheetSchemaSelectorMethods = {
     }
     if (blk.kind === 'number') {
       const valueMode = ['manual', 'score', 'calc', 'die'].includes(blk.valueMode) ? blk.valueMode : 'manual';
-      const rollMode = ['none', 'base', 'custom'].includes(blk.rollMode) ? blk.rollMode : 'base';
+      const rollMode = ['none', 'base', 'custom', 'sequence'].includes(blk.rollMode) ? blk.rollMode : 'base';
       return {
         ...blk,
         ...bandMeta,

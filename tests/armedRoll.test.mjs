@@ -189,7 +189,7 @@ test('S2: sequence roll & opposed steps, area auto-advance, clearActiveSequence,
   };
   Service.state.tokens = [caster, target];
 
-  // 1. Sequence area -> auto-advances to roll_armed -> throwDiceHand completes step & preserves sequence
+  // 1. Sequence area -> confirms targets without auto-advancing -> manual step 1 arms roll -> throwDiceHand completes step
   Service.startItemSequence(caster.id, {
     name: 'Bola de Fuego',
     steps: [
@@ -200,11 +200,42 @@ test('S2: sequence roll & opposed steps, area auto-advance, clearActiveSequence,
   });
   assert.equal(Service.state.activeSequence.mode, 'targets');
   Service.confirmAreaSelection(115, 115, 160);
+  assert.equal(Service.state.activeSequence.currentIndex, 0);
+  assert.equal(Service.state.activeSequence.areaConfirmed, true);
+  assert.equal(Service.state.activeSequence.mode, 'targets');
+  assert.equal(Service.state.tool, 'select');
+  Service.executeSequenceStep(1);
   assert.equal(Service.state.activeSequence.currentIndex, 1);
   assert.equal(Service.state.activeSequence.mode, 'roll_armed');
   assert.deepEqual(Service.state.dice.hand, [6, 6]);
   assert.equal(Service.state.dice.modifier, 3);
   assert.equal(Service.state.activeSequence.stepResults[1], undefined);
+
+  // 1b. toggleTargetPick reaching maxTargets confirms targets without auto-advancing
+  Service.startItemSequence(caster.id, {
+    name: 'Ataque CaC',
+    steps: [
+      { type: 'targets', shape: 'targets', maxTargets: 1 },
+      { type: 'roll', label: 'Ataque', formula: '1d20+4' }
+    ]
+  });
+  Service.toggleTargetPick(target.id);
+  assert.equal(Service.state.activeSequence.currentIndex, 0);
+  assert.equal(Service.state.activeSequence.areaConfirmed, true);
+  assert.equal(Service.state.areaSelectConfig, null);
+  assert.equal(Service.state.tool, 'select');
+  assert.deepEqual(Service.state.activeSequence.targetTokenIds, [target.id]);
+  Service.clearActiveSequence();
+  Service.startItemSequence(caster.id, {
+    name: 'Bola de Fuego',
+    steps: [
+      { type: 'area', label: 'Área', shape: 'circle', radiusCells: 2 },
+      { type: 'roll', label: 'Daño', formula: '2d6+3', isDamage: true },
+      { type: 'modify', label: 'Aplicar', effectMode: 'damage' }
+    ]
+  });
+  Service.confirmAreaSelection(115, 115, 160);
+  Service.executeSequenceStep(1);
 
   const dmgRoll = Service.throwDiceHand();
   assert.ok(dmgRoll);

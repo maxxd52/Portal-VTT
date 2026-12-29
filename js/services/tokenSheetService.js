@@ -20,17 +20,24 @@ export const TokenSheetServiceMethods = {
   applyTokenPassiveBonus(tok, item, sign = 1) {
     if (!tok || !item) return;
     const { passives } = Selector.normalizeItemSchema(item);
+    const resKeys = new Set(
+      Selector.getSystemSheetBlocks(this.state, tok)
+        .filter((b) => b && b.kind === 'resource' && b.key)
+        .map((b) => b.key)
+    );
     const entries = sign < 0 && Array.isArray(item._appliedPassives) ? item._appliedPassives : passives;
     const applied = [];
     entries.forEach((entry) => {
       if (!entry || entry.mode === 'alert') return;
       const { target, value, formula } = entry;
+      if (!target || target === 'hp' || resKeys.has(target)) return;
+      if (target === 'maxHp' && formula && /@base\b/i.test(formula)) return;
       const baseVal = sign > 0 && formula
         ? this.resolveNumericFormula(formula, tok, { fallback: Number(value) || 0, min: -99, max: 99, rollDice: false }).value
         : (Number(value) || 0);
       const delta = baseVal * sign;
-      if (sign > 0 && target && baseVal !== 0) applied.push({ target, value: baseVal });
-      if (delta === 0 || !target) return;
+      if (sign > 0 && baseVal !== 0) applied.push({ target, value: baseVal });
+      if (delta === 0) return;
       if (target === 'ac') {
         tok.ac = Math.max(8, (Number(tok.ac) || 12) + delta);
       } else if (target === 'maxHp') {

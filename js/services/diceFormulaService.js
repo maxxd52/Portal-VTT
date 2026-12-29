@@ -434,7 +434,7 @@ export const DiceFormulaServiceMethods = {
         if (normLabel) dieVars[normLabel] = dieExpr;
         return;
       }
-      const baseVal = blk && blk.valueMode === 'calc'
+      const baseVal = blk && (blk.valueMode === 'calc' || blk.valueMode === 'score')
         ? Selector.resolveTokenBlockValue(this.state, tok, blk)
         : (Number(stats[def.key]) || 0);
       const checkBonus = blk ? Selector.resolveTokenBlockCheckBonus(this.state, tok, blk) : 0;
@@ -454,12 +454,37 @@ export const DiceFormulaServiceMethods = {
         if (matchBlk?.key) vars[matchBlk.key] = val;
       });
     }
-    return Selector.resolveStepFunctions(
-      String(formulaStr || '')
+    const textVars = {};
+    const texts = tok?.texts || {};
+    const normalizeTextVar = (raw) =>
+      String(raw || '')
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase()
-        .replace(/@([a-z0-9_]+)/gi, (_, k) => dieVars[k] ?? String(vars[k] ?? 0))
+        .replace(/[(),:]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase();
+    allBlocks
+      .filter((b) => b.kind === 'text' && b.key)
+      .forEach((b) => {
+        const k = String(b.key).toLowerCase();
+        const normVal = normalizeTextVar(texts[b.key]);
+        if (normVal) textVars[k] = normVal;
+      });
+    Object.keys(texts).forEach((rawKey) => {
+      const k = String(rawKey).toLowerCase();
+      if (textVars[k] !== undefined) return;
+      const normVal = normalizeTextVar(texts[rawKey]);
+      if (normVal) textVars[k] = normVal;
+    });
+    return Selector.resolveMedianFunctions(
+      Selector.resolveStepFunctions(
+        String(formulaStr || '')
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
+          .replace(/@([a-z0-9_]+)/gi, (_, k) => dieVars[k] ?? (vars[k] !== undefined ? String(vars[k]) : (textVars[k] || '0')))
+      )
     ).replace(/\(([\d+\-*/.\s]+)\)\s*(d\d+(?:![0-9]*|kh\d*|kl\d*)*(?:\[[a-z0-9_áéíóúñ-]+\])?|df|moneda|carta|baraja|card)(?![a-z0-9_])/gi, (_, expr, die) => {
       const n = Math.max(0, Math.floor(this.evaluateArithmetic(expr)));
       return `${n}${die}`;

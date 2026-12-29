@@ -234,23 +234,46 @@ export const FormulaSelectorMethods = {
       }
       args.push(inner.slice(argStart).trim());
 
-      const val = this.evaluateArithmeticExpr(args[0] || '0');
+      const normText = (s) => String(s || '')
+        .trim()
+        .replace(/^["'(]+|["')]+$/g, '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
       const steps = [];
+      const textMap = new Map();
+      let hasTextKeys = false;
       for (let s = 1; s < args.length; s += 1) {
         const part = args[s];
         const colonIdx = part.indexOf(':');
         if (colonIdx <= 0) continue;
-        const threshold = Number(part.slice(0, colonIdx).trim());
+        const rawKey = part.slice(0, colonIdx).trim();
         const output = part.slice(colonIdx + 1).trim();
-        if (Number.isFinite(threshold) && output) {
+        if (!output) continue;
+        const threshold = Number(rawKey);
+        if (Number.isFinite(threshold)) {
           steps.push({ threshold, output });
+        } else {
+          const keyNorm = normText(rawKey);
+          if (keyNorm) {
+            textMap.set(keyNorm, output);
+            if (keyNorm !== '*' && keyNorm !== 'default') hasTextKeys = true;
+          }
         }
       }
-      steps.sort((a, b) => a.threshold - b.threshold);
       let chosen = '0';
-      for (const st of steps) {
-        if (val >= st.threshold) chosen = st.output;
-        else break;
+      if (hasTextKeys) {
+        const lookup = normText(args[0] || '');
+        if (lookup && textMap.has(lookup)) chosen = textMap.get(lookup);
+        else if (textMap.has('*')) chosen = textMap.get('*');
+        else if (textMap.has('default')) chosen = textMap.get('default');
+      } else {
+        const val = this.evaluateArithmeticExpr(args[0] || '0');
+        steps.sort((a, b) => a.threshold - b.threshold);
+        for (const st of steps) {
+          if (val >= st.threshold) chosen = st.output;
+          else break;
+        }
       }
       out += chosen;
       i = j;
@@ -258,8 +281,56 @@ export const FormulaSelectorMethods = {
     return out;
   },
 
+  resolveMedianFunctions(expr) {
+    const src = String(expr || '');
+    const fnRe = /^(?:mediana|median)\s*\(/i;
+    let out = '';
+    let i = 0;
+    while (i < src.length) {
+      const slice = src.slice(i);
+      const match = slice.match(fnRe);
+      const prevCh = i > 0 ? src[i - 1] : '';
+      if (!match || /[a-z0-9_]/i.test(prevCh)) {
+        out += src[i];
+        i += 1;
+        continue;
+      }
+      const openIdx = i + match[0].length - 1;
+      let depth = 1;
+      let j = openIdx + 1;
+      while (j < src.length && depth > 0) {
+        if (src[j] === '(') depth += 1;
+        else if (src[j] === ')') depth -= 1;
+        j += 1;
+      }
+      if (depth !== 0) {
+        out += src[i];
+        i += 1;
+        continue;
+      }
+      const inner = src.slice(openIdx + 1, j - 1);
+      const args = [];
+      let argStart = 0;
+      let argDepth = 0;
+      for (let k = 0; k < inner.length; k += 1) {
+        const ch = inner[k];
+        if (ch === '(') argDepth += 1;
+        else if (ch === ')' && argDepth > 0) argDepth -= 1;
+        else if (ch === ',' && argDepth === 0) {
+          args.push(inner.slice(argStart, k).trim());
+          argStart = k + 1;
+        }
+      }
+      args.push(inner.slice(argStart).trim());
+      const nums = args.filter(Boolean).map((a) => this.evaluateArithmeticExpr(a)).sort((a, b) => a - b);
+      out += String(nums.length > 0 ? nums[Math.floor(nums.length / 2)] : 0);
+      i = j;
+    }
+    return out;
+  },
+
   evaluateArithmeticExpr(expr) {
-    const pre = this.resolveStepFunctions(expr);
+    const pre = this.resolveMedianFunctions(this.resolveStepFunctions(expr));
     const tokens = String(pre || '').replace(/\s+/g, '').match(/(?:floor|ceil|round)|(?:\d+(?:\.\d+)?)|[+\-*/()]/gi) || [];
     let pos = 0;
     const peek = () => tokens[pos];
@@ -337,8 +408,13 @@ export const FormulaSelectorMethods = {
     allBlocks
       .filter((b) => b.kind === 'resource' && b.key && b.key !== 'hp')
       .forEach((b) => resBlocksByKey.set(b.key, b));
+    const textBlocksByKey = new Map();
+    allBlocks
+      .filter((b) => b.kind === 'text' && b.key)
+      .forEach((b) => textBlocksByKey.set(String(b.key).toLowerCase(), b));
 
     const stats = tok.stats || {};
+    const texts = tok.texts || {};
     const expr = String(formulaStr || '0')
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
@@ -363,6 +439,17 @@ export const FormulaSelectorMethods = {
             ? tok.resources.find((r) => r.id === rBlk.id || this.normalizeStatKey(r.name) === k)
             : tok.resources.find((r) => this.normalizeStatKey(r.name) === k);
           if (res) return `(${Number(res.cur) || 0})`;
+        }
+        const textBlk = textBlocksByKey.get(k);
+        if (textBlk || typeof texts[k] === 'string') {
+          const rawText = String(texts[textBlk?.key || k] || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/[(),:]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .toLowerCase();
+          return rawText || '0';
         }
         return `(${Number(stats[k]) || 0})`;
       });
@@ -433,17 +520,36 @@ export const FormulaSelectorMethods = {
     const blk = this.normalizeSheetBlock(rawBlk);
     if (!blk) return Math.max(0, Number(resObj?.max) || 0);
     if (blk.maxMode === 'free') return 0;
+    let baseMax = 1;
     if (blk.maxMode === 'calc') {
       const val = this.evaluateTokenFormula(state, tok, blk.maxFormula || '1', `res:${blk.key || blk.id || ''}`);
-      return Math.max(1, Math.min(999, val));
+      baseMax = Math.max(1, Math.min(999, val));
+    } else if (blk.key === 'hp') {
+      let appliedMaxHp = 0;
+      if (Array.isArray(tok?.inventory)) {
+        for (const inv of tok.inventory) {
+          if (!inv || inv.active === false || !Array.isArray(inv._appliedPassives)) continue;
+          for (const ap of inv._appliedPassives) {
+            if (ap && ap.target === 'maxHp') appliedMaxHp += Number(ap.value) || 0;
+          }
+        }
+      }
+      baseMax = Math.max(1, (Number(tok?.maxHp) || Number(blk.max) || 18) - appliedMaxHp);
+    } else if (blk.editableMax && Number(resObj?.max) > 0) {
+      baseMax = Math.max(1, Number(resObj.max));
+    } else {
+      baseMax = Math.max(1, Number(blk.max) || 1);
     }
+    const extraVars = { base: baseMax };
+    let passiveBonus = 0;
     if (blk.key === 'hp') {
-      return Math.max(1, Number(tok?.maxHp) || Number(blk.max) || 18);
+      passiveBonus =
+        this.getTokenPassiveBonusBreakdown(state, tok, 'hp', extraVars).total +
+        this.getTokenPassiveBonusBreakdown(state, tok, 'maxHp', extraVars).total;
+    } else if (blk.key) {
+      passiveBonus = this.getTokenPassiveBonusBreakdown(state, tok, blk.key, extraVars).total;
     }
-    if (blk.editableMax && Number(resObj?.max) > 0) {
-      return Math.max(1, Number(resObj.max));
-    }
-    return Math.max(1, Number(blk.max) || 1);
+    return Math.max(1, Math.min(999, baseMax + passiveBonus));
   },
 
   evaluateRollAgainstRequest(req, resp, token = null, state = null) {
@@ -567,9 +673,9 @@ export const FormulaSelectorMethods = {
     return wire;
   },
 
-  getTokenPassiveBonusBreakdown(state, tok, targetKey) {
+  getTokenPassiveBonusBreakdown(state, tok, targetKey, extraVars = null) {
     return getTokenPassiveBonusBreakdown(tok, targetKey, (expr) =>
-      this.evaluateTokenFormula(state, tok, expr, String(targetKey || ''))
+      this.evaluateTokenFormula(state, tok, expr, String(targetKey || ''), new Set(), extraVars)
     );
   }
 };

@@ -1,14 +1,16 @@
 # Project Status — RattleVTT
 - **Goal:** Client-side minimalist 2.5D hybrid VTT ("Shake the fate.") ready for Open Beta & Stage 2 universal system support (`https://portal-vtt.pages.dev`, `?v=20261227a1`).
 - **Completed:**
-  - **Item Advanced Options (`sheetSchemaSelector.js`, `formulaHelperView.js`, `sequenceService.js`, `diceService.js`):** Post-roll `resultTable` interpreter in `Tirada`, `rollUnder` (`targetFormula`) in items, and `Modificar > Estado` inline `+ / −` toggle + `Rondas`/`Cargas` (`conditionMeta`).
-  - **System Capabilities & UX Harmonization (`systemCapabilitiesModel.js`, `systemOptionsView.js`, `blockInspectorView.js`, `itemCreatorView.js`):** 5 1-click System Archetypes (`d20`, `d100`, `pbta`, `dual`, `pool`), 8 non-destructive `capabilities` switches, 3 `Reglas` sub-tabs, collapsible `fx` + `Probar` in `BlockInspector`, and unified `+ / −` on `Pasivo > Bono`.
-  - **Verified & Deployed (`35edfcf` on `origin/main`):** **778/778** unit tests (`node --test tests/*.test.mjs`), `npm run build` OK (`dist/`), `itemCreatorView.js` at 643 lines (`<= 660`), real browser checks clean (`0` console/network errors).
-  - **Strategy & Adaptation Docs:** Created `docs/SYSTEM_ADAPTATION_GUIDE.md` (LLM-first 4-phase `.rattle-system.json` guide, `parseSystemPackage` OK) and `docs/PRODUCT_TIERS.md` (2-tier Free + Pro `$20` founder / `$25/yr` model with permanent visual fallback).
+  - **Sheet & Formula Engine (`787/787` tests + `npm run build` OK):**
+    - `escala()` / `step()` text-key lookup (`@clase`, etc.), `mediana()`/`median()` support, and `@base` resource passives (`hp`/`maxHp`/custom resources) with zero double-counting or `tok.stats` pollution.
+    - Direct `rollMode: "sequence"` on `valueMode: "die"` blocks, centered arrow-free `<select>` wrappers (`data-blk-die` / `data-blk-text`), manual step advance after target/area confirmation, and per-token `hpBlk` clamping in `tokenService.js`.
+    - Compendium/import fixes: `valueMode: "score"` resolution, `team: "enemy"` -> `isAlly: false`, `texts`/`resources` preservation, and `compendiumFolders` auto-registration (`docs/SYSTEM_ADAPTATION_GUIDE.md`).
+  - **13th Age (ES) Cartridge (`tests/fixtures/local/13th-age/13th-age.portal`, gitignored):**
+    - Fixed-header PC stats + `CaC`/`Dist.`/`Rec.` dies, 3 single-row tabs (`Historia | Poderes | Equipo`), auto-calculated `PV`/`CA`/`DF`/`DM`, two-section `Equipo` (tags + magic container), and `Plantillas y Modificadores` + 11 Cap. 7 monster templates.
 - **Closed Decisions:**
-  - **2-Tier Product Model (`docs/PRODUCT_TIERS.md`):** **Free** = full tabletop, dynamic lighting, System Editor, UVTT & data-only TURN; **Pro** (`$20/yr` founder · `$25/yr` standard) = **permanent** audiovisual upgrade (Weather, AFX, Audio, Premium 3D Dice/Materials) + **1 year Cloud** (R2 sync 2 GB + Voice with Opus DTX, no hour caps).
-  - **Linear Sequences & Capabilities:** Keep 4 sheet primitives, 3 linear item primitives (`targets`, `roll`, `modify`), and progressive disclosure via `systemConfig.capabilities`.
+  - **2-Tier Product Model (`docs/PRODUCT_TIERS.md`):** **Free** = full tabletop, dynamic lighting, System Editor, UVTT & data-only TURN; **Pro** (`$20/yr` founder · `$25/yr` standard) = permanent audiovisual upgrade + 1 year Cloud (R2 sync 2 GB + Voice with Opus DTX).
+  - **Linear Sequences & Sheet-Native Attacks:** Keep 4 sheet primitives, 3 linear item primitives (`targets`, `roll`, `modify`), and class-die sheet attacks.
 - **Open Risks / Gotchas:**
-  - Public `0.peerjs.com` broker (~50-200 tables); `workers/vtt-turn/worker.js` updated for Free+Pro TURN (pending `wrangler deploy`); never set `display: none` on `#dice3dOverlay:not(.is-open)`; keep `itemCreatorView.js <= 660` lines.
+  - Public `0.peerjs.com` broker; `workers/vtt-turn/worker.js` needs manual paste/deploy in Cloudflare Dashboard (`vtt-turn`); never set `display: none` on `#dice3dOverlay:not(.is-open)`; keep `itemCreatorView.js <= 660` lines.
 - **Next Step:**
-  - Deploy `workers/vtt-turn/worker.js` to Cloudflare (`wrangler deploy`), and wire Cloud Sync (R2) + UI upsells to `entitlementModel.js`.
+  - Deploy `workers/vtt-turn/worker.js` in Cloudflare Dashboard, then continue with Cloud Sync (R2) or UI tier gates.

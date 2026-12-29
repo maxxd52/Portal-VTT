@@ -173,15 +173,20 @@ export const ItemCreatorViewMethods = {
 
     const statOptions = sysBlocks.length > 0
       ? sysBlocks
-          .filter((blk) => blk.kind === 'number' && blk.valueMode !== 'calc' && blk.valueMode !== 'die' && blk.key !== 'ac')
+          .filter((blk) => blk.kind === 'number' && blk.valueMode !== 'die' && blk.key !== 'ac')
           .map((blk) => ({ key: blk.key, label: blk.label }))
       : stats.map((st) => ({ key: st.key, label: st.label }));
 
-    const passiveOptions = [{ key: 'ac', label: 'CA / Defensa' }, { key: 'maxHp', label: 'HP Máx' }, ...statOptions];
+    const extraResources = sysBlocks.filter((blk) => blk.kind === 'resource' && blk.key !== 'hp');
+    const passiveOptions = [
+      { key: 'ac', label: 'CA / Defensa' },
+      { key: 'maxHp', label: 'HP Máx' },
+      ...statOptions,
+      ...extraResources.map((r) => ({ key: r.key, label: `${r.label} (Máx)` }))
+    ];
     const itemTypeScopeOptions = Selector.getSystemItemTypes(Service.state).map((t) => ({ key: `kind:${t.key}`, label: `Tipo: ${t.label}` }));
     const alertScopeOptions = [{ key: 'all', label: 'Todas las tiradas' }, { key: 'phase:attack', label: 'Tiradas de Ataque' }, { key: 'phase:damage', label: 'Tiradas de Daño' }, { key: 'saves', label: 'Salvaciones / Pedidas' }, { key: 'init', label: 'Iniciativa' }, ...itemTypeScopeOptions, ...statOptions];
 
-    const extraResources = sysBlocks.filter((blk) => blk.kind === 'resource' && blk.key !== 'hp');
     const resourceOptions = [
       { key: 'hp', label: 'Salud (HP)' },
       ...extraResources.map((r) => ({ key: r.key, label: r.label }))

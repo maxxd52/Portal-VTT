@@ -26,7 +26,10 @@ export const CompendiumServiceMethods = {
   saveCustomActor(tpl) {
     const list = Array.isArray(this.state.customActors) ? this.state.customActors : [];
     const existing = tpl.key ? list.find((a) => a && a.key === tpl.key) : null;
-    const isAlly = tpl.isAlly !== false;
+    const isAlly =
+      tpl.isAlly !== undefined
+        ? tpl.isAlly !== false
+        : String(tpl.team || '').trim().toLowerCase() !== 'enemy';
     const folder = tpl.folder !== undefined ? String(tpl.folder || '').trim() : String(existing?.folder || '').trim();
     const rawImg = tpl.imageUrl !== undefined ? tpl.imageUrl : existing?.imageUrl || '';
     const cleanImg = DriveUrlHelper.toDirectImageUrl(rawImg || '') || String(rawImg || '').trim();
@@ -105,10 +108,32 @@ export const CompendiumServiceMethods = {
       stats: normalizeTemplateStats(tpl.stats, existing?.stats),
       starterItems
     };
+    const nextTexts =
+      tpl.texts && typeof tpl.texts === 'object'
+        ? JSON.parse(JSON.stringify(tpl.texts))
+        : existing?.texts && typeof existing.texts === 'object'
+          ? JSON.parse(JSON.stringify(existing.texts))
+          : undefined;
+    const nextResources =
+      tpl.resources && typeof tpl.resources === 'object'
+        ? JSON.parse(JSON.stringify(tpl.resources))
+        : existing?.resources && typeof existing.resources === 'object'
+          ? JSON.parse(JSON.stringify(existing.resources))
+          : undefined;
     if (nextInventory !== undefined) {
       entry.inventory = nextInventory;
     } else {
       delete entry.inventory;
+    }
+    if (nextTexts !== undefined) {
+      entry.texts = nextTexts;
+    } else {
+      delete entry.texts;
+    }
+    if (nextResources !== undefined) {
+      entry.resources = nextResources;
+    } else {
+      delete entry.resources;
     }
 
     const idx = list.findIndex((a) => a.key === entry.key);

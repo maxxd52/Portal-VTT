@@ -161,8 +161,8 @@ export const TokenServiceMethods = {
     const targets = this.getSelectedControllableTokens(tokenIds);
     if (targets.length === 0 || !delta) return 0;
     this.pushUndoSnapshot();
-    const hpBlk = Selector.getSystemSheetBlocks(this.state).find((b) => b.kind === 'resource' && b.key === 'hp');
     for (const tok of targets) {
+      const hpBlk = Selector.getSystemSheetBlocks(this.state, tok).find((b) => b.kind === 'resource' && b.key === 'hp');
       const effMax = hpBlk ? Selector.resolveResourceMax(this.state, tok, hpBlk) : (Number(tok.maxHp) || 999);
       const upper = effMax === 0 ? 999 : Math.max(1, effMax);
       tok.hp = Math.max(0, Math.min(upper, (Number(tok.hp) || 0) + delta));
@@ -526,7 +526,7 @@ export const TokenServiceMethods = {
     const tok = this.state.tokens.find((t) => t.id === tokenId);
     if (!tok) return;
     this.pushUndoSnapshot();
-    const hpBlk = Selector.getSystemSheetBlocks(this.state).find((b) => b.kind === 'resource' && b.key === 'hp');
+    const hpBlk = Selector.getSystemSheetBlocks(this.state, tok).find((b) => b.kind === 'resource' && b.key === 'hp');
     const effMax = hpBlk ? Selector.resolveResourceMax(this.state, tok, hpBlk) : (Number(tok.maxHp) || 999);
     const upper = effMax === 0 ? 999 : Math.max(1, effMax);
     const d = Math.trunc(Number(delta) || 0);
@@ -547,7 +547,7 @@ export const TokenServiceMethods = {
   setTokenHp(tokenId, nextHp) {
     const tok = this.state.tokens.find((t) => t.id === tokenId);
     if (!tok) return null;
-    const hpBlk = Selector.getSystemSheetBlocks(this.state).find((b) => b.kind === 'resource' && b.key === 'hp');
+    const hpBlk = Selector.getSystemSheetBlocks(this.state, tok).find((b) => b.kind === 'resource' && b.key === 'hp');
     const effMax = hpBlk ? Selector.resolveResourceMax(this.state, tok, hpBlk) : (Number(tok.maxHp) || 999);
     const upper = effMax === 0 ? 999 : Math.max(1, effMax);
     const clamped = Math.max(0, Math.min(upper, Math.round(Number(nextHp) || 0)));

@@ -1286,19 +1286,28 @@ export const SystemServiceMethods = {
       if (!Array.isArray(this.state.customActors)) this.state.customActors = [];
       for (const actor of pkg.compendium.actors || []) {
         const key = String(actor.key || '').trim() || `sys-act-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
-        const copy = JSON.parse(JSON.stringify({ ...actor, key, isCustom: true }));
+        const isAlly =
+          actor.isAlly !== undefined
+            ? actor.isAlly !== false
+            : String(actor.team || '').trim().toLowerCase() !== 'enemy';
+        const role = String(actor.role !== undefined ? actor.role : (isAlly ? 'Protagonista' : 'Secundario')).trim();
+        const folder = String(actor.folder || '').trim();
+        const copy = JSON.parse(JSON.stringify({ ...actor, key, isCustom: true, isAlly, role, ...(folder ? { folder } : {}) }));
         const idx = this.state.customActors.findIndex((a) => a && a.key === key);
         if (idx >= 0) this.state.customActors[idx] = copy;
         else this.state.customActors.unshift(copy);
+        if (folder) this.ensureCompendiumFolder?.('actors', folder, true);
         importedActors += 1;
       }
       if (!Array.isArray(this.state.customItems)) this.state.customItems = [];
       for (const item of pkg.compendium.items || []) {
         const key = String(item.key || '').trim() || `sys-item-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
-        const copy = JSON.parse(JSON.stringify({ ...item, key, isCustom: true }));
+        const folder = String(item.folder || '').trim();
+        const copy = JSON.parse(JSON.stringify({ ...item, key, isCustom: true, ...(folder ? { folder } : {}) }));
         const idx = this.state.customItems.findIndex((i) => i && i.key === key);
         if (idx >= 0) this.state.customItems[idx] = copy;
         else this.state.customItems.unshift(copy);
+        if (folder) this.ensureCompendiumFolder?.('items', folder, true);
         importedItems += 1;
       }
     }

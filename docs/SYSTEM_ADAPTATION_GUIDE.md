@@ -118,12 +118,12 @@ Once Phase 2 + 3 are approved, add classes, spells, equipment, or bestiary entri
    - `maxMode`: `"fixed"` | `"calc"` (`maxFormula`) | `"free"`.
    - `resStyle`: `"auto"` | `"bar"` | `"pips"` (`pipShape`, `pipStates`: `1|2|3`) | `"counter"` | `"clock"`.
 3. **`text`**: `{ "id": "b_notes", "kind": "text", "key": "notes", "label": "Rasgos", "textMode": "input", "clickAction": "none", "tabId": "main", "size": "1" }`
-   - `textMode`: `"input"` | `"fixed"` | `"select"` (`selectOptions`) | `"tags"`. `clickAction`: `"none"` | `"roll"` | `"announce"`.
+   - `textMode`: `"input"` | `"fixed"` | `"select"` (`selectOptions`) | `"tags"` (multi-entry chip list stored as `\n`-separated lines; ideal for Backgrounds, Icon Relationships, and Monster Traits). `clickAction`: `"none"` | `"roll"` | `"announce"` (clicking a chip announces it to the table).
 4. **`container`**: `{ "id": "b_eq", "kind": "container", "key": "gear", "label": "Equipo", "acceptedKinds": ["equipment"], "maxSlots": 0, "tabId": "main", "size": "1" }`
 - **`sheetTypes[]` (PC vs. Enemy):** Define `"id": "default"` (PCs) and `"id": "enemy"` (compact NPC/monster sheet), each with its own `sheetTabs` and `sheetBlocks`. Mirror `"default"`'s `sheetTabs` and `sheetBlocks` at `systemConfig.sheetTabs` / `systemConfig.sheetBlocks`.
 
 ### Linear Item Schema (`compendium.items[]`)
-Items use `passives[]` and linear `steps[]` (`targets` → `roll` → `modify`):
+Items use `"folder"` (optional compendium folder string), `passives[]`, and linear `steps[]` (`targets` → `roll` → `modify`):
 - **Targets / Area (`type: "targets"`):** `{ "type": "targets", "shape": "targets", "maxTargets": 1 }` (or `"shape": "circle" | "cube" | "cone" | "line" | "self"`, `"radiusCells": 2`, optional `"targetFormula"` / `"radiusFormula"`).
 - **Roll (`type: "roll"`):**
   - `rollKind`: `"self"` | `"opposed"` | `"request"`.
@@ -145,7 +145,10 @@ Items use `passives[]` and linear `steps[]` (`targets` → `roll` → `modify`):
 ```json
 {
   "name": "Young Cave Wyrm",
-  "team": "enemy",
+  "isAlly": false,
+  "role": "Enemigo",
+  "level": 3,
+  "folder": "Bestiario",
   "sheetTypeId": "enemy",
   "hp": 45,
   "maxHp": 45,
@@ -153,6 +156,7 @@ Items use `passives[]` and linear `steps[]` (`targets` → `roll` → `modify`):
   "color": "#ef4444",
   "stats": { "str": 4, "dex": 2 },
   "resources": {},
+  "texts": { "rasgos": "Escamas blindadas\nAliento ácido" },
   "inventory": [
     {
       "name": "Monster Attack Table",
@@ -165,7 +169,9 @@ Items use `passives[]` and linear `steps[]` (`targets` → `roll` → `modify`):
   ]
 }
 ```
-- `team`: `"ally"` (PCs/allies) or `"enemy"` (NPCs/monsters; automatically hidden from players in P2P).
+- `isAlly`: `true` for PCs/Protagonists (`role: "Protagonista"`), `false` for Enemies/NPCs (`role: "Enemigo"` or `"Secundario"`, automatically hidden from players in P2P).
+- `folder`: compendium folder name (auto-created on import for both `actors[]` and `items[]`).
+- `texts`: map of `kind: "text"` block keys (`textMode: "tags"` values use `\n`-separated items).
 
 ### `gmScreen` Schema (Optional GM Tables & References)
 ```json
@@ -275,13 +281,17 @@ Items use `passives[]` and linear `steps[]` (`targets` → `roll` → `modify`):
     "actors": [
       {
         "name": "Cave Wyrm",
-        "team": "enemy",
+        "isAlly": false,
+        "role": "Enemigo",
+        "level": 2,
+        "folder": "Bestiario",
         "sheetTypeId": "enemy",
         "hp": 30,
         "maxHp": 30,
         "ac": 14,
         "stats": {},
         "resources": {},
+        "texts": {},
         "inventory": [
           {
             "name": "Monster Attack Table",

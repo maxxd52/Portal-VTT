@@ -257,3 +257,59 @@ test('REVISION: CompendiumTouchDragViewMethods hit-tests before cleanup, ignores
     globalThis.clearTimeout = prevClearTimeout;
   }
 });
+
+test('saveCustomActor honors team="enemy" as isAlly=false and preserves folder, texts, and resources', () => {
+  const savedState = Service.state;
+  const savedListeners = Service.listeners;
+  try {
+    Service.listeners = [];
+    Service.state = createInitialState();
+    const entry = Service.saveCustomActor({
+      name: 'Orco',
+      team: 'enemy',
+      folder: 'Bestiario',
+      level: 2,
+      texts: { rasgos: 'Brutal\nFuria' },
+      resources: { mooks: { current: 4, max: 4 } }
+    });
+    assert.equal(entry.isAlly, false);
+    assert.equal(entry.role, 'Secundario');
+    assert.equal(entry.folder, 'Bestiario');
+    assert.ok(Service.state.compendiumFolders.actors.includes('Bestiario'));
+    assert.deepEqual(entry.texts, { rasgos: 'Brutal\nFuria' });
+    assert.deepEqual(entry.resources, { mooks: { current: 4, max: 4 } });
+  } finally {
+    Service.state = savedState;
+    Service.listeners = savedListeners;
+  }
+});
+
+test('importSystemPackage registers compendiumFolders for actors/items and normalizes team="enemy" to isAlly=false', () => {
+  const savedState = Service.state;
+  const savedListeners = Service.listeners;
+  try {
+    Service.listeners = [];
+    Service.state = createInitialState();
+    const res = Service.importSystemPackage({
+      format: 'rattle-system',
+      schemaVersion: 1,
+      packageType: 'system',
+      id: 'sys-folder-test',
+      name: 'Folder Test',
+      systemConfig: { rollFormula: '1d20', sheetTabs: [], sheetBlocks: [] },
+      compendium: {
+        actors: [{ name: 'Goblin', team: 'enemy', folder: 'Bestiario', hp: 10, maxHp: 10 }],
+        items: [{ name: 'Daga', kind: 'weapon', folder: 'Armas', steps: [] }]
+      }
+    });
+    assert.equal(res.ok, true);
+    assert.ok(Service.state.compendiumFolders.actors.includes('Bestiario'));
+    assert.ok(Service.state.compendiumFolders.items.includes('Armas'));
+    const goblin = Service.state.customActors.find((a) => a.name === 'Goblin');
+    assert.equal(goblin.isAlly, false);
+    assert.equal(goblin.role, 'Secundario');
+  } finally {
+    Service.state = savedState;
+    Service.listeners = savedListeners;
+  }
+});

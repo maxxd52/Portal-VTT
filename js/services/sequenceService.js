@@ -537,14 +537,6 @@ export const SequenceServiceMethods = {
     this.state.tool = 'select';
     this.state.areaSelectConfig = null;
     this.state.ruler = null;
-    const seq = this.state.activeSequence;
-    if (seq && Array.isArray(seq.steps)) {
-      const nextIdx = seq.currentIndex + 1 < seq.steps.length ? seq.currentIndex + 1 : -1;
-      if (nextIdx >= 0) {
-        this.executeSequenceStep(nextIdx);
-        return;
-      }
-    }
     this.notify({ skipVaultSave: true });
   },
 
@@ -577,14 +569,6 @@ export const SequenceServiceMethods = {
     this.state.tool = 'select';
     this.state.areaSelectConfig = null;
     this.state.ruler = null;
-    const seq = this.state.activeSequence;
-    if (seq && Array.isArray(seq.steps)) {
-      const nextIdx = seq.currentIndex + 1 < seq.steps.length ? seq.currentIndex + 1 : -1;
-      if (nextIdx >= 0) {
-        this.executeSequenceStep(nextIdx);
-        return;
-      }
-    }
     this.notify({ skipVaultSave: true });
   },
 
