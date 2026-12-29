@@ -1,16 +1,15 @@
 # Project Status — RattleVTT
 - **Goal:** Client-side minimalist 2.5D hybrid VTT ("Shake the fate.") ready for Open Beta & Stage 2 universal system support (`https://portal-vtt.pages.dev`, `?v=20261227a1`).
 - **Completed:**
-  - **Sheet & Formula Engine (`787/787` tests + `npm run build` OK):**
-    - `escala()` / `step()` text-key lookup (`@clase`, etc.), `mediana()`/`median()` support, and `@base` resource passives (`hp`/`maxHp`/custom resources) with zero double-counting or `tok.stats` pollution.
-    - Direct `rollMode: "sequence"` on `valueMode: "die"` blocks, centered arrow-free `<select>` wrappers (`data-blk-die` / `data-blk-text`), manual step advance after target/area confirmation, and per-token `hpBlk` clamping in `tokenService.js`.
-    - Compendium/import fixes: `valueMode: "score"` resolution, `team: "enemy"` -> `isAlly: false`, `texts`/`resources` preservation, and `compendiumFolders` auto-registration (`docs/SYSTEM_ADAPTATION_GUIDE.md`).
+  - **Sheet, Formula & Compendium Engine (`788/788` tests + `npm run build` OK):**
+    - `escala()` / `step()` text-key lookup (`@clase`, etc.), `mediana()`/`median()`, `@base` resource passives, `rollMode: "sequence"` on die blocks, centered `<select>` wrappers, and manual step advance.
+    - Nested Baúl subfolders (`/`-separated paths via `compendiumFolderTree.js`, `compendiumService.js`, `compendiumView.js`) starting collapsed by default (`expandedFolders`), with safe subfolder delete/rename and cycle guard.
   - **13th Age (ES) Cartridge (`tests/fixtures/local/13th-age/13th-age.portal`, gitignored):**
-    - Fixed-header PC stats + `CaC`/`Dist.`/`Rec.` dies, 3 single-row tabs (`Historia | Poderes | Equipo`), auto-calculated `PV`/`CA`/`DF`/`DM`, two-section `Equipo` (tags + magic container), and `Plantillas y Modificadores` + 11 Cap. 7 monster templates.
+    - Fixed-header PC stats + `CaC`/`Dist.`/`Rec.` dies, 3 tabs (`Historia | Poderes | Equipo`), auto-calculated `PV`/`CA`/`DF`/`DM`, two-section `Equipo`, `Plantillas y Modificadores` + 11 Cap. 7 monster templates, and `109/109` complete 4-step enemy attacks under `Enemigos/Nv 01..10`.
 - **Closed Decisions:**
   - **2-Tier Product Model (`docs/PRODUCT_TIERS.md`):** **Free** = full tabletop, dynamic lighting, System Editor, UVTT & data-only TURN; **Pro** (`$20/yr` founder · `$25/yr` standard) = permanent audiovisual upgrade + 1 year Cloud (R2 sync 2 GB + Voice with Opus DTX).
   - **Linear Sequences & Sheet-Native Attacks:** Keep 4 sheet primitives, 3 linear item primitives (`targets`, `roll`, `modify`), and class-die sheet attacks.
 - **Open Risks / Gotchas:**
   - Public `0.peerjs.com` broker; `workers/vtt-turn/worker.js` needs manual paste/deploy in Cloudflare Dashboard (`vtt-turn`); never set `display: none` on `#dice3dOverlay:not(.is-open)`; keep `itemCreatorView.js <= 660` lines.
 - **Next Step:**
-  - Deploy `workers/vtt-turn/worker.js` in Cloudflare Dashboard, then continue with Cloud Sync (R2) or UI tier gates.
+  - Populate 13th Age's `241` class powers from `classes-data.json` into `Poderes de Clase/<Clase>`, deploy `workers/vtt-turn/worker.js` in Cloudflare Dashboard, then continue with Cloud Sync (R2) or UI tier gates.

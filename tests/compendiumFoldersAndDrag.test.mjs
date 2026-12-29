@@ -313,3 +313,71 @@ test('importSystemPackage registers compendiumFolders for actors/items and norma
     Service.listeners = savedListeners;
   }
 });
+
+test('compendiumFolderTree and Service support nested subfolders (rename, move, delete, totalCount)', async () => {
+  const { normalizeFolderPath, remapFolderPrefix, buildFolderTree } = await import('../js/utils/compendiumFolderTree.js?v=20261227a1');
+  assert.equal(normalizeFolderPath(' Enemigos / Nv 01 / '), 'Enemigos/Nv 01');
+  assert.equal(remapFolderPrefix('Enemigos/Nv 01', 'Enemigos', 'Bestiario'), 'Bestiario/Nv 01');
+
+  const tree = buildFolderTree(
+    ['Enemigos/Nv 01', 'Enemigos/Nv 02'],
+    [
+      { name: 'Puñal', folder: 'Enemigos/Nv 01' },
+      { name: 'Garrote', folder: 'Enemigos/Nv 02' },
+      { name: 'Arco', folder: 'Enemigos/Nv 02' }
+    ],
+    (e) => e.folder
+  );
+  assert.equal(tree.length, 1);
+  assert.equal(tree[0].name, 'Enemigos');
+  assert.equal(tree[0].totalCount, 3);
+  assert.equal(tree[0].children.length, 2);
+  assert.equal(tree[0].children[0].totalCount, 1);
+  assert.equal(tree[0].children[1].totalCount, 2);
+
+  const savedState = Service.state;
+  const savedListeners = Service.listeners;
+  try {
+    Service.listeners = [];
+    Service.state = createInitialState();
+    Service.state.compendiumFolders.items = ['Enemigos', 'Enemigos/Nv 01', 'Nv 02'];
+    Service.state.customItems = [
+      { key: 'i1', name: 'Puñal', folder: 'Enemigos/Nv 01' },
+      { key: 'i2', name: 'Garrote', folder: 'Nv 02' }
+    ];
+    Service.state.compendiumFolderOverrides.items = { i1: 'Enemigos/Nv 01' };
+
+    // 1. Rename parent folder updates descendants, items, and overrides
+    Service.renameCompendiumFolder('items', 'Enemigos', 'Bestiario');
+    assert.ok(Service.state.compendiumFolders.items.includes('Bestiario'));
+    assert.ok(Service.state.compendiumFolders.items.includes('Bestiario/Nv 01'));
+    assert.equal(Service.state.customItems[0].folder, 'Bestiario/Nv 01');
+    assert.equal(Service.state.compendiumFolderOverrides.items.i1, 'Bestiario/Nv 01');
+
+    // 2. Move folder nests cleanly and blocks cyclic move into descendant
+    assert.equal(Service.moveCompendiumFolder('items', 'Nv 02', 'Bestiario'), true);
+    assert.equal(Service.state.customItems[1].folder, 'Bestiario/Nv 02');
+    assert.equal(Service.moveCompendiumFolder('items', 'Bestiario', 'Bestiario/Nv 01'), false);
+
+    // 3. Delete subfolder lifts items to parent folder instead of root
+    Service.deleteCompendiumFolder('items', 'Bestiario/Nv 02');
+    assert.ok(!Service.state.compendiumFolders.items.includes('Bestiario/Nv 02'));
+    assert.ok(Service.state.compendiumFolders.items.includes('Bestiario'));
+    assert.equal(Service.state.customItems[1].folder, 'Bestiario');
+
+    // 4. Delete parent folder removes descendants and clears item folders
+    Service.deleteCompendiumFolder('items', 'Bestiario');
+    assert.equal(Service.state.compendiumFolders.items.length, 0);
+    assert.equal(Service.state.customItems[0].folder, '');
+    assert.equal(Service.state.customItems[1].folder, '');
+  } finally {
+    Service.state = savedState;
+    Service.listeners = savedListeners;
+  }
+
+  const viewSrc = fs.readFileSync(new URL('../js/ui/compendiumView.js', import.meta.url), 'utf8');
+  const eventsSrc = fs.readFileSync(new URL('../js/ui/compendiumEventsView.js', import.meta.url), 'utf8');
+  assert.match(viewSrc, /const isOpen = Boolean\(q\) \|\| this\.expandedFolders\.has\(folderKey\)/);
+  assert.match(eventsSrc, /this\.expandedFolders\?\.add\(fKey\)/);
+});
+

@@ -12,6 +12,11 @@ import { normalizeSceneLighting, resolveTokenDarkvisionMeters } from '../utils/l
 import { parseUvttMap } from '../utils/uvttImporter.js?v=20261227a1';
 import { WebPConverter } from '../utils/webpConverter.js?v=20261227a1';
 import {
+  isDescendantFolder,
+  normalizeFolderPath,
+  remapFolderPrefix
+} from '../utils/compendiumFolderTree.js?v=20261227a1';
+import {
   applyActorTemplateToLiveToken,
   clampTokenSize,
   normalizeItemUsage,
@@ -604,7 +609,7 @@ export const CompendiumServiceMethods = {
   },
 
   ensureCompendiumFolder(tab, folderName, silent = false) {
-    const name = String(folderName || '').trim();
+    const name = normalizeFolderPath(folderName);
     if (!name) return false;
     if (!this.state.compendiumFolders) {
       this.state.compendiumFolders = { actors: [], items: [], maps: [] };
@@ -658,8 +663,8 @@ export const CompendiumServiceMethods = {
 
   renameCompendiumFolder(tab, oldName, newName) {
     if (!['actors', 'items', 'maps'].includes(tab)) return false;
-    const prev = String(oldName || '').trim();
-    const next = String(newName || '').trim();
+    const prev = normalizeFolderPath(oldName);
+    const next = normalizeFolderPath(newName);
     if (!prev || !next || prev === next) return false;
 
     if (!this.state.compendiumFolders) {
@@ -669,8 +674,8 @@ export const CompendiumServiceMethods = {
     const nextList = [];
     let replaced = false;
     for (const f of list) {
-      const candidate = f === prev ? next : f;
-      if (f === prev) replaced = true;
+      const candidate = remapFolderPrefix(f, prev, next);
+      if (isDescendantFolder(f, prev)) replaced = true;
       if (candidate && !nextList.includes(candidate)) nextList.push(candidate);
     }
     if (!replaced && !nextList.includes(next)) nextList.push(next);
@@ -679,18 +684,22 @@ export const CompendiumServiceMethods = {
     const mapField = tab === 'actors' ? 'customActors' : tab === 'items' ? 'customItems' : 'customMaps';
     if (Array.isArray(this.state[mapField])) {
       this.state[mapField].forEach((entry) => {
-        if (entry && entry.folder === prev) entry.folder = next;
+        if (entry && isDescendantFolder(entry.folder, prev)) {
+          entry.folder = remapFolderPrefix(entry.folder, prev, next);
+        }
       });
     }
     if (tab === 'maps' && Array.isArray(this.state.customPropPacks)) {
       this.state.customPropPacks.forEach((pack) => {
-        if (pack && pack.folder === prev) pack.folder = next;
+        if (pack && isDescendantFolder(pack.folder, prev)) {
+          pack.folder = remapFolderPrefix(pack.folder, prev, next);
+        }
       });
     }
     const ov = this.state.compendiumFolderOverrides?.[tab];
     if (ov && typeof ov === 'object') {
       for (const [k, v] of Object.entries(ov)) {
-        if (v === prev) ov[k] = next;
+        if (isDescendantFolder(v, prev)) ov[k] = remapFolderPrefix(v, prev, next);
       }
     }
 
@@ -698,25 +707,44 @@ export const CompendiumServiceMethods = {
     return true;
   },
 
+  moveCompendiumFolder(tab, folderPath, targetParentPath) {
+    if (!['actors', 'items', 'maps'].includes(tab)) return false;
+    const src = normalizeFolderPath(folderPath);
+    const dst = normalizeFolderPath(targetParentPath);
+    if (!src || isDescendantFolder(dst, src)) return false;
+    const leaf = src.split('/').pop();
+    const next = dst ? `${dst}/${leaf}` : leaf;
+    return this.renameCompendiumFolder(tab, src, next);
+  },
+
   deleteCompendiumFolder(tab, folderName) {
+    const prev = normalizeFolderPath(folderName);
+    if (!prev) return;
+    const parentPath = prev.includes('/') ? prev.slice(0, prev.lastIndexOf('/')) : '';
     if (this.state.compendiumFolders?.[tab]) {
-      this.state.compendiumFolders[tab] = this.state.compendiumFolders[tab].filter((f) => f !== folderName);
+      this.state.compendiumFolders[tab] = this.state.compendiumFolders[tab].filter((f) => !isDescendantFolder(f, prev));
+      if (parentPath && !this.state.compendiumFolders[tab].includes(parentPath)) {
+        this.state.compendiumFolders[tab].push(parentPath);
+      }
     }
     const mapField = tab === 'actors' ? 'customActors' : tab === 'items' ? 'customItems' : 'customMaps';
     if (Array.isArray(this.state[mapField])) {
       this.state[mapField].forEach((entry) => {
-        if (entry.folder === folderName) entry.folder = '';
+        if (entry && isDescendantFolder(entry.folder, prev)) entry.folder = parentPath;
       });
     }
     if (tab === 'maps' && Array.isArray(this.state.customPropPacks)) {
       this.state.customPropPacks.forEach((pack) => {
-        if (pack && pack.folder === folderName) pack.folder = '';
+        if (pack && isDescendantFolder(pack.folder, prev)) pack.folder = parentPath;
       });
     }
     const ov = this.state.compendiumFolderOverrides?.[tab];
     if (ov && typeof ov === 'object') {
       for (const [k, v] of Object.entries(ov)) {
-        if (v === folderName) delete ov[k];
+        if (isDescendantFolder(v, prev)) {
+          if (parentPath) ov[k] = parentPath;
+          else delete ov[k];
+        }
       }
     }
     this.notify({ flushVault: true });

@@ -17,6 +17,7 @@ import {
   resolveMapCardDescriptor
 } from '../utils/compendiumCardModel.js?v=20261227a1';
 import { resolveEntryFolder } from '../utils/compendiumDragModel.js?v=20261227a1';
+import { buildFolderTree, normalizeFolderPath } from '../utils/compendiumFolderTree.js?v=20261227a1';
 import { groupPropsByPackKey } from '../utils/mapTileModel.js?v=20261227a1';
 import { drawPresetMapBackground } from './canvasView.js?v=20261227a1';
 
@@ -52,7 +53,7 @@ export const CompendiumViewMethods = {
   renderCompendium(state) {
     const tab = state.compendiumTab || 'actors';
     const q = (state.compendiumSearch || '').toLowerCase().trim();
-    if (!this.collapsedFolders) this.collapsedFolders = new Set();
+    if (!this.expandedFolders) this.expandedFolders = new Set();
 
     this._syncCustomItemKindOptions(state);
     if (this.els.selCustomItemConsumeRes) {
@@ -82,42 +83,44 @@ export const CompendiumViewMethods = {
       const folders = Array.from(folderSet);
 
       if (this.els.compendiumFolderList) {
-        this.els.compendiumFolderList.innerHTML = folders.map((f) => `<option value="${f}"></option>`).join('');
+        this.els.compendiumFolderList.innerHTML = folders.map((f) => `<option value="${this.escapeHtml(f)}"></option>`).join('');
       }
 
-      const folderHtml = folders
-        .map((folderName) => {
-          const children = entries.filter((e) => getFolder(e) === folderName);
-          if (q && children.length === 0 && !folderName.toLowerCase().includes(q)) return '';
-          const folderKey = `${tab}:${folderName}`;
-          const isOpen = Boolean(q) || !this.collapsedFolders.has(folderKey);
-          return `
-            <div class="flex flex-col portal-folder-group rounded-xl transition-colors" data-folder-drop="${this.escapeHtml(folderName)}">
-              <div data-toggle-folder="${this.escapeHtml(folderName)}" class="group portal-list-row px-2 py-1.5 flex items-center justify-between gap-2 cursor-pointer select-none">
-                <div class="flex items-center gap-2 min-w-0">
-                  <svg class="w-3 h-3 opacity-60 transition-transform ${isOpen ? 'rotate-90' : ''}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4" /></svg>
-                  <svg class="w-3.5 h-3.5 opacity-75 flex-shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.7l1.2 1.5h5.1A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5V4.5z" /></svg>
-                  <span class="font-semibold text-xs truncate">${folderName}</span>
-                  <span class="text-[10px] opacity-50 tabular-nums">${children.length}</span>
-                </div>
-                <button type="button" data-folder-menu="${folderName}" class="portal-btn w-5 h-5 p-0 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity" title="Opciones de carpeta">
-                  <span class="text-xs leading-none">⋯</span>
-                </button>
+      const tree = buildFolderTree(folders, entries, getFolder);
+      const renderFolderNode = (node) => {
+        if (q && node.totalCount === 0 && !node.path.toLowerCase().includes(q)) return '';
+        const folderKey = `${tab}:${node.path}`;
+        const isOpen = Boolean(q) || this.expandedFolders.has(folderKey);
+        const childFoldersHtml = node.children.map(renderFolderNode).join('');
+        const directItemsHtml = node.items.map(renderRowFn).join('');
+        const bodyHtml = childFoldersHtml + directItemsHtml;
+        return `
+          <div class="flex flex-col portal-folder-group rounded-xl transition-colors" data-folder-drop="${this.escapeHtml(node.path)}">
+            <div data-toggle-folder="${this.escapeHtml(node.path)}" class="group portal-list-row px-2 py-1.5 flex items-center justify-between gap-2 cursor-pointer select-none">
+              <div class="flex items-center gap-2 min-w-0">
+                <svg class="w-3 h-3 opacity-60 transition-transform ${isOpen ? 'rotate-90' : ''}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4" /></svg>
+                <svg class="w-3.5 h-3.5 opacity-75 flex-shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.7l1.2 1.5h5.1A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5V4.5z" /></svg>
+                <span class="font-semibold text-xs truncate">${this.escapeHtml(node.name)}</span>
+                <span class="text-[10px] opacity-50 tabular-nums">${node.totalCount}</span>
               </div>
-              ${
-                isOpen
-                  ? `<div class="pl-3 ml-2 border-l flex flex-col" style="border-color: var(--hairline);">
-                      ${children.length ? children.map(renderRowFn).join('') : `<div class="text-[10px] opacity-45 px-2 py-1.5">Carpeta vacía</div>`}
-                    </div>`
-                  : ''
-              }
+              <button type="button" data-folder-menu="${this.escapeHtml(node.path)}" class="portal-btn w-5 h-5 p-0 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity" title="Opciones de carpeta">
+                <span class="text-xs leading-none">⋯</span>
+              </button>
             </div>
-          `;
-        })
-        .join('');
+            ${
+              isOpen
+                ? `<div class="pl-3 ml-2 border-l flex flex-col" style="border-color: var(--hairline);">
+                    ${bodyHtml || `<div class="text-[10px] opacity-45 px-2 py-1.5">Carpeta vacía</div>`}
+                  </div>`
+                : ''
+            }
+          </div>
+        `;
+      };
+      const folderHtml = tree.map(renderFolderNode).join('');
 
       const rootHtml = entries
-        .filter((e) => !getFolder(e))
+        .filter((e) => !normalizeFolderPath(getFolder(e)))
         .map(renderRowFn)
         .join('');
 
@@ -127,19 +130,41 @@ export const CompendiumViewMethods = {
       const openFolderMenu = (folderName, cx, cy) => {
         this.openListContextMenu(cx, cy, folderName, 'Carpeta', [
           {
+            icon: 'plus',
+            label: 'Nueva subcarpeta',
+            onClick: () => {
+              const subName = typeof window !== 'undefined' && typeof window.prompt === 'function'
+                ? window.prompt('Nombre de la subcarpeta:', '')
+                : '';
+              const cleanSub = normalizeFolderPath(subName);
+              if (!cleanSub) return;
+              const nextPath = `${folderName}/${cleanSub}`;
+              this.expandedFolders.add(`${tab}:${folderName}`);
+              Service.ensureCompendiumFolder(tab, nextPath);
+              this.showActionToast(`Subcarpeta "${cleanSub}" creada.`);
+            }
+          },
+          {
             icon: 'edit',
             label: 'Renombrar carpeta',
             onClick: () => {
+              const slashIdx = folderName.lastIndexOf('/');
+              const parentPrefix = slashIdx >= 0 ? folderName.slice(0, slashIdx) : '';
+              const leafName = slashIdx >= 0 ? folderName.slice(slashIdx + 1) : folderName;
               const nextName = typeof window !== 'undefined' && typeof window.prompt === 'function'
-                ? window.prompt('Nuevo nombre para la carpeta:', folderName)
+                ? window.prompt('Nuevo nombre para la carpeta:', leafName)
                 : '';
-              const cleanNext = String(nextName || '').trim();
+              const cleanInput = normalizeFolderPath(nextName);
+              if (!cleanInput) return;
+              const cleanNext = parentPrefix && !String(nextName || '').includes('/')
+                ? `${parentPrefix}/${cleanInput}`
+                : cleanInput;
               if (!cleanNext || cleanNext === folderName) return;
               const prevKey = `${tab}:${folderName}`;
               const nextKey = `${tab}:${cleanNext}`;
-              if (this.collapsedFolders?.has(prevKey)) {
-                this.collapsedFolders.delete(prevKey);
-                this.collapsedFolders.add(nextKey);
+              if (this.expandedFolders?.has(prevKey)) {
+                this.expandedFolders.delete(prevKey);
+                this.expandedFolders.add(nextKey);
               }
               Service.renameCompendiumFolder(tab, folderName, cleanNext);
               this.showActionToast(`Carpeta renombrada a "${cleanNext}".`);
@@ -158,8 +183,8 @@ export const CompendiumViewMethods = {
         row.addEventListener('click', (e) => {
           if (e.target.closest('[data-folder-menu]')) return;
           const fKey = `${tab}:${row.dataset.toggleFolder}`;
-          if (this.collapsedFolders.has(fKey)) this.collapsedFolders.delete(fKey);
-          else this.collapsedFolders.add(fKey);
+          if (this.expandedFolders.has(fKey)) this.expandedFolders.delete(fKey);
+          else this.expandedFolders.add(fKey);
           this.renderCompendium(Service.state);
         });
         row.addEventListener('contextmenu', (e) => {

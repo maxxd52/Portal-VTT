@@ -277,12 +277,12 @@ export const CompendiumEventsViewMethods = {
           folderEl.classList.add('is-folder-drop-target');
           const folderName = folderEl.dataset.folderDrop || '';
           const fKey = `${tab}:${folderName}`;
-          if (this.collapsedFolders?.has(fKey)) {
+          if (!this.expandedFolders?.has(fKey)) {
             if (springFolderKey !== fKey) {
               if (springTimer) clearTimeout(springTimer);
               springFolderKey = fKey;
               springTimer = setTimeout(() => {
-                this.collapsedFolders?.delete(fKey);
+                this.expandedFolders?.add(fKey);
                 this.renderCompendium(Service.state);
               }, 500);
             }
