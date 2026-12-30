@@ -1,15 +1,17 @@
 # Project Status — RattleVTT
 - **Goal:** Client-side minimalist 2.5D hybrid VTT ("Shake the fate.") ready for Open Beta & Stage 2 universal system support (`https://portal-vtt.pages.dev`, `?v=20261227a1`).
 - **Completed:**
-  - **Sheet, Formula & Compendium Engine (`788/788` tests + `npm run build` OK):**
-    - `escala()` / `step()` text-key lookup (`@clase`, etc.), `mediana()`/`median()`, `@base` resource passives, `rollMode: "sequence"` on die blocks, centered `<select>` wrappers, and manual step advance.
-    - Nested Baúl subfolders (`/`-separated paths via `compendiumFolderTree.js`, `compendiumService.js`, `compendiumView.js`) starting collapsed by default (`expandedFolders`), with safe subfolder delete/rename and cycle guard.
-  - **13th Age (ES) Cartridge (`tests/fixtures/local/13th-age/13th-age.portal`, gitignored):**
-    - Fixed-header PC stats + `CaC`/`Dist.`/`Rec.` dies, 3 tabs (`Historia | Poderes | Equipo`), auto-calculated `PV`/`CA`/`DF`/`DM`, two-section `Equipo`, `Plantillas y Modificadores` + 11 Cap. 7 monster templates, and `109/109` complete 4-step enemy attacks under `Enemigos/Nv 01..10`.
+  - **Sequence Variants (`choose` / `select` + `requires`) & Pruned Deltas (`806/806` tests + `npm run build` OK + browser verified + `/revision` Clean):**
+    - Replaced `itemModifiers` deltas with `sequenceVariantsModel.js` + `itemVariantsEditorView.js`, supporting `Al lanzar` (`choose`) and `En ficha` (`select`) modes, optional `campo >= N` / `__uses__ >= N` gating, and live switching (`selectTokenItemVariant`, `selectActiveSequenceVariant`).
+    - Made `Permanente / Usos / Cargas` always visible in `#customItemForm`, removing `#btnToggleItemUsageOpt` and `#selCustomItemConsumeRes` (sheet resource costs live in `Modificar` steps).
+  - **3-Level System Tag Taxonomy & Group A De-Hardcoding:**
+    - `Catálogo` in `systemOptionsView.js` organizes Level 1 (`itemTypesSchema`), Level 2 (`stepTagsSchema` via `setSystemStepTagsSchema`), and Level 3 (`tagsSchema`), with grouped `Tipo / Paso / Etiqueta` suggestions in unified Alert passives (`rollAlertsModel.js`) and Spanish step-tag labels (`formatStepTagLabel`).
+    - Removed hardcoded D&D phase injection (`_resolveStepPhase`), stat badge maps (`_resolveStatTargetLabel`), and fixed default roll formulas in `sequenceService.js`, `tokenSheetService.js`, `compendiumService.js`, and `blockSequenceEditorView.js`.
+  - **13th Age (ES) Cartridge (`tests/fixtures/local/13th-age/13th-age.portal`, gitignored, verified):** `121` actors, `446` items.
 - **Closed Decisions:**
-  - **2-Tier Product Model (`docs/PRODUCT_TIERS.md`):** **Free** = full tabletop, dynamic lighting, System Editor, UVTT & data-only TURN; **Pro** (`$20/yr` founder · `$25/yr` standard) = permanent audiovisual upgrade + 1 year Cloud (R2 sync 2 GB + Voice with Opus DTX).
-  - **Linear Sequences & Sheet-Native Attacks:** Keep 4 sheet primitives, 3 linear item primitives (`targets`, `roll`, `modify`), and class-die sheet attacks.
+  - **Assistive Tabletop vs. Sheet Automation:** Sheets compute derived stats/passives; tabletop uses 3 linear primitives (`targets` / `roll` / `modify`), Sequence Variants, and tag-matched 1-click Alert passives.
+  - **2-Tier Product Model (`docs/PRODUCT_TIERS.md`):** Free = full tabletop, dynamic lighting, System Editor, UVTT & data-only TURN; Pro (`$20/yr` founder · `$25/yr` standard) = permanent audiovisual upgrade + 1 yr Cloud (R2 + Voice).
 - **Open Risks / Gotchas:**
-  - Public `0.peerjs.com` broker; `workers/vtt-turn/worker.js` needs manual paste/deploy in Cloudflare Dashboard (`vtt-turn`); never set `display: none` on `#dice3dOverlay:not(.is-open)`; keep `itemCreatorView.js <= 660` lines.
+  - Public `0.peerjs.com` broker; `workers/vtt-turn/worker.js` needs manual deploy in Cloudflare Dashboard (`vtt-turn`); never set `display: none` on `#dice3dOverlay:not(.is-open)`; keep `itemCreatorView.js <= 660` lines (currently `356`).
 - **Next Step:**
-  - Populate 13th Age's `241` class powers from `classes-data.json` into `Poderes de Clase/<Clase>`, deploy `workers/vtt-turn/worker.js` in Cloudflare Dashboard, then continue with Cloud Sync (R2) or UI tier gates.
+  - Verify live deployment on `https://portal-vtt.pages.dev`, or continue with starter System Packages (d20/d100/2d6/Pool) and Cloud Sync (R2) / Pro UI gates.

@@ -6,6 +6,11 @@ import { Selector } from '../core/selector.js?v=20261227a1';
 import { sanitizeItemPassives } from '../utils/sheetSchemaSelector.js?v=20261227a1';
 import { normalizeTagList } from '../utils/rollAlertsModel.js?v=20261227a1';
 import { normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261227a1';
+import {
+  normalizeItemVariants,
+  normalizeVariantMode,
+  evaluateVariantRequirement
+} from '../utils/sequenceVariantsModel.js?v=20261227a1';
 
 export const TokenSheetServiceMethods = {
   _resolveItemMaxUses(tok, item) {
@@ -65,6 +70,9 @@ export const TokenSheetServiceMethods = {
     const { usageMode, maxUses, maxUsesFormula } = this._resolveItemMaxUses(tok, itemTpl);
     const consumeResourceKey = String(itemTpl.consumeResourceKey || '').trim();
     const tags = normalizeTagList(itemTpl.tags);
+    const variants = normalizeItemVariants(itemTpl.variants);
+    const variantMode = normalizeVariantMode(itemTpl.variantMode);
+    const activeVariantId = String(itemTpl.activeVariantId || '').trim() || (variants[0]?.id || '');
     const invEntry = {
       uid: `inv-${Date.now().toString().slice(-6)}-${Math.floor(Math.random() * 99)}`,
       key: itemTpl.key || 'custom_item',
@@ -90,6 +98,9 @@ export const TokenSheetServiceMethods = {
       passives: Array.isArray(itemTpl.passives) ? JSON.parse(JSON.stringify(itemTpl.passives)) : undefined,
       steps: Array.isArray(itemTpl.steps) ? JSON.parse(JSON.stringify(itemTpl.steps)) : undefined,
       ...(tags.length > 0 ? { tags } : {}),
+      ...(variants.length > 0
+        ? { variants, variantMode, ...(variantMode === 'select' && activeVariantId ? { activeVariantId } : {}) }
+        : {}),
       icon: String(itemTpl.icon || '').trim(),
       color: itemTpl.color || '#8b5cf6'
     };
@@ -386,10 +397,45 @@ export const TokenSheetServiceMethods = {
     return inv;
   },
 
+  selectTokenItemVariant(tokenId, invUid, variantId) {
+    const tok = this.state.tokens.find((t) => t.id === tokenId);
+    if (!tok || !Array.isArray(tok.inventory)) return null;
+    const inv = tok.inventory.find((i) => i.uid === invUid);
+    if (!inv) return null;
+    const variants = Selector.normalizeItemSchema(inv).variants || [];
+    const target = variants.find((v) => v.id === variantId);
+    if (!target) return null;
+    const ctx = this._buildVariantEvalContext ? this._buildVariantEvalContext(tok, inv) : { actor: tok, item: inv };
+    if (!evaluateVariantRequirement(target, ctx).met) return null;
+    inv.activeVariantId = target.id;
+    if (this.state.activeSequence?.tokenId === tokenId && this.state.activeSequence?.invUid === invUid) {
+      if (this.state.activeSequence.variantMode === 'select') {
+        this.state.activeSequence.visibleVariants = [target];
+      }
+      this.selectActiveSequenceVariant?.(target.id);
+    }
+    this.notify();
+    return inv;
+  },
+
+  _resolveStatTargetLabel(targetKey) {
+    const k = String(targetKey || '').trim();
+    if (!k) return '';
+    if (k === 'maxHp') return 'HP';
+    if (k === 'ac') {
+      const acBlock = Selector.getSystemSheetBlocks(this.state).find((b) => b && b.key === 'ac');
+      return acBlock?.label || 'CA';
+    }
+    const stat = Selector.getSheetStatsDef(this.state).find((s) => s && (s.key === k || s.alias === k));
+    if (stat) return stat.label || stat.alias || k.toUpperCase();
+    const res = Selector.getSystemSheetBlocks(this.state).find((b) => b && b.kind === 'resource' && b.key === k);
+    if (res) return res.label || k.toUpperCase();
+    return k.toUpperCase();
+  },
+
   _deriveInventoryItemBadge(tpl, { kind, passives, steps, statTarget, statBonus, heal, lightMeters }) {
     const explicit = String(tpl?.badge || '').trim();
     if (explicit) return explicit;
-    const targetLabels = { ac: 'CA', str: 'FUE', dex: 'DES', con: 'CON', int: 'INT', wis: 'SAB', cha: 'CAR', maxHp: 'HP' };
     if (steps.length > 1) return `${steps.length} pasos`;
     if (steps.length === 1 && steps[0].type === 'roll' && steps[0].rollKind !== 'request' && steps[0].formula) {
       return steps[0].formula;
@@ -400,18 +446,16 @@ export const TokenSheetServiceMethods = {
       if (p.mode === 'alert') {
         return p.bonusFormula ? `Aviso +${p.bonusFormula.replace(/^\+/, '')}` : 'Aviso';
       }
-      const lbl = targetLabels[p.target] || String(p.target || '').toUpperCase();
+      const lbl = this._resolveStatTargetLabel(p.target);
       if (p.formula) return `${p.formula} ${lbl}`;
       return `${p.value >= 0 ? '+' : ''}${p.value} ${lbl}`;
     }
     if ((kind === 'armor' || kind === 'equipment') && statBonus !== 0) {
-      return `${statBonus >= 0 ? '+' : ''}${statBonus} ${targetLabels[statTarget] || 'CA'}`;
+      return `${statBonus >= 0 ? '+' : ''}${statBonus} ${this._resolveStatTargetLabel(statTarget || 'ac')}`;
     }
     if (kind === 'consumable' && heal > 0) return `Cura +${heal} HP`;
     if (kind === 'light') return `Luz ${lightMeters} m`;
-    if (kind === 'ability') return 'Capacidad';
-    if (kind === 'consumable') return 'Consumible';
-    return 'Equipo';
+    return Selector.getItemTypeDef(this.state, kind)?.label || 'Complemento';
   },
 
   updateTokenInventoryItem(tokenId, invUid, patch = {}) {
@@ -497,6 +541,24 @@ export const TokenSheetServiceMethods = {
       const nextTags = normalizeTagList(patch.tags);
       if (nextTags.length > 0) inv.tags = nextTags;
       else delete inv.tags;
+    }
+    if (patch.variants !== undefined) {
+      const nextVars = normalizeItemVariants(patch.variants);
+      if (nextVars.length > 0) {
+        inv.variants = nextVars;
+        inv.variantMode = normalizeVariantMode(patch.variantMode !== undefined ? patch.variantMode : inv.variantMode);
+      } else {
+        delete inv.variants;
+        delete inv.variantMode;
+        delete inv.activeVariantId;
+      }
+    } else if (patch.variantMode !== undefined && Array.isArray(inv.variants) && inv.variants.length > 0) {
+      inv.variantMode = normalizeVariantMode(patch.variantMode);
+    }
+    if (patch.activeVariantId !== undefined) {
+      const vid = String(patch.activeVariantId || '').trim();
+      if (vid) inv.activeVariantId = vid;
+      else delete inv.activeVariantId;
     }
     if (patch.icon !== undefined) inv.icon = String(patch.icon || '').trim();
     if (patch.color !== undefined) inv.color = patch.color || '#8b5cf6';

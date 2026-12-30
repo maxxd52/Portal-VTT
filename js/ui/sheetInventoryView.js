@@ -6,6 +6,7 @@ import { Selector } from '../core/selector.js?v=20261227a1';
 import { Service } from '../core/service.js?v=20261227a1';
 import { buildSequenceFlowSummary } from '../utils/sequenceSummaryModel.js?v=20261227a1';
 import { normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261227a1';
+import { evaluateVariantRequirement, formatVariantRequirement } from '../utils/sequenceVariantsModel.js?v=20261227a1';
 
 export const SheetInventoryViewMethods = {
   inspectingInvTokenId: null,
@@ -33,7 +34,10 @@ export const SheetInventoryViewMethods = {
       passiveValue: p.value,
       passiveFormula: p.formula || ''
     }));
-    const flow = buildSequenceFlowSummary([...passiveBlocks, ...norm.steps], { stats, resources, statuses });
+    const effectiveSteps = (norm.variantMode === 'select' && Array.isArray(norm.variants) && norm.variants.length > 1)
+      ? (norm.variants.find((v) => v.id === norm.activeVariantId)?.steps || norm.variants[0].steps || norm.steps)
+      : norm.steps;
+    const flow = buildSequenceFlowSummary([...passiveBlocks, ...effectiveSteps], { stats, resources, statuses });
     if (flow.steps.length === 0 && item.formula) {
       flow.steps.push(`Tirada: ${item.formula}`);
     }
@@ -90,6 +94,38 @@ export const SheetInventoryViewMethods = {
       ? `<div class="flex flex-wrap items-center gap-1 text-[10px]">${summary.steps.map((s) => `<span class="portal-subpanel px-1.5 py-0.5 rounded-full font-medium">${esc(s)}</span>`).join('<span class="opacity-45">→</span>')}</div>`
       : '';
 
+    const normItem = Selector.normalizeItemSchema(item);
+    const variants = normItem.variants || [];
+    let variantsHtml = '';
+    if (variants.length > 1) {
+      const stats = Selector.getSheetStatsDef(Service.state, tok);
+      const resources = Selector.getSystemSheetBlocks(Service.state, tok).filter((b) => b && b.kind === 'resource');
+      const evalCtx = Service._buildVariantEvalContext ? Service._buildVariantEvalContext(tok, item) : { actor: tok, item };
+      const isSelect = normItem.variantMode === 'select';
+      const activeVid = normItem.activeVariantId || variants[0].id;
+      variantsHtml = `<div class="flex flex-col gap-1 pt-1 border-t border-white/10">
+        <span class="text-[9.5px] font-semibold uppercase tracking-wider opacity-60">${isSelect ? 'Versión activa' : 'Variantes al lanzar'}</span>
+        <div class="flex flex-wrap gap-1">
+          ${variants.map((v) => {
+            const evalRes = evaluateVariantRequirement(v, evalCtx);
+            const reqLabel = formatVariantRequirement(v.requires, { stats, resources });
+            if (isSelect) {
+              const isSelected = activeVid === v.id;
+              return `<button type="button" data-inv-variant-select="${esc(v.id)}" ${evalRes.met ? '' : 'disabled'} aria-pressed="${isSelected ? 'true' : 'false'}" class="portal-btn px-2 py-1 rounded-lg text-[10px] font-medium inline-flex items-center gap-1.5 ${isSelected ? 'portal-btn-accent' : 'portal-panel'} ${evalRes.met ? 'opacity-90 hover:opacity-100' : 'opacity-45 cursor-not-allowed'}" title="${esc(reqLabel || v.label)}">
+                <span>${isSelected ? '●' : '○'}</span>
+                <span>${esc(v.label)}</span>
+                ${reqLabel ? `<span class="opacity-75 font-mono-tech text-[9px]">${esc(reqLabel)}</span>` : ''}
+              </button>`;
+            }
+            return `<span class="portal-subpanel px-2 py-0.5 rounded-full text-[10px] font-medium inline-flex items-center gap-1 ${evalRes.met ? '' : 'opacity-45'}" title="${esc(reqLabel || v.label)}">
+              <span>${esc(v.label)}</span>
+              ${reqLabel ? `<span class="opacity-75 font-mono-tech text-[9px]">· ${esc(reqLabel)}</span>` : ''}
+            </span>`;
+          }).join('')}
+        </div>
+      </div>`;
+    }
+
     const msgHtml = summary.message
       ? `<div class="text-[11px] leading-relaxed opacity-90 whitespace-pre-wrap break-words pt-1">${esc(summary.message)}</div>`
       : `<div class="text-[10.5px] opacity-45 italic pt-1">Sin descripción adicional.</div>`;
@@ -118,6 +154,7 @@ export const SheetInventoryViewMethods = {
 
         ${passivesHtml}
         ${stepsHtml}
+        ${variantsHtml}
         ${msgHtml}
         ${usageControls}
 
@@ -169,6 +206,12 @@ export const SheetInventoryViewMethods = {
     box.querySelectorAll('[data-inv-edit]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.openTokenItemEditor?.(tok.id, item.uid);
+      });
+    });
+    box.querySelectorAll('[data-inv-variant-select]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        Service.selectTokenItemVariant(tok.id, item.uid, btn.dataset.invVariantSelect);
+        reRender();
       });
     });
   },

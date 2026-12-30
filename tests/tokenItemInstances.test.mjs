@@ -350,7 +350,7 @@ test('S3: openTokenItemEditor populates customItemForm for GM and guards against
     passives: [{ target: 'ac', value: 0, formula: '@dex' }]
   });
   assert.deepEqual(formulaItem.passives, [{ target: 'ac', value: 0, formula: '@dex' }]);
-  assert.equal(formulaItem.badge, '@dex CA');
+  assert.equal(formulaItem.badge, '@dex Defensa');
 });
 
 test('Review fix: removing all passives via updateTokenInventoryItem does not resurrect legacy statBonus', () => {

@@ -4,41 +4,177 @@
 
 import { Selector } from '../core/selector.js?v=20261227a1';
 import { Service } from '../core/service.js?v=20261227a1';
-import { appendTagToCsv, collectSystemTagSuggestions, findEmptyAlertBlockIndices, normalizeTagList } from '../utils/rollAlertsModel.js?v=20261227a1';
+import {
+  appendTagToCsv,
+  collectSystemTagGroups,
+  collectSystemTagSuggestions,
+  findEmptyAlertBlockIndices,
+  normalizeTagList,
+  removeTagFromCsv
+} from '../utils/rollAlertsModel.js?v=20261227a1';
 import { humanizeFormula, parseStepExpr, replaceOrAppendStepExpr, formatFormulaTestSummary } from '../utils/formulaHumanizerModel.js?v=20261227a1';
 import { resolveRollTableOutcome } from '../utils/rollTableModel.js?v=20261227a1';
+
+export function renderTagPillsEditorHtml(rawTags, {
+  boxAttr = '',
+  inputAttr = '',
+  placeholder = 'Añadir etiqueta...',
+  suggestions = [],
+  suggestionGroups = null,
+  itemTypes = [],
+  includeItemTypes = false,
+  emptyHint = '',
+  formatTagLabel = null,
+  escapeHtml = null
+} = {}) {
+  const esc = typeof escapeHtml === 'function'
+    ? escapeHtml
+    : (typeof this?.escapeHtml === 'function' ? (v) => this.escapeHtml(v || '') : (v) => String(v || ''));
+  const activeTags = normalizeTagList(rawTags);
+  const activeSet = new Set(activeTags);
+  const typeLabelMap = new Map(
+    (Array.isArray(itemTypes) ? itemTypes : [])
+      .filter((t) => t && t.key)
+      .map((t) => [String(t.key).trim().toLowerCase(), String(t.label || t.key).trim()])
+  );
+  const groupLabelMap = new Map();
+  if (Array.isArray(suggestionGroups)) {
+    for (const g of suggestionGroups) {
+      if (!g || !Array.isArray(g.items)) continue;
+      for (const it of g.items) {
+        if (it && it.tag && it.label) groupLabelMap.set(it.tag, it.label);
+      }
+    }
+  }
+
+  const activePillsHtml = activeTags.length > 0
+    ? `<div class="flex flex-wrap gap-1">${activeTags.map((tag) => {
+        const isKind = tag.startsWith('kind:');
+        const customLbl = typeof formatTagLabel === 'function' ? formatTagLabel(tag) : '';
+        const label = isKind
+          ? `Tipo: ${typeLabelMap.get(tag.slice(5)) || tag.slice(5)}`
+          : (customLbl || groupLabelMap.get(tag) || (typeLabelMap.has(tag) ? typeLabelMap.get(tag) : `#${tag}`));
+        return `<button type="button" data-tag-pill-remove="${esc(tag)}" class="portal-btn portal-btn-accent px-1.5 py-0.5 rounded-full text-[9.5px] font-medium inline-flex items-center gap-1 leading-none" title="Quitar etiqueta"><span>${esc(label)}</span><span class="opacity-80 text-[10px]">×</span></button>`;
+      }).join('')}</div>`
+    : (emptyHint ? `<span class="text-[9.5px] opacity-50">${esc(emptyHint)}</span>` : '');
+
+  let suggestionsHtml = '';
+  if (Array.isArray(suggestionGroups) && suggestionGroups.length > 0) {
+    const groupRows = suggestionGroups
+      .map((g) => {
+        if (!g || !Array.isArray(g.items)) return '';
+        const avail = g.items.filter((it) => it && it.tag && !activeSet.has(it.tag)).slice(0, 8);
+        if (avail.length === 0) return '';
+        const chips = avail
+          .map((it) => `<button type="button" data-tag-pill-add="${esc(it.tag)}" class="portal-btn portal-subpanel px-1.5 py-0.5 rounded-full text-[9px] font-medium opacity-80 hover:opacity-100">+ ${esc(it.label || it.tag)}</button>`)
+          .join('');
+        return `<div class="flex flex-wrap items-center gap-1"><span class="text-[9px] uppercase tracking-wider opacity-55 shrink-0">${esc(g.label)}:</span>${chips}</div>`;
+      })
+      .filter(Boolean);
+    if (groupRows.length > 0) {
+      suggestionsHtml = `<div class="flex flex-col gap-1">${groupRows.join('')}</div>`;
+    }
+  } else {
+    const typeChips = includeItemTypes
+      ? (Array.isArray(itemTypes) ? itemTypes : [])
+          .filter((t) => t && t.key && !activeSet.has(`kind:${String(t.key).trim().toLowerCase()}`))
+          .slice(0, 6)
+          .map((t) => {
+            const key = `kind:${String(t.key).trim().toLowerCase()}`;
+            return `<button type="button" data-tag-pill-add="${esc(key)}" class="portal-btn portal-subpanel px-1.5 py-0.5 rounded-full text-[9px] font-medium opacity-80 hover:opacity-100">+ ${esc(t.label || t.key)}</button>`;
+          })
+      : [];
+    const tagChips = (Array.isArray(suggestions) ? suggestions : [])
+      .filter((t) => t && !activeSet.has(t))
+      .slice(0, 8)
+      .map((t) => {
+        const chipLbl = (typeof formatTagLabel === 'function' ? formatTagLabel(t) : '') || `#${t}`;
+        return `<button type="button" data-tag-pill-add="${esc(t)}" class="portal-btn portal-subpanel px-1.5 py-0.5 rounded-full text-[9px] opacity-75 hover:opacity-100">+ ${esc(chipLbl)}</button>`;
+      });
+    if (typeChips.length > 0 || tagChips.length > 0) {
+      suggestionsHtml = `<div class="flex flex-wrap gap-1">${typeChips.join('')}${tagChips.join('')}</div>`;
+    }
+  }
+
+  return `<div ${boxAttr} class="flex flex-col gap-1">
+    ${activePillsHtml}
+    <input type="text" data-tag-pill-input="1" ${inputAttr} placeholder="${esc(placeholder)}" class="portal-input px-2 py-0.5 text-[10px] w-full" />
+    ${suggestionsHtml}
+  </div>`;
+}
+
+export function bindTagPillsEditor(container, { getTags, setTags, onChange } = {}) {
+  if (!container || typeof getTags !== 'function' || typeof setTags !== 'function') return;
+  container.querySelectorAll('[data-tag-pill-remove]').forEach((btn) => {
+    btn.addEventListener('mousedown', (e) => e.preventDefault());
+    btn.addEventListener('click', () => {
+      setTags(removeTagFromCsv(getTags(), btn.dataset.tagPillRemove));
+      onChange?.();
+    });
+  });
+  container.querySelectorAll('[data-tag-pill-add]').forEach((btn) => {
+    btn.addEventListener('mousedown', (e) => e.preventDefault());
+    btn.addEventListener('click', () => {
+      setTags(appendTagToCsv(getTags(), btn.dataset.tagPillAdd));
+      onChange?.();
+    });
+  });
+  const input = container.querySelector('[data-tag-pill-input]');
+  if (!input) return;
+  const commitInput = () => {
+    const raw = String(input.value || '').trim();
+    if (!raw) return false;
+    setTags(appendTagToCsv(getTags(), raw));
+    input.value = '';
+    onChange?.();
+    return true;
+  };
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ',') {
+      e.preventDefault();
+      commitInput();
+    }
+  });
+  input.addEventListener('blur', () => {
+    commitInput();
+  });
+}
 
 export const FormulaHelperViewMethods = {
   activeFormulaHelperKey: null,
   activeStepBuilderKey: null,
   _stepDraft: null,
+  renderTagPillsEditorHtml,
+  bindTagPillsEditor,
 
   syncTagSuggestionsUi() {
     if (typeof document === 'undefined') return;
     const caps = Selector.getSystemCapabilities(Service.state);
     const hasTags = Boolean(String(this.els?.inpCustomItemTags?.value || '').trim());
     const showTags = caps.tagsAndAlerts || hasTags;
-    if (this.els?.inpCustomItemTags) this.els.inpCustomItemTags.classList.toggle('hidden', !showTags);
-    const suggestions = collectSystemTagSuggestions(Service.state);
+    if (this.els?.inpCustomItemTags) this.els.inpCustomItemTags.classList.add('hidden');
+    const itemTypes = Selector.getSystemItemTypes(Service.state);
+    const groups = collectSystemTagGroups(Service.state, { itemTypes });
+    const suggestions = groups.itemTags.map((x) => x.tag);
+    const allSuggestions = collectSystemTagSuggestions(Service.state);
     const datalist = document.getElementById('portalTagSuggestionsList');
     if (datalist) {
-      datalist.innerHTML = suggestions.map((t) => `<option value="${this.escapeHtml(t)}"></option>`).join('');
+      datalist.innerHTML = allSuggestions.map((t) => `<option value="${this.escapeHtml(t)}"></option>`).join('');
     }
     const chipsBox = document.getElementById('customItemTagSuggestions');
     if (!chipsBox) return;
     chipsBox.classList.toggle('hidden', !showTags);
     if (!showTags) return;
-    const currentSet = new Set(normalizeTagList(this.els?.inpCustomItemTags?.value || ''));
-    const available = suggestions.filter((t) => !currentSet.has(t)).slice(0, 8);
-    chipsBox.innerHTML = available
-      .map((t) => `<button type="button" data-quick-tag="${this.escapeHtml(t)}" class="portal-btn portal-subpanel px-1.5 py-0.5 rounded-full text-[9px] opacity-75 hover:opacity-100">+ ${this.escapeHtml(t)}</button>`)
-      .join('');
-    chipsBox.querySelectorAll('[data-quick-tag]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (!this.els?.inpCustomItemTags) return;
-        this.els.inpCustomItemTags.value = appendTagToCsv(this.els.inpCustomItemTags.value, btn.dataset.quickTag);
-        this.syncTagSuggestionsUi();
-      });
+    chipsBox.innerHTML = this.renderTagPillsEditorHtml(this.els?.inpCustomItemTags?.value || '', {
+      suggestions,
+      placeholder: 'Etiquetas del complemento (Enter para añadir)...'
+    });
+    this.bindTagPillsEditor(chipsBox, {
+      getTags: () => this.els?.inpCustomItemTags?.value || '',
+      setTags: (csv) => {
+        if (this.els?.inpCustomItemTags) this.els.inpCustomItemTags.value = csv;
+      },
+      onChange: () => this.syncTagSuggestionsUi()
     });
   },
 
@@ -476,20 +612,39 @@ export const FormulaHelperViewMethods = {
 
   validateCreatorBlocks() {
     const emptyIndices = findEmptyAlertBlockIndices(this.creatorBlocks);
-    if (emptyIndices.length === 0) return true;
-    let firstInput = null;
-    emptyIndices.forEach((idx) => {
-      const input = this.els?.customItemForm?.querySelector(`#ic-pnote-${idx}`);
-      if (!input) return;
-      input.setAttribute('aria-invalid', 'true');
-      input.classList.add('ring-1', 'ring-rose-400');
-      if (!firstInput) firstInput = input;
-    });
-    if (firstInput) {
-      firstInput.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
-      firstInput.focus?.();
+    if (emptyIndices.length > 0) {
+      let firstInput = null;
+      emptyIndices.forEach((idx) => {
+        const input = this.els?.customItemForm?.querySelector(`#ic-pnote-${idx}`);
+        if (!input) return;
+        input.setAttribute('aria-invalid', 'true');
+        input.classList.add('ring-1', 'ring-rose-400');
+        if (!firstInput) firstInput = input;
+      });
+      if (firstInput) {
+        firstInput.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+        firstInput.focus?.();
+      }
+      this.showActionToast?.('Completa el recordatorio del aviso o quita el bloque.');
+      return false;
     }
-    this.showActionToast?.('Completa el recordatorio del aviso o quita el bloque.');
-    return false;
+
+    const variants = Array.isArray(this.creatorVariants) ? this.creatorVariants : [];
+    const emptyVarIdx = variants.findIndex((v) => v && !String(v.label || '').trim());
+    if (emptyVarIdx >= 0) {
+      if (this.activeCreatorVariantIdx !== emptyVarIdx && typeof this.switchCreatorVariant === 'function') {
+        this.switchCreatorVariant(emptyVarIdx);
+      }
+      const varInput = this.els?.customItemVariantsBar?.querySelector('[data-v-label]');
+      if (varInput) {
+        varInput.setAttribute('aria-invalid', 'true');
+        varInput.classList.add('ring-1', 'ring-rose-400');
+        varInput.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+        varInput.focus?.();
+      }
+      this.showActionToast?.('Completa el nombre de la variante antes de guardar.');
+      return false;
+    }
+    return true;
   }
 };

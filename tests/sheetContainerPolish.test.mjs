@@ -249,9 +249,8 @@ test('M2-RED: groupByBadge renders group headers and container shows Agrupar tog
   assert.match(mount.innerHTML, new RegExp(`data-container-group="${cSpells.id}"`));
 
   const appHtml = fs.readFileSync(new URL('../app.html', import.meta.url), 'utf8');
-  assert.match(appHtml, /id="selCustomItemConsumeRes"/);
-  const domCacheSrc = fs.readFileSync(new URL('../js/ui/domCache.js', import.meta.url), 'utf8');
-  assert.match(domCacheSrc, /selCustomItemConsumeRes/);
+  assert.match(appHtml, /id="customItemUsageSection"[^>]*class="flex\b/);
+  assert.doesNotMatch(appHtml, /id="selCustomItemConsumeRes"|id="btnToggleItemUsageOpt"/);
 });
 
 test('Review fixes RED: consumeResourceKey persists across saveCustomItem/equip/update, _consumeInventoryItemUse returns consumed, and creatingTokenContainer resets', () => {

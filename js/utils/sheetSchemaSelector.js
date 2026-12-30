@@ -5,6 +5,7 @@
 import { DEFAULT_SHEET_SCHEMA, DEFAULT_STATUS_DEFS } from '../core/model.js?v=20261227a1';
 import { BAND_LAYOUT_SPANS, normalizeBandLayout } from './sheetLayoutModel.js?v=20261227a1';
 import { normalizeTagList } from './rollAlertsModel.js?v=20261227a1';
+import { normalizeItemVariants, normalizeVariantMode } from './sequenceVariantsModel.js?v=20261227a1';
 
 export const DEFAULT_ITEM_TYPES = [
   { key: 'weapon', label: 'Arma', icon: 'sword' },
@@ -26,12 +27,14 @@ export function sanitizeItemPassives(rawPassives) {
         const note = rawNote || (bonusFormula ? `Bono ${bonusFormula}` : '');
         if (!note) return null;
         const requireTags = normalizeTagList(p.requireTags);
+        const tags = normalizeTagList(p.tags);
         return {
           mode: 'alert',
           scope: String(p.scope || 'all').trim() || 'all',
           note,
           ...(bonusFormula ? { bonusFormula } : {}),
-          ...(requireTags.length > 0 ? { requireTags } : {})
+          ...(requireTags.length > 0 ? { requireTags } : {}),
+          ...(tags.length > 0 ? { tags } : {})
         };
       }
       const target = String(p.target || '').trim();
@@ -677,9 +680,155 @@ export const SheetSchemaSelectorMethods = {
     };
   },
 
+  normalizeItemStepsList(rawSteps, passives = []) {
+  if (!Array.isArray(rawSteps) || rawSteps.length === 0) {
+    return { actionSteps: [], textParts: [] };
+  }
+  const textParts = [];
+  const actionSteps = [];
+  rawSteps.forEach((s) => {
+    if (!s || typeof s !== 'object') return;
+    if (s.type === 'text') {
+      const t = String(s.text || '').trim();
+      if (t) textParts.push(t);
+      return;
+    }
+    if (s.type === 'save_request') {
+      const next = { ...s, type: 'roll', rollKind: 'request' };
+      const rawDc = typeof s.dcFormula === 'string' && s.dcFormula.trim()
+        ? s.dcFormula.trim()
+        : (typeof s.dc === 'string' && s.dc.trim() && !/^\d+$/.test(s.dc.trim()) ? s.dc.trim() : '');
+      if (rawDc) {
+        next.dcFormula = rawDc;
+        next.dc = 0;
+      }
+      actionSteps.push(next);
+      return;
+    }
+    if (s.type === 'roll') {
+      const rollKind = s.rollKind === 'request' ? 'request' : s.rollKind === 'opposed' ? 'opposed' : 'self';
+      const next = { ...s, type: 'roll', rollKind };
+      const rawDc = typeof s.dcFormula === 'string' && s.dcFormula.trim()
+        ? s.dcFormula.trim()
+        : (typeof s.dc === 'string' && s.dc.trim() && !/^\d+$/.test(s.dc.trim()) ? s.dc.trim() : '');
+      if (rawDc) {
+        next.dcFormula = rawDc;
+        next.dc = 0;
+      }
+      const rawTable = typeof s.resultTable === 'string' ? s.resultTable.trim() : '';
+      if (rawTable) next.resultTable = rawTable;
+      else delete next.resultTable;
+      const rawTarget = typeof s.targetFormula === 'string' ? s.targetFormula.trim() : '';
+      if (rawTarget) next.targetFormula = rawTarget;
+      else delete next.targetFormula;
+      actionSteps.push(next);
+      return;
+    }
+    if (s.type === 'area' || s.type === 'targets') {
+      const next = { ...s, type: 'targets', shape: s.shape || 'circle' };
+      if (typeof s.targetFormula === 'string' && s.targetFormula.trim()) {
+        next.targetFormula = s.targetFormula.trim();
+      } else if (typeof s.maxTargets === 'string') {
+        const rawMax = s.maxTargets.trim();
+        if (rawMax && !/^\d+$/.test(rawMax)) {
+          next.targetFormula = rawMax;
+          next.maxTargets = 1;
+        }
+      }
+      if (typeof s.radiusFormula === 'string' && s.radiusFormula.trim()) {
+        next.radiusFormula = s.radiusFormula.trim();
+      } else if (typeof s.radiusCells === 'string') {
+        const rawRad = s.radiusCells.trim();
+        if (rawRad && !/^\d+(?:\.\d+)?$/.test(rawRad)) {
+          next.radiusFormula = rawRad;
+          next.radiusCells = 2;
+        }
+      }
+      actionSteps.push(next);
+      return;
+    }
+    if (s.type === 'apply_hp' || s.type === 'modify') {
+      if (s.effectMode === 'passive') {
+        if (s.passiveMode === 'alert') {
+          const scope = String(s.passiveScope || 'all').trim() || 'all';
+          const rawNote = String(s.passiveNote || '').trim();
+          const bonusFormula = String(s.passiveBonusFormula || '').trim();
+          const note = rawNote || (bonusFormula ? `Bono ${bonusFormula}` : '');
+          const requireTags = normalizeTagList(s.passiveRequireTags ?? s.requireTags);
+          const alertTags = normalizeTagList(s.tags);
+          if (note && !passives.some((p) => p.mode === 'alert' && p.scope === scope && p.note === note)) {
+            passives.push({
+              mode: 'alert',
+              scope,
+              note,
+              ...(bonusFormula ? { bonusFormula } : {}),
+              ...(requireTags.length > 0 ? { requireTags } : {}),
+              ...(alertTags.length > 0 ? { tags: alertTags } : {})
+            });
+          }
+          return;
+        }
+        const target = String(s.passiveTarget || s.target || 'ac');
+        const rawFormula = typeof s.passiveFormula === 'string' && s.passiveFormula.trim()
+          ? s.passiveFormula.trim()
+          : (typeof s.passiveValue === 'string' && s.passiveValue.trim() && !/^-?\d+$/.test(s.passiveValue.trim())
+              ? s.passiveValue.trim()
+              : (typeof s.value === 'string' && s.value.trim() && !/^-?\d+$/.test(s.value.trim()) ? s.value.trim() : ''));
+        const value = rawFormula ? 0 : (Number(s.passiveValue ?? s.value) || 0);
+        if (!passives.some((p) => p.target === target && p.value === value && (p.formula || '') === rawFormula)) {
+          passives.push({ target, value, ...(rawFormula ? { formula: rawFormula } : {}) });
+        }
+        return;
+      }
+      const rawAmt = typeof s.amountFormula === 'string' && s.amountFormula.trim()
+        ? s.amountFormula.trim()
+        : (typeof s.amount === 'string' && s.amount.trim() && !/^\d+$/.test(s.amount.trim()) ? s.amount.trim() : '');
+      const nextMod = {
+        ...s,
+        type: 'modify',
+        effectMode: s.effectMode || (s.isHeal ? 'heal' : 'damage'),
+        targetScope: s.targetScope === 'self' ? 'self' : 'targets',
+        resourceKey: String(s.resourceKey || 'hp')
+      };
+      if (s.conditionAction === 'remove') nextMod.conditionAction = 'remove';
+      else delete nextMod.conditionAction;
+      const cRounds = Math.max(0, Math.min(999, Math.round(Number(s.conditionRounds) || 0)));
+      const cStacks = Math.max(0, Math.min(999, Math.round(Number(s.conditionStacks) || 0)));
+      if (cRounds > 0) nextMod.conditionRounds = cRounds;
+      else delete nextMod.conditionRounds;
+      if (cStacks > 0) nextMod.conditionStacks = cStacks;
+      else delete nextMod.conditionStacks;
+      if (rawAmt) {
+        nextMod.amountFormula = rawAmt;
+        nextMod.amount = 0;
+      }
+      actionSteps.push(nextMod);
+      return;
+    }
+    if (s.type === 'choice' || s.type === 'call') {
+      return;
+    }
+    actionSteps.push({ ...s });
+  });
+  const finalSteps = actionSteps.map((step) => {
+    const out = { ...step };
+    delete out.when;
+    delete out.branch;
+    const stepTags = normalizeTagList(out.tags);
+    if (stepTags.length > 0) out.tags = stepTags;
+    else delete out.tags;
+    return out;
+  });
+  return { actionSteps: finalSteps, textParts };
+},
+
   normalizeItemSchema(item) {
-    if (!item || typeof item !== 'object') return { passives: [], message: '', steps: [], tags: [] };
+    if (!item || typeof item !== 'object') {
+      return { passives: [], message: '', steps: [], tags: [], variants: [], variantMode: 'choose', activeVariantId: '' };
+    }
     const itemTags = normalizeTagList(item.tags);
+    const variantMode = normalizeVariantMode(item.variantMode);
+    const activeVariantId = String(item.activeVariantId || '').trim();
     const passives = Array.isArray(item.passives)
       ? item.passives
           .map((p) => {
@@ -690,12 +839,14 @@ export const SheetSchemaSelectorMethods = {
               const note = rawNote || (bonusFormula ? `Bono ${bonusFormula}` : '');
               if (!note) return null;
               const requireTags = normalizeTagList(p.requireTags);
+              const alertTags = normalizeTagList(p.tags);
               return {
                 mode: 'alert',
                 scope: String(p.scope || 'all').trim() || 'all',
                 note,
                 ...(bonusFormula ? { bonusFormula } : {}),
-                ...(requireTags.length > 0 ? { requireTags } : {})
+                ...(requireTags.length > 0 ? { requireTags } : {}),
+                ...(alertTags.length > 0 ? { tags: alertTags } : {})
               };
             }
             const rawFormula = typeof p.formula === 'string' && p.formula.trim()
@@ -717,143 +868,35 @@ export const SheetSchemaSelectorMethods = {
       }
     }
 
+    const variants = normalizeItemVariants(item.variants, {
+      normalizeSteps: (raw) => this.normalizeItemStepsList(raw, passives).actionSteps
+    });
+
     let message = String(item.message || '').trim();
     if (Array.isArray(item.steps) && item.steps.length > 0) {
-      const textParts = [];
-      const actionSteps = [];
-      item.steps.forEach((s) => {
-        if (!s || typeof s !== 'object') return;
-        if (s.type === 'text') {
-          const t = String(s.text || '').trim();
-          if (t) textParts.push(t);
-          return;
-        }
-        if (s.type === 'save_request') {
-          const next = { ...s, type: 'roll', rollKind: 'request' };
-          const rawDc = typeof s.dcFormula === 'string' && s.dcFormula.trim()
-            ? s.dcFormula.trim()
-            : (typeof s.dc === 'string' && s.dc.trim() && !/^\d+$/.test(s.dc.trim()) ? s.dc.trim() : '');
-          if (rawDc) {
-            next.dcFormula = rawDc;
-            next.dc = 0;
-          }
-          actionSteps.push(next);
-          return;
-        }
-        if (s.type === 'roll') {
-          const rollKind = s.rollKind === 'request' ? 'request' : s.rollKind === 'opposed' ? 'opposed' : 'self';
-          const next = { ...s, type: 'roll', rollKind };
-          const rawDc = typeof s.dcFormula === 'string' && s.dcFormula.trim()
-            ? s.dcFormula.trim()
-            : (typeof s.dc === 'string' && s.dc.trim() && !/^\d+$/.test(s.dc.trim()) ? s.dc.trim() : '');
-          if (rawDc) {
-            next.dcFormula = rawDc;
-            next.dc = 0;
-          }
-          const rawTable = typeof s.resultTable === 'string' ? s.resultTable.trim() : '';
-          if (rawTable) next.resultTable = rawTable;
-          else delete next.resultTable;
-          const rawTarget = typeof s.targetFormula === 'string' ? s.targetFormula.trim() : '';
-          if (rawTarget) next.targetFormula = rawTarget;
-          else delete next.targetFormula;
-          actionSteps.push(next);
-          return;
-        }
-        if (s.type === 'area' || s.type === 'targets') {
-          const next = { ...s, type: 'targets', shape: s.shape || 'circle' };
-          if (typeof s.targetFormula === 'string' && s.targetFormula.trim()) {
-            next.targetFormula = s.targetFormula.trim();
-          } else if (typeof s.maxTargets === 'string') {
-            const rawMax = s.maxTargets.trim();
-            if (rawMax && !/^\d+$/.test(rawMax)) {
-              next.targetFormula = rawMax;
-              next.maxTargets = 1;
-            }
-          }
-          if (typeof s.radiusFormula === 'string' && s.radiusFormula.trim()) {
-            next.radiusFormula = s.radiusFormula.trim();
-          } else if (typeof s.radiusCells === 'string') {
-            const rawRad = s.radiusCells.trim();
-            if (rawRad && !/^\d+(?:\.\d+)?$/.test(rawRad)) {
-              next.radiusFormula = rawRad;
-              next.radiusCells = 2;
-            }
-          }
-          actionSteps.push(next);
-          return;
-        }
-        if (s.type === 'apply_hp' || s.type === 'modify') {
-          if (s.effectMode === 'passive') {
-            if (s.passiveMode === 'alert') {
-              const scope = String(s.passiveScope || 'all').trim() || 'all';
-              const rawNote = String(s.passiveNote || '').trim();
-              const bonusFormula = String(s.passiveBonusFormula || '').trim();
-              const note = rawNote || (bonusFormula ? `Bono ${bonusFormula}` : '');
-              const requireTags = normalizeTagList(s.passiveRequireTags ?? s.requireTags);
-              if (note && !passives.some((p) => p.mode === 'alert' && p.scope === scope && p.note === note)) {
-                passives.push({
-                  mode: 'alert',
-                  scope,
-                  note,
-                  ...(bonusFormula ? { bonusFormula } : {}),
-                  ...(requireTags.length > 0 ? { requireTags } : {})
-                });
-              }
-              return;
-            }
-            const target = String(s.passiveTarget || s.target || 'ac');
-            const rawFormula = typeof s.passiveFormula === 'string' && s.passiveFormula.trim()
-              ? s.passiveFormula.trim()
-              : (typeof s.passiveValue === 'string' && s.passiveValue.trim() && !/^-?\d+$/.test(s.passiveValue.trim())
-                  ? s.passiveValue.trim()
-                  : (typeof s.value === 'string' && s.value.trim() && !/^-?\d+$/.test(s.value.trim()) ? s.value.trim() : ''));
-            const value = rawFormula ? 0 : (Number(s.passiveValue ?? s.value) || 0);
-            if (!passives.some((p) => p.target === target && p.value === value && (p.formula || '') === rawFormula)) {
-              passives.push({ target, value, ...(rawFormula ? { formula: rawFormula } : {}) });
-            }
-            return;
-          }
-          const rawAmt = typeof s.amountFormula === 'string' && s.amountFormula.trim()
-            ? s.amountFormula.trim()
-            : (typeof s.amount === 'string' && s.amount.trim() && !/^\d+$/.test(s.amount.trim()) ? s.amount.trim() : '');
-          const nextMod = {
-            ...s,
-            type: 'modify',
-            effectMode: s.effectMode || (s.isHeal ? 'heal' : 'damage'),
-            targetScope: s.targetScope === 'self' ? 'self' : 'targets',
-            resourceKey: String(s.resourceKey || 'hp')
-          };
-          if (s.conditionAction === 'remove') nextMod.conditionAction = 'remove';
-          else delete nextMod.conditionAction;
-          const cRounds = Math.max(0, Math.min(999, Math.round(Number(s.conditionRounds) || 0)));
-          const cStacks = Math.max(0, Math.min(999, Math.round(Number(s.conditionStacks) || 0)));
-          if (cRounds > 0) nextMod.conditionRounds = cRounds;
-          else delete nextMod.conditionRounds;
-          if (cStacks > 0) nextMod.conditionStacks = cStacks;
-          else delete nextMod.conditionStacks;
-          if (rawAmt) {
-            nextMod.amountFormula = rawAmt;
-            nextMod.amount = 0;
-          }
-          actionSteps.push(nextMod);
-          return;
-        }
-        if (s.type === 'choice' || s.type === 'call') {
-          return;
-        }
-        actionSteps.push({ ...s });
-      });
+      const { actionSteps, textParts } = this.normalizeItemStepsList(item.steps, passives);
       if (!message && textParts.length > 0) message = textParts.join('\n');
-      const finalSteps = actionSteps.map((step) => {
-        const out = { ...step };
-        delete out.when;
-        delete out.branch;
-        const stepTags = normalizeTagList(out.tags);
-        if (stepTags.length > 0) out.tags = stepTags;
-        else delete out.tags;
-        return out;
-      });
-      return { passives, message, steps: finalSteps, tags: itemTags };
+      return {
+        passives,
+        message,
+        steps: actionSteps,
+        tags: itemTags,
+        variants,
+        variantMode,
+        activeVariantId
+      };
+    }
+
+    if (variants.length > 0) {
+      return {
+        passives,
+        message,
+        steps: variants[0].steps.map((s) => ({ ...s })),
+        tags: itemTags,
+        variants,
+        variantMode,
+        activeVariantId
+      };
     }
 
     const steps = [];
@@ -884,6 +927,14 @@ export const SheetSchemaSelectorMethods = {
         isHeal: item.kind === 'consumable' && heal > 0
       });
     }
-    return { passives, message, steps, tags: itemTags };
+    return {
+      passives,
+      message,
+      steps,
+      tags: itemTags,
+      variants,
+      variantMode,
+      activeVariantId
+    };
   }
 };

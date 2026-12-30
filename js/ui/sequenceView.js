@@ -63,7 +63,7 @@ export const SequenceViewMethods = {
     const bar = this.els.sequenceHeaderBar;
     if (!bar) return;
     const seq = state.activeSequence;
-    if (!seq || !Array.isArray(seq.steps) || seq.steps.length === 0) {
+    if (!seq || ((!Array.isArray(seq.steps) || seq.steps.length === 0) && !seq.showVariantPicker)) {
       bar.classList.add('hidden');
       bar.classList.remove('flex', 'flex-wrap');
       bar.innerHTML = '';
@@ -83,7 +83,7 @@ export const SequenceViewMethods = {
         </button>
       `);
     }
-    seq.steps.forEach((s, idx) => {
+    (Array.isArray(seq.steps) ? seq.steps : []).forEach((s, idx) => {
       const isCurrent = idx === seq.currentIndex;
       const isDone = seq.currentIndex >= 0 && idx < seq.currentIndex;
       const stepIcon = getStepSvg(s);
@@ -107,20 +107,35 @@ export const SequenceViewMethods = {
       ? `<div class="flex items-center gap-1 flex-wrap justify-center">${pills.join('')}</div>`
       : '';
 
-    if (!stepperHtml) {
+    let variantBarHtml = '';
+    const visibleVariants = Array.isArray(seq.visibleVariants) ? seq.visibleVariants : [];
+    if (seq.showVariantPicker && visibleVariants.length > 1) {
+      const variantPills = visibleVariants.map((v) => {
+        const on = v.id === seq.activeVariantId;
+        return `<button type="button" data-seq-variant="${esc(v.id)}" aria-pressed="${on ? 'true' : 'false'}" class="portal-btn h-5 px-2 rounded-full text-[9.5px] font-semibold ${on ? 'portal-btn-accent' : 'portal-subpanel opacity-75 hover:opacity-100'}">${esc(v.label)}</button>`;
+      });
+      variantBarHtml = `<div class="flex items-center gap-1 flex-wrap justify-center w-full">${variantPills.join('')}</div>`;
+    }
+
+    if (!stepperHtml && !variantBarHtml) {
       bar.classList.add('hidden');
       bar.classList.remove('flex', 'flex-wrap');
       bar.innerHTML = '';
       return;
     }
 
-    bar.innerHTML = stepperHtml;
+    bar.innerHTML = `${variantBarHtml}${stepperHtml}`;
     bar.classList.remove('hidden');
     bar.classList.add('flex', 'flex-wrap');
     bar.querySelectorAll('[data-seq-jump]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const idx = Number(btn.dataset.seqJump);
         Service.executeSequenceStep(idx, idx >= 0 ? { force: true } : {});
+      });
+    });
+    bar.querySelectorAll('[data-seq-variant]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        Service.selectActiveSequenceVariant(btn.dataset.seqVariant);
       });
     });
   },

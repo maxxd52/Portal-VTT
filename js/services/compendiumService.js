@@ -2,6 +2,7 @@ import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS } from '../data/compendium.js?v=202
 import { Selector } from '../core/selector.js?v=20261227a1';
 import { sanitizeItemPassives } from '../utils/sheetSchemaSelector.js?v=20261227a1';
 import { normalizeTagList } from '../utils/rollAlertsModel.js?v=20261227a1';
+import { normalizeItemVariants, normalizeVariantMode } from '../utils/sequenceVariantsModel.js?v=20261227a1';
 import { BrowserVault } from './browserVault.js?v=20261227a1';
 import { CartridgePacker } from './cartridgePacker.js?v=20261227a1';
 import { RealtimeBridge } from './realtimeBridge.js?v=20261227a1';
@@ -193,42 +194,27 @@ export const CompendiumServiceMethods = {
     const lightRadius = 0;
     const passives = sanitizeItemPassives(tpl.passives);
     const tags = normalizeTagList(tpl.tags);
-    const steps = Array.isArray(tpl.steps)
-      ? JSON.parse(JSON.stringify(tpl.steps)).map((s) => {
+    const normalizeStepTags = (rawList) => (Array.isArray(rawList)
+      ? JSON.parse(JSON.stringify(rawList)).map((s) => {
           if (!s || typeof s !== 'object') return s;
           const st = normalizeTagList(s.tags);
           if (st.length > 0) s.tags = st;
           else delete s.tags;
           return s;
         })
-      : [];
-    const firstPassive = passives[0];
-    const firstStatPassive = passives.find((p) => p.mode !== 'alert') || null;
-    const statTarget = firstStatPassive ? firstStatPassive.target : String(tpl.statTarget || (acBonus > 0 ? 'ac' : 'ac'));
-    const statBonus = firstStatPassive ? firstStatPassive.value : (Number(tpl.statBonus !== undefined ? tpl.statBonus : acBonus) || 0);
-    const targetLabels = { ac: 'CA', str: 'FUE', dex: 'DES', con: 'CON', int: 'INT', wis: 'SAB', cha: 'CAR', maxHp: 'HP' };
-    let badge = String(tpl.badge || '').trim();
-    if (!badge) {
-      if (steps.length > 1) badge = `${steps.length} pasos`;
-      else if (steps.length === 1 && steps[0].type === 'roll' && steps[0].rollKind !== 'request' && steps[0].formula) badge = steps[0].formula;
-      else if (tpl.formula) badge = String(tpl.formula).trim();
-      else if (passives.length > 0) {
-        if (firstPassive.mode === 'alert') {
-          badge = firstPassive.bonusFormula ? `Aviso +${firstPassive.bonusFormula.replace(/^\+/, '')}` : 'Aviso';
-        } else {
-          const lbl = targetLabels[firstPassive.target] || firstPassive.target.toUpperCase();
-          badge = firstPassive.formula
-            ? `${firstPassive.formula} ${lbl}`
-            : `${firstPassive.value >= 0 ? '+' : ''}${firstPassive.value} ${lbl}`;
-        }
-      } else if ((kind === 'armor' || kind === 'equipment') && statBonus !== 0) {
-        badge = `${statBonus >= 0 ? '+' : ''}${statBonus} ${targetLabels[statTarget] || 'CA'}`;
-      } else if (kind === 'consumable' && heal > 0) badge = `Cura +${heal} HP`;
-      else if (kind === 'light') badge = `Luz ${lightMeters} m`;
-      else if (kind === 'ability') badge = 'Capacidad';
-      else if (kind === 'consumable') badge = 'Consumible';
-      else badge = 'Equipo';
+      : []);
+    const variants = normalizeItemVariants(tpl.variants, { normalizeSteps: normalizeStepTags });
+    const variantMode = normalizeVariantMode(tpl.variantMode);
+    let steps = normalizeStepTags(tpl.steps);
+    if (steps.length === 0 && variants.length > 0) {
+      steps = variants[0].steps.map((s) => ({ ...s }));
     }
+    const firstStatPassive = passives.find((p) => p.mode !== 'alert') || null;
+    const statTarget = firstStatPassive ? firstStatPassive.target : String(tpl.statTarget || 'ac');
+    const statBonus = firstStatPassive ? firstStatPassive.value : (Number(tpl.statBonus !== undefined ? tpl.statBonus : acBonus) || 0);
+    const badge = this._deriveInventoryItemBadge
+      ? this._deriveInventoryItemBadge(tpl, { kind, passives, steps, statTarget, statBonus, heal, lightMeters })
+      : (String(tpl.badge || '').trim() || Selector.getItemTypeDef(this.state, kind)?.label || 'Complemento');
     const { usageMode, maxUses, maxUsesFormula } = normalizeItemUsage(tpl);
     const consumeResourceKey = String(tpl.consumeResourceKey || '').trim();
     const entry = {
@@ -255,6 +241,7 @@ export const CompendiumServiceMethods = {
       passives: passives.length > 0 ? passives : undefined,
       steps: steps.length > 0 ? steps : undefined,
       ...(tags.length > 0 ? { tags } : {}),
+      ...(variants.length > 0 ? { variants, variantMode } : {}),
       icon: String(tpl.icon || '').trim(),
       color: tpl.color || '#8b5cf6'
     };

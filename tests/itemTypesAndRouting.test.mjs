@@ -181,7 +181,7 @@ test('Slice 2-3 RED: matchesAlertScope kind:<key> filters by itemKind and UIs wi
   const compSrc = fs.readFileSync(path.join(root, 'js/ui/compendiumView.js'), 'utf8');
 
   assert.match(creatorSrc, /getSystemItemTypes/);
-  assert.match(creatorSrc, /kind:/);
+  assert.match(creatorSrc, /includeItemTypes:\s*true/);
   assert.match(inspectorSrc, /data-blk-accept-kind/);
   assert.match(sysOptsSrc, /data-sys-item-type-label/);
   assert.match(sysOptsSrc, /data-sys-del-item-type/);

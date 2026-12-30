@@ -4,15 +4,24 @@
 
 import { Selector } from '../core/selector.js?v=20261227a1';
 import { RealtimeBridge } from './realtimeBridge.js?v=20261227a1';
-import { normalizeTagList } from '../utils/rollAlertsModel.js?v=20261227a1';
+import { getSystemStepTags, normalizeTagList } from '../utils/rollAlertsModel.js?v=20261227a1';
 import { parseBarPayloadFormula } from '../utils/sequenceSummaryModel.js?v=20261227a1';
 import { formatArmedHandSummary } from '../utils/armedRollModel.js?v=20261227a1';
 import {
   findCompatibleComposeCandidate,
   formatComposePreview
 } from '../utils/sequenceComposeModel.js?v=20261227a1';
+import { resolveInitialVariant } from '../utils/sequenceVariantsModel.js?v=20261227a1';
 
 export const SequenceServiceMethods = {
+  _resolveStepPhase(step, inferredPhase) {
+    const sysStepTags = getSystemStepTags(this.state);
+    if (!sysStepTags.includes(inferredPhase)) return '';
+    const stepTags = normalizeTagList(step?.tags);
+    if (stepTags.some((t) => sysStepTags.includes(t))) return '';
+    return inferredPhase;
+  },
+
   _resolveRequestFormula(rawStatKey, explicitFormula, actor = null) {
     const statKey = rawStatKey ? Selector.normalizeStatKey(rawStatKey) : '';
     const statDef = statKey
@@ -32,13 +41,33 @@ export const SequenceServiceMethods = {
     return { statKey, statLabel, formula };
   },
 
+  _buildVariantEvalContext(caster, invItem) {
+    return {
+      actor: caster,
+      item: invItem,
+      resolveStat: (key, actor) => {
+        if (!actor) return undefined;
+        const stats = Selector.getSheetStatsDef(this.state, actor);
+        const st = stats.find((s) => s && (s.key === key || s.alias === key));
+        if (!st) return undefined;
+        const res = this.resolveNumericFormula?.(`@${st.alias || st.key}`, actor, { fallback: NaN, rollDice: false });
+        return res && Number.isFinite(res.value) ? res.value : undefined;
+      }
+    };
+  },
+
   startItemSequence(tokenId, invItem, opts = {}) {
     const normalized = Selector.normalizeItemSchema(invItem);
-    const steps = normalized.steps || [];
+    const caster = (this.state.tokens || []).find((t) => t.id === tokenId) || null;
+    const resolved = resolveInitialVariant(normalized, this._buildVariantEvalContext(caster, invItem), {
+      preferredVariantId: opts.variantId || ''
+    });
+    const steps = resolved.activeVariant
+      ? resolved.activeVariant.steps.map((s) => ({ ...s }))
+      : (normalized.steps || []);
     const itemMessage = String(normalized.message || invItem.message || '').trim();
     if (steps.length === 0 && !itemMessage) return false;
 
-    const caster = (this.state.tokens || []).find((t) => t.id === tokenId) || null;
     if (this.state.dice?.armedRoll?.source === 'sequence') {
       this.clearArmedRoll?.({ clearHand: true, silent: true });
     }
@@ -55,6 +84,10 @@ export const SequenceServiceMethods = {
       itemIcon: String(invItem.icon || '').trim(),
       itemColor: String(invItem.color || '#8b5cf6').trim(),
       itemMessage,
+      variantMode: resolved.mode,
+      visibleVariants: resolved.visibleVariants,
+      activeVariantId: resolved.activeVariant?.id || '',
+      showVariantPicker: resolved.showPicker,
       steps,
       currentIndex: -1,
       mode: 'info',
@@ -82,6 +115,25 @@ export const SequenceServiceMethods = {
 
     if (steps.length > 0) {
       this.executeSequenceStep(0);
+    }
+    return true;
+  },
+
+  selectActiveSequenceVariant(variantId) {
+    const seq = this.state.activeSequence;
+    if (!seq || !Array.isArray(seq.visibleVariants) || seq.visibleVariants.length === 0) return false;
+    const target = seq.visibleVariants.find((v) => v.id === variantId);
+    if (!target) return false;
+    seq.activeVariantId = target.id;
+    seq.steps = (target.steps || []).map((s) => ({ ...s }));
+    seq.stepResults = {};
+    seq.saveResults = {};
+    if (seq.steps.length > 0) {
+      this.executeSequenceStep(0, { force: true });
+    } else {
+      seq.currentIndex = -1;
+      seq.mode = 'info';
+      this.notify({ skipVaultSave: true });
     }
     return true;
   },
@@ -179,7 +231,7 @@ export const SequenceServiceMethods = {
         itemKind: seq.itemKind || '',
         itemTags: seq.itemTags || [],
         stepTags: step.tags || [],
-        stepPhase: 'attack',
+        stepPhase: this._resolveStepPhase(step, 'attack'),
         label: `${casterPrefix}${step.label || seq.itemName}`,
         message: stepMsg,
         activeInvUid: seq.invUid || '',
@@ -211,7 +263,7 @@ export const SequenceServiceMethods = {
         itemKind: seq.itemKind || '',
         itemTags: seq.itemTags || [],
         stepTags: step.tags || [],
-        stepPhase: isDamageStep ? 'damage' : 'attack',
+        stepPhase: this._resolveStepPhase(step, isDamageStep ? 'damage' : 'attack'),
         label: `${casterPrefix}${step.label || seq.itemName}`,
         message: stepMsg,
         activeInvUid: seq.invUid || '',
@@ -358,7 +410,7 @@ export const SequenceServiceMethods = {
             itemKind: seq.itemKind || '',
             itemTags: seq.itemTags || [],
             stepTags: step.tags || [],
-            stepPhase: step.effectMode === 'heal' ? 'heal' : 'damage',
+            stepPhase: this._resolveStepPhase(step, step.effectMode === 'heal' ? 'heal' : 'damage'),
             label: `${casterPrefix}${step.label || seq.itemName}`,
             message: stepMsg,
             activeInvUid: seq.invUid || '',

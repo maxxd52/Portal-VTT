@@ -5,6 +5,7 @@
 import { Selector } from '../core/selector.js?v=20261227a1';
 import { Service } from '../core/service.js?v=20261227a1';
 import { buildSequenceFlowSummary } from '../utils/sequenceSummaryModel.js?v=20261227a1';
+import { formatStepTagLabel, getSystemStepTags, normalizeTagList } from '../utils/rollAlertsModel.js?v=20261227a1';
 
 export const CREATOR_ICONS = {
   passive: '<svg class="w-3 h-3 opacity-80 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.2 8.7-7 10-3.8-1.3-7-5-7-10V6l7-3z"/></svg>',
@@ -22,20 +23,27 @@ export function createSequenceStepBlock(type, existingBlocks = [], state = Servi
   const stats = Selector.getSheetStatsDef(state);
   const firstStat = stats[0] ? stats[0].key : 'str';
   if (type === 'roll') {
+    const sysStepTags = getSystemStepTags(state);
+    const primaryLabel = formatStepTagLabel(sysStepTags[0]) || 'Tirada';
+    const secondaryLabel = formatStepTagLabel(sysStepTags[1]) || 'Tirada 2';
     const firstSelfRoll = existingBlocks.find((b) => b.type === 'roll' && b.rollKind !== 'request');
     const hasSelfRoll = Boolean(firstSelfRoll);
-    if (firstSelfRoll && firstSelfRoll.label === 'Ataque' && firstSelfRoll.allowHpAction !== false) {
+    if (firstSelfRoll && firstSelfRoll.label === primaryLabel && firstSelfRoll.allowHpAction !== false) {
       firstSelfRoll.allowHpAction = false;
       firstSelfRoll.isDamage = false;
     }
     const statRef = ownerBlock?.key && ownerBlock.valueMode !== 'die'
       ? ownerBlock.key
       : (stats[0]?.alias || firstStat);
+    const sysFormula = String(state?.systemConfig?.rollFormula || '1d20+@stat').trim() || '1d20+@stat';
+    const primaryFormula = sysFormula.includes('@stat')
+      ? sysFormula.replace(/@stat\b/gi, `@${statRef}`)
+      : sysFormula;
     return {
       type: 'roll',
       rollKind: 'self',
-      label: hasSelfRoll ? 'Daño' : 'Ataque',
-      formula: hasSelfRoll ? '1d8' : `1d20+@${statRef}`,
+      label: hasSelfRoll ? secondaryLabel : primaryLabel,
+      formula: hasSelfRoll ? '1d8' : primaryFormula,
       statKey: stats[1]?.key || firstStat,
       dc: 13,
       resultMode: 'inherit',
@@ -71,10 +79,12 @@ export const BlockSequenceEditorViewMethods = {
   /** Render unified sequence step cards (targets, roll, modify) for both Item Creator and Block Inspector. */
   renderSequenceStepCardsHtml(blocks, activeIndices, { stats, resourceOptions, statusDefs, caps }) {
     const esc = (v) => this.escapeHtml(v || '');
+    const stepTagSuggestions = getSystemStepTags(Service.state);
     return activeIndices
       .map((idx, activePos) => {
         const s = blocks[idx];
         const stepNum = activePos + 1;
+        const isAdvOpen = this.activeAdvBlockIdx === idx;
         const rollSvg = s.type === 'roll'
           ? (s.rollKind === 'request' ? CREATOR_ICONS.request : s.rollKind === 'opposed' ? CREATOR_ICONS.opposed : CREATOR_ICONS.roll)
           : (CREATOR_ICONS[s.type] || CREATOR_ICONS.modify);
@@ -87,14 +97,25 @@ export const BlockSequenceEditorViewMethods = {
             <button type="button" data-b-del="${idx}" aria-label="Quitar" class="portal-btn w-6 h-6 p-0 rounded-full hover:bg-rose-500/20 text-rose-400 flex items-center justify-center" title="Quitar">${CREATOR_ICONS.close}</button>
           </div>`;
 
-        const rawStepTags = Array.isArray(s.tags) ? s.tags.join(', ') : (s.tags || '');
-        const showStepTags = caps.tagsAndAlerts || Boolean(String(rawStepTags).trim());
-        const stepNoteInput = `<input type="text" data-b-msg="${idx}" value="${esc(s.message)}" placeholder="Nota de este paso (opcional)..." class="portal-input px-2 py-0.5 text-[10px] opacity-85" />${showStepTags ? `<input type="text" list="portalTagSuggestionsList" data-b-stags="${idx}" value="${esc(rawStepTags)}" placeholder="Etiquetas del paso (ej. fuego, sutil)..." class="portal-input px-2 py-0.5 text-[10px] opacity-85" />` : ''}`;
+        const stepTagsList = normalizeTagList(s.tags);
+        const showStepTags = caps.tagsAndAlerts || stepTagsList.length > 0;
+        const stepTagsBadgeHtml = stepTagsList.length > 0 && !isAdvOpen
+          ? `<div class="flex flex-wrap gap-1">${stepTagsList.map((t) => `<span class="px-1.5 py-0.5 rounded-full text-[9px] font-mono-tech opacity-75 border" style="border-color: var(--hairline);">${esc(formatStepTagLabel(t) || `#${t}`)}</span>`).join('')}</div>`
+          : '';
+        const stepTagsEditorHtml = showStepTags
+          ? this.renderTagPillsEditorHtml(stepTagsList, {
+              boxAttr: `data-b-stags-box="${idx}"`,
+              inputAttr: `data-b-stags="${idx}"`,
+              placeholder: 'Etiqueta del paso (ej. ataque, daño)...',
+              suggestions: stepTagSuggestions,
+              formatTagLabel: formatStepTagLabel
+            })
+          : '';
+        const stepNoteInput = `<input type="text" data-b-msg="${idx}" value="${esc(s.message)}" placeholder="Nota de este paso (opcional)..." class="portal-input px-2 py-0.5 text-[10px] opacity-85" />${stepTagsEditorHtml}`;
 
         if (s.type === 'roll') {
           const isRequest = s.rollKind === 'request';
           const isOpposed = s.rollKind === 'opposed';
-          const isAdvOpen = this.activeAdvBlockIdx === idx;
           const kindSwitch = `
             <div class="portal-seg grid grid-cols-3 gap-0.5 text-[9.5px] flex-1 min-w-0">
               <button type="button" data-b-rollkind="${idx}:self" class="portal-seg-btn py-0.5 font-semibold ${!isRequest && !isOpposed ? 'is-active' : ''}">Propia</button>
@@ -103,7 +124,7 @@ export const BlockSequenceEditorViewMethods = {
             </div>`;
           const rMode = s.resultMode || 'inherit';
           const feedsModify = s.isDamage !== false && s.allowHpAction !== false;
-          const hasCustomAdv = Boolean(String(s.message || '').trim() || String(s.resultTable || '').trim() || Number(s.critThreshold) > 0 || Number(s.fumbleThreshold) > 0 || (!isRequest && !isOpposed && !feedsModify) || (isRequest ? String(s.formula || '').trim() : rMode !== 'inherit') || (isOpposed && (s.opposedStatKey || String(s.opposedFormula || '').trim())));
+          const hasCustomAdv = Boolean(stepTagsList.length > 0 || String(s.message || '').trim() || String(s.resultTable || '').trim() || Number(s.critThreshold) > 0 || Number(s.fumbleThreshold) > 0 || (!isRequest && !isOpposed && !feedsModify) || (isRequest ? String(s.formula || '').trim() : rMode !== 'inherit') || (isOpposed && (s.opposedStatKey || String(s.opposedFormula || '').trim())));
 
           let row2Html = '';
           if (isRequest) {
@@ -186,7 +207,7 @@ export const BlockSequenceEditorViewMethods = {
               </div>`;
           }
 
-          return this.renderCreatorCardShell(stepBadge, kindSwitch, controls, row2Html, advHtml);
+          return this.renderCreatorCardShell(stepBadge, kindSwitch, controls, `${row2Html}${stepTagsBadgeHtml}`, advHtml);
         }
 
         if (s.type === 'targets' || s.type === 'area') {
@@ -194,7 +215,6 @@ export const BlockSequenceEditorViewMethods = {
           const isTargets = shape === 'targets';
           const isSelf = shape === 'self';
           const tMode = isTargets ? 'targets' : isSelf ? 'self' : 'area';
-          const isAdvOpen = this.activeAdvBlockIdx === idx;
           const modeSwitch = `
             <div class="portal-seg grid grid-cols-2 gap-0.5 text-[9.5px] flex-1 min-w-0">
               <button type="button" data-b-tmode="${idx}:targets" class="portal-seg-btn py-0.5 font-semibold ${tMode === 'targets' ? 'is-active' : ''}">Objetivos</button>
@@ -204,7 +224,7 @@ export const BlockSequenceEditorViewMethods = {
           const tgtDisplay = String(s.targetFormula || '').trim() || String(Math.max(1, Math.round(Number(s.maxTargets ?? s.radiusCells) || 1)));
           const val = Number(s.radiusCells) || 2;
           const tgtHelperKey = `block:${idx}:targets`;
-          const hasCustomAdv = Boolean(String(s.message || '').trim());
+          const hasCustomAdv = Boolean(stepTagsList.length > 0 || String(s.message || '').trim());
 
           let row2Html = '';
           if (isTargets) {
@@ -239,7 +259,7 @@ export const BlockSequenceEditorViewMethods = {
           }
 
           const advHtml = isAdvOpen ? `<div class="pt-1.5 border-t flex flex-col gap-1.5" style="border-color: var(--hairline);">${stepNoteInput}</div>` : '';
-          return this.renderCreatorCardShell(stepBadge, modeSwitch, controls, row2Html, advHtml);
+          return this.renderCreatorCardShell(stepBadge, modeSwitch, controls, `${row2Html}${stepTagsBadgeHtml}`, advHtml);
         }
 
         if (s.type === 'modify' || s.type === 'apply_hp') {
@@ -248,9 +268,8 @@ export const BlockSequenceEditorViewMethods = {
           const scope = s.targetScope === 'self' ? 'self' : 'targets';
           const nextScope = scope === 'self' ? 'targets' : 'self';
           const curCond = s.conditionKey || statusDefs[0]?.key || 'confused';
-          const isAdvOpen = this.activeAdvBlockIdx === idx;
           const resKey = s.resourceKey || 'hp';
-          const hasCustomAdv = Boolean(String(s.message || '').trim() || Number(s.conditionRounds) > 0 || Number(s.conditionStacks) > 0);
+          const hasCustomAdv = Boolean(stepTagsList.length > 0 || String(s.message || '').trim() || Number(s.conditionRounds) > 0 || Number(s.conditionStacks) > 0);
 
           const catSwitch = `
             <div class="portal-seg grid grid-cols-3 gap-0.5 text-[9.5px] flex-1 min-w-0">
@@ -319,7 +338,7 @@ export const BlockSequenceEditorViewMethods = {
 
           const showCondMeta = caps.conditionMeta || Number(s.conditionRounds) > 0 || Number(s.conditionStacks) > 0;
           const advHtml = isAdvOpen ? `<div class="pt-1.5 border-t flex flex-col gap-1.5" style="border-color: var(--hairline);">${mCat === 'condition' && showCondMeta ? (this.renderModifyConditionAdvHtml?.(idx, s) || '') : ''}${stepNoteInput}</div>` : '';
-          return this.renderCreatorCardShell(stepBadge, catSwitch, controls, row2Html, advHtml);
+          return this.renderCreatorCardShell(stepBadge, catSwitch, controls, `${row2Html}${stepTagsBadgeHtml}`, advHtml);
         }
 
         return '';
@@ -348,7 +367,15 @@ export const BlockSequenceEditorViewMethods = {
     on('[data-b-label]', textEvent, (el) => { const blk = blocks[Number(el.dataset.bLabel)]; if (blk) { blk.label = el.value; commitText(); } });
     on('[data-b-formula]', textEvent, (el) => { const blk = blocks[Number(el.dataset.bFormula)]; if (blk) { blk.formula = el.value; commitText(); } });
     on('[data-b-msg]', textEvent, (el) => { const blk = blocks[Number(el.dataset.bMsg)]; if (blk) { blk.message = el.value; if (textEvent === 'change') onCommit?.(); } });
-    on('[data-b-stags]', textEvent, (el) => { const blk = blocks[Number(el.dataset.bStags)]; if (blk) { blk.tags = el.value; if (textEvent === 'change') onCommit?.(); } });
+    box.querySelectorAll('[data-b-stags-box]').forEach((el) => {
+      const blk = blocks[Number(el.dataset.bStagsBox)];
+      if (!blk) return;
+      this.bindTagPillsEditor(el, {
+        getTags: () => blk.tags,
+        setTags: (csv) => { blk.tags = normalizeTagList(csv); },
+        onChange: commitImmediate
+      });
+    });
     on('[data-b-rollkind]', 'click', (btn) => {
       const [iRaw, kind] = btn.dataset.bRollkind.split(':');
       const blk = blocks[Number(iRaw)];

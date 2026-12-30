@@ -11,6 +11,8 @@ import { CAPABILITY_DEFS, SYSTEM_ARCHETYPES } from '../utils/systemCapabilitiesM
 import { resolveSystemDisplayLabel } from '../utils/systemPackageModel.js?v=20261227a1';
 import { SVG_ICONS, SystemBlockBuilderViewMethods } from './systemBlockBuilderView.js?v=20261227a1';
 import { SystemPackageViewMethods } from './systemPackageView.js?v=20261227a1';
+import { bindTagPillsEditor, renderTagPillsEditorHtml } from './formulaHelperView.js?v=20261227a1';
+import { formatStepTagLabel, getSystemStepTags } from '../utils/rollAlertsModel.js?v=20261227a1';
 
 export const SystemOptionsViewMethods = {
   ...SystemBlockBuilderViewMethods,
@@ -385,9 +387,12 @@ export const SystemOptionsViewMethods = {
             }).join('')}
           </div>
         </div>
-        <div class="flex flex-col gap-1.5">
-          <span class="portal-settings-label">Capacidades visibles en creadores</span>
-          <div class="portal-settings-group">
+        <details class="portal-settings-group">
+          <summary class="portal-settings-row cursor-pointer select-none list-none">
+            <span class="text-xs font-medium">Personalizar herramientas visibles en creadores</span>
+            <span class="text-[10px] opacity-60">Avanzado ▾</span>
+          </summary>
+          <div class="flex flex-col">
             ${CAPABILITY_DEFS.map((c) => `
               <label class="portal-settings-row cursor-pointer select-none">
                 <span class="flex flex-col min-w-0">
@@ -398,7 +403,7 @@ export const SystemOptionsViewMethods = {
               </label>
             `).join('')}
           </div>
-        </div>`;
+        </details>`;
 
       const visionHtml = `
         <div class="flex flex-col gap-1.5">
@@ -508,7 +513,10 @@ export const SystemOptionsViewMethods = {
           </form>
         </div>
         <div class="flex items-center justify-between px-1 pt-2">
-          <span class="portal-settings-label !px-0">Tipos de complemento (${itemTypes.length})</span>
+          <div class="flex flex-col">
+            <span class="portal-settings-label !px-0">Tipos de complemento (${itemTypes.length})</span>
+            <span class="text-[9.5px] opacity-55">Cada tipo actúa automáticamente como etiqueta innata.</span>
+          </div>
           <button type="button" id="btnSysResetItemTypes" class="portal-btn portal-panel px-2 py-0.5 rounded-lg text-[10.5px]">Restaurar base</button>
         </div>
         <div class="portal-settings-group">
@@ -519,7 +527,7 @@ export const SystemOptionsViewMethods = {
                   (it) => `
                 <div class="portal-panel rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 text-[11px]">
                   <input type="text" data-sys-item-type-label="${esc(it.key)}" value="${esc(it.label)}" class="portal-input flex-1 min-w-0 px-2 py-0.5 text-[11px] font-medium" />
-                  <select data-sys-item-type-tpl="${esc(it.key)}" title="Plantilla inicial al crear" class="portal-input px-1.5 py-0.5 text-[10px] shrink-0">
+                  <select data-sys-item-type-tpl="${esc(it.key)}" title="Plantilla inicial al crear" class="portal-input !w-auto max-w-[125px] px-1.5 py-0.5 text-[10px] shrink-0">
                     ${STARTER_TEMPLATE_OPTIONS.map((opt) => `<option value="${esc(opt.key)}" ${(it.starterTemplate || 'none') === opt.key ? 'selected' : ''}>${esc(opt.label)}</option>`).join('')}
                   </select>
                   ${itemTypes.length > 1 ? `<button type="button" data-sys-del-item-type="${esc(it.key)}" class="portal-btn w-5 h-5 p-0 rounded-full text-rose-400 opacity-70 hover:opacity-100 shrink-0" title="Quitar">${SVG_ICONS.close}</button>` : ''}
@@ -536,11 +544,32 @@ export const SystemOptionsViewMethods = {
           </form>
         </div>
         <div class="flex items-center justify-between px-1 pt-2">
-          <span class="portal-settings-label !px-0">Etiquetas mecánicas sugeridas</span>
+          <span class="portal-settings-label !px-0">Etiquetas de paso de secuencia</span>
         </div>
         <div class="portal-settings-group">
           <div class="portal-settings-col">
-            <input type="text" id="inpSysTagsSchema" value="${esc((Array.isArray(cfg.tagsSchema) ? cfg.tagsSchema : []).join(', '))}" placeholder="fuego, cuerpo_a_cuerpo, magico, sutil..." class="portal-input w-full px-2.5 py-1.5 text-[11px]" />
+            ${renderTagPillsEditorHtml.call(this, getSystemStepTags(state), {
+              boxAttr: 'id="sysStepTagsSchemaBox"',
+              inputAttr: 'id="inpSysStepTagsSchema"',
+              placeholder: 'Ej. ataque, daño, acción, cordura + Enter...',
+              suggestions: [],
+              formatTagLabel: formatStepTagLabel,
+              escapeHtml: esc
+            })}
+          </div>
+        </div>
+        <div class="flex items-center justify-between px-1 pt-2">
+          <span class="portal-settings-label !px-0">Etiquetas simples de complementos</span>
+        </div>
+        <div class="portal-settings-group">
+          <div class="portal-settings-col">
+            ${renderTagPillsEditorHtml.call(this, cfg.tagsSchema || [], {
+              boxAttr: 'id="sysTagsSchemaBox"',
+              inputAttr: 'id="inpSysTagsSchema"',
+              placeholder: 'Nueva etiqueta (ej. fuego, sutil) + Enter...',
+              suggestions: [],
+              escapeHtml: esc
+            })}
           </div>
         </div>
       </div>
@@ -576,7 +605,7 @@ export const SystemOptionsViewMethods = {
         <div class="portal-seg grid-cols-4 gap-1">
           <button type="button" data-sys-nav-tab="rules" class="portal-seg-btn py-1.5 text-[11px] font-semibold ${activeSection === 'rules' ? 'is-active' : ''}">Reglas y Dados</button>
           <button type="button" data-sys-nav-tab="sheet" class="portal-seg-btn py-1.5 text-[11px] font-semibold ${activeSection === 'sheet' ? 'is-active' : ''}">${isGeneric ? 'Ficha y Bloques' : 'Opciones de Ficha'}</button>
-          <button type="button" data-sys-nav-tab="statuses" class="portal-seg-btn py-1.5 text-[11px] font-semibold ${activeSection === 'statuses' ? 'is-active' : ''}">Estados (${statuses.length})</button>
+          <button type="button" data-sys-nav-tab="statuses" class="portal-seg-btn py-1.5 text-[11px] font-semibold ${activeSection === 'statuses' ? 'is-active' : ''}">Catálogo (${statuses.length})</button>
           <button type="button" data-sys-nav-tab="gmscreen" class="portal-seg-btn py-1.5 text-[11px] font-semibold ${activeSection === 'gmscreen' ? 'is-active' : ''}">Pantalla</button>
         </div>
         <div data-sys-pane="rules" class="${activeSection === 'rules' ? 'flex' : 'hidden'} flex-col gap-3">
@@ -900,9 +929,20 @@ export const SystemOptionsViewMethods = {
         Service.updateSystemItemType(sel.dataset.sysItemTypeTpl, { starterTemplate: sel.value });
       });
     });
-    body.querySelector('#inpSysTagsSchema')?.addEventListener('change', (e) => {
-      Service.setSystemTagsSchema(e.target.value);
-    });
+    const stepTagsBox = body.querySelector('#sysStepTagsSchemaBox');
+    if (stepTagsBox) {
+      bindTagPillsEditor(stepTagsBox, {
+        getTags: () => getSystemStepTags(Service.state),
+        setTags: (csv) => Service.setSystemStepTagsSchema(csv)
+      });
+    }
+    const tagsBox = body.querySelector('#sysTagsSchemaBox');
+    if (tagsBox) {
+      bindTagPillsEditor(tagsBox, {
+        getTags: () => Service.state.systemConfig?.tagsSchema || [],
+        setTags: (csv) => Service.setSystemTagsSchema(csv)
+      });
+    }
     body.querySelectorAll('[data-sys-del-item-type]').forEach((btn) => {
       btn.addEventListener('click', () => Service.removeSystemItemType(btn.dataset.sysDelItemType));
     });

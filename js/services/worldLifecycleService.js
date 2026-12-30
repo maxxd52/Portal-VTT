@@ -165,6 +165,7 @@ export const WorldLifecycleServiceMethods = {
         statusesSchema: Array.isArray(world.systemConfig.statusesSchema) ? world.systemConfig.statusesSchema : null,
         itemTypesSchema: Array.isArray(world.systemConfig.itemTypesSchema) ? world.systemConfig.itemTypesSchema : null,
         tagsSchema: Array.isArray(world.systemConfig.tagsSchema) ? world.systemConfig.tagsSchema : [],
+        stepTagsSchema: Array.isArray(world.systemConfig.stepTagsSchema) ? world.systemConfig.stepTagsSchema : null,
         initiativeMode: ['cards', 'popcorn'].includes(world.systemConfig.initiativeMode) ? world.systemConfig.initiativeMode : 'numeric',
         vision: normalizeVisionConfig(world.systemConfig.vision || curCfg.vision || {})
       };

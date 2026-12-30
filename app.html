@@ -2251,7 +2251,7 @@
             <option value="ability">Capacidad</option>
           </select>
         </div>
-        <div class="portal-subpanel rounded-xl px-2 py-1.5 flex flex-col gap-1.5">
+        <div id="customItemUsageSection" class="flex portal-subpanel rounded-xl px-2 py-1.5 flex-col gap-1.5">
           <div id="customItemUsageSeg" class="portal-seg grid grid-cols-3 gap-0.5 text-[10px]">
             <button type="button" data-item-usage="permanent" class="portal-seg-btn py-1 font-semibold is-active">Permanente</button>
             <button type="button" data-item-usage="consumable" class="portal-seg-btn py-1 font-semibold">Usos</button>
@@ -2265,9 +2265,6 @@
             </div>
           </div>
           <div id="customItemMaxUsesHelperSlot" class="hidden w-full"></div>
-          <select id="selCustomItemConsumeRes" class="portal-input px-2 py-1 text-[10.5px] font-medium cursor-pointer outline-none w-full" title="Recurso de ficha consumido al usar">
-            <option value="">Sin gasto de recurso de ficha</option>
-          </select>
         </div>
         <div class="portal-subpanel rounded-xl px-2.5 py-2 flex items-center justify-between gap-2.5">
           <button type="button" id="btnToggleItemIconPicker" class="portal-subpanel portal-btn p-0.5 rounded-xl flex items-center gap-1 shrink-0" title="Elegir ícono"></button>
@@ -2275,15 +2272,22 @@
         </div>
         <div id="customItemIconGrid" class="hidden grid grid-cols-6 gap-1 portal-subpanel rounded-lg p-1.5"></div>
         <textarea id="inpCustomItemMsg" rows="2" placeholder="Descripción o regla en mesa (opcional)..." class="portal-input px-2.5 py-1.5 text-[11px] resize-y min-h-[40px] max-h-24"></textarea>
-        <input type="text" id="inpCustomItemTags" list="portalTagSuggestionsList" placeholder="Etiquetas mecánicas (ej. melee, fuego, sutil)..." aria-label="Etiquetas del complemento" class="portal-input px-2.5 py-1 text-[10.5px]" />
-        <datalist id="portalTagSuggestionsList"></datalist>
-        <div id="customItemTagSuggestions" class="flex flex-wrap gap-1 empty:hidden"></div>
+        <div id="customItemExtrasBar" class="flex flex-wrap items-center gap-1">
+          <button type="button" id="btnToggleItemTagsOpt" class="portal-btn portal-subpanel min-h-6 px-2 py-0.5 rounded-full text-[9.5px] font-semibold">+ Etiquetas</button>
+          <button type="button" id="btnAddItemVariant" class="portal-btn portal-subpanel min-h-6 px-2 py-0.5 rounded-full text-[9.5px] font-semibold" title="Añadir variante de secuencia (niveles, modos o mejoras)">+ Variante</button>
+        </div>
+        <div id="customItemTagsSection" class="hidden flex-col gap-1">
+          <input type="text" id="inpCustomItemTags" list="portalTagSuggestionsList" placeholder="Etiquetas mecánicas (ej. melee, fuego, sutil)..." aria-label="Etiquetas del complemento" class="portal-input px-2.5 py-1 text-[10.5px]" />
+          <datalist id="portalTagSuggestionsList"></datalist>
+          <div id="customItemTagSuggestions" class="flex flex-wrap gap-1 empty:hidden"></div>
+        </div>
         <div id="customItemPassivesSection" class="hidden flex-col gap-1 shrink-0">
           <span class="text-[10px] font-semibold uppercase tracking-wider opacity-60 shrink-0">Al equipar (Pasivos)</span>
           <div id="customItemPassivesList" class="flex flex-col gap-1.5"></div>
         </div>
         <div id="customItemBlocksSection" class="hidden flex-col gap-1 shrink-0">
           <span class="text-[10px] font-semibold uppercase tracking-wider opacity-60 shrink-0">Secuencia</span>
+          <div id="customItemVariantsBar" class="hidden flex-col gap-1.5 pb-1"></div>
           <div id="customItemFlowSummary" class="hidden flex-wrap items-center gap-1 text-[9.5px] opacity-80 px-1 pb-0.5"></div>
           <div id="customItemBlocksList" class="flex flex-col gap-1.5"></div>
         </div>

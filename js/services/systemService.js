@@ -1097,6 +1097,13 @@ export const SystemServiceMethods = {
     return normalized;
   },
 
+  setSystemStepTagsSchema(rawTags) {
+    if (this.isSystemLocked()) return null;
+    const normalized = normalizeTagList(rawTags);
+    this.updateSystemConfig({ stepTagsSchema: normalized });
+    return normalized;
+  },
+
   toggleSystemTrayTool(toolKey) {
     if (this.isSystemLocked()) return false;
     const ALL_DICE = ['4', '6', '8', '10', '12', '20', '30', '100'];

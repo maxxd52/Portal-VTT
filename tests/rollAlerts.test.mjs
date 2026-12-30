@@ -31,7 +31,17 @@ const {
   normalizeTagKey,
   normalizeTagList,
   collectActiveRollTags,
-  matchesAlertPassive
+  matchesAlertPassive,
+  collectSystemTagSuggestions,
+  removeTagFromCsv,
+  formatAlertTriggerSummary,
+  extractLegacyScopeTags,
+  normalizeAlertTags,
+  formatUnifiedAlertTriggerSummary,
+  DEFAULT_STEP_TAGS,
+  getSystemStepTags,
+  formatStepTagLabel,
+  collectSystemTagGroups
 } = await import('../js/utils/rollAlertsModel.js?v=20261227a1');
 
 test('normalizeItemSchema preserves numeric passives and normalizes alert passives', () => {
@@ -265,7 +275,7 @@ test('Slice 2 RED: addSystemStatusDef and updateSystemStatusDef persist note, an
   const sysOptsSrc = fs.readFileSync(path.join(root, 'js/ui/systemOptionsView.js'), 'utf8');
 
   assert.match(creatorSrc, /data-b-pmode/);
-  assert.match(creatorSrc, /data-b-pscope/);
+  assert.match(creatorSrc, /data-b-ptags/);
   assert.match(creatorSrc, /data-b-pnote/);
   assert.match(creatorSrc, /passiveMode\s*===\s*'alert'/);
   assert.match(sysOptsSrc, /data-sys-status-note/);
@@ -698,5 +708,305 @@ test('Save-request tags RED: buildWireRollRequest and respondToRollRequest propa
   } finally {
     Service.state = prevState;
     Service.notify = prevNotify;
+  }
+});
+
+test('Slice 1 RED: removeTagFromCsv, customItems tag suggestions, phase:heal/kind matching, and formatAlertTriggerSummary', () => {
+  assert.equal(removeTagFromCsv('fuego, melee, sutil', 'Melee'), 'fuego, sutil');
+  assert.equal(removeTagFromCsv('fuego, sutil', 'inexistente'), 'fuego, sutil');
+
+  const suggestions = collectSystemTagSuggestions({
+    systemConfig: { tagsSchema: ['fuego'] },
+    customItems: [
+      {
+        name: 'Espada',
+        tags: ['Sutil'],
+        steps: [{ type: 'roll', tags: ['cortante'] }],
+        passives: [{ mode: 'alert', requireTags: ['arcano'] }]
+      }
+    ],
+    compendium: { items: [] },
+    tokens: []
+  });
+  assert.deepEqual(suggestions, ['arcano', 'cortante', 'fuego', 'sutil']);
+
+  assert.equal(matchesAlertScope('phase:heal', { stepPhase: 'heal' }), true);
+  assert.equal(
+    matchesAlertPassive(
+      { mode: 'alert', scope: 'phase:attack', requireTags: ['kind:weapon', 'sutil'] },
+      { stepPhase: 'attack', itemKind: 'weapon', itemTags: ['sutil'] }
+    ),
+    true
+  );
+  assert.equal(
+    matchesAlertPassive(
+      { mode: 'alert', scope: 'phase:attack', requireTags: ['kind:weapon', 'sutil'] },
+      { stepPhase: 'attack', itemKind: 'spell', itemTags: ['sutil'] }
+    ),
+    false
+  );
+
+  const sAll = formatAlertTriggerSummary('all', []);
+  assert.match(sAll, /todas las tiradas/i);
+
+  const sAtk = formatAlertTriggerSummary('phase:attack', ['kind:weapon', 'sutil'], {
+    itemTypes: [{ key: 'weapon', label: 'Arma' }]
+  });
+  assert.match(sAtk, /Ataque/);
+  assert.match(sAtk, /Arma/);
+  assert.match(sAtk, /#sutil/);
+
+  const sHeal = formatAlertTriggerSummary('phase:heal', ['magico']);
+  assert.match(sHeal, /Curación/);
+  assert.match(sHeal, /#magico/);
+
+  const sSave = formatAlertTriggerSummary('saves', ['veneno']);
+  assert.match(sSave, /Salvaciones/);
+  assert.match(sSave, /#veneno/);
+});
+
+test('Unified alert tags: extractLegacyScopeTags, normalizeAlertTags, tag-only matching, and summary', () => {
+  assert.deepEqual(extractLegacyScopeTags('all'), []);
+  assert.deepEqual(extractLegacyScopeTags('phase:damage'), ['damage']);
+  assert.deepEqual(extractLegacyScopeTags('kind:weapon'), ['weapon']);
+  assert.deepEqual(extractLegacyScopeTags('saves'), ['saves']);
+  assert.deepEqual(extractLegacyScopeTags('des'), ['des']);
+
+  assert.deepEqual(
+    normalizeAlertTags({ mode: 'alert', scope: 'phase:attack', requireTags: ['kind:weapon', 'sutil'], tags: ['sutil', 'melee'] }),
+    ['attack', 'kind:weapon', 'sutil', 'melee']
+  );
+
+  assert.equal(
+    matchesAlertPassive(
+      { mode: 'alert', tags: ['weapon', 'damage'], note: 'Bono +1d6' },
+      { itemKind: 'weapon', stepPhase: 'damage' }
+    ),
+    true
+  );
+  assert.equal(
+    matchesAlertPassive(
+      { mode: 'alert', tags: ['weapon', 'damage'], note: 'Bono +1d6' },
+      { itemKind: 'spell', stepPhase: 'damage' }
+    ),
+    false
+  );
+  assert.equal(
+    matchesAlertPassive({ mode: 'alert', tags: [], note: 'Siempre' }, { itemKind: 'spell' }),
+    true
+  );
+
+  assert.equal(formatUnifiedAlertTriggerSummary([]), 'Salta en todas las tiradas');
+  assert.equal(
+    formatUnifiedAlertTriggerSummary(['weapon', 'damage', 'fuego'], { itemTypes: [{ key: 'weapon', label: 'Arma' }] }),
+    'Salta en Arma · Daño · #fuego'
+  );
+
+  const variantTags = collectSystemTagSuggestions({
+    customItems: [
+      {
+        name: 'Poder',
+        variants: [{ id: 'v1', label: 'Base', steps: [{ type: 'roll', tags: ['arcano'] }] }],
+        passives: [{ mode: 'alert', tags: ['radiante'], note: 'Aviso' }]
+      }
+    ]
+  });
+  assert.deepEqual(variantTags, ['arcano', 'radiante']);
+});
+
+test('Regression: sanitizeItemPassives preserves unified alert tags on saveCustomItem and updateTokenInventoryItem', () => {
+  const prevState = Service.state;
+  const prevNotify = Service.notify;
+  const prevSync = Service.syncWorldToPeers;
+  Service.notify = () => {};
+  Service.syncWorldToPeers = () => {};
+  try {
+    Service.state = createInitialState();
+    const saved = Service.saveCustomItem({
+      name: 'Golpe Preciso',
+      kind: 'ability',
+      passives: [{ mode: 'alert', scope: 'all', tags: ['weapon', 'damage'], note: 'Solo armas en daño', bonusFormula: '+1d6' }]
+    });
+    assert.deepEqual(saved.passives[0].tags, ['weapon', 'damage']);
+
+    const tok = { id: 't-tag', name: 'Guerrero', hp: 20, maxHp: 20, stats: {}, inventory: [] };
+    Service.state.tokens = [tok];
+    const { item: inv } = Service.equipItemToToken(tok.id, saved);
+    Service.updateTokenInventoryItem(tok.id, inv.uid, {
+      name: 'Golpe Preciso',
+      passives: [{ mode: 'alert', scope: 'all', tags: ['spell', 'heal'], note: 'Solo curación mágica' }]
+    });
+    assert.deepEqual(inv.passives[0].tags, ['spell', 'heal']);
+    assert.equal(matchesAlertPassive(inv.passives[0], { itemKind: 'spell', stepPhase: 'heal' }), true);
+    assert.equal(matchesAlertPassive(inv.passives[0], { itemKind: 'weapon', stepPhase: 'damage' }), false);
+  } finally {
+    Service.state = prevState;
+    Service.notify = prevNotify;
+    Service.syncWorldToPeers = prevSync;
+  }
+
+  const root = path.resolve(import.meta.dirname, '..');
+  const sysOptsSrc = fs.readFileSync(path.join(root, 'js/ui/systemOptionsView.js'), 'utf8');
+  const stepEdSrc = fs.readFileSync(path.join(root, 'js/ui/blockSequenceEditorView.js'), 'utf8');
+  const formulaSrc = fs.readFileSync(path.join(root, 'js/ui/formulaHelperView.js'), 'utf8');
+  const creatorSrc = fs.readFileSync(path.join(root, 'js/ui/itemCreatorView.js'), 'utf8');
+
+  assert.match(sysOptsSrc, /sysStepTagsSchemaBox/);
+  assert.match(sysOptsSrc, /setSystemStepTagsSchema/);
+  assert.match(stepEdSrc, /getSystemStepTags/);
+  assert.match(formulaSrc, /suggestionGroups/);
+  assert.match(creatorSrc, /collectSystemTagGroups/);
+});
+
+test('Group A cleanup: system-aware stepPhase fallback, dynamic badges, and default roll formula', async () => {
+  const { createSequenceStepBlock } = await import('../js/ui/blockSequenceEditorView.js?v=20261227a1');
+  const prevState = Service.state;
+  const prevNotify = Service.notify;
+  const prevSync = Service.syncWorldToPeers;
+  Service.notify = () => {};
+  Service.syncWorldToPeers = () => {};
+  try {
+    Service.state = createInitialState();
+    Service.state.role = 'gm';
+    Service.state.systemConfig.rollFormula = '2d6+@stat';
+    Service.state.systemConfig.stepTagsSchema = ['accion', 'cordura'];
+    Service.state.systemConfig.itemTypesSchema = [{ key: 'implant', label: 'Implante', icon: 'sparkle' }];
+    Service.state.systemConfig.sheetBlocks = [
+      { id: 'b_vol', kind: 'number', key: 'vol', alias: 'vol', label: 'Voluntad', defaultValue: 2 }
+    ];
+
+    // 1. No phantom D&D phase tags when stepTagsSchema is custom
+    const tok = {
+      id: 'tok-sys',
+      name: 'Agente',
+      hp: 10,
+      maxHp: 10,
+      stats: { vol: 2 },
+      inventory: [
+        {
+          uid: 'inv-atk',
+          name: 'Tiro',
+          kind: 'implant',
+          active: true,
+          steps: [{ type: 'roll', label: 'Accion', formula: '2d6+@vol', isDamage: true }]
+        },
+        {
+          uid: 'inv-alert-dnd',
+          name: 'Solo daño D&D',
+          kind: 'implant',
+          active: true,
+          passives: [{ mode: 'alert', tags: ['damage'], note: 'No debe saltar en CoC/PbtA' }]
+        }
+      ]
+    };
+    Service.state.tokens = [tok];
+    Service.startItemSequence(tok.id, tok.inventory[0], { invUid: 'inv-atk' });
+    assert.equal(Service.state.dice.armedRoll?.alerts?.some((a) => a.invUid === 'inv-alert-dnd'), false);
+
+    // 2. Dynamic itemType and stat label in badges
+    const itemTypeBadge = Service.saveCustomItem({ name: 'Córtex', kind: 'implant' });
+    assert.equal(itemTypeBadge.badge, 'Implante');
+    const statBadge = Service.saveCustomItem({
+      name: 'Foco',
+      kind: 'implant',
+      passives: [{ target: 'vol', value: 2 }]
+    });
+    assert.equal(statBadge.badge, '+2 Voluntad');
+
+    // 3. createSequenceStepBlock uses systemConfig.rollFormula and stepTagsSchema
+    const blk = createSequenceStepBlock('roll', [], Service.state);
+    assert.equal(blk.label, 'Accion');
+    assert.equal(blk.formula, '2d6+@vol');
+
+    // 4. Regression: property tag ('fuego') on damage step still preserves inferred 'damage' phase in default system
+    Service.state = createInitialState();
+    Service.state.tokens = [
+      {
+        id: 'tok-fire',
+        name: 'Piro',
+        hp: 10,
+        maxHp: 10,
+        stats: {},
+        inventory: [
+          {
+            uid: 'inv-orb',
+            name: 'Orbe',
+            kind: 'spell',
+            active: true,
+            steps: [{ type: 'roll', label: 'Daño', formula: '2d6', isDamage: true, tags: ['fuego'] }]
+          },
+          {
+            uid: 'inv-fire-mastery',
+            name: 'Maestría Ígnea',
+            kind: 'ability',
+            active: true,
+            passives: [{ mode: 'alert', tags: ['damage', 'fuego'], note: '+1d4 por maestría' }]
+          }
+        ]
+      }
+    ];
+    Service.startItemSequence('tok-fire', Service.state.tokens[0].inventory[0], { invUid: 'inv-orb' });
+    assert.equal(Service.state.dice.armedRoll?.alerts?.some((a) => a.invUid === 'inv-fire-mastery'), true);
+  } finally {
+    Service.state = prevState;
+    Service.notify = prevNotify;
+    Service.syncWorldToPeers = prevSync;
+  }
+});
+
+test('3-level system tag taxonomy: stepTagsSchema, Service.setSystemStepTagsSchema, and collectSystemTagGroups', () => {
+  assert.deepEqual(getSystemStepTags({}), DEFAULT_STEP_TAGS);
+  assert.deepEqual(
+    getSystemStepTags({ systemConfig: { stepTagsSchema: ['Acción', 'Resistencia', 'Cordura'] } }),
+    ['accion', 'resistencia', 'cordura']
+  );
+
+  const prevState = Service.state;
+  const prevNotify = Service.notify;
+  const prevSync = Service.syncWorldToPeers;
+  Service.notify = () => {};
+  Service.syncWorldToPeers = () => {};
+  try {
+    Service.state = createInitialState();
+    Service.state.role = 'gm';
+    const savedSteps = Service.setSystemStepTagsSchema('Acción, Cordura');
+    assert.deepEqual(savedSteps, ['accion', 'cordura']);
+    assert.deepEqual(Service.state.systemConfig.stepTagsSchema, ['accion', 'cordura']);
+
+    Service.setSystemTagsSchema('Fuego, Sutil, cordura');
+    const groups = collectSystemTagGroups(Service.state, {
+      itemTypes: [{ key: 'weapon', label: 'Arma' }, { key: 'spell', label: 'Conjuro' }]
+    });
+    assert.deepEqual(groups.itemTypes, [
+      { tag: 'weapon', label: 'Arma' },
+      { tag: 'spell', label: 'Conjuro' }
+    ]);
+    assert.deepEqual(groups.stepTags, [
+      { tag: 'accion', label: 'Accion' },
+      { tag: 'cordura', label: 'Cordura' }
+    ]);
+    assert.deepEqual(groups.itemTags, [
+      { tag: 'fuego', label: '#fuego' },
+      { tag: 'sutil', label: '#sutil' }
+    ]);
+
+    assert.equal(
+      matchesAlertPassive(
+        { mode: 'alert', tags: ['cordura'], note: 'Test' },
+        { stepTags: ['Cordura'] }
+      ),
+      true
+    );
+    assert.equal(
+      formatUnifiedAlertTriggerSummary(['spell', 'cordura', 'fuego'], {
+        itemTypes: [{ key: 'spell', label: 'Conjuro' }],
+        stepTags: Service.state.systemConfig.stepTagsSchema
+      }),
+      'Salta en Conjuro · Cordura · #fuego'
+    );
+  } finally {
+    Service.state = prevState;
+    Service.notify = prevNotify;
+    Service.syncWorldToPeers = prevSync;
   }
 });

@@ -56,17 +56,6 @@ export const CompendiumViewMethods = {
     if (!this.expandedFolders) this.expandedFolders = new Set();
 
     this._syncCustomItemKindOptions(state);
-    if (this.els.selCustomItemConsumeRes) {
-      const resBlocks = Selector.getSystemSheetBlocks(state).filter((b) => b && b.kind === 'resource');
-      const prevRes = this.els.selCustomItemConsumeRes.value;
-      this.els.selCustomItemConsumeRes.innerHTML = [
-        '<option value="">Sin gasto de recurso de ficha</option>',
-        ...resBlocks.map((b) => `<option value="${this.escapeHtml(b.key)}">Gasta 1 · ${this.escapeHtml(b.label)}</option>`)
-      ].join('');
-      if (resBlocks.some((b) => b.key === prevRes)) {
-        this.els.selCustomItemConsumeRes.value = prevRes;
-      }
-    }
 
     this.els.compendiumTabs.querySelectorAll('[data-comp-tab]').forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.compTab === tab);
@@ -776,9 +765,7 @@ export const CompendiumViewMethods = {
       this.els.inpCustomItemFolder.value = hideFolder ? '' : (it.folder || '');
       this.els.inpCustomItemFolder.classList.toggle('hidden', Boolean(hideFolder));
     }
-    if (this.els.selCustomItemConsumeRes) {
-      this.els.selCustomItemConsumeRes.value = it.consumeResourceKey || '';
-    }
+    this.syncCreatorExtrasVisibility?.();
     this.selectedItemColor = it.color || '#8b5cf6';
     this.selectedItemIcon = it.icon && this.itemIconDefs[it.icon] ? it.icon : this.getDefaultItemIcon(it.kind);
     this.renderCustomColorGrids();
@@ -806,7 +793,6 @@ export const CompendiumViewMethods = {
       this.els.inpCustomItemFolder.value = '';
       this.els.inpCustomItemFolder.classList.add('hidden');
     }
-    if (this.els.selCustomItemConsumeRes) this.els.selCustomItemConsumeRes.value = '';
   },
 
   openTokenItemEditor(tokenId, invUid) {
@@ -828,19 +814,19 @@ export const CompendiumViewMethods = {
     if (this.validateCreatorBlocks && !this.validateCreatorBlocks()) return;
     const kind = this.els.selCustomItemKind.value;
     const { usageMode, maxUses, maxUsesFormula } = this.parseMaxUsesInput();
-    const { passives, steps, tags } = this.getCreatorPayload();
+    const { passives, steps, tags, variants, variantMode } = this.getCreatorPayload();
     const firstRoll = steps.find((s) => s.type === 'roll' && s.rollKind !== 'request');
-    const consumeResourceKey = this.els.selCustomItemConsumeRes?.value?.trim() || '';
     const itemPayload = {
       name,
       kind,
       usageMode,
       maxUses,
       ...(maxUsesFormula ? { maxUsesFormula } : {}),
-      ...(consumeResourceKey ? { consumeResourceKey } : {}),
       formula: firstRoll ? firstRoll.formula : '',
       message: this.els.inpCustomItemMsg ? this.els.inpCustomItemMsg.value.trim() : '',
       tags,
+      variants,
+      variantMode,
       passives,
       steps,
       icon: this.selectedItemIcon,
@@ -861,7 +847,6 @@ export const CompendiumViewMethods = {
     }
     this.els.inpCustomItemName.value = '';
     this.els.inpCustomItemFolder.value = '';
-    if (this.els.selCustomItemConsumeRes) this.els.selCustomItemConsumeRes.value = '';
     this.resetItemCreatorBlocks();
     closeAllCompendiumForms?.();
     if (saved) {
