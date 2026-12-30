@@ -4,6 +4,7 @@
 
 import { Selector } from '../core/selector.js?v=20261227a1';
 import { Service } from '../core/service.js?v=20261227a1';
+import { renderJournalBlockBodyHtml } from './journalRichTextView.js?v=20261227a1';
 
 export const JournalShareViewMethods = {
   journalShareNoteId: '',
@@ -127,7 +128,7 @@ export const JournalShareViewMethods = {
           .map(
             (b) => `<div class="portal-panel rounded-xl px-2.5 py-2 flex flex-col gap-0.5">
               ${b.heading ? `<span class="text-[11px] font-semibold leading-snug">${esc(b.heading)}</span>` : ''}
-              <p class="text-[11px] leading-relaxed opacity-90 whitespace-pre-wrap break-words">${b.body ? esc(b.body) : '<span class="opacity-45 italic">Sin contenido</span>'}</p>
+              <div class="text-[11px] leading-relaxed break-words">${renderJournalBlockBodyHtml(b.body, { state, interactive: false })}</div>
             </div>`
           )
           .join('')

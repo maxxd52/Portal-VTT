@@ -522,16 +522,19 @@ export const Service = {
     this.notify({ skipVaultSave: true, skipPeerSync: true });
   },
 
-  addMapNote(x, y, title, body = '', gmOnly = false) {
+  addMapNote(x, y, title, body = '', gmOnly = false, extra = {}) {
     if (!Array.isArray(this.state.notes)) this.state.notes = [];
+    this.pushUndoSnapshot?.();
+    const journalNoteId = String(extra?.journalNoteId || '').trim();
     const note = {
-      id: `note-${Date.now().toString(36)}`,
+      id: `note-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
       sceneKey: this.getActiveSceneKey(),
       x: Math.round(x),
       y: Math.round(y),
       title: String(title || 'Nota').trim(),
       body: String(body || '').trim(),
-      gmOnly: Boolean(gmOnly)
+      gmOnly: Boolean(gmOnly),
+      ...(journalNoteId ? { journalNoteId } : {})
     };
     this.state.notes.push(note);
     this.recordEvent('NOTA', note.title);
@@ -539,15 +542,27 @@ export const Service = {
     return note;
   },
 
+  addJournalMapPin(noteId, x, y, { gmOnly = true } = {}) {
+    if (this.state.role !== 'gm') return null;
+    const j = this.ensureJournalState();
+    const note = (j.gmNotes || []).find((n) => n && n.id === noteId);
+    if (!note) return null;
+    return this.addMapNote(x, y, note.title || 'Nota', '', gmOnly !== false, {
+      journalNoteId: note.id
+    });
+  },
+
   updateMapNote(id, patch) {
     const note = (this.state.notes || []).find((n) => n.id === id);
     if (!note) return null;
+    this.pushUndoSnapshot?.();
     Object.assign(note, patch);
     this.notify();
     return note;
   },
 
   deleteMapNote(id) {
+    this.pushUndoSnapshot?.();
     this.state.notes = (this.state.notes || []).filter((n) => n.id !== id);
     this.notify();
   },

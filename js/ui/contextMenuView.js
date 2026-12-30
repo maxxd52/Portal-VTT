@@ -701,5 +701,67 @@ export const ContextMenuViewMethods = {
       }
     });
     this.positionContextMenu(clientX, clientY);
+  },
+
+  openMapNoteContextMenu(clientX, clientY, pin) {
+    if (!pin || !pin.id || Service.state.role !== 'gm') return;
+    const isLinked = Boolean(pin.journalNoteId);
+    const visLabel = pin.gmOnly ? 'Solo DJ' : 'Visible';
+    const subtitle = isLinked ? `${visLabel} · Diario` : visLabel;
+
+    if (this.els.contextToolsRow) {
+      this.els.contextToolsRow.classList.add('hidden');
+      this.els.contextToolsRow.classList.remove('grid');
+    }
+    if (this.els.contextSubOptionsRow) {
+      this.els.contextSubOptionsRow.className = 'hidden';
+      this.els.contextSubOptionsRow.innerHTML = '';
+    }
+    if (this.els.contextTokenHeader) {
+      this.els.contextTokenHeader.style.order = '0';
+      this.els.contextTokenHeader.className = 'flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-[11px]';
+      this.els.contextTokenHeader.innerHTML = `
+        <span class="font-semibold truncate max-w-[165px]">${this.escapeHtml(pin.title || 'Pin')}</span>
+        <span class="opacity-65 text-[10px] font-mono-tech shrink-0">${this.escapeHtml(subtitle)}</span>
+      `;
+    }
+
+    const primaryItems = isLinked
+      ? [
+          { id: 'open-journal-pin', icon: 'file-text', label: 'Abrir en Diario' },
+          { id: 'share-journal-pin', icon: 'eye', label: 'Mostrar a jugadores' }
+        ]
+      : [{ id: 'edit-legacy-pin', icon: 'edit', label: 'Editar nota' }];
+
+    const sections = [
+      primaryItems,
+      [
+        {
+          id: 'toggle-pin-visibility',
+          icon: pin.gmOnly ? 'eye' : 'eye-off',
+          label: pin.gmOnly ? 'Hacer visible en mesa' : 'Ocultar (solo DJ)'
+        },
+        { id: 'delete-pin', icon: 'trash', label: 'Quitar pin del mapa', danger: true }
+      ]
+    ];
+
+    this.els.contextDynamicRow.style.order = '1';
+    this.renderContextMenuSections(this.els.contextDynamicRow, sections, (act) => {
+      if (act === 'open-journal-pin') {
+        this.handleMapNoteClick?.(pin);
+      } else if (act === 'share-journal-pin') {
+        this.openJournalShareModal?.(pin.journalNoteId);
+      } else if (act === 'edit-legacy-pin') {
+        this.openNoteModal?.(pin);
+      } else if (act === 'toggle-pin-visibility') {
+        const nextGmOnly = !pin.gmOnly;
+        Service.updateMapNote(pin.id, { gmOnly: nextGmOnly });
+        this.showActionToast?.(nextGmOnly ? 'Pin oculto (solo DJ)' : 'Pin visible en la mesa');
+      } else if (act === 'delete-pin') {
+        Service.deleteMapNote(pin.id);
+        this.showActionToast?.('Pin quitado del mapa');
+      }
+    });
+    this.positionContextMenu(clientX, clientY);
   }
 };

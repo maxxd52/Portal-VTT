@@ -172,7 +172,13 @@ export function mergeRedactedTokensPreservingGmPrivate(existingTokens, incomingT
 export function filterVisibleMapNotes(notes, includeGmOnly = false) {
   if (!Array.isArray(notes)) return [];
   const filtered = includeGmOnly ? notes : notes.filter((n) => !n?.gmOnly);
-  return JSON.parse(JSON.stringify(filtered));
+  const cloned = JSON.parse(JSON.stringify(filtered));
+  if (!includeGmOnly) {
+    for (const pin of cloned) {
+      if (pin && pin.journalNoteId) pin.body = '';
+    }
+  }
+  return cloned;
 }
 
 /**

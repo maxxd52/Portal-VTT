@@ -29,6 +29,42 @@ export const CanvasPinsAndDoorsViewMethods = {
     this.els.noteEditorModal.classList.remove('is-open');
   },
 
+  handleMapNoteClick(pin) {
+    if (!pin) return;
+    if (!pin.journalNoteId) {
+      this.openNoteModal(pin);
+      return;
+    }
+    const state = Service.state;
+    if (state.role === 'gm') {
+      const exists = (state.journal?.gmNotes || []).some((n) => n && n.id === pin.journalNoteId);
+      if (!exists) {
+        this.showActionToast?.('La nota vinculada ya no existe en el Diario.');
+        return;
+      }
+      this.journalDraftNote = null;
+      Service.activeJournalNoteId = pin.journalNoteId;
+      Service.activeJournalNoteKind = 'gm';
+      Service.toggleJournal(true);
+      this.renderJournal?.(Service.state);
+      return;
+    }
+    const reveals =
+      state.isHostGm && Array.isArray(state.journal?.gmNotes) && state.journal.gmNotes.length > 0
+        ? Selector.extractJournalForSeat(state, Service.getSelfSeatKey()).receivedReveals
+        : (state.journal?.receivedReveals || []);
+    const revealed = reveals.find((r) => r && r.id === pin.journalNoteId);
+    if (!revealed) {
+      this.showActionToast?.('El DJ aún no ha compartido esta nota.');
+      return;
+    }
+    this.journalDraftNote = null;
+    Service.activeJournalNoteId = pin.journalNoteId;
+    Service.activeJournalNoteKind = 'revealed';
+    Service.toggleJournal(true);
+    this.renderJournal?.(Service.state);
+  },
+
   renderMapNotes(state) {
     const layer = this.els.mapNotesLayer;
     if (!layer) return;
@@ -37,31 +73,98 @@ export const CanvasPinsAndDoorsViewMethods = {
       (n) => n.sceneKey === sceneKey && (!n.gmOnly || state.role === 'gm')
     );
     const sig = `${sceneKey}|${state.role}|` + notes
-      .map((n) => `${n.id}:${n.x},${n.y},${n.gmOnly ? 1 : 0},${n.title || ''},${n.body || ''}`)
+      .map((n) => `${n.id}:${n.x},${n.y},${n.gmOnly ? 1 : 0},${n.journalNoteId || ''},${n.title || ''},${n.body || ''}`)
       .join(';');
     if (this._lastMapNotesSig === sig) return;
     this._lastMapNotesSig = sig;
+    const isGm = state.role === 'gm';
+    const esc = (s) =>
+      typeof this.escapeHtml === 'function'
+        ? this.escapeHtml(s)
+        : String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     layer.innerHTML = notes
-      .map(
-        (n) => `
+      .map((n) => {
+        const toneColor = n.gmOnly ? '#f59e0b' : 'var(--accent-primary)';
+        const markerHtml = n.journalNoteId
+          ? `<span class="shrink-0 flex items-center" style="color:${toneColor};">${renderUiLineIcon('file-text', 'w-3 h-3')}</span>`
+          : `<span class="w-2 h-2 rounded-full flex-shrink-0" style="background:${toneColor};"></span>`;
+        const cursorCls = isGm ? 'cursor-grab' : 'cursor-pointer';
+        return `
         <button
           type="button"
-          data-map-note="${n.id}"
-          class="portal-panel pointer-events-auto absolute -translate-x-1/2 -translate-y-full px-2 py-1 rounded-full flex items-center gap-1 text-[11px] font-semibold shadow-md hover:scale-105 transition-transform"
+          data-map-note="${esc(n.id)}"
+          class="portal-panel pointer-events-auto ${cursorCls} absolute -translate-x-1/2 -translate-y-full px-2 py-1 rounded-full flex items-center gap-1 text-[11px] font-semibold shadow-md hover:scale-105 transition-transform"
           style="left:${n.x}px; top:${n.y}px;"
-          title="${n.body || n.title}"
+          title="${esc(n.body || n.title)}"
         >
-          <span class="w-2 h-2 rounded-full flex-shrink-0" style="background:${n.gmOnly ? '#f59e0b' : 'var(--accent-primary)'};"></span>
-          <span class="max-w-[120px] truncate">${n.title}</span>
+          ${markerHtml}
+          <span class="max-w-[120px] truncate">${esc(n.title)}</span>
         </button>
-      `
-      )
+      `;
+      })
       .join('');
     layer.querySelectorAll('[data-map-note]').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
+      const noteId = btn.dataset.mapNote;
+      if (!isGm) {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const found = (Service.state.notes || []).find((n) => n.id === noteId);
+          if (found) this.handleMapNoteClick(found);
+        });
+        return;
+      }
+      btn.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
         e.stopPropagation();
-        const found = (Service.state.notes || []).find((n) => n.id === btn.dataset.mapNote);
-        if (found) this.openNoteModal(found);
+        const found = (Service.state.notes || []).find((n) => n.id === noteId);
+        if (found) this.openMapNoteContextMenu?.(e.clientX, e.clientY, found);
+      });
+      btn.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const found = (Service.state.notes || []).find((n) => n.id === noteId);
+        if (!found) return;
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const origX = Number(found.x) || 0;
+        const origY = Number(found.y) || 0;
+        let moved = false;
+        let curX = origX;
+        let curY = origY;
+        try {
+          btn.setPointerCapture(e.pointerId);
+        } catch (_) {}
+
+        const onMove = (ev) => {
+          const dx = ev.clientX - startX;
+          const dy = ev.clientY - startY;
+          if (!moved && Math.hypot(dx, dy) > 4) moved = true;
+          if (moved) {
+            const zoom = Math.max(0.1, Number(Service.state.camera?.zoom) || 1);
+            curX = Math.max(0, Math.min(2400, Math.round(origX + dx / zoom)));
+            curY = Math.max(0, Math.min(1600, Math.round(origY + dy / zoom)));
+            btn.style.left = `${curX}px`;
+            btn.style.top = `${curY}px`;
+          }
+        };
+        const onUp = (ev) => {
+          btn.removeEventListener('pointermove', onMove);
+          btn.removeEventListener('pointerup', onUp);
+          btn.removeEventListener('pointercancel', onUp);
+          try {
+            btn.releasePointerCapture(ev.pointerId);
+          } catch (_) {}
+          if (moved) {
+            Service.updateMapNote(noteId, { x: curX, y: curY });
+          } else {
+            const latest = (Service.state.notes || []).find((n) => n.id === noteId);
+            if (latest) this.handleMapNoteClick(latest);
+          }
+        };
+        btn.addEventListener('pointermove', onMove);
+        btn.addEventListener('pointerup', onUp);
+        btn.addEventListener('pointercancel', onUp);
       });
     });
   },

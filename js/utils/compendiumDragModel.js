@@ -7,7 +7,8 @@ const KIND_TO_TAB = {
   item: 'items',
   map: 'maps',
   prop: 'maps',
-  propPack: 'maps'
+  propPack: 'maps',
+  journal: 'journal'
 };
 
 export function parseDragSpec(rawSpec) {
@@ -57,6 +58,12 @@ export function resolveDropAction({
 } = {}) {
   const parsed = parseDragSpec(dragSpec);
   if (!parsed) return { action: 'cancel' };
+
+  if (parsed.kind === 'journal') {
+    return inStage && !inMobileGmScreenTab
+      ? { action: 'pin_journal_note', key: parsed.key }
+      : { action: 'cancel' };
+  }
 
   if (inMobileGmScreenTab) {
     return { action: 'pin_gm_screen', kind: parsed.kind, key: parsed.key };

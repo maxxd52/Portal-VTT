@@ -1,17 +1,14 @@
 # Project Status — RattleVTT
 - **Goal:** Client-side minimalist 2.5D hybrid VTT ("Shake the fate.") ready for Open Beta & Stage 2 universal system support (`https://portal-vtt.pages.dev`, `?v=20261227a1`).
 - **Completed:**
-  - **Sequence Variants (`choose` / `select` + `requires`) & Pruned Deltas (`806/806` tests + `npm run build` OK + browser verified + `/revision` Clean):**
-    - Replaced `itemModifiers` deltas with `sequenceVariantsModel.js` + `itemVariantsEditorView.js`, supporting `Al lanzar` (`choose`) and `En ficha` (`select`) modes, optional `campo >= N` / `__uses__ >= N` gating, and live switching (`selectTokenItemVariant`, `selectActiveSequenceVariant`).
-    - Made `Permanente / Usos / Cargas` always visible in `#customItemForm`, removing `#btnToggleItemUsageOpt` and `#selCustomItemConsumeRes` (sheet resource costs live in `Modificar` steps).
-  - **3-Level System Tag Taxonomy & Group A De-Hardcoding:**
-    - `Catálogo` in `systemOptionsView.js` organizes Level 1 (`itemTypesSchema`), Level 2 (`stepTagsSchema` via `setSystemStepTagsSchema`), and Level 3 (`tagsSchema`), with grouped `Tipo / Paso / Etiqueta` suggestions in unified Alert passives (`rollAlertsModel.js`) and Spanish step-tag labels (`formatStepTagLabel`).
-    - Removed hardcoded D&D phase injection (`_resolveStepPhase`), stat badge maps (`_resolveStatTargetLabel`), and fixed default roll formulas in `sequenceService.js`, `tokenSheetService.js`, `compendiumService.js`, and `blockSequenceEditorView.js`.
-  - **13th Age (ES) Cartridge (`tests/fixtures/local/13th-age/13th-age.portal`, gitignored, verified):** `121` actors, `446` items.
+  - **Journal Map Pins & Rich Text (Phases A & B, `820/820` tests + `npm run build` OK + browser verified + `/revision` fixes):**
+    - Phase A: Drag GM Journal notes onto canvas (`journal:<id>`) for `gmOnly` linked pins (`journalNoteId`), drag-to-reposition, click-to-open Diario, GM context menu, title sync, cascade delete, and zero-leak `filterVisibleMapNotes`.
+    - Phase B: Pure XSS-safe `journalMarkdownModel.js` + shared `journalRichTextView.js` across Read, Share Preview, and Presentation views (headings, read-aloud `>` callouts, lists, tables, clickable `[[...]]` rolls, operative `@[...]` mentions with GM-only draggable actor/item chips, and editor format bar).
+  - **Sequence Variants (`choose` / `select` + `requires`) & 3-Level System Tag Taxonomy:** `sequenceVariantsModel.js` + `itemVariantsEditorView.js`, grouped `Tipo / Paso / Etiqueta` alerts, and `121` actors / `446` items in 13th Age (ES) cartridge.
 - **Closed Decisions:**
   - **Assistive Tabletop vs. Sheet Automation:** Sheets compute derived stats/passives; tabletop uses 3 linear primitives (`targets` / `roll` / `modify`), Sequence Variants, and tag-matched 1-click Alert passives.
   - **2-Tier Product Model (`docs/PRODUCT_TIERS.md`):** Free = full tabletop, dynamic lighting, System Editor, UVTT & data-only TURN; Pro (`$20/yr` founder · `$25/yr` standard) = permanent audiovisual upgrade + 1 yr Cloud (R2 + Voice).
 - **Open Risks / Gotchas:**
-  - Public `0.peerjs.com` broker; `workers/vtt-turn/worker.js` needs manual deploy in Cloudflare Dashboard (`vtt-turn`); never set `display: none` on `#dice3dOverlay:not(.is-open)`; keep `itemCreatorView.js <= 660` lines (currently `356`).
+  - Public `0.peerjs.com` broker; `workers/vtt-turn/worker.js` needs manual deploy in Cloudflare Dashboard (`vtt-turn`); never set `display: none` on `#dice3dOverlay:not(.is-open)`; keep `itemCreatorView.js <= 660` lines.
 - **Next Step:**
-  - Verify live deployment on `https://portal-vtt.pages.dev`, or continue with starter System Packages (d20/d100/2d6/Pool) and Cloud Sync (R2) / Pro UI gates.
+  - Verify live deployment on `https://portal-vtt.pages.dev`, or continue with Journal hierarchical subfolders / starter System Packages / Cloud Sync (R2).

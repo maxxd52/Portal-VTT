@@ -4,6 +4,12 @@
 
 import { Selector } from '../core/selector.js?v=20261227a1';
 import { Service } from '../core/service.js?v=20261227a1';
+import {
+  applyJournalFormatSnippet,
+  bindJournalRichTextActions,
+  buildJournalFormatBarHtml,
+  renderJournalBlockBodyHtml
+} from './journalRichTextView.js?v=20261227a1';
 
 const ICON_EYE_SVG = '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/></svg>';
 const ICON_EDIT_SVG = '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
@@ -52,7 +58,7 @@ function buildImageGalleryHtml(esc, currentMediaId) {
     .join('')}</div>`;
 }
 
-function buildReadBlockHtml(esc, blk, isGm) {
+function buildReadBlockHtml(esc, blk, isGm, state) {
   const vis = blk.visibility || 'private';
   const allowedCount = Array.isArray(blk.allowedSeatKeys) ? blk.allowedSeatKeys.length : 0;
   const visText =
@@ -61,13 +67,14 @@ function buildReadBlockHtml(esc, blk, isGm) {
     ? `<span class="px-1.5 py-0.2 rounded-full text-[9px] font-semibold shrink-0 ${vis === 'private' ? 'portal-panel opacity-65' : 'portal-btn-accent'}">${visText}</span>`
     : '';
   const showHeader = Boolean(blk.heading || isGm);
+  const bodyHtml = renderJournalBlockBodyHtml(blk.body, { state, interactive: true });
   return `<div class="portal-subpanel rounded-xl px-2.5 py-2 flex flex-col gap-1">
     ${
       showHeader
         ? `<div class="flex items-center justify-between gap-2">${blk.heading ? `<span class="text-[11.5px] font-semibold leading-snug truncate">${esc(blk.heading)}</span>` : '<span class="text-[10px] opacity-45">Bloque</span>'}${gmPill}</div>`
         : ''
     }
-    <p class="text-[11.5px] leading-relaxed opacity-90 whitespace-pre-wrap break-words">${blk.body ? esc(blk.body) : '<span class="opacity-45 italic">Sin contenido</span>'}</p>
+    <div class="text-[11.5px] leading-relaxed break-words">${bodyHtml}</div>
   </div>`;
 }
 
@@ -79,7 +86,8 @@ function buildEditBlockHtml(esc, blk, idx) {
       <button type="button" data-jblk-move="${esc(blk.id)}" data-dir="1" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-lg text-[10px]" title="Bajar">↓</button>
       <button type="button" data-jblk-del="${esc(blk.id)}" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-lg text-rose-400 text-[10px]" title="Eliminar bloque">✕</button>
     </div>
-    <textarea rows="3" data-jblk-body="${esc(blk.id)}" data-journal-keep-focus="1" placeholder="Texto del bloque..." class="portal-input px-2 py-1.5 text-[11px] resize-y min-h-[56px]">${esc(blk.body)}</textarea>
+    ${buildJournalFormatBarHtml(blk.id, esc)}
+    <textarea rows="3" data-jblk-body="${esc(blk.id)}" data-journal-keep-focus="1" placeholder="Texto del bloque (**negrita**, > cita, | tabla |, [[1d20]], @[Nota:Nombre])..." class="portal-input px-2 py-1.5 text-[11px] resize-y min-h-[56px]">${esc(blk.body)}</textarea>
   </div>`;
 }
 
@@ -110,7 +118,7 @@ function buildRevealedNoteHtml(ctx, esc, activeNote, headerHtml) {
                 <button type="button" data-annot-del="${esc(ab.id)}" data-annot-gm="${esc(activeNote.id)}" class="portal-btn portal-subpanel w-6 h-6 p-0 rounded-full text-rose-400 text-[10px]" title="Eliminar apunte">✕</button>
               </div>
             </div>
-            <p class="text-[11px] leading-relaxed opacity-90 whitespace-pre-wrap break-words">${ab.body ? esc(ab.body) : '<span class="opacity-45 italic">Sin contenido</span>'}</p>
+            <div class="text-[11px] leading-relaxed break-words">${renderJournalBlockBodyHtml(ab.body, { state: Service.state, interactive: true })}</div>
           </div>`;
         })
         .join('')
@@ -124,7 +132,7 @@ function buildRevealedNoteHtml(ctx, esc, activeNote, headerHtml) {
       <div class="flex flex-col gap-1.5 pt-1">
         ${(activeNote.blocks || [])
           .map(
-            (b) => `<div class="portal-panel rounded-xl p-2.5 flex flex-col gap-1">${b.heading ? `<span class="font-semibold text-[11px]">${esc(b.heading)}</span>` : ''}<p class="text-[11px] leading-relaxed opacity-90 whitespace-pre-wrap break-words">${esc(b.body)}</p></div>`
+            (b) => `<div class="portal-panel rounded-xl p-2.5 flex flex-col gap-1">${b.heading ? `<span class="font-semibold text-[11px]">${esc(b.heading)}</span>` : ''}<div class="text-[11px] leading-relaxed break-words">${renderJournalBlockBodyHtml(b.body, { state: Service.state, interactive: true })}</div></div>`
           )
           .join('')}
       </div>
@@ -155,7 +163,7 @@ function buildDetailHtml(ctx, esc, scopeData, activeNote) {
 
   if (!isDraft) {
     const blocksReadHtml = (activeNote.blocks || []).length
-      ? (activeNote.blocks || []).map((blk) => buildReadBlockHtml(esc, blk, isGm)).join('')
+      ? (activeNote.blocks || []).map((blk) => buildReadBlockHtml(esc, blk, isGm, Service.state)).join('')
       : '<div class="text-[11px] opacity-55 text-center py-4">Nota vacía. Pulsa <b>Editar</b> para escribir.</div>';
 
     const readHeaderHtml = `<div class="flex items-center justify-between gap-1.5 pb-1.5 border-b shrink-0" style="border-color: var(--hairline);">
@@ -511,7 +519,11 @@ export const JournalViewMethods = {
                 : scope.isGm && isShared
                   ? '<span class="px-1.5 py-0.2 rounded-full text-[9px] font-semibold portal-subpanel shrink-0">Compartida</span>'
                   : '';
-            return `<button type="button" data-journal-open-note="${esc(n.id)}" data-journal-open-kind="${esc(n._kind)}" class="portal-subpanel portal-comp-card rounded-xl p-1.5 pl-2 pr-2.5 flex items-center justify-between gap-2 text-left cursor-pointer w-full">
+            const dragAttrs =
+              scope.isGm && n._kind === 'gm'
+                ? `draggable="true" data-drag-spec="journal:${esc(n.id)}" title="Clic para abrir · Arrastrar al mapa para fijar pin"`
+                : '';
+            return `<div role="button" tabindex="0" data-journal-open-note="${esc(n.id)}" data-journal-open-kind="${esc(n._kind)}" ${dragAttrs} class="portal-subpanel portal-comp-card rounded-xl p-1.5 pl-2 pr-2.5 flex items-center justify-between gap-2 text-left ${scope.isGm && n._kind === 'gm' ? 'cursor-grab' : 'cursor-pointer'} w-full">
               <div class="flex items-center gap-2.5 min-w-0 flex-1">
                 ${imgUrl ? `<img src="${esc(imgUrl)}" alt="" class="w-9 h-9 rounded-lg object-contain bg-black/30 shrink-0" />` : '<div class="w-9 h-9 rounded-lg bg-black/25 flex items-center justify-center text-xs opacity-60 shrink-0">📖</div>'}
                 <div class="min-w-0 flex-1">
@@ -520,7 +532,7 @@ export const JournalViewMethods = {
                 </div>
               </div>
               <span class="text-xs opacity-45 shrink-0">›</span>
-            </button>`;
+            </div>`;
           })
           .join('')
       : '<div class="text-[11px] opacity-55 text-center py-6">Sin notas en esta vista. Crea una con el botón <b>+</b>.</div>';
@@ -583,13 +595,22 @@ export const JournalViewMethods = {
     });
 
     content.querySelectorAll('[data-journal-open-note]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      const openNote = () => {
         this.journalDraftNote = null;
         Service.activeJournalNoteId = btn.dataset.journalOpenNote;
         Service.activeJournalNoteKind = btn.dataset.journalOpenKind || '';
         this.journalImagePickerOpen = false;
         this.renderJournal(Service.state);
-      });
+      };
+      btn.addEventListener('click', openNote);
+      if (btn.tagName !== 'BUTTON') {
+        btn.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openNote();
+          }
+        });
+      }
     });
 
     content.querySelector('[data-journal-back]')?.addEventListener('click', () => {
@@ -705,6 +726,13 @@ export const JournalViewMethods = {
           if (blk) blk.heading = inp.value;
         });
       });
+      content.querySelectorAll('[data-jfmt-action]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const blkId = btn.dataset.jfmtBlk;
+          const ta = content.querySelector(`[data-jblk-body="${blkId}"]`);
+          applyJournalFormatSnippet(ta, btn.dataset.jfmtAction);
+        });
+      });
       content.querySelectorAll('[data-jblk-body]').forEach((inp) => {
         inp.addEventListener('input', () => {
           const blk = draft.blocks.find((b) => b.id === inp.dataset.jblkBody);
@@ -735,6 +763,8 @@ export const JournalViewMethods = {
 
     const noteId = Service.activeJournalNoteId;
     if (!noteId) return;
+
+    bindJournalRichTextActions(this, content);
 
     const commitInline = (fn) => {
       this._suppressJournalRender = true;

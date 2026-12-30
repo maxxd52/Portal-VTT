@@ -17,7 +17,14 @@ import { Service } from '../core/service.js?v=20261227a1';
 
 export const BoardInputViewMethods = {
   async executeCompendiumDrop(dragSpec, { clientX = 0, clientY = 0, target = null } = {}) {
-    if (!dragSpec || (!dragSpec.startsWith('actor:') && !dragSpec.startsWith('map:') && !dragSpec.startsWith('item:') && !dragSpec.startsWith('prop:'))) {
+    if (
+      !dragSpec ||
+      (!dragSpec.startsWith('actor:') &&
+        !dragSpec.startsWith('map:') &&
+        !dragSpec.startsWith('item:') &&
+        !dragSpec.startsWith('prop:') &&
+        !dragSpec.startsWith('journal:'))
+    ) {
       return { action: 'cancel' };
     }
     const inTokenDrawer = Boolean(target?.closest?.('#tokenDrawer'));
@@ -97,6 +104,11 @@ export const BoardInputViewMethods = {
         const res = Service.equipItemToToken(targetId, itemTpl);
         if (res) this.showActionToast(`${itemTpl.name} añadido a ${destObj?.label || res.token.name}.`);
       }
+    } else if (resolved.action === 'pin_journal_note') {
+      if (Service.state.role !== 'gm') return { action: 'cancel' };
+      const worldPt = Selector.screenToWorld(Service.state, clientX, clientY);
+      const pin = Service.addJournalMapPin(resolved.key, worldPt.x, worldPt.y);
+      if (pin) this.showActionToast(`Pin "${pin.title}" colocado en el mapa (solo DJ).`);
     } else if (resolved.action === 'pin_gm_screen') {
       const pool =
         resolved.kind === 'actor'
@@ -314,7 +326,13 @@ export const BoardInputViewMethods = {
       const dragSpec = e.dataTransfer
         ? (e.dataTransfer.getData('application/x-portal-drag') || e.dataTransfer.getData('text/plain') || '')
         : '';
-      if (dragSpec.startsWith('actor:') || dragSpec.startsWith('map:') || dragSpec.startsWith('item:') || dragSpec.startsWith('prop:')) {
+      if (
+        dragSpec.startsWith('actor:') ||
+        dragSpec.startsWith('map:') ||
+        dragSpec.startsWith('item:') ||
+        dragSpec.startsWith('prop:') ||
+        dragSpec.startsWith('journal:')
+      ) {
         await this.executeCompendiumDrop(dragSpec, {
           clientX: e.clientX,
           clientY: e.clientY,

@@ -209,7 +209,14 @@ export const JournalServiceMethods = {
     if (!note) return null;
     if (patch.title !== undefined) {
       const t = String(patch.title || '').trim();
-      if (t) note.title = t;
+      if (t) {
+        note.title = t;
+        if (this.state.role === 'gm' && Array.isArray(this.state.notes)) {
+          for (const pin of this.state.notes) {
+            if (pin && pin.journalNoteId === note.id) pin.title = t;
+          }
+        }
+      }
     }
     if (patch.folder !== undefined) {
       const f = String(patch.folder || '').trim();
@@ -316,6 +323,9 @@ export const JournalServiceMethods = {
       const target = j.gmNotes.find((n) => n.id === noteId);
       if (!target) return false;
       j.gmNotes = j.gmNotes.filter((n) => n.id !== noteId);
+      if (Array.isArray(this.state.notes)) {
+        this.state.notes = this.state.notes.filter((pin) => !pin || pin.journalNoteId !== noteId);
+      }
       if (target.revealedTo?.all || target.revealedTo?.seatKeys?.length) {
         this.syncRevealsForNote({ ...target, blocks: [] });
       }

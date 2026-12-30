@@ -3,6 +3,7 @@
    ========================================================================== */
 
 import { Service } from '../core/service.js?v=20261227a1';
+import { bindJournalRichTextActions, renderJournalBlockBodyHtml } from './journalRichTextView.js?v=20261227a1';
 
 export const JournalPresentationViewMethods = {
   bindJournalPresentationEvents() {
@@ -46,7 +47,7 @@ export const JournalPresentationViewMethods = {
               ${b.heading ? `<h4 class="font-semibold text-xs tracking-tight">${esc(b.heading)}</h4>` : '<span class="text-[10px] opacity-55">Sección</span>'}
               ${isHi ? '<span class="px-2 py-0.5 rounded-full text-[9.5px] font-semibold portal-btn-accent">Nuevo fragmento</span>' : ''}
             </div>
-            <p class="text-xs leading-relaxed opacity-90 whitespace-pre-wrap break-words">${esc(b.body || '')}</p>
+            <div class="text-xs leading-relaxed break-words">${renderJournalBlockBodyHtml(b.body, { state: Service.state, interactive: true })}</div>
           </article>`;
       })
       .join('');
@@ -86,6 +87,7 @@ export const JournalPresentationViewMethods = {
         note.blocks,
         pres.highlightBlockId || ''
       );
+      bindJournalRichTextActions(this, this.els.journalPresBlocks);
     }
   }
 };
