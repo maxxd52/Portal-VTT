@@ -7,6 +7,19 @@ export const SYSTEM_PACKAGE_FORMAT = 'rattle-system';
 export const SYSTEM_PACKAGE_SCHEMA_VERSION = 1;
 export const SYSTEM_PACKAGE_TYPES = ['system', 'pack'];
 
+import { isDescendantFolder, normalizeFolderPath } from './compendiumFolderTree.js?v=20261227a1';
+import { normalizeJournalBlock } from './journalBlockModel.js?v=20261227a1';
+
+const FORBIDDEN_MEDIA_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function isSafeJournalMediaUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return false;
+  if (/^https?:\/\//i.test(s)) return true;
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(s)) return true;
+  return false;
+}
+
 function cloneJson(val) {
   return val === undefined ? undefined : JSON.parse(JSON.stringify(val));
 }
@@ -58,6 +71,56 @@ export function buildSystemPackage(state = {}, opts = {}) {
     ? state.customItems.filter(Boolean).map((i) => cloneJson(i))
     : [];
 
+  const includeJournal = Boolean(opts.includeJournal);
+  const journalFolderPrefix = normalizeFolderPath(opts.journalFolderPrefix || '');
+  let journalPayload;
+  if (includeJournal) {
+    const rawNotes = Array.isArray(state?.journal?.gmNotes) ? state.journal.gmNotes : [];
+    const notes = rawNotes
+      .filter((n) => n && typeof n === 'object' && (!journalFolderPrefix || isDescendantFolder(n.folder, journalFolderPrefix)))
+      .map((n) => ({
+        id: String(n.id || ''),
+        title: String(n.title || 'Nota').trim() || 'Nota',
+        folder: normalizeFolderPath(n.folder),
+        mediaId: String(n.mediaId || '').trim(),
+        imageUrl: String(n.imageUrl || '').trim(),
+        revealMedia: n.revealMedia !== false,
+        blocks: (Array.isArray(n.blocks) ? n.blocks : []).map((b) => ({
+          ...normalizeJournalBlock(b, { includeVisibility: true }),
+          visibility: 'private',
+          allowedSeatKeys: []
+        })),
+        revealedTo: { all: false, seatKeys: [] },
+        createdAt: Number(n.createdAt) || 0,
+        updatedAt: Number(n.updatedAt) || 0
+      }));
+
+    const folderSet = new Set();
+    for (const f of Array.isArray(state?.journal?.gmFolders) ? state.journal.gmFolders : []) {
+      const nf = normalizeFolderPath(f);
+      if (nf && (!journalFolderPrefix || isDescendantFolder(nf, journalFolderPrefix))) {
+        folderSet.add(nf);
+      }
+    }
+    for (const n of notes) {
+      if (n.folder) folderSet.add(n.folder);
+    }
+
+    const mediaAssets = {};
+    const stateAssets = state?.mediaAssets && typeof state.mediaAssets === 'object' ? state.mediaAssets : {};
+    for (const n of notes) {
+      if (n.mediaId && stateAssets[n.mediaId] && typeof stateAssets[n.mediaId] === 'object') {
+        mediaAssets[n.mediaId] = cloneJson(stateAssets[n.mediaId]);
+      }
+    }
+
+    journalPayload = {
+      folders: Array.from(folderSet),
+      notes,
+      mediaAssets
+    };
+  }
+
   return {
     format: SYSTEM_PACKAGE_FORMAT,
     schemaVersion: SYSTEM_PACKAGE_SCHEMA_VERSION,
@@ -77,7 +140,8 @@ export function buildSystemPackage(state = {}, opts = {}) {
     compendium: {
       actors,
       items
-    }
+    },
+    ...(includeJournal ? { journal: journalPayload } : {})
   };
 }
 
@@ -136,8 +200,48 @@ export function parseSystemPackage(raw) {
   const items = Array.isArray(obj.compendium?.items)
     ? obj.compendium.items.filter((i) => i && typeof i === 'object').map((i) => cloneJson(i))
     : [];
-  if (packageType === 'pack' && actors.length + items.length === 0) {
-    return { ok: false, error: 'El paquete de complementos no contiene actores ni ítems.' };
+
+  const rawJournal = obj.journal && typeof obj.journal === 'object' && !Array.isArray(obj.journal) ? obj.journal : {};
+  const journalFolders = Array.isArray(rawJournal.folders)
+    ? Array.from(new Set(rawJournal.folders.map((f) => normalizeFolderPath(f)).filter(Boolean)))
+    : [];
+  const journalNotes = Array.isArray(rawJournal.notes)
+    ? rawJournal.notes
+        .filter((n) => n && typeof n === 'object')
+        .map((n) => ({
+          id: String(n.id || '').trim(),
+          title: String(n.title || 'Nota').trim() || 'Nota',
+          folder: normalizeFolderPath(n.folder),
+          mediaId: String(n.mediaId || '').trim(),
+          imageUrl: isSafeJournalMediaUrl(n.imageUrl) ? String(n.imageUrl).trim() : '',
+          revealMedia: n.revealMedia !== false,
+          blocks: (Array.isArray(n.blocks) ? n.blocks : []).map((b) => ({
+            ...normalizeJournalBlock(b, { includeVisibility: true }),
+            visibility: 'private',
+            allowedSeatKeys: []
+          })),
+          revealedTo: { all: false, seatKeys: [] },
+          createdAt: Number(n.createdAt) || 0,
+          updatedAt: Number(n.updatedAt) || 0
+        }))
+    : [];
+  const journalMediaAssets = {};
+  if (rawJournal.mediaAssets && typeof rawJournal.mediaAssets === 'object') {
+    for (const [k, asset] of Object.entries(rawJournal.mediaAssets)) {
+      if (
+        k &&
+        !FORBIDDEN_MEDIA_KEYS.has(k) &&
+        asset &&
+        typeof asset === 'object' &&
+        isSafeJournalMediaUrl(asset.url)
+      ) {
+        journalMediaAssets[k] = cloneJson(asset);
+      }
+    }
+  }
+
+  if (packageType === 'pack' && actors.length + items.length + journalNotes.length === 0) {
+    return { ok: false, error: 'El paquete de complementos no contiene actores, ítems ni notas.' };
   }
 
   return {
@@ -160,7 +264,12 @@ export function parseSystemPackage(raw) {
       gmScreen: packageType === 'pack'
         ? null
         : (obj.gmScreen && typeof obj.gmScreen === 'object' ? cloneJson(obj.gmScreen) : null),
-      compendium: { actors, items }
+      compendium: { actors, items },
+      journal: {
+        folders: journalFolders,
+        notes: journalNotes,
+        mediaAssets: journalMediaAssets
+      }
     }
   };
 }

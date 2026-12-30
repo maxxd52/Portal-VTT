@@ -3,6 +3,12 @@
    ========================================================================== */
 
 import { Selector } from '../core/selector.js?v=20261227a1';
+import {
+  isDescendantFolder,
+  normalizeFolderPath,
+  remapFolderPrefix
+} from '../utils/compendiumFolderTree.js?v=20261227a1';
+import { normalizeJournalBlock } from '../utils/journalBlockModel.js?v=20261227a1';
 import { collectPlayerAuthorizedMedia } from '../utils/worldRedaction.js?v=20261227a1';
 import { RealtimeBridge } from './realtimeBridge.js?v=20261227a1';
 
@@ -68,7 +74,7 @@ export const JournalServiceMethods = {
   },
 
   createJournalFolder(name) {
-    const clean = String(name || '').trim();
+    const clean = normalizeFolderPath(name);
     if (!clean) return false;
     const j = this.ensureJournalState();
     if (this.state.role === 'gm') {
@@ -85,14 +91,19 @@ export const JournalServiceMethods = {
     return true;
   },
 
-  deleteJournalFolder(name) {
-    const clean = String(name || '').trim();
-    if (!clean) return false;
+  renameJournalFolder(oldName, newName) {
+    const prev = normalizeFolderPath(oldName);
+    const next = normalizeFolderPath(newName);
+    if (!prev || !next || prev === next) return false;
     const j = this.ensureJournalState();
     if (this.state.role === 'gm') {
-      j.gmFolders = j.gmFolders.filter((f) => f !== clean);
+      const remapped = j.gmFolders.map((f) => remapFolderPrefix(f, prev, next)).filter(Boolean);
+      if (!remapped.includes(next)) remapped.push(next);
+      j.gmFolders = Array.from(new Set(remapped));
       j.gmNotes.forEach((n) => {
-        if (n && n.folder === clean) n.folder = '';
+        if (n && isDescendantFolder(n.folder, prev)) {
+          n.folder = remapFolderPrefix(n.folder, prev, next);
+        }
       });
       this.notify();
       return true;
@@ -100,13 +111,96 @@ export const JournalServiceMethods = {
     const seatKey = this.getSelfSeatKey();
     const pj = this.ensurePlayerJournal(seatKey);
     if (!pj) return false;
-    pj.folders = pj.folders.filter((f) => f !== clean);
+    const remapped = pj.folders.map((f) => remapFolderPrefix(f, prev, next)).filter(Boolean);
+    if (!remapped.includes(next)) remapped.push(next);
+    pj.folders = Array.from(new Set(remapped));
     pj.notes.forEach((n) => {
-      if (n && n.folder === clean) n.folder = '';
+      if (n && isDescendantFolder(n.folder, prev)) {
+        n.folder = remapFolderPrefix(n.folder, prev, next);
+      }
     });
     Object.values(pj.revealedAnnotations || {}).forEach((ann) => {
-      if (ann && ann.folder === clean) ann.folder = '';
+      if (ann && isDescendantFolder(ann.folder, prev)) {
+        ann.folder = remapFolderPrefix(ann.folder, prev, next);
+      }
     });
+    this.syncPlayerJournalToHost();
+    this.notify({ skipPeerSync: true });
+    return true;
+  },
+
+  deleteJournalFolder(name) {
+    const clean = normalizeFolderPath(name);
+    if (!clean) return false;
+    const slashIdx = clean.lastIndexOf('/');
+    const parent = slashIdx > 0 ? clean.slice(0, slashIdx) : '';
+    const j = this.ensureJournalState();
+    if (this.state.role === 'gm') {
+      j.gmFolders = j.gmFolders.filter((f) => !isDescendantFolder(f, clean));
+      if (parent && !j.gmFolders.includes(parent)) j.gmFolders.push(parent);
+      j.gmNotes.forEach((n) => {
+        if (n && isDescendantFolder(n.folder, clean)) n.folder = parent;
+      });
+      this.notify();
+      return true;
+    }
+    const seatKey = this.getSelfSeatKey();
+    const pj = this.ensurePlayerJournal(seatKey);
+    if (!pj) return false;
+    pj.folders = pj.folders.filter((f) => !isDescendantFolder(f, clean));
+    if (parent && !pj.folders.includes(parent)) pj.folders.push(parent);
+    pj.notes.forEach((n) => {
+      if (n && isDescendantFolder(n.folder, clean)) n.folder = parent;
+    });
+    Object.values(pj.revealedAnnotations || {}).forEach((ann) => {
+      if (ann && isDescendantFolder(ann.folder, clean)) ann.folder = parent;
+    });
+    this.syncPlayerJournalToHost();
+    this.notify({ skipPeerSync: true });
+    return true;
+  },
+
+  moveJournalNoteToFolder(noteId, targetFolder = '', kind = '') {
+    const cleanId = String(noteId || '').trim();
+    if (!cleanId) return false;
+    const cleanFolder = normalizeFolderPath(targetFolder);
+    const j = this.ensureJournalState();
+
+    if (this.state.role === 'gm') {
+      const note = (j.gmNotes || []).find((n) => n && n.id === cleanId);
+      if (!note) return false;
+      if (normalizeFolderPath(note.folder) === cleanFolder) return false;
+      note.folder = cleanFolder;
+      if (cleanFolder && !j.gmFolders.includes(cleanFolder)) j.gmFolders.push(cleanFolder);
+      note.updatedAt = Date.now();
+      this.notify();
+      return true;
+    }
+
+    const seatKey = this.getSelfSeatKey();
+    const pj = this.ensurePlayerJournal(seatKey);
+    if (!pj) return false;
+    if (kind === 'revealed') {
+      const ann = pj.revealedAnnotations?.[cleanId];
+      const reveals =
+        this.state.isHostGm && Array.isArray(j.gmNotes) && j.gmNotes.length > 0
+          ? Selector.extractJournalForSeat(this.state, seatKey).receivedReveals
+          : (j.receivedReveals || []);
+      const rev = reveals.find((r) => r && r.id === cleanId);
+      const effectiveFolder = normalizeFolderPath(
+        ann?.folder !== undefined && ann.folder !== '' ? ann.folder : (rev?.gmFolder || '')
+      );
+      if (effectiveFolder === cleanFolder) return false;
+      this.setRevealedNotePlayerFolder?.(cleanId, cleanFolder);
+      if (cleanFolder && !pj.folders.includes(cleanFolder)) pj.folders.push(cleanFolder);
+      return true;
+    }
+    const pNote = (pj.notes || []).find((n) => n && n.id === cleanId);
+    if (!pNote) return false;
+    if (normalizeFolderPath(pNote.folder) === cleanFolder) return false;
+    pNote.folder = cleanFolder;
+    if (cleanFolder && !pj.folders.includes(cleanFolder)) pj.folders.push(cleanFolder);
+    pNote.updatedAt = Date.now();
     this.syncPlayerJournalToHost();
     this.notify({ skipPeerSync: true });
     return true;
@@ -130,7 +224,7 @@ export const JournalServiceMethods = {
   createJournalNote({ title = 'Nueva nota', folder = '', mediaId = '', imageUrl = '', blocks = null, sourceTokenId = '' } = {}) {
     const j = this.ensureJournalState();
     const cleanTitle = String(title || 'Nueva nota').trim() || 'Nueva nota';
-    const cleanFolder = String(folder || '').trim();
+    const cleanFolder = normalizeFolderPath(folder);
     const now = Date.now();
 
     if (this.state.role === 'gm') {
@@ -139,14 +233,8 @@ export const JournalServiceMethods = {
         resolvedMediaId = this.registerMediaAsset(imageUrl, { label: cleanTitle, kind: 'journal' });
       }
       const normBlocks = Array.isArray(blocks) && blocks.length > 0
-        ? blocks.map((b) => ({
-            id: String(b?.id || makeJId('jb')),
-            heading: String(b?.heading || '').trim(),
-            body: String(b?.body || ''),
-            visibility: ['private', 'all', 'players'].includes(b?.visibility) ? b.visibility : 'private',
-            allowedSeatKeys: Array.isArray(b?.allowedSeatKeys) ? b.allowedSeatKeys.filter(Boolean) : []
-          }))
-        : [{ id: makeJId('jb'), heading: '', body: '', visibility: 'private', allowedSeatKeys: [] }];
+        ? blocks.map((b) => normalizeJournalBlock(b, { idFactory: makeJId, includeVisibility: true }))
+        : [normalizeJournalBlock({}, { idFactory: makeJId, includeVisibility: true })];
 
       const note = {
         id: makeJId('jn'),
@@ -171,12 +259,8 @@ export const JournalServiceMethods = {
     if (!mediaCheck.ok) return null;
 
     const normBlocks = Array.isArray(blocks) && blocks.length > 0
-      ? blocks.map((b) => ({
-          id: String(b?.id || makeJId('jb')),
-          heading: String(b?.heading || '').trim(),
-          body: String(b?.body || '')
-        }))
-      : [{ id: makeJId('jb'), heading: '', body: '' }];
+      ? blocks.map((b) => normalizeJournalBlock(b, { idFactory: makeJId, includeVisibility: false }))
+      : [normalizeJournalBlock({}, { idFactory: makeJId, includeVisibility: false })];
 
     const note = {
       id: makeJId('pn'),
@@ -219,7 +303,7 @@ export const JournalServiceMethods = {
       }
     }
     if (patch.folder !== undefined) {
-      const f = String(patch.folder || '').trim();
+      const f = normalizeFolderPath(patch.folder);
       note.folder = f;
       if (f) {
         if (this.state.role === 'gm') {
@@ -256,26 +340,20 @@ export const JournalServiceMethods = {
         note.blocks = rawBlocks.map((b) => {
           const id = String(b?.id || makeJId('jb'));
           const prev = prevById.get(id);
-          const vis = ['private', 'all', 'players'].includes(b?.visibility)
-            ? b.visibility
-            : (prev?.visibility || 'private');
-          const allowed = Array.isArray(b?.allowedSeatKeys)
-            ? b.allowedSeatKeys.filter(Boolean)
-            : (Array.isArray(prev?.allowedSeatKeys) ? prev.allowedSeatKeys.filter(Boolean) : []);
-          return {
-            id,
-            heading: String(b?.heading || '').trim(),
-            body: String(b?.body || ''),
-            visibility: vis,
-            allowedSeatKeys: allowed
-          };
+          return normalizeJournalBlock(
+            { ...b, id },
+            {
+              idFactory: makeJId,
+              includeVisibility: true,
+              fallbackVisibility: prev?.visibility || 'private',
+              fallbackAllowedSeatKeys: prev?.allowedSeatKeys || []
+            }
+          );
         });
       } else {
-        note.blocks = rawBlocks.map((b) => ({
-          id: String(b?.id || makeJId('jb')),
-          heading: String(b?.heading || '').trim(),
-          body: String(b?.body || '')
-        }));
+        note.blocks = rawBlocks.map((b) =>
+          normalizeJournalBlock(b, { idFactory: makeJId, includeVisibility: false })
+        );
       }
     }
     note.updatedAt = Date.now();

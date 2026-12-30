@@ -3,6 +3,7 @@
    ========================================================================== */
 
 import { Selector } from '../core/selector.js?v=20261227a1';
+import { normalizeJournalBlock, sanitizeJournalBlockForSeat } from '../utils/journalBlockModel.js?v=20261227a1';
 import {
   canSeatSeeJournalBlock,
   collectPlayerAuthorizedMedia,
@@ -22,20 +23,17 @@ export const JournalRevealServiceMethods = {
     if (!isRevealed) return null;
     const visibleBlocks = (Array.isArray(gmNote.blocks) ? gmNote.blocks : [])
       .filter((b) => canSeatSeeJournalBlock(b, seatKey))
-      .map((b) => ({
-        id: String(b.id || ''),
-        heading: String(b.heading || ''),
-        body: String(b.body || '')
-      }));
-    if (!visibleBlocks.length) return null;
+      .map((b) => sanitizeJournalBlockForSeat(b));
     const allowMedia = gmNote.revealMedia !== false;
     const mediaId = allowMedia ? String(gmNote.mediaId || '') : '';
+    const imageUrl = allowMedia ? this.resolveMediaUrl(mediaId, gmNote.imageUrl || '') : '';
+    if (!visibleBlocks.length && !mediaId && !imageUrl) return null;
     return {
       id: String(gmNote.id || ''),
       title: String(gmNote.title || 'Nota'),
       gmFolder: String(gmNote.folder || ''),
       mediaId,
-      imageUrl: allowMedia ? this.resolveMediaUrl(mediaId, gmNote.imageUrl || '') : '',
+      imageUrl,
       blocks: visibleBlocks,
       updatedAt: Number(gmNote.updatedAt) || Date.now()
     };
@@ -72,15 +70,17 @@ export const JournalRevealServiceMethods = {
       return { ok: false, reason: 'no_targets' };
     }
 
-    if (includeImage !== undefined) {
-      note.revealMedia = Boolean(includeImage);
-    }
+    const allowMedia = includeImage !== undefined ? Boolean(includeImage) : note.revealMedia !== false;
+    const hasMedia = Boolean(allowMedia && (note.mediaId || note.imageUrl));
 
     if (Array.isArray(blockIds)) {
       const selectedIds = new Set(blockIds.map((id) => String(id || '')).filter(Boolean));
       const matchingBlocks = (note.blocks || []).filter((b) => selectedIds.has(b.id));
-      if (matchingBlocks.length === 0) {
+      if (matchingBlocks.length === 0 && !hasMedia) {
         return { ok: false, reason: 'no_visible_blocks' };
+      }
+      if (includeImage !== undefined) {
+        note.revealMedia = allowMedia;
       }
       const targetSeatSet = new Set(targetSeats);
       for (const blk of note.blocks || []) {
@@ -111,6 +111,9 @@ export const JournalRevealServiceMethods = {
     } else if (blockId) {
       const blk = (note.blocks || []).find((b) => b.id === blockId);
       if (!blk) return { ok: false, reason: 'block_not_found' };
+      if (includeImage !== undefined) {
+        note.revealMedia = allowMedia;
+      }
       if (targetMode === 'all') {
         blk.visibility = 'all';
       } else if (blk.visibility !== 'all') {
@@ -122,8 +125,11 @@ export const JournalRevealServiceMethods = {
       const hasVisible = targetSeats.length > 0
         ? targetSeats.some((s) => (note.blocks || []).some((b) => canSeatSeeJournalBlock(b, s)))
         : (note.blocks || []).some((b) => b.visibility === 'all');
-      if (!hasVisible) {
+      if (!hasVisible && !hasMedia) {
         return { ok: false, reason: 'no_visible_blocks' };
+      }
+      if (includeImage !== undefined) {
+        note.revealMedia = allowMedia;
       }
     }
 
@@ -139,7 +145,6 @@ export const JournalRevealServiceMethods = {
     }
     note.updatedAt = Date.now();
 
-    const allowMedia = note.revealMedia !== false;
     const mediaAsset = allowMedia && note.mediaId ? this.state.mediaAssets?.[note.mediaId] || null : null;
     const deliveredSeats = [];
     for (const seat of targetSeats) {
@@ -161,12 +166,8 @@ export const JournalRevealServiceMethods = {
         title: note.title,
         gmFolder: note.folder || '',
         mediaId: allowMedia ? (note.mediaId || '') : '',
-        imageUrl: allowMedia ? this.resolveMediaUrl(note.mediaId, '') : '',
-        blocks: (note.blocks || []).filter((b) => b.visibility !== 'private').map((b) => ({
-          id: b.id,
-          heading: b.heading,
-          body: b.body
-        })),
+        imageUrl: allowMedia ? this.resolveMediaUrl(note.mediaId, note.imageUrl || '') : '',
+        blocks: (note.blocks || []).filter((b) => b.visibility !== 'private').map((b) => sanitizeJournalBlockForSeat(b)),
         updatedAt: note.updatedAt
       };
     this.state.activeJournalPresentation = {
@@ -185,24 +186,149 @@ export const JournalRevealServiceMethods = {
     this.notify({ skipVaultSave: true, skipPeerSync: true });
   },
 
+  unshareJournalNote(noteId) {
+    if (this.state.role !== 'gm') return { ok: false, reason: 'forbidden' };
+    const j = this.ensureJournalState();
+    const note = j.gmNotes.find((n) => n.id === noteId);
+    if (!note) return { ok: false, reason: 'not_found' };
+
+    const notifySeats = new Set([
+      ...this._getJournalPlayerTargets(),
+      ...(Array.isArray(note.revealedTo?.seatKeys) ? note.revealedTo.seatKeys : [])
+    ]);
+    notifySeats.delete('gm');
+
+    note.revealedTo = { all: false, seatKeys: [] };
+    for (const blk of note.blocks || []) {
+      blk.visibility = 'private';
+      blk.allowedSeatKeys = [];
+    }
+    note.updatedAt = Date.now();
+
+    if (this.state.activeJournalPresentation?.note?.id === note.id) {
+      this.state.activeJournalPresentation = null;
+      RealtimeBridge.send({ kind: 'JOURNAL_PRESENT_CLOSE' });
+    }
+
+    const revokedSeats = [];
+    for (const seat of notifySeats) {
+      if (!seat) continue;
+      revokedSeats.push(seat);
+      RealtimeBridge.sendToSeat(seat, {
+        kind: 'JOURNAL_REVEALS_SYNC',
+        noteId: note.id,
+        note: null,
+        mediaAsset: null
+      });
+    }
+
+    this.notify();
+    return { ok: true, revokedSeats };
+  },
+
+  flashJournalBlock(noteId, blockId) {
+    if (this.state.role !== 'gm') return { ok: false, reason: 'forbidden' };
+    const j = this.ensureJournalState();
+    const note = j.gmNotes.find((n) => n.id === noteId);
+    if (!note) return { ok: false, reason: 'not_found' };
+    const blk = (note.blocks || []).find((b) => b.id === blockId);
+    if (!blk) return { ok: false, reason: 'block_not_found' };
+
+    const sanitizedBlock = sanitizeJournalBlockForSeat(blk);
+    if (sanitizedBlock.type === 'actions' && sanitizedBlock.items.length === 0) {
+      return { ok: false, reason: 'no_player_visible_content' };
+    }
+    const ephemeralNote = {
+      id: String(note.id || ''),
+      title: String(note.title || 'Nota'),
+      gmFolder: String(note.folder || ''),
+      mediaId: '',
+      imageUrl: '',
+      blocks: [sanitizedBlock],
+      updatedAt: Date.now()
+    };
+
+    const targetSeats = this._getJournalPlayerTargets().filter((s) => s && s !== 'gm');
+    for (const seat of targetSeats) {
+      RealtimeBridge.sendToSeat(seat, {
+        kind: 'JOURNAL_PRESENT',
+        note: ephemeralNote,
+        highlightBlockId: sanitizedBlock.id,
+        ephemeral: true,
+        mediaAsset: null
+      });
+    }
+
+    this.state.activeJournalPresentation = {
+      note: ephemeralNote,
+      highlightBlockId: sanitizedBlock.id,
+      ephemeral: true
+    };
+    this.notify({ skipVaultSave: true, skipPeerSync: true });
+    return { ok: true, ephemeral: true, targetSeats };
+  },
+
+  flashJournalImage(noteId) {
+    if (this.state.role !== 'gm') return { ok: false, reason: 'forbidden' };
+    const j = this.ensureJournalState();
+    const note = j.gmNotes.find((n) => n.id === noteId);
+    if (!note) return { ok: false, reason: 'not_found' };
+    const imageUrl = this.resolveMediaUrl(note.mediaId, note.imageUrl || '');
+    if (!imageUrl) return { ok: false, reason: 'no_image' };
+
+    const ephemeralNote = {
+      id: String(note.id || ''),
+      title: String(note.title || 'Nota'),
+      gmFolder: String(note.folder || ''),
+      mediaId: '',
+      imageUrl,
+      blocks: [],
+      updatedAt: Date.now()
+    };
+
+    const targetSeats = this._getJournalPlayerTargets().filter((s) => s && s !== 'gm');
+    for (const seat of targetSeats) {
+      RealtimeBridge.sendToSeat(seat, {
+        kind: 'JOURNAL_PRESENT',
+        note: ephemeralNote,
+        highlightBlockId: '',
+        ephemeral: true,
+        mediaAsset: null
+      });
+    }
+
+    this.state.activeJournalPresentation = {
+      note: ephemeralNote,
+      highlightBlockId: '',
+      ephemeral: true
+    };
+    this.notify({ skipVaultSave: true, skipPeerSync: true });
+    return { ok: true, ephemeral: true, targetSeats };
+  },
+
   receiveJournalPresentation(msg) {
     if (!msg || !msg.note || !msg.note.id) return;
-    if (msg.mediaAsset?.id && msg.mediaAsset?.url) {
-      const assets = this.ensureMediaAssets();
-      assets[msg.mediaAsset.id] = msg.mediaAsset;
+    const isEphemeral = Boolean(msg.ephemeral);
+    if (!isEphemeral) {
+      if (msg.mediaAsset?.id && msg.mediaAsset?.url) {
+        const assets = this.ensureMediaAssets();
+        assets[msg.mediaAsset.id] = msg.mediaAsset;
+      }
+      const j = this.ensureJournalState();
+      const idx = j.receivedReveals.findIndex((r) => r.id === msg.note.id);
+      if (idx >= 0) j.receivedReveals[idx] = msg.note;
+      else j.receivedReveals.unshift(msg.note);
+
+      if (!this.state.journalOpen) {
+        this.journalUnreadCount = (Number(this.journalUnreadCount) || 0) + 1;
+      }
     }
-    const j = this.ensureJournalState();
-    const idx = j.receivedReveals.findIndex((r) => r.id === msg.note.id);
-    if (idx >= 0) j.receivedReveals[idx] = msg.note;
-    else j.receivedReveals.unshift(msg.note);
 
     this.state.activeJournalPresentation = {
       note: msg.note,
-      highlightBlockId: String(msg.highlightBlockId || '')
+      highlightBlockId: String(msg.highlightBlockId || ''),
+      ephemeral: isEphemeral
     };
-    if (!this.state.journalOpen) {
-      this.journalUnreadCount = (Number(this.journalUnreadCount) || 0) + 1;
-    }
     this.notify({ skipVaultSave: true, skipPeerSync: true });
   },
 
@@ -358,11 +484,7 @@ export const JournalRevealServiceMethods = {
             mediaId: safeMediaId,
             sourceTokenId: String(n?.sourceTokenId || '').trim(),
             blocks: Array.isArray(n?.blocks)
-              ? n.blocks.map((b) => ({
-                  id: String(b?.id || makeJId('jb')),
-                  heading: String(b?.heading || '').trim(),
-                  body: String(b?.body || '')
-                }))
+              ? n.blocks.map((b) => normalizeJournalBlock(b, { idFactory: makeJId, includeVisibility: false }))
               : [],
             createdAt: Number(n?.createdAt) || Date.now(),
             updatedAt: Number(n?.updatedAt) || Date.now()
@@ -376,11 +498,7 @@ export const JournalRevealServiceMethods = {
         revealedAnnotations[gmNoteId] = {
           folder: String(ann.folder || '').trim(),
           blocks: Array.isArray(ann.blocks)
-            ? ann.blocks.map((b) => ({
-                id: String(b?.id || makeJId('pa')),
-                heading: String(b?.heading || '').trim(),
-                body: String(b?.body || '')
-              }))
+            ? ann.blocks.map((b) => normalizeJournalBlock(b, { idFactory: makeJId, includeVisibility: false }))
             : []
         };
       }

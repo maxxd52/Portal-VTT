@@ -73,7 +73,7 @@ test('S5: JournalViewMethods enforces Apple-style separation: clean list, clean 
 
   // 1. Clean List view: clickable note card WITHOUT redundant quick-present eye buttons
   Service.activeJournalNoteId = '';
-  const ctx = makeJournalViewCtx();
+  const ctx = makeJournalViewCtx({ journalExpandedFolders: new Set(['Lore']) });
   const listHtml = ctx.buildJournalInnerHtml(Service.state);
   assert.ok(listHtml.includes(`data-journal-open-note="${gmNote.id}"`), 'List must render clickable note card');
   assert.equal(listHtml.includes('data-journal-quick-present'), false, 'List must NOT have redundant quick-present eye buttons');
@@ -252,7 +252,7 @@ test('S5: Journal note image container in Read and Revealed modes prevents flex-
 
   Service.activeJournalNoteId = gmNote.id;
   Service.activeJournalNoteKind = 'gm';
-  const ctx = makeJournalViewCtx();
+  const ctx = makeJournalViewCtx({ journalExpandedFolders: new Set(['Lore']) });
   const readHtml = ctx.buildJournalInnerHtml(Service.state);
 
   const readImgWrapperMatch = readHtml.match(/<div class="([^"]*overflow-hidden[^"]*)"><img src="data:image\/png/);

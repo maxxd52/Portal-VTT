@@ -4,7 +4,8 @@
 
 import { Selector } from '../core/selector.js?v=20261227a1';
 import { Service } from '../core/service.js?v=20261227a1';
-import { renderJournalBlockBodyHtml } from './journalRichTextView.js?v=20261227a1';
+import { summarizeJournalBlock } from '../utils/journalBlockModel.js?v=20261227a1';
+import { renderJournalBlockHtml } from './journalRichTextView.js?v=20261227a1';
 
 export const JournalShareViewMethods = {
   journalShareNoteId: '',
@@ -82,6 +83,13 @@ export const JournalShareViewMethods = {
     const imgUrl = Service.resolveMediaUrl?.(note.mediaId, note.imageUrl) || note.imageUrl || '';
     const showImgInPreview = Boolean(imgUrl && this.journalShareIncludeImage);
     const previewBlocks = blocks.filter((b) => pickedBlocks.has(b.id));
+    const isCurrentlyShared = Boolean(
+      note.revealedTo?.all ||
+      (Array.isArray(note.revealedTo?.seatKeys) && note.revealedTo.seatKeys.length > 0)
+    );
+    const unshareBtnHtml = isCurrentlyShared
+      ? `<button type="button" data-jshare-unshare="1" class="portal-btn portal-subpanel px-2.5 py-1 rounded-full text-[10px] font-semibold text-rose-300 border-rose-400/35 hover:opacity-100">Dejar de compartir</button>`
+      : '';
 
     const recipientLabel = !isPlayers
       ? 'Toda la mesa'
@@ -112,7 +120,7 @@ export const JournalShareViewMethods = {
       .map((blk, idx) => {
         const on = pickedBlocks.has(blk.id);
         const title = blk.heading || `Bloque ${idx + 1}`;
-        const snippet = String(blk.body || '').replace(/\s+/g, ' ').trim();
+        const snippet = summarizeJournalBlock(blk);
         return `<button type="button" data-jshare-blk="${esc(blk.id)}" class="portal-subpanel rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2 text-left transition-all cursor-pointer ${on ? 'ring-1' : 'opacity-65 hover:opacity-95'}" style="${on ? 'border-color: var(--accent-primary); background: var(--accent-soft);' : ''}">
           <div class="min-w-0 flex-1">
             <div class="text-[11px] font-semibold truncate">${esc(title)}</div>
@@ -128,16 +136,19 @@ export const JournalShareViewMethods = {
           .map(
             (b) => `<div class="portal-panel rounded-xl px-2.5 py-2 flex flex-col gap-0.5">
               ${b.heading ? `<span class="text-[11px] font-semibold leading-snug">${esc(b.heading)}</span>` : ''}
-              <div class="text-[11px] leading-relaxed break-words">${renderJournalBlockBodyHtml(b.body, { state, interactive: false })}</div>
+              <div class="text-[11px] leading-relaxed break-words">${renderJournalBlockHtml(b, { state, interactive: false, forPlayerPreview: true })}</div>
             </div>`
           )
           .join('')
-      : '<div class="text-[11px] opacity-55 text-center py-3">Selecciona al menos un bloque para ver la vista previa.</div>';
+      : (showImgInPreview ? '' : '<div class="text-[11px] opacity-55 text-center py-3">Selecciona al menos un bloque para ver la vista previa.</div>');
 
     body.innerHTML = `
       <div class="portal-subpanel rounded-xl p-2.5 flex flex-col gap-1.5 shrink-0">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-[10px] font-semibold uppercase tracking-wider opacity-70">Mostrar a</span>
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-2">
+            <span class="text-[10px] font-semibold uppercase tracking-wider opacity-70">Mostrar a</span>
+            ${unshareBtnHtml}
+          </div>
           <div class="portal-seg grid-cols-2 text-[10.5px]">
             <button type="button" data-jshare-mode="all" class="portal-seg-btn px-2.5 py-0.5 ${!isPlayers ? 'is-active' : ''}">Toda la mesa</button>
             <button type="button" data-jshare-mode="players" class="portal-seg-btn px-2.5 py-0.5 ${isPlayers ? 'is-active' : ''}">Jugadores</button>
@@ -177,7 +188,7 @@ export const JournalShareViewMethods = {
         </div>
       </div>`;
 
-    const canConfirm = previewBlocks.length > 0 && (!isPlayers || pickedSeats.size > 0);
+    const canConfirm = (previewBlocks.length > 0 || showImgInPreview) && (!isPlayers || pickedSeats.size > 0);
     if (this.els.btnConfirmJournalShare) {
       this.els.btnConfirmJournalShare.disabled = !canConfirm;
     }
@@ -209,6 +220,14 @@ export const JournalShareViewMethods = {
         else this.journalShareSelectedBlockIds.add(blkId);
         this.renderJournalShareModal(Service.state);
       });
+    });
+    body.querySelector('[data-jshare-unshare]')?.addEventListener('click', () => {
+      const res = Service.unshareJournalNote(note.id);
+      if (res?.ok) {
+        this.closeJournalShareModal();
+        this.renderJournal?.(Service.state);
+        this.showActionToast?.('Nota retirada del Diario de los jugadores.');
+      }
     });
     body.querySelectorAll('[data-jshare-select]').forEach((btn) => {
       btn.addEventListener('click', () => {

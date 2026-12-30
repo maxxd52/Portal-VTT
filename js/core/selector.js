@@ -3,6 +3,7 @@
    ========================================================================== */
 
 import { createDefaultGmScreen } from '../data/gmScreenPresets.js?v=20261227a1';
+import { sanitizeJournalBlockForSeat } from '../utils/journalBlockModel.js?v=20261227a1';
 import { normalizeGridConfig, snapToGrid } from '../utils/gridGeometry.js?v=20261227a1';
 import { normalizeWeatherType } from '../utils/weatherEngine.js?v=20261227a1';
 import {
@@ -706,15 +707,11 @@ export const Selector = {
         if (!revealed) continue;
         const visibleBlocks = (Array.isArray(note.blocks) ? note.blocks : [])
           .filter((b) => canSeatSeeJournalBlock(b, seatKey))
-          .map((b) => ({
-            id: String(b.id || ''),
-            heading: String(b.heading || ''),
-            body: String(b.body || '')
-          }));
-        if (!visibleBlocks.length) continue;
+          .map((b) => sanitizeJournalBlockForSeat(b));
         const allowMedia = note.revealMedia !== false;
         const mediaId = allowMedia ? String(note.mediaId || '') : '';
         const imageUrl = allowMedia ? ((mediaId && assets[mediaId]?.url) || String(note.imageUrl || '')) : '';
+        if (!visibleBlocks.length && !mediaId && !imageUrl) continue;
         receivedReveals.push({
           id: String(note.id || ''),
           title: String(note.title || 'Nota'),

@@ -5,7 +5,17 @@
 import { COMPENDIUM_ACTORS, COMPENDIUM_ITEMS, COMPENDIUM_MAPS } from '../data/compendium.js?v=20261227a1';
 import { Selector } from '../core/selector.js?v=20261227a1';
 import { Service } from '../core/service.js?v=20261227a1';
-import { renderJournalMarkdown, resolveJournalReference } from '../utils/journalMarkdownModel.js?v=20261227a1';
+import { normalizeJournalBlock, sanitizeJournalBlockForSeat } from '../utils/journalBlockModel.js?v=20261227a1';
+import { escapeMarkdownHtml, renderJournalMarkdown, resolveJournalReference } from '../utils/journalMarkdownModel.js?v=20261227a1';
+import { renderUiLineIcon } from '../utils/uiIcons.js?v=20261227a1';
+
+const REF_ICON_MAP = Object.freeze({
+  note: 'file-text',
+  actor: 'crosshair',
+  item: 'package',
+  scene: 'map',
+  auto: 'file-text'
+});
 
 function resolveContextRef(state, kind, name) {
   const isGm = state?.role === 'gm';
@@ -34,6 +44,135 @@ export function renderJournalBlockBodyHtml(rawText, { state = Service.state, int
     allowGmEntities: isGm,
     resolveRef: ({ kind, name }) => resolveContextRef(state, kind, name)
   });
+}
+
+function renderActionRollChipHtml(item, interactive) {
+  const formula = String(item?.formula || '').trim();
+  if (!formula) return '';
+  const label = String(item?.label || '').trim() || formula;
+  const escFormula = escapeMarkdownHtml(formula);
+  const escLabel = escapeMarkdownHtml(label);
+  const displayText = label !== formula ? `${escLabel} (${escFormula})` : escFormula;
+  const icon = renderUiLineIcon('dice', 'w-3 h-3 shrink-0');
+  if (!interactive) {
+    return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10.5px] font-semibold portal-panel align-baseline" style="border-color: var(--accent-primary);">${icon}<span>${displayText}</span></span>`;
+  }
+  return `<button type="button" data-journal-roll="${escFormula}" data-journal-roll-label="${escLabel}" class="portal-btn inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10.5px] font-semibold portal-panel hover:opacity-100 align-baseline cursor-pointer" style="border-color: var(--accent-primary); background: var(--accent-soft);" title="Cargar tirada ${escFormula}">${icon}<span>${displayText}</span></button>`;
+}
+
+function renderActionRefChipHtml(item, state, { interactive = true, allowGmEntities = false } = {}) {
+  const refName = String(item?.refName || '').trim();
+  if (!refName) return '';
+  const refKind = String(item?.refKind || 'auto').trim().toLowerCase() || 'auto';
+  const resolved = resolveContextRef(state, refKind, refName);
+  const effKind = resolved?.kind || refKind;
+  const icon = renderUiLineIcon(REF_ICON_MAP[effKind] || 'file-text', 'w-3 h-3 shrink-0');
+  const displayLabel = escapeMarkdownHtml(String(item?.label || '').trim() || refName);
+  const escRefName = escapeMarkdownHtml(refName);
+  const escEffKind = escapeMarkdownHtml(effKind);
+  const isGmEntity = effKind === 'actor' || effKind === 'item' || effKind === 'scene';
+  const canDrag = Boolean(interactive && allowGmEntities && isGmEntity && resolved?.dragSpec);
+
+  if (!interactive) {
+    return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10.5px] font-semibold portal-panel align-baseline">${icon}<span>${displayLabel}</span></span>`;
+  }
+  const dragAttrs = canDrag ? `draggable="true" data-drag-spec="${escapeMarkdownHtml(resolved.dragSpec)}"` : '';
+  const tag = canDrag ? 'span' : 'button';
+  const typeOrRole = canDrag ? 'role="button" tabindex="0"' : 'type="button"';
+  return `<${tag} ${typeOrRole} data-journal-ref-kind="${escEffKind}" data-journal-ref-name="${escRefName}" ${dragAttrs} class="portal-btn inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10.5px] font-semibold portal-panel hover:opacity-100 align-baseline ${canDrag ? 'cursor-grab' : 'cursor-pointer'}" title="Abrir ${escRefName}">${icon}<span>${displayLabel}</span></${tag}>`;
+}
+
+export function renderJournalBlockHtml(
+  rawBlock,
+  { state = Service.state, interactive = true, forPlayerPreview = false } = {}
+) {
+  const blk = forPlayerPreview
+    ? sanitizeJournalBlockForSeat(rawBlock)
+    : normalizeJournalBlock(rawBlock, { includeVisibility: false });
+
+  if (blk.type === 'callout') {
+    if (!String(blk.body || '').trim()) {
+      return '<span class="opacity-45 italic">Sin cita</span>';
+    }
+    const inner = renderJournalBlockBodyHtml(blk.body, { state, interactive });
+    return `<blockquote data-journal-callout="read-aloud" class="rounded-lg px-2.5 py-1.5 my-0.5 text-[11px] italic leading-relaxed" style="border-left: 2.5px solid var(--accent-primary); background: var(--accent-soft);">${inner}</blockquote>`;
+  }
+
+  if (blk.type === 'table') {
+    const thHtml = blk.columns
+      .map(
+        (h) =>
+          `<th class="text-left font-semibold px-2 py-1 border-b" style="border-color: var(--hairline);">${escapeMarkdownHtml(h).replace(/\n/g, '<br>')}</th>`
+      )
+      .join('');
+    const trHtml = blk.rows
+      .map((row) => {
+        const tds = blk.columns
+          .map(
+            (_col, idx) =>
+              `<td class="px-2 py-1 border-b opacity-90" style="border-color: var(--hairline);">${escapeMarkdownHtml(row[idx] ?? '').replace(/\n/g, '<br>')}</td>`
+          )
+          .join('');
+        return `<tr>${tds}</tr>`;
+      })
+      .join('');
+    return `<div class="overflow-x-auto rounded-lg border my-0.5" style="border-color: var(--hairline);"><table class="w-full text-[10.5px] border-collapse"><thead><tr>${thHtml}</tr></thead><tbody>${trHtml}</tbody></table></div>`;
+  }
+
+  if (blk.type === 'actions') {
+    const allowGmEntities = Boolean(state?.role === 'gm' && !forPlayerPreview);
+    const chips = blk.items
+      .map((it) =>
+        it.kind === 'roll'
+          ? renderActionRollChipHtml(it, interactive)
+          : renderActionRefChipHtml(it, state, { interactive, allowGmEntities })
+      )
+      .filter(Boolean);
+    if (!chips.length) {
+      return '<span class="opacity-45 italic">Sin acciones</span>';
+    }
+    return `<div class="flex flex-wrap gap-1.5" data-journal-actions-block="1">${chips.join('')}</div>`;
+  }
+
+  return renderJournalBlockBodyHtml(blk.body, { state, interactive });
+}
+
+export function collectJournalRefCandidates(state, kind = 'note') {
+  const isGm = state?.role === 'gm';
+  const k = String(kind || 'note').trim().toLowerCase();
+  const names = new Set();
+  const addName = (val) => {
+    const clean = String(val || '').trim();
+    if (clean) names.add(clean);
+  };
+
+  if (k === 'note') {
+    const j = state?.journal || {};
+    if (isGm) {
+      (j.gmNotes || []).forEach((n) => addName(n?.title));
+    } else {
+      const selfSeat = typeof Service.getSelfSeatKey === 'function' ? Service.getSelfSeatKey() : '';
+      const pj = selfSeat ? j.playerJournals?.[selfSeat] : null;
+      (pj?.notes || []).forEach((n) => addName(n?.title));
+      const reveals =
+        state?.isHostGm && Array.isArray(j.gmNotes) && j.gmNotes.length > 0
+          ? Selector.extractJournalForSeat(state, selfSeat).receivedReveals
+          : (j.receivedReveals || []);
+      reveals.forEach((r) => addName(r?.title));
+    }
+  } else if (isGm && k === 'actor') {
+    (state?.tokens || []).forEach((t) => addName(t?.name));
+    COMPENDIUM_ACTORS.forEach((a) => addName(a?.name));
+    (state?.customCompendium?.actors || []).forEach((a) => addName(a?.name));
+  } else if (isGm && k === 'item') {
+    COMPENDIUM_ITEMS.forEach((it) => addName(it?.name));
+    (state?.customCompendium?.items || []).forEach((it) => addName(it?.name));
+  } else if (isGm && k === 'scene') {
+    COMPENDIUM_MAPS.forEach((m) => addName(m?.name));
+    (state?.customCompendium?.maps || []).forEach((m) => addName(m?.name));
+  }
+
+  return Array.from(names).sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
 }
 
 export function buildJournalFormatBarHtml(blkId, esc) {
@@ -65,6 +204,11 @@ export function applyJournalFormatSnippet(textarea, action) {
     const inner = sel || 'texto';
     insert = `*${inner}*`;
     cursorDelta = sel ? insert.length : 1;
+  } else if (action === 'list') {
+    const inner = sel || 'Elemento';
+    const prefix = start > 0 && val[start - 1] !== '\n' ? '\n' : '';
+    insert = `${prefix}- ${inner.replace(/\n/g, '\n- ')}`;
+    cursorDelta = insert.length;
   } else if (action === 'quote') {
     const inner = sel || 'Texto para leer en voz alta';
     const prefix = start > 0 && val[start - 1] !== '\n' ? '\n' : '';

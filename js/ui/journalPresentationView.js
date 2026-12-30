@@ -3,7 +3,7 @@
    ========================================================================== */
 
 import { Service } from '../core/service.js?v=20261227a1';
-import { bindJournalRichTextActions, renderJournalBlockBodyHtml } from './journalRichTextView.js?v=20261227a1';
+import { bindJournalRichTextActions, renderJournalBlockHtml } from './journalRichTextView.js?v=20261227a1';
 
 export const JournalPresentationViewMethods = {
   bindJournalPresentationEvents() {
@@ -47,7 +47,7 @@ export const JournalPresentationViewMethods = {
               ${b.heading ? `<h4 class="font-semibold text-xs tracking-tight">${esc(b.heading)}</h4>` : '<span class="text-[10px] opacity-55">Sección</span>'}
               ${isHi ? '<span class="px-2 py-0.5 rounded-full text-[9.5px] font-semibold portal-btn-accent">Nuevo fragmento</span>' : ''}
             </div>
-            <div class="text-xs leading-relaxed break-words">${renderJournalBlockBodyHtml(b.body, { state: Service.state, interactive: true })}</div>
+            <div class="text-xs leading-relaxed break-words">${renderJournalBlockHtml(b, { state: Service.state, interactive: true })}</div>
           </article>`;
       })
       .join('');
@@ -62,14 +62,18 @@ export const JournalPresentationViewMethods = {
     modal.classList.toggle('is-open', isOpen);
     if (!isOpen) return;
 
+    const isEphemeral = Boolean(pres?.ephemeral);
     if (this.els.journalPresTitle) {
       this.els.journalPresTitle.textContent = note.title || 'Nota del Diario';
     }
     if (this.els.journalPresFolderPill) {
-      this.els.journalPresFolderPill.textContent = note.gmFolder || 'Diario';
+      this.els.journalPresFolderPill.textContent = isEphemeral ? 'Efímero · Solo en pantalla' : (note.gmFolder || 'Diario');
     }
     if (this.els.btnClearJournalPresForAll) {
       this.els.btnClearJournalPresForAll.classList.toggle('hidden', state.role !== 'gm');
+    }
+    if (this.els.btnOpenJournalFromPres) {
+      this.els.btnOpenJournalFromPres.classList.toggle('hidden', isEphemeral && state.role !== 'gm');
     }
 
     const imgUrl = Service.resolveMediaUrl?.(note.mediaId, note.imageUrl) || note.imageUrl || '';
@@ -83,11 +87,15 @@ export const JournalPresentationViewMethods = {
     }
 
     if (this.els.journalPresBlocks) {
-      this.els.journalPresBlocks.innerHTML = this.buildPresentationBlocksHtml(
-        note.blocks,
-        pres.highlightBlockId || ''
-      );
-      bindJournalRichTextActions(this, this.els.journalPresBlocks);
+      const hasBlocks = Array.isArray(note.blocks) && note.blocks.length > 0;
+      const hideEmptyBlocks = !hasBlocks && Boolean(imgUrl);
+      this.els.journalPresBlocks.classList?.toggle('hidden', hideEmptyBlocks);
+      this.els.journalPresBlocks.innerHTML = hideEmptyBlocks
+        ? ''
+        : this.buildPresentationBlocksHtml(note.blocks, pres.highlightBlockId || '');
+      if (!hideEmptyBlocks) {
+        bindJournalRichTextActions(this, this.els.journalPresBlocks);
+      }
     }
   }
 };

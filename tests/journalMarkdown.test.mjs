@@ -267,8 +267,10 @@ test('B2: Read view, Share preview, Presentation modal, and Draft toolbar share 
   };
   const draftHtml = journalCtx.buildJournalDraftHtml(Service.state);
   assert.ok(draftHtml.includes('data-jfmt-action="bold"'));
-  assert.ok(draftHtml.includes('data-jfmt-action="quote"'));
-  assert.ok(draftHtml.includes('data-jfmt-action="roll"'));
+  assert.ok(draftHtml.includes('data-jfmt-action="list"'));
+  assert.ok(draftHtml.includes('data-journal-add-block-type="callout"'));
+  assert.ok(draftHtml.includes('data-journal-add-block-type="table"'));
+  assert.ok(draftHtml.includes('data-journal-add-block-type="actions"'));
 
   // Presentation modal
   const presCtx = { ...JournalPresentationViewMethods, escapeHtml: (s) => String(s ?? '') };

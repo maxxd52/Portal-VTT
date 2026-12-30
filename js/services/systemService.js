@@ -10,6 +10,8 @@ import { normalizeTagList } from '../utils/rollAlertsModel.js?v=20261227a1';
 import { createDefaultGmScreen } from '../data/gmScreenPresets.js?v=20261227a1';
 import { DEFAULT_VISION_CONFIG, normalizeVisionConfig } from '../utils/lightingModel.js?v=20261227a1';
 import { buildSystemPackage, parseSystemPackage } from '../utils/systemPackageModel.js?v=20261227a1';
+import { normalizeFolderPath } from '../utils/compendiumFolderTree.js?v=20261227a1';
+import { normalizeJournalBlock } from '../utils/journalBlockModel.js?v=20261227a1';
 import {
   addZoneRow,
   applyVisualBlockDrop,
@@ -1362,10 +1364,64 @@ export const SystemServiceMethods = {
       }
     }
 
+    let importedJournalNotes = 0;
+    if ((isPack || mergeCompendium) && pkg.journal) {
+      const j = this.ensureJournalState?.();
+      if (j) {
+        const assets = this.ensureMediaAssets?.();
+        if (assets && pkg.journal.mediaAssets && typeof pkg.journal.mediaAssets === 'object') {
+          for (const [mId, asset] of Object.entries(pkg.journal.mediaAssets)) {
+            if (
+              mId &&
+              mId !== '__proto__' &&
+              mId !== 'constructor' &&
+              mId !== 'prototype' &&
+              asset &&
+              typeof asset === 'object' &&
+              asset.url &&
+              !assets[mId]
+            ) {
+              assets[mId] = JSON.parse(JSON.stringify(asset));
+            }
+          }
+        }
+        for (const f of pkg.journal.folders || []) {
+          const nf = normalizeFolderPath(f);
+          if (nf && !j.gmFolders.includes(nf)) j.gmFolders.push(nf);
+        }
+        for (const rawNote of pkg.journal.notes || []) {
+          if (!rawNote || typeof rawNote !== 'object') continue;
+          const noteId = String(rawNote.id || '').trim() || `jn-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+          const folder = normalizeFolderPath(rawNote.folder);
+          if (folder && !j.gmFolders.includes(folder)) j.gmFolders.push(folder);
+          const normNote = {
+            id: noteId,
+            title: String(rawNote.title || 'Nota').trim() || 'Nota',
+            folder,
+            mediaId: String(rawNote.mediaId || '').trim(),
+            imageUrl: String(rawNote.imageUrl || '').trim(),
+            revealMedia: rawNote.revealMedia !== false,
+            blocks: (Array.isArray(rawNote.blocks) ? rawNote.blocks : []).map((b) => ({
+              ...normalizeJournalBlock(b, { includeVisibility: true }),
+              visibility: 'private',
+              allowedSeatKeys: []
+            })),
+            revealedTo: { all: false, seatKeys: [] },
+            createdAt: Number(rawNote.createdAt) || Date.now(),
+            updatedAt: Date.now()
+          };
+          const idx = j.gmNotes.findIndex((n) => n && n.id === noteId);
+          if (idx >= 0) j.gmNotes[idx] = normNote;
+          else j.gmNotes.unshift(normNote);
+          importedJournalNotes += 1;
+        }
+      }
+    }
+
     this.recordEvent('SISTEMA', isPack ? `Complementos importados: ${pkg.name}` : `Paquete importado: ${pkg.name}`);
     this.syncWorldToPeers();
     this.notify(isPack ? { flushVault: true } : { redrawFog: true, flushVault: true });
-    return { ok: true, pkg, importedActors, importedItems, mode: pkg.packageType };
+    return { ok: true, pkg, importedActors, importedItems, importedJournalNotes, mode: pkg.packageType };
   },
 
   _readCustomSystemLibrary() {
