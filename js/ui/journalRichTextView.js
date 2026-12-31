@@ -241,13 +241,13 @@ export function applyJournalFormatSnippet(textarea, action) {
   }
 }
 
-export async function executeJournalRichTextAction(ctx, { type, formula = '', label = '', refKind = 'auto', refName = '' } = {}) {
+export async function executeJournalRichTextAction(ctx, { type, formula = '', label = '', refKind = 'auto', refName = '', tok = null } = {}) {
   const state = Service.state;
   if (type === 'roll') {
     const cleanFormula = String(formula || '').trim();
     if (!cleanFormula) return false;
-    const selectedTok = (state.tokens || []).find((t) => t && t.id === state.selectedTokenId) || null;
-    const res = Service.armFormulaToHand?.(cleanFormula, selectedTok, { label: label || cleanFormula });
+    const targetTok = tok || (state.tokens || []).find((t) => t && t.id === state.selectedTokenId) || null;
+    const res = Service.armFormulaToHand?.(cleanFormula, targetTok, { label: label || cleanFormula });
     if (res?.armed) {
       ctx?.showActionToast?.(`Tirada lista: ${label || cleanFormula}`);
     }
@@ -320,7 +320,7 @@ export async function executeJournalRichTextAction(ctx, { type, formula = '', la
   return false;
 }
 
-export function bindJournalRichTextActions(ctx, container) {
+export function bindJournalRichTextActions(ctx, container, { tok = null } = {}) {
   if (!container) return;
   container.querySelectorAll('[data-journal-roll]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
@@ -328,7 +328,8 @@ export function bindJournalRichTextActions(ctx, container) {
       executeJournalRichTextAction(ctx, {
         type: 'roll',
         formula: btn.dataset.journalRoll || '',
-        label: btn.dataset.journalRollLabel || ''
+        label: btn.dataset.journalRollLabel || '',
+        tok
       });
     });
   });

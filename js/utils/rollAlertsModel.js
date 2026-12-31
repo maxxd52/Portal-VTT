@@ -202,6 +202,12 @@ export function matchesAlertPassive(passive, context = {}) {
   return reqTags.every((t) => activeTags.has(t));
 }
 
+export function normalizeAlertTiming(raw) {
+  if (raw === 'after') return 'after';
+  if (raw === 'both') return 'both';
+  return 'before';
+}
+
 /**
  * Collect status and passive alert reminders for a token's armed roll.
  * @param {{
@@ -212,32 +218,35 @@ export function matchesAlertPassive(passive, context = {}) {
  *   formatHandSummary?: (hand: Array, mod?: number) => string,
  *   parseFormula?: (resolved: string) => { hand: Array, modifier: number, hasDice: boolean }
  * }} deps
- * @param {{ source?: string, statKey?: string, isSave?: boolean, formula?: string, label?: string, activeInvUid?: string }} [context]
+ * @param {{ source?: string, statKey?: string, isSave?: boolean, formula?: string, label?: string, activeInvUid?: string, timing?: 'before'|'after' }} [context]
  * @returns {Array<object>}
  */
 export function collectRollAlerts(deps = {}, context = {}) {
   const tok = deps?.tok;
   if (!tok || typeof tok !== 'object') return [];
 
+  const wantTiming = context?.timing === 'after' ? 'after' : 'before';
   const alerts = [];
   const statusDefs = Array.isArray(deps.statusDefs) ? deps.statusDefs : [];
   const statusMap = new Map(statusDefs.map((s) => [String(s?.key || '').trim(), s]));
 
-  const conditions = Array.isArray(tok.conditions) ? tok.conditions : [];
-  for (const rawKey of conditions) {
-    const key = String(rawKey || '').trim();
-    if (!key) continue;
-    const def = statusMap.get(key) || { key, label: key, color: '#8b5cf6', icon: 'mark', note: '' };
-    const baseLabel = String(def.label || key).trim() || key;
-    const metaTxt = formatConditionMetaSummary(tok.conditionMeta?.[key]);
-    alerts.push({
-      kind: 'status',
-      key,
-      label: metaTxt ? `${baseLabel} (${metaTxt})` : baseLabel,
-      color: String(def.color || '#8b5cf6'),
-      icon: String(def.icon || 'mark'),
-      note: String(def.note || '').trim()
-    });
+  if (wantTiming === 'before') {
+    const conditions = Array.isArray(tok.conditions) ? tok.conditions : [];
+    for (const rawKey of conditions) {
+      const key = String(rawKey || '').trim();
+      if (!key) continue;
+      const def = statusMap.get(key) || { key, label: key, color: '#8b5cf6', icon: 'mark', note: '' };
+      const baseLabel = String(def.label || key).trim() || key;
+      const metaTxt = formatConditionMetaSummary(tok.conditionMeta?.[key]);
+      alerts.push({
+        kind: 'status',
+        key,
+        label: metaTxt ? `${baseLabel} (${metaTxt})` : baseLabel,
+        color: String(def.color || '#8b5cf6'),
+        icon: String(def.icon || 'mark'),
+        note: String(def.note || '').trim()
+      });
+    }
   }
 
   const normalizeItem = typeof deps.normalizeItem === 'function'
@@ -252,9 +261,11 @@ export function collectRollAlerts(deps = {}, context = {}) {
     if (activeInvUid && invUid && invUid === activeInvUid) continue;
 
     const norm = normalizeItem(inv);
-    const matchingPassives = (norm.passives || []).filter(
-      (p) => p && p.mode === 'alert' && String(p.note || '').trim() && matchesAlertPassive(p, context)
-    );
+    const matchingPassives = (norm.passives || []).filter((p) => {
+      if (!p || p.mode !== 'alert' || !String(p.note || '').trim() || !matchesAlertPassive(p, context)) return false;
+      const t = normalizeAlertTiming(p.timing);
+      return t === 'both' || t === wantTiming;
+    });
     if (matchingPassives.length === 0) continue;
 
     const match = findCompatibleComposeCandidate({ mode: 'roll_armed', hasDiceInHand: true }, inv, norm);
@@ -293,6 +304,7 @@ export function collectRollAlerts(deps = {}, context = {}) {
         sourceName: String(inv.name || 'Pasivo').trim() || 'Pasivo',
         note: String(p.note || '').trim(),
         scope: String(p.scope || 'all').trim() || 'all',
+        timing: normalizeAlertTiming(p.timing),
         color: String(inv.color || '#8b5cf6').trim() || '#8b5cf6',
         compose: buildCompose(bonusFormula)
       });

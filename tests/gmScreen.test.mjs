@@ -369,3 +369,64 @@ test('UX Audit (Items 3 & 4): GM Screen clocks, notes, and tables follow Law 1 (
   ctx.cancelGmTableDraft();
   assert.equal(TaggedService.state.gmScreen.tables[0].title, 'Clima', 'Cancelar table edit must leave table untouched');
 });
+
+test('Slice 3: Table counters/clocks expose optional @key in formulas with token precedence & P2P privacy', () => {
+  resetServiceForTest('free', 'gm');
+  const tok = { id: 'tok-1', name: 'Kael', stats: { vig: 4 } };
+  Service.state.tokens = [tok];
+
+  const pubClk = Service.addGmClock({
+    label: 'Dado de Escalada',
+    kind: 'counter',
+    key: 'Escalada!',
+    isPublic: true
+  });
+  assert.ok(pubClk);
+  assert.equal(pubClk.key, 'escalada');
+  Service.stepGmClock(pubClk.id, 3);
+
+  const pubList = Selector.getPublicClocks(Service.state);
+  assert.equal(pubList.length, 1);
+  assert.equal(pubList[0].key, 'escalada');
+  assert.equal(pubList[0].value, 3);
+
+  // Formula resolution with token & without token
+  assert.equal(Service.resolveFormulaExpression('1d20+@vig+@escalada', tok), '1d20+4+3');
+  assert.equal(Service.resolveFormulaExpression('1d20+@escalada', null), '1d20+3');
+  assert.equal(Selector.evaluateTokenFormula(Service.state, tok, '@vig+@escalada'), 7);
+
+  // Token-local stat precedence over table counter
+  const collideClk = Service.addGmClock({ label: 'Vigor Mesa', kind: 'counter', key: 'vig', isPublic: true });
+  Service.stepGmClock(collideClk.id, 9);
+  assert.equal(Service.resolveFormulaExpression('1d20+@vig', tok), '1d20+4');
+  assert.equal(Selector.evaluateTokenFormula(Service.state, tok, '@vig'), 4);
+
+  // P2P privacy: private counter must NEVER leak to publicClocks or resolve for players
+  const privClk = Service.addGmClock({
+    label: 'Amenaza Oculta',
+    kind: 'counter',
+    key: 'amenaza',
+    isPublic: false
+  });
+  Service.stepGmClock(privClk.id, 4);
+
+  assert.deepEqual(Selector.getTableCounterVars(Service.state), { escalada: 3, vig: 9, amenaza: 4 });
+  assert.equal(Selector.getPublicClocks(Service.state).some((c) => c.key === 'amenaza'), false);
+
+  const playerState = {
+    ...Service.state,
+    role: 'player',
+    isHostGm: false,
+    gmScreen: null,
+    publicClocks: Selector.getPublicClocks(Service.state)
+  };
+  assert.deepEqual(Selector.getTableCounterVars(playerState), { escalada: 3, vig: 9 });
+  const prevState = Service.state;
+  Service.state = playerState;
+  try {
+    assert.equal(Service.resolveFormulaExpression('1d20+@amenaza', tok), '1d20+0');
+    assert.equal(Selector.evaluateTokenFormula(playerState, tok, '@amenaza'), 0);
+  } finally {
+    Service.state = prevState;
+  }
+});

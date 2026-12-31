@@ -379,3 +379,86 @@ test('REVISION: Draggable GM @[Actor:...] renders span[role=button], and Host GM
   assert.equal(Service.activeJournalNoteId, note.id);
   assert.equal(Service.activeJournalNoteKind, 'revealed');
 });
+
+test('Slice 2: Rich text ([[rolls]] & XSS-safe Markdown) reused in item read view and GM Screen notes/reference', async () => {
+  const { executeJournalRichTextAction } = await import('../js/ui/journalRichTextView.js?v=20261227a1');
+  const { SheetInventoryViewMethods } = await import('../js/ui/sheetInventoryView.js?v=20261227a1');
+  const { GmScreenWidgetsViewMethods } = await import('../js/ui/gmScreenWidgetsView.js?v=20261227a1');
+
+  Service.listeners = [];
+  Service.state = createInitialState();
+  Service.state.role = 'gm';
+  const tokA = { id: 'tok-a', name: 'Kael', stats: { vig: 4 } };
+  const tokB = { id: 'tok-b', name: 'Lyra', stats: { vig: -1 } };
+  Service.state.tokens = [tokA, tokB];
+  Service.state.selectedTokenId = tokB.id;
+
+  // 1. executeJournalRichTextAction uses explicit tok instead of selectedTokenId
+  let armedWithTok = null;
+  const origArm = Service.armFormulaToHand;
+  Service.armFormulaToHand = (formula, tok, opts) => {
+    armedWithTok = { formula, tokId: tok?.id || null, label: opts?.label };
+    return { armed: true };
+  };
+  try {
+    await executeJournalRichTextAction({ showActionToast: () => {} }, {
+      type: 'roll',
+      formula: '1d20+@vig',
+      label: 'Golpe',
+      tok: tokA
+    });
+    assert.deepEqual(armedWithTok, { formula: '1d20+@vig', tokId: 'tok-a', label: 'Golpe' });
+  } finally {
+    Service.armFormulaToHand = origArm;
+  }
+
+  // 2. SheetInventoryViewMethods.renderSheetInventoryReadView renders Markdown, XSS-escapes, and binds [[roll]]
+  let rollBound = false;
+  const fakeBox = {
+    innerHTML: '',
+    querySelectorAll(sel) {
+      if (sel === '[data-journal-roll]') {
+        rollBound = true;
+        return [{ dataset: { journalRoll: '1d8+@vig', journalRollLabel: 'Tajo' }, addEventListener: () => {} }];
+      }
+      return [];
+    }
+  };
+  const invCtx = {
+    ...SheetInventoryViewMethods,
+    escapeHtml: (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  };
+  invCtx.renderSheetInventoryReadView(
+    tokA,
+    {
+      uid: 'item-1',
+      name: 'Espada rúnica',
+      kind: 'weapon',
+      message: '**Daño**: [[1d8+@vig | Tajo]] <script>alert(1)</script>'
+    },
+    'equipment',
+    true,
+    { box: fakeBox, onReRender: () => {} }
+  );
+  assert.ok(fakeBox.innerHTML.includes('<strong>Daño</strong>'));
+  assert.ok(fakeBox.innerHTML.includes('data-journal-roll="1d8+@vig"'));
+  assert.ok(!fakeBox.innerHTML.includes('<script>'));
+  assert.equal(rollBound, true);
+
+  // 3. GmScreenWidgetsViewMethods renders Markdown & [[roll]] in notes and reference cards
+  const gmCtx = {
+    ...GmScreenWidgetsViewMethods,
+    escapeHtml: (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  };
+  const gm = {
+    notes: [{ id: 'n1', kind: 'note', title: 'Emboscada', body: 'Tirar [[1d20+2 | Percepción]] <img src=x onerror=1>' }],
+    references: [{ id: 'r1', title: 'Coberturas', items: [{ label: 'Media', detail: '**+2** CA o [[1d4 | Suerte]]' }] }]
+  };
+  const notesHtml = gmCtx.renderGmNotesBody(Service.state, gm);
+  assert.ok(notesHtml.includes('data-journal-roll="1d20+2"'));
+  assert.ok(!notesHtml.includes('<img src=x'));
+
+  const refHtml = gmCtx.renderGmReferenceBody(Service.state, gm);
+  assert.ok(refHtml.includes('<strong>+2</strong>'));
+  assert.ok(refHtml.includes('data-journal-roll="1d4"'));
+});

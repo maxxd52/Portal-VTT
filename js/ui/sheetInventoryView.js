@@ -7,6 +7,7 @@ import { Service } from '../core/service.js?v=20261227a1';
 import { buildSequenceFlowSummary } from '../utils/sequenceSummaryModel.js?v=20261227a1';
 import { normalizeItemUsage } from '../utils/tokenTemplateSync.js?v=20261227a1';
 import { evaluateVariantRequirement, formatVariantRequirement } from '../utils/sequenceVariantsModel.js?v=20261227a1';
+import { bindJournalRichTextActions, renderJournalBlockBodyHtml } from './journalRichTextView.js?v=20261227a1';
 
 export const SheetInventoryViewMethods = {
   inspectingInvTokenId: null,
@@ -127,7 +128,7 @@ export const SheetInventoryViewMethods = {
     }
 
     const msgHtml = summary.message
-      ? `<div class="text-[11px] leading-relaxed opacity-90 whitespace-pre-wrap break-words pt-1">${esc(summary.message)}</div>`
+      ? `<div class="text-[11px] leading-relaxed opacity-90 break-words pt-1 flex flex-col gap-1">${renderJournalBlockBodyHtml(summary.message, { state: Service.state, interactive: true })}</div>`
       : `<div class="text-[10.5px] opacity-45 italic pt-1">Sin descripción adicional.</div>`;
 
     box.innerHTML = `
@@ -214,6 +215,7 @@ export const SheetInventoryViewMethods = {
         reRender();
       });
     });
+    bindJournalRichTextActions(this, box, { tok });
   },
 
   renderItemCollectionInto(box, tok, categoryId, { compact = false, filterQuery = '', activeOnly = false, groupByBadge = false, compactEmpty = false, allowInlineFilter = true, placeholder = '', onReRender = null } = {}) {

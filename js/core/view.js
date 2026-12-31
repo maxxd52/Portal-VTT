@@ -583,13 +583,16 @@ export const View = {
     this.els = collectViewElements();
   },
 
-  showActionToast(msg) {
+  showActionToast(msg, durationMs = 2800) {
+    if (!this.els?.vttActionToast) return;
+    const ms = Number(durationMs);
+    const timeoutMs = Number.isFinite(ms) && ms > 0 ? Math.min(10000, Math.round(ms)) : 2800;
     this.els.vttActionToast.textContent = msg;
     this.els.vttActionToast.classList.add('is-open');
     clearTimeout(this._toastTimer);
     this._toastTimer = setTimeout(() => {
       this.els.vttActionToast.classList.remove('is-open');
-    }, 2800);
+    }, timeoutMs);
   },
 
   showRoomToast(msg) {

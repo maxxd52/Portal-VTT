@@ -353,7 +353,7 @@ export const GmScreenViewMethods = {
                   ${visual}
                   <div class="min-w-0">
                     <div class="text-xs font-semibold truncate">${esc(clk.label)}</div>
-                    <div class="text-[10px] opacity-60 font-mono-tech tabular-nums">${detail}${clk.isPublic ? ' · Visible' : ''}</div>
+                    <div class="text-[10px] opacity-60 font-mono-tech tabular-nums">${detail}${clk.key ? ` · @${esc(clk.key)}` : ''}${clk.isPublic ? ' · Visible' : ''}</div>
                   </div>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
@@ -377,6 +377,7 @@ export const GmScreenViewMethods = {
         </div>
         <form data-gm-clock-form="1" class="${this.gmClockFormOpen ? 'flex' : 'hidden'} flex-col gap-1.5 pt-1">
           <input type="text" data-gm-clk-label="1" placeholder="Ej: Alarma, Miedo, Antorchas..." required class="portal-input px-2 py-1 text-[11px]" />
+          <input type="text" data-gm-clk-key="1" placeholder="Clave @ opcional (ej: escalada)" class="portal-input px-2 py-1 text-[10.5px] font-mono-tech" />
           <div class="grid grid-cols-3 gap-1.5 items-center">
             <select data-gm-clk-kind="1" class="portal-input px-1.5 py-1 text-[10.5px]">
               <option value="clock">Reloj</option>
@@ -435,7 +436,8 @@ export const GmScreenViewMethods = {
         kind: form.querySelector('[data-gm-clk-kind]')?.value || 'clock',
         segments: Number(form.querySelector('[data-gm-clk-segs]')?.value) || 6,
         color: form.querySelector('[data-gm-clk-color]')?.value || '#8b5cf6',
-        isPublic: Boolean(form.querySelector('[data-gm-clk-ispub]')?.checked)
+        isPublic: Boolean(form.querySelector('[data-gm-clk-ispub]')?.checked),
+        key: form.querySelector('[data-gm-clk-key]')?.value.trim() || ''
       });
     });
   },

@@ -181,30 +181,30 @@ export const DiceServiceMethods = {
       this.state.dice.successThreshold = Math.max(1, Math.min(100, Math.round(Number(meta.successThreshold))));
     }
 
-    const alerts = tok
-      ? collectRollAlerts(
-          {
-            tok,
-            statusDefs: Selector.getSystemStatuses(this.state),
-            normalizeItem: (it) => Selector.normalizeItemSchema(it),
-            resolveFormula: (f) => this.resolveFormulaExpression(f, tok),
-            formatHandSummary: formatArmedHandSummary,
-            parseFormula: parseFormulaToHand
-          },
-          {
-            source: meta.source || 'generic',
-            itemKind: meta.itemKind || '',
-            itemTags: meta.itemTags || [],
-            stepTags: meta.stepTags || [],
-            stepPhase: meta.stepPhase || '',
-            statKey: meta.statKey || '',
-            isSave: Boolean(meta.isSave),
-            formula: meta.rawFormula || formulaStr,
-            label: meta.label || '',
-            activeInvUid: meta.activeInvUid || meta.payload?.invUid || ''
-          }
-        )
-      : [];
+    const alertContext = {
+      source: meta.source || 'generic',
+      itemKind: meta.itemKind || '',
+      itemTags: meta.itemTags || [],
+      stepTags: meta.stepTags || [],
+      stepPhase: meta.stepPhase || '',
+      statKey: meta.statKey || '',
+      isSave: Boolean(meta.isSave),
+      formula: meta.rawFormula || formulaStr,
+      label: meta.label || '',
+      activeInvUid: meta.activeInvUid || meta.payload?.invUid || ''
+    };
+    const alertDeps = tok
+      ? {
+          tok,
+          statusDefs: Selector.getSystemStatuses(this.state),
+          normalizeItem: (it) => Selector.normalizeItemSchema(it),
+          resolveFormula: (f) => this.resolveFormulaExpression(f, tok),
+          formatHandSummary: formatArmedHandSummary,
+          parseFormula: parseFormulaToHand
+        }
+      : null;
+    const alerts = alertDeps ? collectRollAlerts(alertDeps, { ...alertContext, timing: 'before' }) : [];
+    const afterAlerts = alertDeps ? collectRollAlerts(alertDeps, { ...alertContext, timing: 'after' }) : [];
 
     const extracted = extractFormulaDiceTerms(resolved);
     const armedRoll = {
@@ -228,6 +228,7 @@ export const DiceServiceMethods = {
       fumbleThreshold: Number(meta.fumbleThreshold) > 0 ? Math.round(Number(meta.fumbleThreshold)) : 0,
       resultTable: String(meta.resultTable || '').trim(),
       alerts,
+      afterAlerts,
       payload: meta.payload || null
     };
     this.state.dice.armedRoll = armedRoll;
@@ -589,6 +590,7 @@ export const DiceServiceMethods = {
       target: armed?.target,
       ...(armed?.critThreshold > 0 ? { critThreshold: armed.critThreshold } : {}),
       ...(armed?.fumbleThreshold > 0 ? { fumbleThreshold: armed.fumbleThreshold } : {}),
+      ...(armed?.resultTable ? { resultTable: armed.resultTable } : {}),
       ...(tableOutcome ? { tableOutcome } : {}),
       isCrit: summary.isCrit,
       isFumble: summary.isFumble,
@@ -597,6 +599,8 @@ export const DiceServiceMethods = {
       dice: results,
       headline: summary.headline,
       isDeckRoll,
+      ...(armed?.tokenId ? { tokenId: armed.tokenId } : {}),
+      ...(Array.isArray(armed?.afterAlerts) && armed.afterAlerts.length ? { afterAlerts: armed.afterAlerts } : {}),
       deckRemaining: isDeckRoll ? (this.state.deck?.cards?.length ?? 54) : undefined
     });
     this.state.dice.hand = [];
@@ -701,6 +705,150 @@ export const DiceServiceMethods = {
     this.notify({ skipVaultSave: true });
   },
 
+  canModifyRoll(roll) {
+    return Boolean(
+      roll &&
+      !roll.isDeckRoll &&
+      (this.state.role === 'gm' || roll.rollerClientId === this.clientId)
+    );
+  },
+
+  rerollLastDice(dieIndex = -1) {
+    const roll = this.state.dice?.lastRoll;
+    if (!this.canModifyRoll(roll)) return null;
+    const style = { ...DEFAULT_DICE_STYLE, ...(roll.diceStyle || this.state.dice?.style || {}) };
+    const prevDice = Array.isArray(roll.dice) && roll.dice.length > 0
+      ? roll.dice
+      : [{ sides: roll.sides || 20, chosen: roll.chosen || 1 }];
+    const rerolledDice = [];
+    const nextDice = prevDice.map((d, idx) => {
+      if (d?.dropped) return { ...d };
+      if (dieIndex >= 0 && idx !== dieIndex) return { ...d };
+      const fresh = this.rollSingleHandDie(d?.sides || 20, style);
+      const updated = { ...d, chosen: fresh.chosen, rerolled: true };
+      rerolledDice.push(updated);
+      return updated;
+    });
+    const mod = Number(roll.mod) || 0;
+    const resultMode = roll.resultMode || 'sum';
+    const thr = Number(roll.successThreshold) || 6;
+    const summary = this.computeRollSummary(nextDice, mod, resultMode, thr, {
+      target: roll.target,
+      critThreshold: roll.critThreshold,
+      fumbleThreshold: roll.fumbleThreshold
+    });
+    const tableOutcome = roll.tableOutcome && roll.resultTable
+      ? resolveRollTableOutcome(roll.resultTable, { rollTotal: summary.total })
+      : roll.tableOutcome;
+    const stored = this.recordRoll({
+      ...roll,
+      rollId: undefined,
+      dice: nextDice,
+      chosen: nextDice.reduce((acc, r) => acc + (r.dropped ? 0 : r.chosen), 0),
+      total: summary.total,
+      headline: summary.headline,
+      isCrit: summary.isCrit,
+      isFumble: summary.isFumble,
+      rerolled: true,
+      ...(tableOutcome ? { tableOutcome } : {})
+    });
+    const can3D = typeof Dice3DEngine.canRoll3D === 'function' && Dice3DEngine.canRoll3D();
+    if (can3D && rerolledDice.length > 0) {
+      this.markRollFlying(stored.rollId);
+      Dice3DEngine.prepareFlight();
+    }
+    this.broadcastRoll(stored);
+    this.recordEvent('TIRADA_DADO', `${stored.label || 'Tirada'} (repetida): ${summary.headline}`, {
+      broadcast: stored.visibility !== 'private'
+    });
+    this.notify({ skipVaultSave: true });
+    if (rerolledDice.length > 0) {
+      this.playSeatDiceFlight(stored, rerolledDice);
+    }
+    return stored;
+  },
+
+  addBonusToLastRoll(bonusExpr, bonusLabel = '', opts = {}) {
+    const roll = this.state.dice?.lastRoll;
+    if (!this.canModifyRoll(roll)) return null;
+    const alertIdx = Number.isInteger(opts?.alertIdx) && opts.alertIdx >= 0 ? opts.alertIdx : -1;
+    const targetAlert = alertIdx >= 0 && Array.isArray(roll.afterAlerts) ? roll.afterAlerts[alertIdx] : null;
+    if (alertIdx >= 0 && (!targetAlert || targetAlert.applied)) return null;
+    const rawExpr = String(bonusExpr ?? '').trim();
+    if (!rawExpr) return null;
+    const tok = (this.state.tokens || []).find((t) => t && t.id === (roll.tokenId || this.state.selectedTokenId)) || null;
+    const resolved = this.resolveFormulaExpression(rawExpr, tok);
+    const parsed = parseFormulaToHand(resolved);
+    const style = { ...DEFAULT_DICE_STYLE, ...(roll.diceStyle || this.state.dice?.style || {}) };
+    const prevDice = Array.isArray(roll.dice) && roll.dice.length > 0
+      ? roll.dice.map((d) => ({ ...d }))
+      : [{ sides: roll.sides || 20, chosen: roll.chosen || 1 }];
+    const addedDice = (parsed.hand || []).map((sides) => ({
+      ...this.rollSingleHandDie(sides, style),
+      isBonus: true
+    }));
+    const deltaMod = parsed.hasDice
+      ? (Number(parsed.modifier) || 0)
+      : Math.trunc(Number(resolved) || 0);
+    if (addedDice.length === 0 && deltaMod === 0) return null;
+
+    const resultMode = roll.resultMode || 'sum';
+    const foldBonusDiceIntoMod = resultMode === 'max' || resultMode === 'min' || resultMode === 'each';
+    const bonusDiceSum = foldBonusDiceIntoMod
+      ? addedDice.reduce((acc, d) => acc + (Number(d.chosen) || 0), 0)
+      : 0;
+    const nextDice = foldBonusDiceIntoMod ? prevDice : [...prevDice, ...addedDice];
+    const nextMod = (Number(roll.mod) || 0) + deltaMod + bonusDiceSum;
+    const thr = Number(roll.successThreshold) || 6;
+    const summary = this.computeRollSummary(nextDice, nextMod, resultMode, thr, {
+      target: roll.target,
+      critThreshold: roll.critThreshold,
+      fumbleThreshold: roll.fumbleThreshold
+    });
+    const tableOutcome = roll.resultTable
+      ? resolveRollTableOutcome(roll.resultTable, { rollTotal: summary.total })
+      : roll.tableOutcome;
+    const nextAfterAlerts = alertIdx >= 0 && Array.isArray(roll.afterAlerts)
+      ? roll.afterAlerts.map((a, idx) => (idx === alertIdx ? { ...a, applied: true } : a))
+      : roll.afterAlerts;
+    const stored = this.recordRoll({
+      ...roll,
+      rollId: undefined,
+      dice: nextDice,
+      mod: nextMod,
+      chosen: nextDice.reduce((acc, r) => acc + (r.dropped ? 0 : r.chosen), 0),
+      total: summary.total,
+      headline: summary.headline,
+      isCrit: summary.isCrit,
+      isFumble: summary.isFumble,
+      bonusApplied: bonusLabel || rawExpr,
+      ...(Array.isArray(nextAfterAlerts) ? { afterAlerts: nextAfterAlerts } : {}),
+      ...(tableOutcome ? { tableOutcome } : {})
+    });
+    if (
+      targetAlert?.compose?.tokenId &&
+      targetAlert?.compose?.invUid &&
+      targetAlert?.compose?.usageMode &&
+      targetAlert.compose.usageMode !== 'permanent'
+    ) {
+      this.adjustTokenItemUses?.(targetAlert.compose.tokenId, targetAlert.compose.invUid, -1);
+    }
+    const can3D = typeof Dice3DEngine.canRoll3D === 'function' && Dice3DEngine.canRoll3D();
+    if (can3D && addedDice.length > 0) {
+      this.markRollFlying(stored.rollId);
+      Dice3DEngine.prepareFlight();
+    }
+    this.broadcastRoll(stored);
+    this.recordEvent('TIRADA_DADO', `${stored.label || 'Tirada'} (${bonusLabel || rawExpr}): ${summary.headline}`, {
+      broadcast: stored.visibility !== 'private'
+    });
+    this.notify({ skipVaultSave: true });
+    if (addedDice.length > 0) {
+      this.playSeatDiceFlight(stored, addedDice);
+    }
+    return stored;
+  },
+
   hasSeenRollId(rollId) {
     if (!rollId) return false;
     if (this._seenRollIds instanceof Set && this._seenRollIds.has(rollId)) return true;
@@ -757,13 +905,14 @@ export const DiceServiceMethods = {
 
   broadcastRoll(roll) {
     if (!roll) return;
+    const { afterAlerts, ...wireRoll } = roll;
     // GM private rolls stay strictly local; player private rolls go to Host GM only.
     if (roll.visibility === 'private') {
       if (this.isHostNetwork?.()) return;
-      RealtimeBridge.sendToHost({ kind: 'DICE_ROLL', roll });
+      RealtimeBridge.sendToHost({ kind: 'DICE_ROLL', roll: wireRoll });
       return;
     }
-    RealtimeBridge.send({ kind: 'DICE_ROLL', roll });
+    RealtimeBridge.send({ kind: 'DICE_ROLL', roll: wireRoll });
   },
 
   receiveRemoteRoll(roll) {

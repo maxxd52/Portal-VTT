@@ -4,6 +4,7 @@
 
 import { Selector } from '../core/selector.js?v=20261227a1';
 import { Service } from '../core/service.js?v=20261227a1';
+import { buildTurnConditionReminder } from '../utils/conditionMetaModel.js?v=20261227a1';
 
 export const CombatTrackerViewMethods = {
   setCombatPopoverOpen(open) {
@@ -158,6 +159,7 @@ export const CombatTrackerViewMethods = {
     this.els.btnEndCombat?.classList.toggle('hidden', !isGm);
 
     if (!canSeeTracker || !combatActive || !Array.isArray(c.order)) {
+      this._lastCombatTurnSig = '';
       this.combatAddOpen = false;
       pop.classList.remove('is-open');
       orderEl.innerHTML = '';
@@ -170,6 +172,7 @@ export const CombatTrackerViewMethods = {
     }
 
     if (!isGm && c.order.length === 0) {
+      this._lastCombatTurnSig = '';
       pop.classList.remove('is-open');
       orderEl.innerHTML = '';
       return;
@@ -220,6 +223,29 @@ export const CombatTrackerViewMethods = {
     const len = c.order.length;
     const rawTurnIdx = Number.isFinite(Number(c.turnIndex)) ? Math.trunc(Number(c.turnIndex)) : -1;
     const hasValidTurn = rawTurnIdx >= 0 && rawTurnIdx < len;
+    if (hasValidTurn) {
+      const activeEntry = c.order[rawTurnIdx];
+      const turnSig = `${c.round || 1}:${rawTurnIdx}:${activeEntry?.id || activeEntry?.tokenId || ''}:${activeEntry?.pending ? 'p' : 'r'}`;
+      if (turnSig !== this._lastCombatTurnSig) {
+        this._lastCombatTurnSig = turnSig;
+        if (!activeEntry?.pending) {
+          const activeIds = Array.isArray(activeEntry.tokenIds) && activeEntry.tokenIds.length
+            ? activeEntry.tokenIds
+            : (activeEntry.tokenId ? [activeEntry.tokenId] : []);
+          const activeTokens = activeIds.map((id) => tokensById.get(id)).filter(Boolean);
+          const statusDefs = Selector.getSystemStatuses(state);
+          const reminder = buildTurnConditionReminder(activeTokens, statusDefs, {
+            entryLabel: activeEntry.isGroup ? activeEntry.groupName : '',
+            includeHidden: isGm
+          });
+          if (reminder?.message) {
+            this.showActionToast(reminder.message, 4600);
+          }
+        }
+      }
+    } else {
+      this._lastCombatTurnSig = '';
+    }
     const startIdx = hasValidTurn ? rawTurnIdx : 0;
     const rotatedOrder = [];
     for (let offset = 0; offset < len; offset++) {

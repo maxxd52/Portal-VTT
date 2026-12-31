@@ -667,28 +667,37 @@ export const Selector = {
   },
 
   getPublicClocks(state) {
+    const mapClock = (c) => {
+      const k = this.normalizeStatKey(c.key || '');
+      return {
+        id: String(c.id),
+        label: String(c.label || 'Reloj'),
+        kind: c.kind === 'counter' ? 'counter' : 'clock',
+        segments: Math.max(2, Math.min(12, Number(c.segments) || 6)),
+        value: Math.max(0, Number(c.value) || 0),
+        color: String(c.color || '#8b5cf6'),
+        ...(k ? { key: k } : {})
+      };
+    };
     if (state?.role === 'gm' && state?.gmScreen && Array.isArray(state.gmScreen.clocks)) {
-      return state.gmScreen.clocks
-        .filter((c) => c && c.isPublic === true)
-        .map((c) => ({
-          id: String(c.id),
-          label: String(c.label || 'Reloj'),
-          kind: c.kind === 'counter' ? 'counter' : 'clock',
-          segments: Math.max(2, Math.min(12, Number(c.segments) || 6)),
-          value: Math.max(0, Number(c.value) || 0),
-          color: String(c.color || '#8b5cf6')
-        }));
+      return state.gmScreen.clocks.filter((c) => c && c.isPublic === true).map(mapClock);
     }
-    return Array.isArray(state?.publicClocks)
-      ? state.publicClocks.map((c) => ({
-          id: String(c.id),
-          label: String(c.label || 'Reloj'),
-          kind: c.kind === 'counter' ? 'counter' : 'clock',
-          segments: Math.max(2, Math.min(12, Number(c.segments) || 6)),
-          value: Math.max(0, Number(c.value) || 0),
-          color: String(c.color || '#8b5cf6')
-        }))
-      : [];
+    return Array.isArray(state?.publicClocks) ? state.publicClocks.map(mapClock) : [];
+  },
+
+  getTableCounterVars(state) {
+    const out = {};
+    const list =
+      state?.role === 'gm' && state?.gmScreen && Array.isArray(state.gmScreen.clocks)
+        ? state.gmScreen.clocks
+        : this.getPublicClocks(state);
+    for (const c of list) {
+      if (!c) continue;
+      const k = this.normalizeStatKey(c.key || '');
+      if (!k) continue;
+      out[k] = Math.max(0, Number(c.value) || 0);
+    }
+    return out;
   },
 
   extractJournalForSeat(state, seatKey) {

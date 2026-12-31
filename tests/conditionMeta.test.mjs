@@ -9,7 +9,8 @@ const {
   normalizeConditionMeta,
   formatConditionPipLabel,
   formatConditionMetaSummary,
-  tickTokenConditionsOnRoundAdvance
+  tickTokenConditionsOnRoundAdvance,
+  buildTurnConditionReminder
 } = await import('../js/utils/conditionMetaModel.js?v=20261227a1');
 const { Service } = await import('../js/core/service.js?v=20261227a1');
 const { collectRollAlerts } = await import('../js/utils/rollAlertsModel.js?v=20261227a1');
@@ -133,4 +134,54 @@ test('worldRedaction preserves conditionMeta in redactTokenForNonOwner and merge
     [{ id: 'tok-red', name: 'Golem', conditions: [], x: 5, y: 5, _redacted: true }]
   );
   assert.equal(cleared[0].conditionMeta, undefined);
+});
+
+test('buildTurnConditionReminder formats single, grouped, and hidden-filtered reminders', () => {
+  const statusDefs = [
+    { key: 'flame', label: 'Ardiendo' },
+    { key: 'poison', label: 'Envenenado' }
+  ];
+
+  // Empty or no conditions -> null
+  assert.equal(buildTurnConditionReminder([], statusDefs), null);
+  assert.equal(buildTurnConditionReminder([{ id: 't0', name: 'Clean', conditions: [] }], statusDefs), null);
+
+  // Single token with rounds and stacks + fallback raw key
+  const single = buildTurnConditionReminder(
+    {
+      id: 't1',
+      name: 'Kael',
+      conditions: ['flame', 'poison', 'dazed'],
+      conditionMeta: { flame: { rounds: 2 }, poison: { stacks: 2, rounds: 3 } }
+    },
+    statusDefs
+  );
+  assert.ok(single);
+  assert.equal(single.tokenLabel, 'Kael');
+  assert.equal(
+    single.message,
+    'Turno de Kael · Estados: Ardiendo (2r), Envenenado (Nv.2 · 3r), dazed'
+  );
+
+  // Grouped NPCs: ignores defeated, merges max rounds/stacks across alive members
+  const grouped = buildTurnConditionReminder(
+    [
+      { id: 'g1', name: 'Goblin 1', hp: 0, maxHp: 8, conditions: ['poison'] },
+      { id: 'g2', name: 'Goblin 2', hp: 5, maxHp: 8, conditions: ['flame'], conditionMeta: { flame: { rounds: 1 } } },
+      { id: 'g3', name: 'Goblin 3', hp: 6, maxHp: 8, conditions: ['flame'], conditionMeta: { flame: { rounds: 3 } } }
+    ],
+    statusDefs,
+    { entryLabel: 'Goblins ×3' }
+  );
+  assert.ok(grouped);
+  assert.equal(grouped.tokenLabel, 'Goblins ×3');
+  assert.equal(grouped.message, 'Turno de Goblins ×3 · Estados: Ardiendo (3r)');
+
+  // P2P privacy: includeHidden: false ignores hidden tokens
+  const hiddenOnly = buildTurnConditionReminder(
+    [{ id: 'h1', name: 'Sombra', hidden: true, conditions: ['flame'] }],
+    statusDefs,
+    { includeHidden: false }
+  );
+  assert.equal(hiddenOnly, null);
 });

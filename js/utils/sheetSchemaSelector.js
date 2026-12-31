@@ -4,7 +4,7 @@
 
 import { DEFAULT_SHEET_SCHEMA, DEFAULT_STATUS_DEFS } from '../core/model.js?v=20261227a1';
 import { BAND_LAYOUT_SPANS, normalizeBandLayout } from './sheetLayoutModel.js?v=20261227a1';
-import { normalizeTagList } from './rollAlertsModel.js?v=20261227a1';
+import { normalizeAlertTiming, normalizeTagList } from './rollAlertsModel.js?v=20261227a1';
 import { normalizeItemVariants, normalizeVariantMode } from './sequenceVariantsModel.js?v=20261227a1';
 
 export const DEFAULT_ITEM_TYPES = [
@@ -28,13 +28,15 @@ export function sanitizeItemPassives(rawPassives) {
         if (!note) return null;
         const requireTags = normalizeTagList(p.requireTags);
         const tags = normalizeTagList(p.tags);
+        const timing = normalizeAlertTiming(p.timing);
         return {
           mode: 'alert',
           scope: String(p.scope || 'all').trim() || 'all',
           note,
           ...(bonusFormula ? { bonusFormula } : {}),
           ...(requireTags.length > 0 ? { requireTags } : {}),
-          ...(tags.length > 0 ? { tags } : {})
+          ...(tags.length > 0 ? { tags } : {}),
+          ...(timing !== 'before' ? { timing } : {})
         };
       }
       const target = String(p.target || '').trim();
@@ -756,6 +758,7 @@ export const SheetSchemaSelectorMethods = {
           const note = rawNote || (bonusFormula ? `Bono ${bonusFormula}` : '');
           const requireTags = normalizeTagList(s.passiveRequireTags ?? s.requireTags);
           const alertTags = normalizeTagList(s.tags);
+          const timing = normalizeAlertTiming(s.passiveTiming ?? s.timing);
           if (note && !passives.some((p) => p.mode === 'alert' && p.scope === scope && p.note === note)) {
             passives.push({
               mode: 'alert',
@@ -763,7 +766,8 @@ export const SheetSchemaSelectorMethods = {
               note,
               ...(bonusFormula ? { bonusFormula } : {}),
               ...(requireTags.length > 0 ? { requireTags } : {}),
-              ...(alertTags.length > 0 ? { tags: alertTags } : {})
+              ...(alertTags.length > 0 ? { tags: alertTags } : {}),
+              ...(timing !== 'before' ? { timing } : {})
             });
           }
           return;
@@ -840,13 +844,15 @@ export const SheetSchemaSelectorMethods = {
               if (!note) return null;
               const requireTags = normalizeTagList(p.requireTags);
               const alertTags = normalizeTagList(p.tags);
+              const timing = normalizeAlertTiming(p.timing);
               return {
                 mode: 'alert',
                 scope: String(p.scope || 'all').trim() || 'all',
                 note,
                 ...(bonusFormula ? { bonusFormula } : {}),
                 ...(requireTags.length > 0 ? { requireTags } : {}),
-                ...(alertTags.length > 0 ? { tags: alertTags } : {})
+                ...(alertTags.length > 0 ? { tags: alertTags } : {}),
+                ...(timing !== 'before' ? { timing } : {})
               };
             }
             const rawFormula = typeof p.formula === 'string' && p.formula.trim()

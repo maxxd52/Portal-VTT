@@ -1010,3 +1010,255 @@ test('3-level system tag taxonomy: stepTagsSchema, Service.setSystemStepTagsSche
     Service.syncWorldToPeers = prevSync;
   }
 });
+
+test('Slice 4: rollAlerts timing (before/after/both) and post-roll reroll/bonus actions', async () => {
+  const alertsMod = await import('../js/utils/rollAlertsModel.js?v=20261227a1');
+  assert.equal(typeof alertsMod.normalizeAlertTiming, 'function', 'normalizeAlertTiming must be exported');
+  assert.equal(alertsMod.normalizeAlertTiming(undefined), 'before');
+  assert.equal(alertsMod.normalizeAlertTiming('after'), 'after');
+  assert.equal(alertsMod.normalizeAlertTiming('both'), 'both');
+  assert.equal(alertsMod.normalizeAlertTiming('invalid'), 'before');
+
+  const tok = {
+    id: 'tok-s4',
+    name: 'Kael',
+    conditions: ['flame'],
+    stats: { vig: 3 },
+    inventory: [
+      {
+        uid: 'inv-pre',
+        name: 'Pre',
+        active: true,
+        passives: [{ mode: 'alert', scope: 'all', note: 'Solo antes', timing: 'before' }]
+      },
+      {
+        uid: 'inv-post',
+        name: 'Post',
+        active: true,
+        passives: [{ mode: 'alert', scope: 'all', note: 'Solo despues', timing: 'after', bonusFormula: '+1d6' }]
+      },
+      {
+        uid: 'inv-both',
+        name: 'Ambos',
+        active: true,
+        passives: [{ mode: 'alert', scope: 'all', note: 'Antes y despues', timing: 'both' }]
+      }
+    ]
+  };
+  const deps = {
+    tok,
+    statusDefs: [{ key: 'flame', label: 'Ardiendo', note: 'Daño' }],
+    normalizeItem: (it) => ({ passives: it.passives || [], steps: [] })
+  };
+
+  const beforeAlerts = alertsMod.collectRollAlerts(deps, { source: 'sheet', timing: 'before' });
+  assert.equal(beforeAlerts.some((a) => a.kind === 'status'), true);
+  assert.equal(beforeAlerts.some((a) => a.note === 'Solo antes'), true);
+  assert.equal(beforeAlerts.some((a) => a.note === 'Antes y despues'), true);
+  assert.equal(beforeAlerts.some((a) => a.note === 'Solo despues'), false);
+
+  const afterAlerts = alertsMod.collectRollAlerts(deps, { source: 'sheet', timing: 'after' });
+  assert.equal(afterAlerts.some((a) => a.kind === 'status'), false);
+  assert.equal(afterAlerts.some((a) => a.note === 'Solo antes'), false);
+  assert.equal(afterAlerts.some((a) => a.note === 'Solo despues'), true);
+  assert.equal(afterAlerts.some((a) => a.note === 'Antes y despues'), true);
+
+  // Post-roll reroll & bonus
+  const prevState = Service.state;
+  const prevNotify = Service.notify;
+  const prevClientId = Service.clientId;
+  try {
+    Service.state = createInitialState();
+    Service.state.role = 'player';
+    Service.state.isHostGm = false;
+    Service.clientId = 'client-owner';
+    Service.notify = () => {};
+
+    const baseRoll = Service.recordRoll({
+      sides: 20,
+      chosen: 7,
+      mod: 2,
+      total: 9,
+      resultMode: 'sum',
+      label: 'Ataque',
+      dice: [{ sides: 20, chosen: 7 }],
+      rollerClientId: 'client-owner'
+    });
+    assert.equal(baseRoll.total, 9);
+
+    const modRoll = Service.addBonusToLastRoll('+2', 'Inspiración');
+    assert.ok(modRoll);
+    assert.equal(modRoll.mod, 4);
+    assert.equal(modRoll.total, 11);
+
+    const dieRoll = Service.addBonusToLastRoll('1d6', 'Bardo');
+    assert.ok(dieRoll);
+    assert.equal(dieRoll.dice.length, 2);
+    assert.equal(dieRoll.dice[1].isBonus, true);
+    assert.equal(dieRoll.total, dieRoll.dice[0].chosen + dieRoll.dice[1].chosen + 4);
+
+    const rerolled = Service.rerollLastDice();
+    assert.ok(rerolled);
+    assert.equal(rerolled.rerolled, true);
+
+    // Non-owner player cannot modify
+    Service.clientId = 'other-player';
+    assert.equal(Service.addBonusToLastRoll('+1'), null);
+    assert.equal(Service.rerollLastDice(), null);
+
+    // Deck roll cannot be rerolled
+    Service.clientId = 'client-owner';
+    Service.recordRoll({ sides: 54, chosen: 1, mod: 0, total: 1, isDeckRoll: true, dice: [{ sides: 54, chosen: 1, kind: 'card' }], rollerClientId: 'client-owner' });
+    assert.equal(Service.rerollLastDice(), null);
+  } finally {
+    Service.state = prevState;
+    Service.notify = prevNotify;
+    Service.clientId = prevClientId;
+  }
+});
+
+test('Slice 4 Revision fixes: alert timing round-trip, max/min bonus die, and resultTable recompute', async () => {
+  const { sanitizeItemPassives } = await import('../js/utils/sheetSchemaSelector.js?v=20261227a1');
+  const { Selector } = await import('../js/core/selector.js?v=20261227a1');
+
+  // 1. sanitizeItemPassives & Selector.normalizeItemSchema preserve timing ('after' | 'both') and omit 'before'
+  const sanitized = sanitizeItemPassives([
+    { mode: 'alert', scope: 'all', note: 'Pre', timing: 'before' },
+    { mode: 'alert', scope: 'all', note: 'Post', timing: 'after', bonusFormula: '+1d6' },
+    { mode: 'alert', scope: 'all', note: 'Ambos', timing: 'both' }
+  ]);
+  assert.equal(sanitized[0].timing, undefined);
+  assert.equal(sanitized[1].timing, 'after');
+  assert.equal(sanitized[2].timing, 'both');
+
+  const normalized = Selector.normalizeItemSchema({ name: 'Test', passives: sanitized });
+  assert.equal(normalized.passives[0].timing, undefined);
+  assert.equal(normalized.passives[1].timing, 'after');
+  assert.equal(normalized.passives[2].timing, 'both');
+
+  // 2. addBonusToLastRoll('1d6') on resultMode:'max' adds bonus die to total instead of Math.max(20, 6)
+  // 3. rerollLastDice & addBonusToLastRoll recompute tableOutcome when resultTable is present
+  const prevState = Service.state;
+  const prevNotify = Service.notify;
+  const prevClientId = Service.clientId;
+  try {
+    Service.state = createInitialState();
+    Service.state.role = 'gm';
+    Service.clientId = 'gm-1';
+    Service.notify = () => {};
+
+    Service.recordRoll({
+      sides: 20,
+      chosen: 15,
+      mod: 2,
+      total: 17,
+      resultMode: 'max',
+      label: 'Ventaja',
+      dice: [{ sides: 20, chosen: 15 }, { sides: 20, chosen: 8 }],
+      resultTable: '1-10: Fallo\n11-20: Éxito\n21-99: Crítico',
+      tableOutcome: { text: 'Éxito', rangeLabel: '11-20' },
+      rollerClientId: 'gm-1'
+    });
+
+    const withBonusDie = Service.addBonusToLastRoll('1d6', 'Bardo');
+    assert.ok(withBonusDie);
+    assert.ok(withBonusDie.total >= 18 && withBonusDie.total <= 23, `Expected 17 + 1d6, got ${withBonusDie.total}`);
+
+    const withFlatBonus = Service.addBonusToLastRoll('+10', 'Épico');
+    assert.ok(withFlatBonus);
+    assert.equal(withFlatBonus.tableOutcome?.text, 'Crítico');
+
+    const rerolled = Service.rerollLastDice();
+    assert.ok(rerolled);
+    assert.ok(rerolled.tableOutcome?.text, 'rerollLastDice must recompute tableOutcome');
+  } finally {
+    Service.state = prevState;
+    Service.notify = prevNotify;
+    Service.clientId = prevClientId;
+  }
+});
+
+test('Slice 4 Polish: post-roll alert applies once, consumes charges, and triggers 3D flight for dice', async () => {
+  const prevState = Service.state;
+  const prevNotify = Service.notify;
+  const prevClientId = Service.clientId;
+  const prevFlight = Service.playSeatDiceFlight;
+  const flights = [];
+  try {
+    Service.state = createInitialState();
+    Service.state.role = 'gm';
+    Service.clientId = 'gm-1';
+    Service.notify = () => {};
+    Service.playSeatDiceFlight = (roll, diceItems) => {
+      flights.push({ rollId: roll?.rollId, count: diceItems?.length || 0, sides: diceItems?.[0]?.sides });
+    };
+
+    const tok = {
+      id: 'tok-p1',
+      name: 'Kael',
+      inventory: [{ uid: 'inv-bardo', name: 'Inspiración', usageMode: 'charges', uses: 2, maxUses: 2 }]
+    };
+    Service.state.tokens = [tok];
+
+    Service.recordRoll({
+      sides: 20,
+      chosen: 10,
+      mod: 0,
+      total: 10,
+      resultMode: 'sum',
+      label: 'Ataque',
+      tokenId: tok.id,
+      dice: [{ sides: 20, chosen: 10 }],
+      afterAlerts: [
+        {
+          kind: 'passive',
+          invUid: 'inv-bardo',
+          sourceName: 'Inspiración',
+          note: 'Suma 1d6',
+          compose: { tokenId: tok.id, invUid: 'inv-bardo', formula: '+1d6', usageMode: 'charges' }
+        }
+      ],
+      rollerClientId: 'gm-1'
+    });
+
+    // Flat +1 does NOT launch 3D flight
+    Service.addBonusToLastRoll('+1');
+    assert.equal(flights.length, 0);
+
+    // Post-roll alert with 1d6 launches 3D flight, marks applied, and decrements charges 2 -> 1
+    const first = Service.addBonusToLastRoll('+1d6', 'Inspiración', { alertIdx: 0 });
+    assert.ok(first);
+    assert.equal(first.afterAlerts[0].applied, true);
+    assert.equal(tok.inventory[0].uses, 1);
+    assert.equal(flights.length, 1);
+    assert.equal(flights[0].sides, 6);
+
+    // Second click on same alertIdx must be blocked (no infinite stacking)
+    const second = Service.addBonusToLastRoll('+1d6', 'Inspiración', { alertIdx: 0 });
+    assert.equal(second, null);
+    assert.equal(tok.inventory[0].uses, 1);
+
+    // Reroll launches 3D flight
+    const rerolled = Service.rerollLastDice();
+    assert.ok(rerolled);
+    assert.equal(flights.length, 2);
+
+    // P2P redaction: broadcastRoll strips afterAlerts from wire payload
+    const { RealtimeBridge } = await import('../js/services/realtimeBridge.js?v=20261227a1');
+    const sentPayloads = [];
+    const origSend = RealtimeBridge.send;
+    RealtimeBridge.send = (msg) => sentPayloads.push(msg);
+    try {
+      Service.broadcastRoll(first);
+      assert.equal(sentPayloads.length, 1);
+      assert.equal(sentPayloads[0].roll.afterAlerts, undefined, 'afterAlerts must never be broadcast over P2P');
+    } finally {
+      RealtimeBridge.send = origSend;
+    }
+  } finally {
+    Service.state = prevState;
+    Service.notify = prevNotify;
+    Service.clientId = prevClientId;
+    Service.playSeatDiceFlight = prevFlight;
+  }
+});

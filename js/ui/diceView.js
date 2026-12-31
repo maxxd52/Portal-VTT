@@ -25,7 +25,18 @@ export const DiceViewMethods = {
   },
 
   shouldAutoHideRollCard(state = Service.state) {
-    return !state?.activeSequence && !state?.activeRollRequest && !state?.dice?.armedRoll && !state?.pendingSequenceCompose;
+    if (state?.activeSequence || state?.activeRollRequest || state?.dice?.armedRoll || state?.pendingSequenceCompose) {
+      return false;
+    }
+    const lastRoll = state?.dice?.lastRoll;
+    if (
+      Array.isArray(lastRoll?.afterAlerts) &&
+      lastRoll.afterAlerts.some((a) => a && !a.applied) &&
+      (state.role === 'gm' || lastRoll.rollerClientId === Service.clientId)
+    ) {
+      return false;
+    }
+    return true;
   },
 
   clearRollCardAutoHide() {

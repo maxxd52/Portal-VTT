@@ -92,3 +92,64 @@ export function tickTokenConditionsOnRoundAdvance(tokens, deltaRounds = 1) {
 
   return { changed, expired };
 }
+
+/**
+ * Builds a concise turn-start reminder from active conditions and optional conditionMeta
+ * across one or more tokens in a combat entry. Pure, zero DOM access.
+ * @param {object|Array<object>} tokens
+ * @param {Array<{ key: string, label?: string }>} [statusDefs]
+ * @param {{ entryLabel?: string, includeHidden?: boolean }} [opts]
+ * @returns {{ tokenLabel: string, items: Array<{ key: string, label: string, summary: string }>, message: string }|null}
+ */
+export function buildTurnConditionReminder(tokens, statusDefs = [], opts = {}) {
+  const list = (Array.isArray(tokens) ? tokens : [tokens]).filter(Boolean);
+  const includeHidden = opts.includeHidden !== false;
+  const visible = includeHidden ? list : list.filter((t) => !t.hidden);
+  const aliveTokens = visible.filter(
+    (t) => !(t._redacted ? Boolean(t.defeated) : (Number(t.maxHp) > 0 && (Number(t.hp) || 0) <= 0))
+  );
+  if (!aliveTokens.length) return null;
+
+  const labelByKey = new Map();
+  if (Array.isArray(statusDefs)) {
+    for (const def of statusDefs) {
+      if (def?.key) labelByKey.set(def.key, String(def.label || def.key));
+    }
+  }
+
+  const mergedMeta = new Map();
+  const order = [];
+  for (const tok of aliveTokens) {
+    const conds = Array.isArray(tok.conditions) ? tok.conditions : [];
+    const metaObj = tok.conditionMeta && typeof tok.conditionMeta === 'object' ? tok.conditionMeta : {};
+    for (const key of conds) {
+      if (!key) continue;
+      if (!mergedMeta.has(key)) {
+        mergedMeta.set(key, { rounds: 0, stacks: 0 });
+        order.push(key);
+      }
+      const acc = mergedMeta.get(key);
+      const entry = metaObj[key];
+      if (entry && typeof entry === 'object') {
+        acc.rounds = Math.max(acc.rounds, clampConditionCounter(entry.rounds));
+        acc.stacks = Math.max(acc.stacks, clampConditionCounter(entry.stacks));
+      }
+    }
+  }
+
+  if (!order.length) return null;
+
+  const items = order.map((key) => {
+    const label = labelByKey.get(key) || key;
+    const summary = formatConditionMetaSummary(mergedMeta.get(key));
+    return { key, label, summary };
+  });
+
+  const tokenLabel = String(opts.entryLabel || aliveTokens[0]?.name || 'Ficha').trim() || 'Ficha';
+  const formatted = items.map((it) => (it.summary ? `${it.label} (${it.summary})` : it.label));
+  return {
+    tokenLabel,
+    items,
+    message: `Turno de ${tokenLabel} · Estados: ${formatted.join(', ')}`
+  };
+}

@@ -415,6 +415,7 @@ export const FormulaSelectorMethods = {
 
     const stats = tok.stats || {};
     const texts = tok.texts || {};
+    const tableVars = typeof this.getTableCounterVars === 'function' ? this.getTableCounterVars(state) : {};
     const expr = String(formulaStr || '0')
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
@@ -451,7 +452,9 @@ export const FormulaSelectorMethods = {
             .toLowerCase();
           return rawText || '0';
         }
-        return `(${Number(stats[k]) || 0})`;
+        if (Object.prototype.hasOwnProperty.call(stats, k)) return `(${Number(stats[k]) || 0})`;
+        if (Object.prototype.hasOwnProperty.call(tableVars, k)) return `(${Number(tableVars[k]) || 0})`;
+        return '(0)';
       });
     return this.evaluateArithmeticExpr(expr);
   },

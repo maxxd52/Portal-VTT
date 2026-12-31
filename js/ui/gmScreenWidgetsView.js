@@ -4,6 +4,7 @@
 
 import { Selector } from '../core/selector.js?v=20261227a1';
 import { Service } from '../core/service.js?v=20261227a1';
+import { bindJournalRichTextActions, renderJournalBlockBodyHtml } from './journalRichTextView.js?v=20261227a1';
 
 export const GmScreenWidgetsViewMethods = {
   getGmRollDraft(state) {
@@ -492,7 +493,7 @@ export const GmScreenWidgetsViewMethods = {
                   <span class="text-xs font-semibold truncate">${esc(n.title)}</span>
                   <button type="button" data-gm-note-del="${esc(n.id)}" class="opacity-50 hover:opacity-100 text-[10px]" title="Eliminar">✕</button>
                 </div>
-                <p class="text-[11px] leading-relaxed opacity-85 whitespace-pre-wrap break-words">${n.body ? esc(n.body) : '<span class="opacity-45 italic">Sin apuntes</span>'}</p>
+                <div class="text-[11px] leading-relaxed opacity-85 break-words flex flex-col gap-1">${n.body ? renderJournalBlockBodyHtml(n.body, { state, interactive: true }) : '<span class="opacity-45 italic">Sin apuntes</span>'}</div>
               </div>`;
           })
           .join('')
@@ -611,7 +612,7 @@ export const GmScreenWidgetsViewMethods = {
                 (it) => `
                 <div class="flex items-baseline justify-between gap-2 text-[10.5px] py-0.5 border-t" style="border-color: var(--hairline);">
                   <span class="font-semibold opacity-90 shrink-0">${esc(it.label)}</span>
-                  <span class="opacity-70 text-right">${esc(it.detail)}</span>
+                  <div class="opacity-70 text-right min-w-0">${renderJournalBlockBodyHtml(it.detail || '', { state, interactive: true })}</div>
                 </div>`
               )
               .join('');
@@ -684,5 +685,6 @@ export const GmScreenWidgetsViewMethods = {
         else this.gmOpenRefIds.delete(det.dataset.gmRefId);
       });
     });
+    bindJournalRichTextActions(this, content);
   }
 };

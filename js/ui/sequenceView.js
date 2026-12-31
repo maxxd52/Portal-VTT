@@ -759,6 +759,45 @@ export const SequenceViewMethods = {
       }
     }
 
+    const roll = state.dice?.lastRoll;
+    const canPostAssist = Boolean(
+      roll &&
+      !seq &&
+      !armed &&
+      !activeReq &&
+      !state.pendingSequenceCompose &&
+      !roll.isDeckRoll &&
+      (state.role === 'gm' || roll.rollerClientId === Service.clientId)
+    );
+    if (canPostAssist && Array.isArray(roll.afterAlerts) && roll.afterAlerts.length > 0) {
+      const chipsHtml = roll.afterAlerts
+        .map((a, idx) => {
+          const title = esc(a.sourceName || 'Aviso');
+          const note = esc(a.note || '');
+          const color = esc(a.color || '#8b5cf6');
+          const bonusFormula = String(a?.compose?.formula || '').trim();
+          const btn = a.applied
+            ? `<button type="button" disabled class="portal-btn px-2 py-0.5 rounded-full text-[9.5px] font-semibold opacity-55 cursor-not-allowed shrink-0">✓ Aplicado</button>`
+            : (bonusFormula
+              ? `<button type="button" data-post-alert-bonus="${esc(bonusFormula)}" data-post-alert-label="${title}" data-post-alert-idx="${idx}" class="portal-btn px-2 py-0.5 rounded-full text-[9.5px] font-mono-tech font-semibold shrink-0" style="background: var(--accent-soft); color: var(--accent-primary);">+ ${esc(bonusFormula)}</button>`
+              : '');
+          return `<div class="portal-subpanel rounded-lg px-2 py-1 flex items-center justify-between gap-2 text-[10px] w-full text-left" style="border-left: 2px solid ${color};"><span class="min-w-0 flex-1 truncate"><strong>${title}:</strong> <span class="opacity-85">${note}</span></span>${btn}</div>`;
+        })
+        .join('');
+      slot.innerHTML = `<div class="flex flex-col gap-1 w-full">${chipsHtml}</div>`;
+      slot.classList.remove('hidden');
+      slot.classList.add('flex');
+      slot.querySelectorAll('[data-post-alert-bonus]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.clearRollCardAutoHide?.();
+          Service.addBonusToLastRoll(btn.dataset.postAlertBonus, btn.dataset.postAlertLabel || '', {
+            alertIdx: Number(btn.dataset.postAlertIdx)
+          });
+        });
+      });
+      return;
+    }
+
     slot.classList.add('hidden');
     slot.classList.remove('flex');
     slot.innerHTML = '';
@@ -769,6 +808,34 @@ export const SequenceViewMethods = {
     if (!box) return;
     const seq = state.activeSequence;
     if (!seq || !Array.isArray(seq.steps) || seq.steps.length === 0) {
+      const roll = state.dice?.lastRoll;
+      const canPostAssist = Boolean(
+        roll &&
+        !state.dice?.armedRoll &&
+        !state.activeRollRequest &&
+        !state.pendingSequenceCompose &&
+        !roll.isDeckRoll &&
+        (state.role === 'gm' || roll.rollerClientId === Service.clientId)
+      );
+      if (canPostAssist) {
+        box.innerHTML = `
+          <button type="button" data-post-reroll="1" class="portal-btn portal-subpanel px-2.5 py-1 rounded-full text-[10.5px] font-semibold" title="Repetir dados">↺ Repetir</button>
+          <button type="button" data-post-mod="-1" class="portal-btn portal-subpanel px-2 py-1 rounded-full text-[10.5px] font-mono-tech font-semibold" title="Restar 1 al resultado">−1</button>
+          <button type="button" data-post-mod="1" class="portal-btn portal-subpanel px-2 py-1 rounded-full text-[10.5px] font-mono-tech font-semibold" title="Sumar 1 al resultado">+1</button>`;
+        box.classList.remove('hidden');
+        box.classList.add('flex');
+        box.querySelector('[data-post-reroll]')?.addEventListener('click', () => {
+          this.clearRollCardAutoHide?.();
+          Service.rerollLastDice();
+        });
+        box.querySelectorAll('[data-post-mod]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            this.clearRollCardAutoHide?.();
+            Service.addBonusToLastRoll(btn.dataset.postMod);
+          });
+        });
+        return;
+      }
       box.classList.add('hidden');
       box.classList.remove('flex');
       box.innerHTML = '';

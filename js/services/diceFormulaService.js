@@ -477,6 +477,10 @@ export const DiceFormulaServiceMethods = {
       const normVal = normalizeTextVar(texts[rawKey]);
       if (normVal) textVars[k] = normVal;
     });
+    const tableVars = Selector.getTableCounterVars(this.state);
+    Object.keys(tableVars).forEach((k) => {
+      if (vars[k] === undefined) vars[k] = tableVars[k];
+    });
     return Selector.resolveMedianFunctions(
       Selector.resolveStepFunctions(
         String(formulaStr || '')

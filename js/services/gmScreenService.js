@@ -136,12 +136,13 @@ export const GmScreenServiceMethods = {
     return this.state.publicClocks;
   },
 
-  addGmClock({ label = '', kind = 'clock', segments = 6, color = '#8b5cf6', isPublic = false } = {}) {
+  addGmClock({ label = '', kind = 'clock', segments = 6, color = '#8b5cf6', isPublic = false, key = '' } = {}) {
     if (this.state.role !== 'gm') return null;
     const gm = this.ensureGmScreenInitialized(true);
     const cleanLabel = String(label || '').trim();
     if (!cleanLabel) return null;
     const cleanKind = kind === 'counter' ? 'counter' : 'clock';
+    const cleanKey = Selector.normalizeStatKey(key || '');
     const segs = Math.max(2, Math.min(12, Math.trunc(Number(segments) || 6)));
     const created = {
       id: makeGmId('clk'),
@@ -150,7 +151,8 @@ export const GmScreenServiceMethods = {
       segments: segs,
       value: 0,
       color: String(color || '#8b5cf6'),
-      isPublic: Boolean(isPublic)
+      isPublic: Boolean(isPublic),
+      ...(cleanKey ? { key: cleanKey } : {})
     };
     gm.clocks.push(created);
     if (created.isPublic) this.broadcastPublicClocks();

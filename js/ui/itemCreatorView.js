@@ -10,6 +10,7 @@ import {
   formatUnifiedAlertTriggerSummary,
   getSystemStepTags,
   normalizeAlertTags,
+  normalizeAlertTiming,
   normalizeTagList
 } from '../utils/rollAlertsModel.js?v=20261227a1';
 import { buildStarterBlocksForTemplate } from '../utils/sheetSchemaSelector.js?v=20261227a1';
@@ -109,7 +110,7 @@ export const ItemCreatorViewMethods = {
     const norm = Selector.normalizeItemSchema(item);
     const passiveBlocks = norm.passives.map((p) => ({
       type: 'modify', label: 'Pasivo', effectMode: 'passive',
-      passiveMode: p.mode === 'alert' ? 'alert' : 'stat', passiveTags: p.mode === 'alert' ? normalizeAlertTags(p) : [], passiveNote: p.note || '', passiveBonusFormula: p.bonusFormula || '',
+      passiveMode: p.mode === 'alert' ? 'alert' : 'stat', passiveTags: p.mode === 'alert' ? normalizeAlertTags(p) : [], passiveNote: p.note || '', passiveBonusFormula: p.bonusFormula || '', passiveTiming: normalizeAlertTiming(p.timing),
       passiveTarget: p.target || 'ac', passiveValue: Number(p.value) || 0, passiveFormula: p.formula || '', message: ''
     }));
     const hasVariants = Array.isArray(norm.variants) && norm.variants.length > 1;
@@ -156,7 +157,8 @@ export const ItemCreatorViewMethods = {
           const note = String(b.passiveNote || '').trim();
           const bonusFormula = String(b.passiveBonusFormula || '').trim();
           const tags = normalizeTagList(b.passiveTags);
-          if (note) passives.push({ mode: 'alert', scope: 'all', note, ...(bonusFormula ? { bonusFormula } : {}), ...(tags.length > 0 ? { tags } : {}) });
+          const timing = normalizeAlertTiming(b.passiveTiming);
+          if (note) passives.push({ mode: 'alert', scope: 'all', note, ...(bonusFormula ? { bonusFormula } : {}), ...(tags.length > 0 ? { tags } : {}), ...(timing !== 'before' ? { timing } : {}) });
           return;
         }
         const rawFormula = String(b.passiveFormula || '').trim();
@@ -262,8 +264,11 @@ export const ItemCreatorViewMethods = {
           itemTypes,
           includeItemTypes: true
         });
+        const pTiming = normalizeAlertTiming(s.passiveTiming);
+        const pTimingSeg = `<span class="portal-seg p-0.5 inline-flex shrink-0"><button type="button" data-b-ptiming="${idx}:before" class="portal-seg-btn px-1.5 py-0.5 text-[9px] font-semibold ${pTiming === 'before' ? 'is-active' : ''}">Antes</button><button type="button" data-b-ptiming="${idx}:after" class="portal-seg-btn px-1.5 py-0.5 text-[9px] font-semibold ${pTiming === 'after' ? 'is-active' : ''}">Después</button><button type="button" data-b-ptiming="${idx}:both" class="portal-seg-btn px-1.5 py-0.5 text-[9px] font-semibold ${pTiming === 'both' ? 'is-active' : ''}">Ambos</button></span>`;
         const pRow2 = pMode === 'alert'
           ? `<div class="flex flex-col gap-1.5">
+              <div class="flex items-center justify-between gap-2"><span class="text-[9.5px] font-semibold opacity-70">Momento</span>${pTimingSeg}</div>
               <div class="flex flex-col gap-0.5"><label for="ic-ptags-${idx}" class="text-[9.5px] font-semibold opacity-70">Cuándo aparece (etiquetas)</label>${pTagsEditorHtml}</div>
               <div class="flex items-end gap-1">
                 <div class="flex-1 min-w-0 flex flex-col gap-0.5"><label for="ic-pnote-${idx}" class="text-[9.5px] font-semibold opacity-70">Recordatorio</label><input id="ic-pnote-${idx}" type="text" data-b-pnote="${idx}" value="${esc(s.passiveNote || '')}" placeholder="Ej. Ventaja vs veneno / Si hay aliado..." class="portal-input w-full px-2 py-1 text-[10.5px]" /></div>
@@ -329,6 +334,7 @@ export const ItemCreatorViewMethods = {
     on('[data-b-pval]', 'input', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bPval)]; if (!blk) return; const raw = String(el.value || '').trim(); const wasNeg = String(blk.passiveFormula || '').trim().startsWith('-') || Number(blk.passiveValue) < 0; const signed = raw && !raw.startsWith('-') && !raw.startsWith('+') && wasNeg ? `-${raw}` : raw; if (!signed || /^[+-]?\d+$/.test(signed)) { blk.passiveValue = Number(signed) || 0; blk.passiveFormula = ''; } else { blk.passiveFormula = signed; blk.passiveValue = 0; } syncFb(); });
     on('[data-b-ptarget]', 'change', (el) => { const blk = this.creatorBlocks[Number(el.dataset.bPtarget)]; if (blk) blk.passiveTarget = el.value; });
     on('[data-b-pmode]', 'click', (btn) => { const [iRaw, mode] = String(btn.dataset.bPmode || '').split(':'); const blk = this.creatorBlocks[Number(iRaw)]; if (!blk) return; blk.passiveMode = mode === 'alert' ? 'alert' : 'stat'; this.renderCreatorBlocks(); });
+    on('[data-b-ptiming]', 'click', (btn) => { const [iRaw, t] = String(btn.dataset.bPtiming || '').split(':'); const blk = this.creatorBlocks[Number(iRaw)]; if (!blk) return; blk.passiveTiming = normalizeAlertTiming(t); this.renderCreatorBlocks(); });
     const itemTypes = Selector.getSystemItemTypes(Service.state);
     const updateAlertPreview = (idx, blk) => {
       const previewEl = box.querySelector(`[data-b-alert-preview="${idx}"]`);
